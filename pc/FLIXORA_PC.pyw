@@ -62,14 +62,16 @@ def default_folder():
 
 
 def make_desktop_shortcut(folder):
-    """met un raccourci du dossier sur le Bureau (Windows)"""
+    """raccourci du dossier des films sur le Bureau ET à côté de LANCER_FLIXORA_PC (Windows)"""
     if not IS_WIN:
         return
+    q = lambda t: t.replace("'", "''")
     ps = (
-        "$d=[Environment]::GetFolderPath('Desktop');"
-        "$l=Join-Path $d '%s.lnk';"
+        "$t='%s';$n='%s.lnk';"
+        "foreach($d in @([Environment]::GetFolderPath('Desktop'),'%s')){"
+        "$l=Join-Path $d $n;"
         "if(-not (Test-Path $l)){$s=(New-Object -ComObject WScript.Shell).CreateShortcut($l);"
-        "$s.TargetPath='%s';$s.Save()}" % (FOLDER_NAME.replace("'", "''"), folder.replace("'", "''"))
+        "$s.TargetPath=$t;$s.Save()}}" % (q(folder), q(FOLDER_NAME), q(BASE))
     )
     try:
         subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps],
