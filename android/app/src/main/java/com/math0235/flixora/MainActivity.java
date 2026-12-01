@@ -50,7 +50,31 @@ public class MainActivity extends Activity {
         s.setAllowContentAccess(true);
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setTextZoom(100);
-        web.setWebViewClient(new WebViewClient());
+        web.setWebViewClient(new WebViewClient() {
+            // les affiches sont servies par l'appli elle-même (https://flixora.local/img/...)
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, android.webkit.WebResourceRequest req) {
+                android.net.Uri u = req.getUrl();
+                if ("flixora.local".equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith("/img/")) {
+                    try {
+                        File f = new File(Store.imgDir(MainActivity.this), u.getLastPathSegment());
+                        if (f.getParentFile().equals(Store.imgDir(MainActivity.this)) && f.isFile()) {
+                            String type = "image/jpeg";
+                            byte[] head = new byte[4];
+                            java.io.FileInputStream probe = new java.io.FileInputStream(f);
+                            probe.read(head);
+                            probe.close();
+                            if (head[0] == (byte) 0x89 && head[1] == 'P') type = "image/png";
+                            else if (head[0] == 'R' && head[1] == 'I') type = "image/webp";
+                            return new android.webkit.WebResourceResponse(type, null, new java.io.FileInputStream(f));
+                        }
+                    } catch (Exception ignored) { }
+                    return new android.webkit.WebResourceResponse("text/plain", null, 404, "Not found",
+                            null, new java.io.ByteArrayInputStream(new byte[0]));
+                }
+                return null;
+            }
+        });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "App");
         web.loadUrl("file:///android_asset/web/index.html");
@@ -136,7 +160,7 @@ public class MainActivity extends Activity {
                 if (imgFiles != null) for (File f : imgFiles) {
                     String n = f.getName();
                     int u = n.indexOf('_');
-                    if (u > 0 && n.endsWith(".jpg")) imgs.put(n.substring(0, u), "file://" + f.getAbsolutePath());
+                    if (u > 0 && n.endsWith(".jpg") && f.length() > 0) imgs.put(n.substring(0, u), "https://flixora.local/img/" + n);
                 }
                 for (JSONObject[] v : Store.allVideos(cat)) {
                     JSONObject e = v[0];

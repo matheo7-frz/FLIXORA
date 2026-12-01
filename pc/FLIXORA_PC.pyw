@@ -1038,6 +1038,8 @@ class FlixoraServer:
         self.httpd.daemon_threads = True
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         threading.Thread(target=self._discovery, daemon=True).start()
+        # à chaque démarrage, on réessaie les affiches qui n'avaient pas été trouvées
+        self.library.online.forget_misses()
         self.library.scan()
         self.refresh_stats()
 
