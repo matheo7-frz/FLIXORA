@@ -171,18 +171,108 @@ nav button.on{color:#fff}nav button.on svg{fill:#fff}
 .confirm .in{background:#1f1f1f;width:100%;border-radius:14px 14px 0 0;padding:20px 18px 26px}
 .confirm p{font-size:16px;margin-bottom:16px;line-height:1.4}
 .confirm .btns{flex-direction:column}
+
+/* ================= style Netflix ================= */
+#splash{position:fixed;inset:0;z-index:300;background:#000;display:flex;flex-direction:column;align-items:center;justify-content:center;transition:opacity .5s}
+#splash img{width:118px;height:118px;border-radius:50%;animation:spl 1.5s cubic-bezier(.2,.8,.2,1) both;box-shadow:0 0 80px #e5091466}
+#splash b{color:var(--red);font-size:44px;font-weight:900;letter-spacing:3px;margin-top:16px;animation:splt 1.5s ease both}
+@keyframes spl{0%{transform:scale(.2);opacity:0}45%{transform:scale(1.12);opacity:1}100%{transform:scale(1)}}
+@keyframes splt{0%,35%{opacity:0;letter-spacing:22px}100%{opacity:1;letter-spacing:3px}}
+header .name{font-size:22px}
+.chips{position:fixed;top:60px;left:0;right:0;z-index:29;display:flex;gap:8px;padding:4px 14px 10px;transition:background .25s}
+.chips.solid{background:#000}
+.chips button{border:1px solid #ffffffa0;border-radius:18px;padding:6px 15px;font-size:13px;font-weight:600;background:#0004;white-space:nowrap}
+.chips button.on{background:#fff;color:#000;border-color:#fff}
+.chips-gap{padding-top:112px}
+/* carte du haut */
+.hero{position:relative;margin:112px 16px 0;height:auto;min-height:0;aspect-ratio:2/2.75;max-height:76vh;border-radius:10px;overflow:hidden;
+  box-shadow:0 14px 50px #000c,0 0 0 1px #ffffff1a;background:#181818}
+.hero:after{background:linear-gradient(#0000 45%,#000b 78%,#000e)}
+.hero .bgimg{animation:fadein .6s ease}
+@keyframes fadein{from{opacity:0}}
+.hero .info{bottom:18px;padding:0 16px}
+.hero h1{font-size:30px}
+.hero .genres{font-size:13px;color:#eee;margin-bottom:14px}
+.sep{margin:0 7px;color:#e50914;font-size:9px;vertical-align:middle}
+.hero .btns{gap:10px}.hero .btns .btn{flex:1;padding:10px 0;border-radius:4px}
+.hero .mute{bottom:auto;top:30px;right:12px}
+.dots{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:4px;z-index:4}
+.dots i{flex:1;height:3px;border-radius:2px;background:#ffffff40;overflow:hidden}
+.dots i b{display:block;height:100%;width:0;background:#fff}
+/* Top 10 */
+.top10{gap:0}
+.top{flex:0 0 auto;display:flex;align-items:flex-end;width:48%;max-width:220px;position:relative}
+.top .num{font-size:118px;font-weight:900;line-height:.78;color:#000;-webkit-text-stroke:3px #9a9a9a;letter-spacing:-10px;margin-right:-6px;font-family:Arial Black,Arial,sans-serif}
+.top .tile{flex:0 0 62%;max-width:none}
+/* nouveautés */
+.nh{display:flex;gap:10px;padding:10px 14px 18px}
+.nh .date{flex:0 0 42px;text-align:center;color:var(--dim);font-size:11px;font-weight:700;padding-top:2px}
+.nh .date b{display:block;font-size:26px;color:#fff;line-height:1.1}
+.nh .card{flex:1;min-width:0}
+.nh .vid{position:relative;aspect-ratio:16/9;border-radius:6px;overflow:hidden;background:#222}
+.nh .vid img{width:100%;height:100%;object-fit:cover}
+.nh .vid .ph{position:absolute;inset:0;font-size:20px}
+.bigplay{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:48px;height:48px;border-radius:50%;border:2px solid #fff;background:#0007;display:flex;align-items:center;justify-content:center}
+.bigplay svg{width:22px;height:22px;fill:#fff;margin-left:3px}
+.balabel{position:absolute;left:8px;bottom:8px;font-size:11px;font-weight:700;background:#000a;padding:3px 7px;border-radius:3px}
+.nh-top{display:flex;align-items:center;gap:10px;margin:10px 0 6px}
+.nh h4{flex:1;font-size:20px;font-weight:900}
+.nh-acts{display:flex;gap:16px}
+.nh-acts button{display:flex;flex-direction:column;align-items:center;font-size:10px;color:var(--dim);gap:2px}
+.nh-acts svg{width:24px;height:24px;fill:#fff}
+.nh p{color:var(--dim);font-size:13px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.nh-g{font-size:12px;margin-top:6px}
+/* recherche */
+.searchbar{display:flex;align-items:center;gap:8px;margin:6px 14px 6px;background:#333;border-radius:6px;padding:0 12px}
+.searchbar svg{width:22px;height:22px;fill:#aaa;flex:0 0 auto}
+.searchbar input{flex:1;background:none;border:0;outline:none;color:#fff;font-size:16px;padding:13px 0}
+.sres{display:flex;align-items:center;gap:12px;padding:4px 14px 4px 0;background:#121212;margin:0 0 4px 0}
+.sres .th{position:relative;flex:0 0 140px;aspect-ratio:16/9;overflow:hidden;background:#222}
+.sres .th img{width:100%;height:100%;object-fit:cover}.sres .th .ph{position:absolute;inset:0;font-size:12px}
+.sres b{flex:1;font-size:15px;font-weight:600}
+.sres button svg{width:34px;height:34px;fill:#fff}
+/* ma flixora */
+.me{text-align:center;padding:80px 0 8px}
+.me img{width:86px;height:86px;border-radius:8px;margin:0 auto 10px}
+.me b{display:block;font-size:20px}.me small{color:var(--dim);font-size:12px}
+.menu{margin:16px 14px 4px;background:#1a1a1a;border-radius:8px;overflow:hidden}
+.menu button{display:flex;align-items:center;gap:14px;width:100%;padding:14px;text-align:left;border-bottom:1px solid #262626;font-size:15px}
+.menu button:last-child{border-bottom:0}
+.menu .mi{width:38px;height:38px;border-radius:50%;background:#2c2c2c;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.menu .mi svg{width:22px;height:22px;fill:#fff}
+.menu button>span:nth-child(2){flex:1}.menu small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
+.menu .chev{width:22px;height:22px;fill:#777}
+.navme{width:24px;height:24px;border-radius:4px;opacity:.6}
+nav button.on .navme{opacity:1;box-shadow:0 0 0 2px #fff}
+/* catégories */
+.cats{position:fixed;inset:0;z-index:95;background:#000e;backdrop-filter:blur(6px);display:flex;flex-direction:column;align-items:center;overflow:auto;padding:70px 0 120px}
+.cats .cl{display:flex;flex-direction:column;align-items:center;gap:6px}
+.cats .cl button{font-size:19px;color:#bbb;padding:10px 20px}
+.cats .cx{position:fixed;bottom:40px;left:50%;transform:translateX(-50%);width:58px;height:58px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center}
+.cats .cx svg{width:28px;height:28px;fill:#000}
+/* fiche */
+.d-kind{display:flex;align-items:center;gap:6px;font-size:11px;letter-spacing:3px;color:#ccc;font-weight:700;margin:6px 0 2px}
+.d-kind img{width:16px;height:16px;border-radius:50%}
+.d-meta .age{border:1px solid #888;padding:0 5px;font-size:11px;color:#ddd;border-radius:2px}
+.d-desc{font-size:14px;line-height:1.5;color:#e8e8e8;margin:4px 0 8px}
+.d-genre{font-size:12px;color:var(--dim);margin-bottom:6px}
+.d-btns .btn{border-radius:4px;padding:11px 0}
+.season-sel b{font-size:16px}
+.tile{border-radius:4px}
 </style>
 </head>
 <body>
 
+<div id="splash"><img src="logo.png" alt=""><b>FLIXORA</b></div>
 <header id="hdr">
   <img class="logo" src="logo.png" alt="">
   <span class="name">FLIXORA</span>
   <span class="sp"></span>
   <button class="icon-btn" onclick="openSend()" aria-label="Envoyer vers le PC"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg></button>
   <button class="icon-btn" id="syncBtn" onclick="doSync()" aria-label="Synchroniser"><svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 0 1 5.65 8.03l1.46 1.46A7.95 7.95 0 0 0 20 12a8 8 0 0 0-8-8zm0 14a6 6 0 0 1-5.65-8.03L4.89 8.51A7.95 7.95 0 0 0 4 12a8 8 0 0 0 8 8v3l4-4-4-4v3z"/></svg></button>
-  <button class="icon-btn" onclick="openSettings()" aria-label="Réglages"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.9a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
+  <button class="icon-btn" onclick="setTab('search')" aria-label="Rechercher"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
 </header>
+<div class="chips" id="chips"><button data-t="series" onclick="setTab(tab==='series'?'home':'series')">Séries</button><button data-t="films" onclick="setTab(tab==='films'?'home':'films')">Films</button><button data-t="genre" onclick="openCats()">Catégories ▾</button></div>
 
 <div id="updBar" class="hidden"><span id="updTxt"></span><button class="btn red" id="updBtn" onclick="doUpdate()">Mettre à jour</button></div>
 <main id="main"></main>
@@ -194,9 +284,9 @@ nav button.on{color:#fff}nav button.on svg{fill:#fff}
 
 <nav id="nav">
   <button data-tab="home" class="on" onclick="setTab('home')"><svg viewBox="0 0 24 24"><path d="M12 3 2 11h3v10h6v-6h2v6h6V11h3z"/></svg>Accueil</button>
-  <button data-tab="series" onclick="setTab('series')"><svg viewBox="0 0 24 24"><path d="M21 6h-7.6l3.3-3.3-.7-.7L12 6 8 2l-.7.7L10.6 6H3a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zm-1 12H4V8h16z"/></svg>Séries</button>
-  <button data-tab="films" onclick="setTab('films')"><svg viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V4z"/></svg>Films</button>
-  <button data-tab="dl" onclick="setTab('dl')"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z"/></svg>Sur le tél.</button>
+  <button data-tab="new" onclick="setTab('new')"><svg viewBox="0 0 24 24"><path d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 14H3V5h18zM10 8v6l5-3z"/></svg>Nouveautés</button>
+  <button data-tab="search" onclick="setTab('search')"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>Recherche</button>
+  <button data-tab="me" onclick="setTab('me')"><img src="logo.png" class="navme" alt="">Ma FLIXORA</button>
 </nav>
 
 <div id="sheet"></div>
@@ -216,6 +306,12 @@ var IC = {
   pc:'<svg viewBox="0 0 24 24"><path d="M20 18a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2H0v2h24v-2zM4 6h16v10H4z"/></svg>',
   restart:'<svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>',
   eye:'<svg viewBox="0 0 24 24"><path d="M12 5C7 5 2.7 8.1 1 12.5 2.7 16.9 7 20 12 20s9.3-3.1 11-7.5C21.3 8.1 17 5 12 5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>',
+  plus:'<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>',
+  search:'<svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>',
+  playc:'<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 14.5v-9l6 4.5z"/></svg>',
+  chev:'<svg class="chev" viewBox="0 0 24 24"><path d="M9 6 7.6 7.4 12.2 12l-4.6 4.6L9 18l6-6z"/></svg>',
+  up:'<svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5zm0-10h4v6h6v-6h4l-7-7z"/></svg>',
+  gear:'<svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L9 21h4l.4-2.9a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM11 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>',
   mute:'<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.6 3 2.7-2.7-1.4-1.4L15.2 10.6l-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z"/></svg>',
   sound:'<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>',
   film:'<svg viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V4z"/></svg>',
@@ -231,7 +327,7 @@ if (!window.App) {
     getState: function(){ return JSON.stringify(window.__demo || S); },
     syncStatus: function(){ return JSON.stringify(window.__sync || {running:false}); },
     sync:function(){}, stopSync:function(){}, download:function(){}, deleteLocal:function(){},
-    play:function(id){ toast('Lecture ' + id); }, playTrailer:function(u){ toast('BA ' + u); }, youtubeTrailer:function(t){ toast('YT ' + t); }, restart:function(){}, markWatched:function(){},
+    play:function(id){ toast('Lecture ' + id); }, getMyList:function(){ return window.__list || '[]'; }, setMyList:function(j){ window.__list = j; }, playTrailer:function(u){ toast('BA ' + u); }, youtubeTrailer:function(t){ toast('YT ' + t); }, restart:function(){}, markWatched:function(){},
     setAuto:function(){}, pickVideos:function(){ setTimeout(function(){ onPicked([{uri:'content://1',name:'VID_2026_vacances.mp4',size:734003200},{uri:'content://2',name:'clip.mp4',size:52428800}]); },300); }, upload:function(j){ window.__up=j; }, appVersion:function(){ return '1.0.3'; }, checkUpdate:function(){ setTimeout(function(){ onUpdate(window.__upd||null); },200); }, installUpdate:function(){}, updateStatus:function(){ return '{}'; }, isMetered:function(){ return false; }, discover:function(){ setTimeout(function(){ onDiscover([{host:'192.168.1.20:8787',name:'PC-MATHEO'}]); },600); },
     pair:function(h){ setTimeout(function(){ onPair('wait','Clique sur « Accepter » sur ton PC…'); },300); },
     connect:function(h,c){ setTimeout(function(){ onConnect(true,'Relié à PC-MATHEO'); },500); },
@@ -311,9 +407,8 @@ function trailerBtn(it){
 
 /* ---------- tuiles */
 function badge(it){
-  var st = itemLocalState(it);
   if (sync.running && it.videos.some(function(v){ return v.id === sync.id; })) return '<span class="badge">' + IC.dl + '</span>';
-  if (st === 'all') return '<span class="badge ok">' + IC.ok + '</span>';
+  if (itemLocalState(it) === 'all') return '<span class="badge ok">' + IC.ok + '</span>';
   return '';
 }
 function isNew(it){ return it.added && (Date.now()/1000 - it.added) < 7*86400; }
@@ -336,78 +431,229 @@ function row(title, items, extra){
   return '<div class="row-title">' + esc(title) + '</div><div class="slider">' +
     items.map(function(it){ return tile(it, extra && extra(it)); }).join('') + '</div>';
 }
+function genresOf(it){ return (it.genres || []).filter(Boolean); }
+function allGenres(){
+  var g = {};
+  S.items.forEach(function(it){ genresOf(it).forEach(function(x){ g[x] = (g[x] || 0) + 1; }); });
+  return Object.keys(g).sort(function(a, b){ return g[b] - g[a]; });
+}
+function duration(it){
+  if (it.type === 'serie') { var n = (it.seasons || []).length; return n + ' saison' + (n > 1 ? 's' : ''); }
+  if (!it.minutes) return '';
+  var h = Math.floor(it.minutes / 60), m = it.minutes % 60;
+  return (h ? h + ' h ' : '') + (m ? m + ' min' : '');
+}
+
+/* ---------- ma liste */
+var myList = [];
+try { myList = JSON.parse(App.getMyList ? App.getMyList() : '[]') || []; } catch(e) { myList = []; }
+function inList(id){ return myList.indexOf(id) >= 0; }
+function toggleList(id){
+  if (inList(id)) { myList.splice(myList.indexOf(id), 1); toast('Retiré de Ma liste'); }
+  else { myList.unshift(id); toast('Ajouté à Ma liste'); }
+  if (App.setMyList) App.setMyList(JSON.stringify(myList));
+  refreshSheet(); if (tab === 'home') { $('homeRows').innerHTML = homeRows(); heroInfo(); } else render();
+}
 
 /* ---------- pages */
+var prevTab = 'home', genreFilter = '';
 function render(){
   var m = $('main');
-  if (!S.host && !S.items.length) { m.innerHTML = welcome(); $('nav').classList.add('hidden'); $('hdr').classList.add('hidden'); searching = false; findPc(); return; }
+  if (!S.host && !S.items.length) {
+    stopHero(); m.innerHTML = welcome(); $('nav').classList.add('hidden'); $('hdr').classList.add('hidden'); $('chips').classList.add('hidden');
+    searching = false; findPc(); return;
+  }
   $('nav').classList.remove('hidden'); $('hdr').classList.remove('hidden');
-  if (tab === 'home') m.innerHTML = homePage();
-  else if (tab === 'series') m.innerHTML = gridPage('Séries', S.items.filter(function(i){ return i.type === 'serie'; }));
-  else if (tab === 'films') m.innerHTML = gridPage('Films', S.items.filter(function(i){ return i.type === 'film'; }));
-  else m.innerHTML = dlPage();
+  $('chips').classList.toggle('hidden', ['home', 'series', 'films', 'genre'].indexOf(tab) < 0);
+  [].forEach.call(document.querySelectorAll('#chips button'), function(b){ b.classList.toggle('on', b.dataset.t === tab); });
+  if (tab === 'home') {
+    if (!S.items.length) { stopHero(); m.innerHTML = '<div class="page-top"></div><div class="empty"><b>Rien pour l\'instant.</b><br><br>Mets des films et séries dans le dossier <b>« Mettez vos films et séries »</b> sur ton PC, puis appuie sur <span style="color:var(--red)">⟳</span> en haut.</div>'; return; }
+    if (!$('heroBox')) { m.innerHTML = '<section class="hero" id="heroBox"></section><div class="rows" id="homeRows"></div>'; heroShow(hero.i); }
+    else heroResume();
+    $('homeRows').innerHTML = homeRows();
+  } else {
+    stopHero();
+    if (tab === 'series') m.innerHTML = gridPage('Séries', S.items.filter(function(i){ return i.type === 'serie'; }));
+    else if (tab === 'films') m.innerHTML = gridPage('Films', S.items.filter(function(i){ return i.type === 'film'; }));
+    else if (tab === 'genre') m.innerHTML = gridPage(genreFilter, S.items.filter(function(i){ return genresOf(i).indexOf(genreFilter) >= 0; }));
+    else if (tab === 'new') m.innerHTML = newPage();
+    else if (tab === 'search') { m.innerHTML = searchPage(); doSearch(); }
+    else if (tab === 'me') m.innerHTML = mePage();
+    else m.innerHTML = dlPage();
+  }
   onScroll();
 }
 
-function homePage(){
-  if (!S.items.length) {
-    return '<div class="page-top"></div><div class="empty"><b>Rien pour l\'instant.</b><br><br>Mets des films et séries dans le dossier <b>« Mettez vos films et séries »</b> sur ton PC, puis appuie sur ' +
-      '<span style="color:var(--red)">⟳</span> en haut.</div>';
-  }
-  var pool = S.items.filter(function(i){ return S.imgs[i.id] && i.trailer; });
-  if (!pool.length) pool = S.items.filter(function(i){ return S.imgs[i.id]; });
-  if (!pool.length) pool = S.items;
-  if (!heroId || !findItem(heroId)) heroId = pool[Math.floor(Math.random()*Math.min(pool.length, 6))].id;
-  var hero = findItem(heroId), hr = resumeOf(hero);
-  var h = '<section class="hero">' + (S.imgs[hero.id] ? '<img class="bgimg" src="' + esc(S.imgs[hero.id]) + '">' : '<div class="ph" style="' + phColor(hero.id) + '"></div>') + trailerBg(hero) +
-    '<div class="info"><h1>' + esc(hero.title) + '</h1><div class="meta">' + metaLine(hero) + '</div><div class="btns">' +
-    '<button class="btn white" onclick="App.play(\'' + hr.vid + '\')">' + IC.play + (hr.started ? 'Reprendre' : 'Lecture') + '</button>' +
-    '<button class="btn grey" onclick="openDetail(\'' + hero.id + '\')">' + IC.info + 'Infos</button></div></div></section><div class="rows">';
-
+function homeRows(){
+  var h = '';
   var cont = S.items.map(function(it){ var r = resumeOf(it); return r && r.started && !r.done ? {it: it, r: r} : null; })
     .filter(Boolean).sort(function(a, b){ return b.r.t - a.r.t; });
   if (cont.length) h += '<div class="row-title">Reprendre</div><div class="slider">' +
     cont.map(function(c){ return tile(c.it, {resume: c.r, wide: true}); }).join('') + '</div>';
-
-  var recent = S.items.slice().sort(function(a, b){ return (b.added||0) - (a.added||0); }).slice(0, 15);
-  h += row('Ajoutés récemment', recent);
+  h += row('Ma liste', myList.map(findItem).filter(Boolean));
+  // Top 10 : ce que tu regardes le plus, puis les derniers ajouts
+  var score = function(it){ var n = 0; it.videos.forEach(function(v){ if (prog(v.id)) n++; }); return n * 1e10 + (it.added || 0); };
+  var top = S.items.slice().sort(function(a, b){ return score(b) - score(a); }).slice(0, 10);
+  if (top.length >= 3) {
+    h += '<div class="row-title">Top 10 sur FLIXORA</div><div class="slider top10">' +
+      top.map(function(it, i){ return '<div class="top"><span class="num">' + (i + 1) + '</span>' + tile(it) + '</div>'; }).join('') + '</div>';
+  }
+  h += row('Nouveautés', S.items.slice().sort(function(a, b){ return (b.added||0) - (a.added||0); }).slice(0, 15));
   h += row('Séries', S.items.filter(function(i){ return i.type === 'serie'; }));
   h += row('Films', S.items.filter(function(i){ return i.type === 'film'; }));
+  allGenres().slice(0, 6).forEach(function(g){
+    var list = S.items.filter(function(i){ return genresOf(i).indexOf(g) >= 0; });
+    if (list.length >= 2) h += row(g, list);
+  });
   h += row('Disponibles sans réseau', S.items.filter(function(i){ return itemLocalState(i) !== 'none'; }));
-  return h + '</div>';
+  return h + '<div style="height:20px"></div>';
 }
 
-function metaLine(it){
-  var parts = [];
-  if (it.year) parts.push(it.year);
-  if (it.type === 'serie') { var n = (it.seasons||[]).length; parts.push(n + ' saison' + (n > 1 ? 's' : '')); }
-  else parts.push('Film');
-  var st = itemLocalState(it);
-  parts.push(st === 'all' ? '✓ Sur le téléphone' : st === 'some' ? 'En partie sur le téléphone' : 'Sur le PC');
-  return parts.join('  •  ');
+/* ---------- héros : toutes les bandes-annonces, chacune son tour */
+var hero = {i: 0, timer: null, muted: true, list: []};
+function heroList(){
+  var withT = S.items.filter(function(i){ return i.trailer; });
+  var rest = S.items.filter(function(i){ return !i.trailer && S.imgs[i.id]; });
+  var l = (canAutoplay() ? withT : []).concat(canAutoplay() ? rest : withT.filter(function(i){ return S.imgs[i.id]; }).concat(rest));
+  return l.length ? l : S.items.slice();
+}
+function heroShow(i){
+  var box = $('heroBox'); if (!box) return;
+  clearTimeout(hero.timer);
+  hero.list = heroList();
+  if (!hero.list.length) return;
+  hero.i = ((i % hero.list.length) + hero.list.length) % hero.list.length;
+  var it = hero.list[hero.i];
+  var h = (S.imgs[it.id] ? '<img class="bgimg" src="' + esc(S.imgs[it.id]) + '">' : '<div class="ph" style="' + phColor(it.id) + '"></div>');
+  var playVid = it.trailer && canAutoplay();
+  if (playVid) h += '<video class="trail" src="' + esc(it.trailer) + '" autoplay playsinline preload="auto"' + (hero.muted ? ' muted' : '') + '></video>' +
+    '<button class="mute" onclick="event.stopPropagation();heroMute(this)">' + (hero.muted ? IC.mute : IC.sound) + '</button>';
+  if (hero.list.length > 1 && hero.list.length <= 20)
+    h += '<div class="dots">' + hero.list.map(function(_, k){ return '<i><b style="width:' + (k < hero.i ? 100 : 0) + '%"></b></i>'; }).join('') + '</div>';
+  h += '<div class="info" id="heroInfo"></div>';
+  box.innerHTML = h;
+  heroInfo();
+  var v = box.querySelector('video');
+  var bar = box.querySelectorAll('.dots i b')[hero.i];
+  if (v) {
+    v.addEventListener('playing', function(){ v.classList.add('on'); });
+    v.addEventListener('timeupdate', function(){ if (bar && v.duration) bar.style.width = (v.currentTime * 100 / v.duration) + '%'; });
+    v.addEventListener('ended', heroNext);
+    v.addEventListener('error', function(){ hero.timer = setTimeout(heroNext, 5000); });
+    hero.timer = setTimeout(function(){ if (!v.currentTime) heroNext(); }, 15000); // vidéo bloquée
+  } else {
+    if (bar) { bar.style.transition = 'width 9s linear'; setTimeout(function(){ bar.style.width = '100%'; }, 50); }
+    hero.timer = setTimeout(heroNext, 9000);
+  }
+  // glisser pour changer
+  var x0 = null;
+  box.ontouchstart = function(e){ x0 = e.touches[0].clientX; };
+  box.ontouchend = function(e){ if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null;
+    if (Math.abs(dx) > 50) heroShow(hero.i + (dx < 0 ? 1 : -1)); };
+}
+function heroInfo(){
+  var el = $('heroInfo'); if (!el || !hero.list.length) return;
+  var it = hero.list[hero.i], r = resumeOf(it);
+  var g = genresOf(it).slice(0, 3);
+  el.innerHTML = '<h1>' + esc(it.title) + '</h1>' +
+    '<div class="genres">' + (g.length ? g.map(esc).join('<span class="sep">•</span>') : (it.type === 'serie' ? 'Série' : 'Film') + (it.year ? '<span class="sep">•</span>' + it.year : '')) + '</div>' +
+    '<div class="btns"><button class="btn white" onclick="App.play(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : 'Lecture') + '</button>' +
+    '<button class="btn grey" onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + 'Ma liste</button></div>';
+  $('heroBox').onclick = function(e){ if (e.target.closest('button')) return; openDetail(it.id); };
+}
+function heroNext(){ heroShow(hero.i + 1); }
+function heroMute(b){
+  var v = $('heroBox').querySelector('video'); hero.muted = !hero.muted;
+  if (v) v.muted = hero.muted; b.innerHTML = hero.muted ? IC.mute : IC.sound;
+}
+function stopHero(){ clearTimeout(hero.timer); var v = document.querySelector('#heroBox video'); if (v) v.pause(); }
+function heroResume(){
+  var v = document.querySelector('#heroBox video');
+  if (v && v.paused && !document.querySelector('#sheet .sheet')) { var p = v.play(); if (p && p.catch) p.catch(function(){}); }
+  else if (!v && !hero.timer) heroShow(hero.i);
 }
 
 function gridPage(title, items){
-  if (!items.length) return '<div class="page-top"></div><div class="empty">Aucun ' + (title === 'Films' ? 'film' : 'série') + ' pour l\'instant.</div>';
-  return '<div class="page-top"></div><div class="row-title" style="font-size:22px">' + title + '</div><div class="grid">' +
-    items.map(function(it){ return tile(it); }).join('') + '</div>';
+  if (!items.length) return '<div class="page-top chips-gap"></div><div class="empty">Rien ici pour l\'instant.</div>';
+  return '<div class="page-top chips-gap"></div><div class="row-title" style="font-size:22px">' + esc(title) + '</div><div class="grid">' +
+    items.map(function(it){ return tile(it); }).join('') + '</div><div style="height:20px"></div>';
 }
 
-function dlPage(){
-  var items = S.items.filter(function(i){ return itemLocalState(i) !== 'none'; });
-  var st = {}; try { st = JSON.parse(App.storage()); } catch(e) {}
-  var h = '<div class="page-top"></div><div class="row-title" style="font-size:22px">Sur le téléphone</div>';
-  h += '<div style="padding:0 14px;color:var(--dim);font-size:13px">Ça marche sans réseau et PC éteint.' + (st.used != null ? '<br>' + size(st.used) + ' utilisés • ' + size(st.free) + ' libres' : '') + '</div>';
-  if (!items.length) return h + '<div class="empty">Rien n\'est encore copié sur le téléphone.<br>Allume le PC avec le programme FLIXORA ouvert, sur le même Wi-Fi.</div>';
-  h += '<div style="padding:6px 14px">';
+/* ---------- nouveautés */
+var MOIS = ['JANV', 'FÉVR', 'MARS', 'AVR', 'MAI', 'JUIN', 'JUIL', 'AOÛT', 'SEPT', 'OCT', 'NOV', 'DÉC'];
+function newPage(){
+  var items = S.items.slice().sort(function(a, b){ return (b.added||0) - (a.added||0); });
+  var h = '<div class="page-top"></div><div class="row-title" style="font-size:24px">Nouveautés</div>';
+  if (!items.length) return h + '<div class="empty">Rien pour l\'instant.</div>';
   items.forEach(function(it){
-    var loc = it.videos.filter(function(v){ return isLocal(v.id); });
-    var sz = 0; loc.forEach(function(v){ sz += v.size || 0; });
-    h += '<div class="ep" onclick="openDetail(\'' + it.id + '\')"><div class="th">' + art(it.id, it.title) + '</div><div class="tx"><b>' + esc(it.title) + '</b><small>' +
-      (it.type === 'film' ? 'Film' : loc.length + ' épisode' + (loc.length > 1 ? 's' : '')) + ' • ' + size(sz) + '</small></div>' +
-      '<button class="st" onclick="event.stopPropagation();askDelete(\'' + it.id + '\')">' + IC.trash + '</button></div>';
+    var d = new Date((it.added || 0) * 1000), r = resumeOf(it), g = genresOf(it).slice(0, 3);
+    h += '<div class="nh"><div class="date">' + MOIS[d.getMonth()] + '<b>' + d.getDate() + '</b></div><div class="card">' +
+      '<div class="vid" onclick="' + (it.trailer ? "App.playTrailer('" + esc(it.trailer) + "','" + esc(it.title).replace(/'/g, "\\'") + "')" : "openDetail('" + it.id + "')") + '">' +
+      (S.imgs[it.id] ? '<img src="' + esc(S.imgs[it.id]) + '">' : '<div class="ph" style="' + phColor(it.id) + '">' + esc(it.title) + '</div>') +
+      (it.trailer ? '<span class="bigplay">' + IC.play + '</span><span class="balabel">Bande-annonce</span>' : '') + '</div>' +
+      '<div class="nh-top"><h4>' + esc(it.title) + '</h4><div class="nh-acts">' +
+      '<button onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + '<span>Ma liste</span></button>' +
+      '<button onclick="App.play(\'' + r.vid + '\')">' + IC.play + '<span>Lecture</span></button></div></div>' +
+      (it.desc ? '<p onclick="openDetail(\'' + it.id + '\')">' + esc(it.desc) + '</p>' : '') +
+      '<div class="nh-g">' + (g.length ? g.map(esc).join('<span class="sep">•</span>') : (it.type === 'serie' ? 'Série' : 'Film')) + '</div></div></div>';
   });
-  return h + '</div>';
+  return h + '<div style="height:20px"></div>';
+}
+
+/* ---------- recherche */
+var query = '';
+function searchPage(){
+  return '<div class="page-top"></div><div class="searchbar">' + IC.search + '<input id="q" placeholder="Rechercher un film, une série, un genre…" value="' + esc(query) + '" oninput="query=this.value;doSearch()"></div><div id="sres"></div>';
+}
+function doSearch(){
+  var box = $('sres'); if (!box) return;
+  var q = norm(query);
+  if (!q) {
+    box.innerHTML = '<div class="row-title">Tout sur FLIXORA</div>' + S.items.map(sresRow).join('');
+    return;
+  }
+  var res = S.items.filter(function(it){
+    if (norm(it.title).indexOf(q) >= 0) return true;
+    if (genresOf(it).some(function(g){ return norm(g).indexOf(q) >= 0; })) return true;
+    return it.videos.some(function(v){ return v !== it && norm(v.title).indexOf(q) >= 0; });
+  });
+  box.innerHTML = res.length ? '<div class="row-title">Résultats</div><div class="grid">' + res.map(function(it){ return tile(it); }).join('') + '</div>'
+    : '<div class="empty">Aucun résultat pour « ' + esc(query) + ' ».</div>';
+}
+function sresRow(it){
+  return '<div class="sres" onclick="openDetail(\'' + it.id + '\')"><div class="th">' + art(it.id, it.title) + '</div><b>' + esc(it.title) + '</b>' +
+    '<button onclick="event.stopPropagation();App.play(\'' + resumeOf(it).vid + '\')">' + IC.playc + '</button></div>';
+}
+function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
+
+/* ---------- ma flixora */
+function mePage(){
+  var st = {}; try { st = JSON.parse(App.storage()); } catch(e) {}
+  var h = '<div class="me"><img src="logo.png"><b>math_0235</b><small>FLIXORA ' + esc(App.appVersion ? App.appVersion() : '') + '</small></div>';
+  h += '<div class="menu">' +
+    '<button onclick="prevTab=\'me\';setTab(\'dl\')"><span class="mi">' + IC.dl + '</span><span>Téléchargements<small>' + (st.used != null ? size(st.used) + ' sur le téléphone' : '') + '</small></span>' + IC.chev + '</button>' +
+    '<button onclick="openSend()"><span class="mi">' + IC.up + '</span><span>Envoyer une vidéo sur mon PC</span>' + IC.chev + '</button>' +
+    '<button onclick="openSettings()"><span class="mi">' + IC.gear + '</span><span>Réglages<small>' + esc(S.pcName || '') + '</small></span>' + IC.chev + '</button>' +
+    '<button onclick="checkUpd(true)"><span class="mi">' + IC.restart + '</span><span>Rechercher une mise à jour</span>' + IC.chev + '</button></div>';
+  var cont = S.items.map(function(it){ var r = resumeOf(it); return r && r.started && !r.done ? {it: it, r: r} : null; }).filter(Boolean)
+    .sort(function(a, b){ return b.r.t - a.r.t; });
+  if (cont.length) h += '<div class="row-title">Tu regardes</div><div class="slider">' + cont.map(function(c){ return tile(c.it, {resume: c.r, wide: true}); }).join('') + '</div>';
+  h += row('Ma liste', myList.map(findItem).filter(Boolean));
+  return h + '<div class="foot">fait par math_0235</div><div style="height:20px"></div>';
+}
+
+/* ---------- catégories */
+function openCats(){
+  var g = allGenres();
+  var c = document.createElement('div'); c.className = 'cats';
+  c.innerHTML = '<div class="cl"><button onclick="setTab(\'home\')">Accueil</button><button onclick="setTab(\'series\')">Séries</button><button onclick="setTab(\'films\')">Films</button><button onclick="setTab(\'new\')">Nouveautés</button>' +
+    g.map(function(x){ return '<button data-g="' + esc(x) + '">' + esc(x) + '</button>'; }).join('') + '</div><button class="cx">' + IC.close + '</button>';
+  document.body.appendChild(c);
+  c.onclick = function(e){
+    var b = e.target.closest('button'); if (!b) { c.remove(); return; }
+    if (b.dataset.g) { genreFilter = b.dataset.g; setTab('genre'); }
+    c.remove();
+  };
 }
 
 function welcome(){
@@ -469,25 +715,34 @@ function detailHtml(id){
   var it = findItem(id); if (!it) return '';
   var r = resumeOf(it), st = itemLocalState(it);
   var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="d-hero">' + art(it.id, it.title) + trailerBg(it) + '</div><div class="d-body">';
-  h += '<h2>' + esc(it.title) + '</h2><div class="d-meta"><span class="match">' + (it.type === 'film' ? 'Film' : 'Série') + '</span>' +
-    (it.year ? '<span>' + it.year + '</span>' : '') + '<span class="hd">HD</span><span>' + size(itemSize(it)) + '</span></div>';
-  if (st !== 'none') h += '<div class="dl-line">' + IC.okc + (st === 'all' ? 'Sur le téléphone : marche sans réseau' : 'En partie sur le téléphone') + '</div>';
+  h += '<div class="d-kind"><img src="logo.png">' + (it.type === 'serie' ? 'SÉRIE' : 'FILM') + '</div>';
+  h += '<h2>' + esc(it.title) + '</h2><div class="d-meta">' + (isNew(it) ? '<span class="match">Nouveau</span>' : '') +
+    (it.year ? '<span>' + it.year + '</span>' : '') + (it.rating ? '<span class="age">' + esc(it.rating) + '</span>' : '') +
+    (duration(it) ? '<span>' + duration(it) + '</span>' : '') + '<span class="hd">HD</span></div>';
+  if (st !== 'none') h += '<div class="dl-line">' + IC.okc + (st === 'all' ? 'Téléchargé : marche sans réseau' : 'En partie téléchargé') + '</div>';
   h += '<div class="d-btns"><button class="btn white wide" onclick="App.play(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : 'Lecture') + (it.type === 'serie' ? ' ' + r.label : '') + '</button>';
   if (r.started && r.pct > 0) h += '<div class="pbar" style="position:static;border-radius:2px;margin:-2px 0 2px"><i style="width:' + r.pct + '%"></i></div>';
-  h += trailerBtn(it);
   if (st !== 'all') {
     var downloading = sync.running && it.videos.some(function(v){ return v.id === sync.id; });
-    h += '<button class="btn grey wide" onclick="dlItem(\'' + it.id + '\')">' + IC.dl + (downloading ? 'Copie en cours…' : (it.type === 'serie' ? 'Copier la série sur le téléphone' : 'Copier sur le téléphone')) + '</button>';
+    h += '<button class="btn grey wide" onclick="dlItem(\'' + it.id + '\')">' + IC.dl + (downloading ? 'Téléchargement…' : (it.type === 'serie' ? 'Télécharger la série' : 'Télécharger')) + '</button>';
   }
-  h += '</div><div class="acts">';
+  h += '</div>';
+  if (it.desc) h += '<p class="d-desc">' + esc(it.desc) + '</p>';
+  if (genresOf(it).length) h += '<p class="d-genre">Genres : ' + genresOf(it).map(esc).join(', ') + '</p>';
+  h += '<div class="acts">';
+  h += '<button onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + 'Ma liste</button>';
+  h += it.trailer ? '<button onclick="App.playTrailer(\'' + esc(it.trailer) + '\',\'' + esc(it.title).replace(/'/g, "\\'") + '\')">' + IC.film + 'Bande-annonce</button>'
+                  : '<button onclick="App.youtubeTrailer(\'' + esc(it.title).replace(/'/g, "\\'") + '\')">' + IC.film + 'Bande-annonce</button>';
   if (it.type === 'film') {
     var p = prog(it.id);
-    h += '<button onclick="App.restart(\'' + it.id + '\')">' + IC.restart + 'Depuis le début</button>';
-    h += '<button onclick="toggleWatched(\'' + it.id + '\')">' + IC.eye + (p && p.w ? '<span class="watched">Vu</span>' : 'Marquer vu') + '</button>';
+    h += '<button onclick="App.restart(\'' + it.id + '\')">' + IC.restart + 'Du début</button>';
+    h += '<button onclick="toggleWatched(\'' + it.id + '\')">' + IC.eye + (p && p.w ? '<span class="watched">Vu</span>' : 'Vu ?') + '</button>';
   }
-  if (st !== 'none') h += '<button onclick="askDelete(\'' + it.id + '\')">' + IC.trash + 'Retirer du tél.</button>';
+  if (st !== 'none') h += '<button onclick="askDelete(\'' + it.id + '\')">' + IC.trash + 'Retirer</button>';
   h += '</div>';
   if (it.type === 'serie') h += episodesHtml(it);
+  var sim = S.items.filter(function(o){ return o.id !== it.id && (genresOf(o).some(function(g){ return genresOf(it).indexOf(g) >= 0; }) || o.type === it.type); }).slice(0, 9);
+  if (sim.length) h += '<div class="season-sel" style="margin-top:22px"><b>Titres similaires</b></div><div class="grid" style="padding:12px 0">' + sim.map(function(o){ return tile(o); }).join('') + '</div>';
   return h + '</div>';
 }
 function episodesHtml(it){
@@ -694,23 +949,32 @@ function closeAllSheets(){ sheetStack = []; drawSheet(); }
 window.goBack = function(){
   if (document.querySelector('.confirm')) { document.querySelector('.confirm').remove(); return true; }
   if (sheetStack.length) { sheetStack.pop(); drawSheet(); render(); return true; }
+  if (document.querySelector('.cats')) { document.querySelector('.cats').remove(); return true; }
+  if (tab === 'dl' && prevTab === 'me') { setTab('me'); return true; }
   if (tab !== 'home') { setTab('home'); return true; }
   return false;
 };
 
 /* ---------- navigation */
 function setTab(t){
+  if (t === 'home' || t === 'new' || t === 'search' || t === 'me') prevTab = t === 'home' ? 'home' : prevTab;
   tab = t;
-  [].forEach.call(document.querySelectorAll('nav button'), function(b){ b.classList.toggle('on', b.dataset.tab === t); });
+  var navTab = ({series: 'home', films: 'home', genre: 'home', dl: 'me'})[t] || t;
+  [].forEach.call(document.querySelectorAll('nav button'), function(b){ b.classList.toggle('on', b.dataset.tab === navTab); });
   render(); window.scrollTo(0, 0);
+  if (t === 'search') setTimeout(function(){ var q = $('q'); if (q && !query) q.focus(); }, 100);
 }
-function onScroll(){ $('hdr').classList.toggle('solid', tab !== 'home' || window.scrollY > 60); }
+function onScroll(){
+  var solid = tab !== 'home' || window.scrollY > 40;
+  $('hdr').classList.toggle('solid', solid); $('chips').classList.toggle('solid', solid);
+}
 window.addEventListener('scroll', onScroll, {passive: true});
 
 function refreshAll(){
   load();
   var focused = document.activeElement && document.activeElement.tagName === 'INPUT';
   if (!focused) { render(); refreshSheet(); }
+  else if (tab === 'search') doSearch();
 }
 window.onAppResume = refreshAll;
 
@@ -755,6 +1019,7 @@ function pollSync(){
 }
 
 load(); render(); pollSync();
+setTimeout(function(){ var sp = $('splash'); sp.style.opacity = 0; setTimeout(function(){ sp.remove(); }, 600); }, 1700);
 document.querySelector('#syncBar button').onclick = function(){ App.stopSync(); };
 setTimeout(function(){ checkUpd(false); }, 1500);
 setInterval(pollSync, 1000);

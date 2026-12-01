@@ -448,6 +448,13 @@ public class MainActivity extends Activity {
             } catch (Exception e) { return "{}"; }
         }
 
+        // ------------------------------------------------ ma liste
+        @JavascriptInterface
+        public String getMyList() { return Store.prefs(MainActivity.this).getString("myList", "[]"); }
+
+        @JavascriptInterface
+        public void setMyList(String json) { Store.prefs(MainActivity.this).edit().putString("myList", json).apply(); }
+
         @JavascriptInterface
         public boolean isMetered() { return Store.metered(MainActivity.this); }
 

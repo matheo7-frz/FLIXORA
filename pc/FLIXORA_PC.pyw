@@ -369,6 +369,8 @@ class OnlinePosters:
         if e and e.get("file"):
             if "trailer" not in e:
                 self._ask(("trailer", kind, title, year))
+            if "info" not in e:
+                self._ask(("info", kind, title, year))
             p = os.path.join(self._dir(), e["file"])
             if os.path.isfile(p):
                 return p
@@ -414,6 +416,8 @@ class OnlinePosters:
                     self._find(*job[1:])
                 elif job[0] == "trailer":
                     self._fill_trailer(*job[1:])
+                elif job[0] == "info":
+                    self._fill_info(*job[1:])
                 else:
                     self._download(job[1], job[2])
             except Exception:
@@ -500,6 +504,10 @@ class OnlinePosters:
             entry["trailer"] = self._find_trailer(kind, title, year)
         except Exception:
             pass
+        try:
+            entry["info"] = self._find_info(kind, title, year)
+        except Exception:
+            pass
         net_problem = not entry["file"] and len(errors) >= len(searches)
         if net_problem:
             entry["net"] = True
@@ -577,6 +585,94 @@ class OnlinePosters:
             except Exception:
                 pass
         return ""
+
+    GENRES_FR = {"drama": "Drame", "comedy": "Comédie", "action": "Action", "thriller": "Thriller",
+                 "crime": "Crime", "science-fiction": "Science-fiction", "horror": "Horreur",
+                 "romance": "Romance", "adventure": "Aventure", "fantasy": "Fantastique",
+                 "mystery": "Mystère", "family": "Famille", "anime": "Animé", "sports": "Sport",
+                 "supernatural": "Surnaturel", "war": "Guerre", "history": "Histoire", "western": "Western",
+                 "music": "Musique", "medical": "Médical", "legal": "Judiciaire", "espionage": "Espionnage",
+                 "children": "Enfants", "documentary": "Documentaire"}
+
+    def _find_info(self, kind, title, year):
+        """résumé, genres, âge conseillé, durée"""
+        info = {"desc": "", "genres": [], "rating": "", "minutes": 0, "year": ""}
+        if kind == "film":
+            for country, lang in (("FR", "fr_fr"), ("US", "en_us")):
+                try:
+                    r = self._itunes_movie_best(title, year, country, lang)
+                except Exception:
+                    r = None
+                if r:
+                    info["desc"] = info["desc"] or r.get("longDescription") or r.get("shortDescription") or ""
+                    if not info["genres"] and r.get("primaryGenreName"):
+                        info["genres"] = [r["primaryGenreName"]]
+                    info["rating"] = info["rating"] or r.get("contentAdvisoryRating", "")
+                    info["minutes"] = info["minutes"] or int((r.get("trackTimeMillis") or 0) / 60000)
+                    info["year"] = info["year"] or (r.get("releaseDate") or "")[:4]
+                if info["desc"] and country == "FR":
+                    break
+        else:
+            try:
+                url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(
+                    {"term": title, "media": "tvShow", "entity": "tvSeason", "limit": 10, "country": "FR", "lang": "fr_fr"})
+                for r in self._json(url).get("results", []):
+                    name = re.sub(r",?\s*(saison|season)\s*\d+.*$", "", r.get("collectionName", ""), flags=re.I)
+                    if similar(title, name) >= 0.8 or similar(title, r.get("artistName", "")) >= 0.85:
+                        info["desc"] = r.get("longDescription") or ""
+                        if r.get("primaryGenreName"):
+                            info["genres"] = [r["primaryGenreName"]]
+                        info["rating"] = r.get("contentAdvisoryRating", "")
+                        break
+            except Exception:
+                pass
+            try:
+                res = self._json("https://api.tvmaze.com/search/shows?" + urllib.parse.urlencode({"q": title}))
+                for r in res:
+                    sh = r.get("show") or {}
+                    if similar(title, sh.get("name", "")) >= 0.8:
+                        if not info["desc"]:
+                            info["desc"] = re.sub(r"<[^>]+>", "", sh.get("summary") or "").strip()
+                        if not info["genres"]:
+                            info["genres"] = [self.GENRES_FR.get(g.lower(), g) for g in sh.get("genres") or []]
+                        info["minutes"] = sh.get("averageRuntime") or sh.get("runtime") or 0
+                        info["year"] = (sh.get("premiered") or "")[:4]
+                        break
+            except Exception:
+                pass
+        if not info["desc"]:
+            for lang in ("fr", "en"):
+                try:
+                    hint = ("série télévisée" if kind == "serie" else "film") if lang == "fr" else ("TV series" if kind == "serie" else "film")
+                    url = "https://%s.wikipedia.org/w/api.php?" % lang + urllib.parse.urlencode({
+                        "action": "query", "format": "json", "generator": "search",
+                        "gsrsearch": ("%s %s %s" % (title, hint, year or "")).strip(), "gsrlimit": 3,
+                        "prop": "extracts", "exintro": 1, "explaintext": 1, "exsentences": 3})
+                    pages = (self._json(url).get("query") or {}).get("pages") or {}
+                    for pg in sorted(pages.values(), key=lambda x: x.get("index", 99)):
+                        if similar(title, pg.get("title", "")) >= 0.85 and pg.get("extract"):
+                            info["desc"] = pg["extract"].strip()
+                            break
+                except Exception:
+                    pass
+                if info["desc"]:
+                    break
+        info["desc"] = info["desc"][:600]
+        return info
+
+    def info(self, kind, title, year):
+        with self.lock:
+            e = self._load().get(self.key(kind, title, year)) or {}
+        return e.get("info") or {}
+
+    def _fill_info(self, kind, title, year):
+        k = self.key(kind, title, year)
+        inf = self._find_info(kind, title, year)
+        with self.lock:
+            e = self._load().get(k)
+            if e is not None:
+                e["info"] = inf
+                self._save()
 
     def trailer(self, kind, title, year):
         k = self.key(kind, title, year)
@@ -728,6 +824,15 @@ class Library:
                 pass
             self.thumb_pending.discard(item_id)
 
+    def _add_info(self, item, kind, title, year):
+        inf = self.online.info(kind, title, year)
+        item["desc"] = inf.get("desc", "")
+        item["genres"] = inf.get("genres", [])
+        item["rating"] = inf.get("rating", "")
+        item["minutes"] = inf.get("minutes", 0)
+        if not item.get("year") and inf.get("year"):
+            item["year"] = inf["year"]
+
     def _video_entry(self, prefix, path):
         st = os.stat(path)
         vid = make_id(prefix, self.rel(path))
@@ -743,6 +848,7 @@ class Library:
         item.update(info)
         item["img"] = self._img(vid, img, path, ("film", title, year))
         item["trailer"] = self.online.trailer("film", title, year)
+        self._add_info(item, "film", title, year)
         item["auto"] = not item["img"] or item["img"].startswith("auto")
         return item
 
@@ -777,6 +883,7 @@ class Library:
                 "folder": "" if key.startswith("loose/") else key.replace("\\", "/")}
         item["img"] = self._img(sid, img_path, first_video, ("serie", title, year))
         item["trailer"] = self.online.trailer("serie", title, year)
+        self._add_info(item, "serie", title, year)
         item["auto"] = not item["img"] or item["img"].startswith("auto")
         # image et vrai nom de chaque épisode (si la série est connue sur internet)
         for season in out_seasons:
