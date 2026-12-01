@@ -17,6 +17,7 @@
         android:usesCleartextTraffic="true"
         android:hardwareAccelerated="true"
         android:allowBackup="false"
+        android:hasFragileUserData="true"
         android:theme="@android:style/Theme.Material.NoActionBar">
 
         <activity
