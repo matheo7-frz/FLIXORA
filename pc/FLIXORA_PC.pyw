@@ -1,0 +1,1145 @@
+# -*- coding: utf-8 -*-
+"""
+FLIXORA - Programme PC
+fait par math_0235
+
+Tu mets tout dans le dossier « Mettez vos films et séries » (sur le Bureau),
+et l'appli FLIXORA du téléphone le récupère toute seule sur le même Wi-Fi.
+
+    Mettez vos films et séries/
+        Interstellar.mp4                 <- une vidéo seule = un film
+        Inception (2010)/                <- un dossier avec une vidéo = un film
+            film.mkv
+            affiche.jpg                  <- affiche (facultatif)
+        Stalk/                           <- un dossier avec plusieurs vidéos = une série
+            affiche.jpg
+            Saison 1/
+                Stalk S01E01.mp4
+                Stalk S01E02.mp4
+            Saison 2/
+                Episode 1.mp4
+"""
+import os
+import sys
+import re
+import json
+import time
+import queue
+import socket
+import shutil
+import random
+import hashlib
+import threading
+import subprocess
+import urllib.parse
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+
+APP_NAME = "FLIXORA"
+PORT = 8787
+DISCOVERY_PORT = 8788
+VIDEO_EXT = {".mp4", ".mkv", ".m4v", ".webm", ".mov", ".avi", ".ts", ".3gp"}
+IMG_EXT = [".jpg", ".jpeg", ".png", ".webp"]
+POSTER_NAMES = ["affiche", "poster", "cover", "folder", "jaquette", "image"]
+
+BASE = os.path.dirname(os.path.abspath(__file__))
+CONFIG_FILE = os.path.join(BASE, "flixora_config.json")
+IS_WIN = sys.platform.startswith("win")
+NO_WINDOW = 0x08000000 if IS_WIN else 0
+
+
+# ----------------------------------------------------------------- config
+FOLDER_NAME = "Mettez vos films et séries"
+
+
+def default_folder():
+    home = os.path.expanduser("~")
+    for cand in (os.path.join(home, "OneDrive", "Bureau"), os.path.join(home, "OneDrive", "Desktop"),
+                 os.path.join(home, "Desktop"), os.path.join(home, "Bureau")):
+        if os.path.isdir(cand):
+            return os.path.join(cand, FOLDER_NAME)
+    return os.path.join(home, FOLDER_NAME)
+
+
+def load_config():
+    cfg = {}
+    try:
+        with open(CONFIG_FILE, "r", encoding="utf-8") as f:
+            cfg = json.load(f)
+    except Exception:
+        pass
+    cfg.setdefault("folder", default_folder())
+    cfg.setdefault("code", "%04d" % random.randint(0, 9999))
+    return cfg
+
+
+def save_config(cfg):
+    try:
+        with open(CONFIG_FILE, "w", encoding="utf-8") as f:
+            json.dump(cfg, f, indent=2, ensure_ascii=False)
+    except Exception:
+        pass
+
+
+def prepare_folder(folder):
+    os.makedirs(folder, exist_ok=True)
+
+
+def tailscale_ip():
+    """adresse Tailscale du PC (100.x.x.x) si Tailscale est installé et connecté"""
+    ips = set()
+    try:
+        for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ips.add(info[4][0])
+    except Exception:
+        pass
+    exe = shutil.which("tailscale")
+    if not exe and IS_WIN:
+        cand = os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Tailscale", "tailscale.exe")
+        exe = cand if os.path.isfile(cand) else None
+    if exe:
+        try:
+            out = subprocess.run([exe, "ip", "-4"], capture_output=True, text=True, timeout=4,
+                                 creationflags=NO_WINDOW).stdout
+            ips.update(out.split())
+        except Exception:
+            pass
+    for ip in sorted(ips):
+        parts = ip.split(".")
+        if len(parts) == 4 and parts[0] == "100" and 64 <= int(parts[1]) <= 127:
+            return ip
+    return None
+
+
+def all_hosts():
+    """toutes les adresses où le téléphone peut joindre le PC (Wi-Fi, puis à distance)"""
+    hosts = ["%s:%d" % (local_ip(), PORT)]
+    ts = tailscale_ip()
+    if ts:
+        hosts.append("%s:%d" % (ts, PORT))
+    return hosts
+
+
+def local_ip():
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("10.255.255.255", 1))
+        ip = s.getsockname()[0]
+        s.close()
+        return ip
+    except Exception:
+        return "127.0.0.1"
+
+
+# ----------------------------------------------------------------- noms
+JUNK = re.compile(
+    r"[\s\-\[\(]*\b(2160p|1080p|720p|480p|4k|uhd|x264|x265|h\.?264|h\.?265|hevc|web-?dl|webrip|"
+    r"bluray|blu-ray|brrip|bdrip|hdrip|dvdrip|hdtv|multi|french|truefrench|vostfr|vff|vfq|vf|"
+    r"aac|ac3|dts|hdr|10bit|subfrench)\b.*$",
+    re.I,
+)
+SXE = re.compile(r"[Ss](\d{1,2})[\s._-]*[Ee](\d{1,3})")
+XE = re.compile(r"\b(\d{1,2})x(\d{1,3})\b")
+EP = re.compile(r"(?:^|[\s._-])(?:e|ep|episode|épisode)[\s._-]*(\d{1,3})", re.I)
+LEAD = re.compile(r"^(\d{1,3})(?:[\s._-]|$)")
+SEASON = re.compile(r"(?:saison|season|s)[\s._-]*(\d{1,2})", re.I)
+YEAR = re.compile(r"[\s(\[._-]((?:19|20)\d{2})(?:[\s)\]._-]|$)")
+
+
+def tidy(text):
+    text = text.replace("_", " ").replace(".", " ")
+    text = re.sub(r"\s+", " ", text).strip(" -_[]()")
+    return text
+
+
+def clean_title(stem):
+    t = stem.replace("_", " ").replace(".", " ")
+    year = ""
+    m = YEAR.search(" " + t + " ")
+    if m:
+        year = m.group(1)
+        t = (" " + t + " ")[: m.start()]
+    t = JUNK.sub("", t)
+    t = tidy(t)
+    return (t or stem), year
+
+
+def parse_episode(stem, index):
+    """retourne (saison ou None, épisode, titre)"""
+    m = SXE.search(stem) or XE.search(stem)
+    if m:
+        season, ep = int(m.group(1)), int(m.group(2))
+        rest = stem[m.end():]
+        rest = JUNK.sub("", rest.replace("_", " ").replace(".", " "))
+        title = tidy(rest)
+        return season, ep, title
+    m = EP.search(stem)
+    if m:
+        ep = int(m.group(1))
+        title = tidy(JUNK.sub("", stem[m.end():].replace("_", " ").replace(".", " ")))
+        return None, ep, title
+    m = LEAD.match(stem)
+    if m:
+        ep = int(m.group(1))
+        title = tidy(JUNK.sub("", stem[m.end():].replace("_", " ").replace(".", " ")))
+        return None, ep, title
+    return None, index, tidy(JUNK.sub("", stem.replace("_", " ").replace(".", " ")))
+
+
+def season_number(name, default=1):
+    m = SEASON.search(name)
+    if m:
+        return int(m.group(1))
+    m = re.search(r"\d{1,2}", name)
+    return int(m.group(0)) if m else default
+
+
+def natural_key(s):
+    return [int(t) if t.isdigit() else t.lower() for t in re.split(r"(\d+)", s)]
+
+
+def make_id(prefix, rel):
+    return prefix + hashlib.sha1(rel.replace("\\", "/").lower().encode("utf-8")).hexdigest()[:16]
+
+
+def is_video(name):
+    return os.path.splitext(name)[1].lower() in VIDEO_EXT and not name.startswith(".")
+
+
+def find_image_for_file(path):
+    stem = os.path.splitext(path)[0]
+    for ext in IMG_EXT:
+        for cand in (stem + ext, stem + ext.upper()):
+            if os.path.isfile(cand):
+                return cand
+    return None
+
+
+def find_image_in_folder(folder):
+    try:
+        files = os.listdir(folder)
+    except Exception:
+        return None
+    imgs = [f for f in files if os.path.splitext(f)[1].lower() in IMG_EXT]
+    for name in POSTER_NAMES:
+        for f in imgs:
+            if os.path.splitext(f)[0].lower() == name:
+                return os.path.join(folder, f)
+    if len(imgs) == 1:
+        return os.path.join(folder, imgs[0])
+    return None
+
+
+# ----------------------------------------------------------------- affiches sur internet
+import difflib
+import unicodedata
+import urllib.request
+
+
+def norm(text):
+    text = unicodedata.normalize("NFKD", text or "").encode("ascii", "ignore").decode().lower()
+    text = re.sub(r"\((film|serie|série|serie televisee|série télévisée|tv series|\d{4})[^)]*\)", " ", text)
+    text = re.sub(r"[^a-z0-9]+", " ", text)
+    return re.sub(r"\s+", " ", text).strip()
+
+
+def similar(a, b):
+    a, b = norm(a), norm(b)
+    if not a or not b:
+        return 0
+    if a == b:
+        return 1
+    return difflib.SequenceMatcher(None, a, b).ratio()
+
+
+class OnlinePosters:
+    """
+    Cherche toute seule l'affiche d'un film ou d'une série sur internet
+    (iTunes, TVmaze, Wikipédia), et pour les séries l'image et le nom de chaque épisode.
+    Tout est gardé dans le dossier caché, donc une seule recherche par titre.
+    """
+    RETRY = 24 * 3600   # on réessaie un titre pas trouvé le lendemain
+
+    def __init__(self, cache_dir_fn, on_found=None):
+        self.cache_dir_fn = cache_dir_fn
+        self.on_found = on_found
+        self.lock = threading.Lock()
+        self.q = queue.Queue()
+        self.pending = set()
+        self.index = None
+        self.enabled = True
+        self.done = 0           # nombre de recherches terminées
+        threading.Thread(target=self._worker, daemon=True).start()
+
+    # ---- index
+    def _dir(self):
+        d = os.path.join(self.cache_dir_fn(), "affiches")
+        os.makedirs(d, exist_ok=True)
+        return d
+
+    def _index_path(self):
+        return os.path.join(self.cache_dir_fn(), "affiches.json")
+
+    def _load(self):
+        if self.index is None:
+            try:
+                with open(self._index_path(), "r", encoding="utf-8") as f:
+                    self.index = json.load(f)
+            except Exception:
+                self.index = {}
+        return self.index
+
+    def _save(self):
+        try:
+            tmp = self._index_path() + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.index, f, ensure_ascii=False)
+            os.replace(tmp, self._index_path())
+        except Exception:
+            pass
+
+    @staticmethod
+    def key(kind, title, year):
+        return "%s|%s|%s" % (kind, norm(title), year or "")
+
+    # ---- appelé pendant la lecture du dossier (ne bloque jamais)
+    def poster(self, kind, title, year):
+        """chemin de l'affiche si déjà trouvée, sinon lance la recherche et renvoie None"""
+        if not self.enabled or not norm(title):
+            return None
+        k = self.key(kind, title, year)
+        with self.lock:
+            e = self._load().get(k)
+        if e and e.get("file"):
+            p = os.path.join(self._dir(), e["file"])
+            if os.path.isfile(p):
+                return p
+        if not e or (not e.get("file") and time.time() - e.get("t", 0) > self.RETRY):
+            self._ask(("poster", kind, title, year))
+        return None
+
+    def episode(self, title, year, season, number):
+        """(chemin image, vrai nom) d'un épisode si connus"""
+        k = self.key("serie", title, year)
+        with self.lock:
+            e = self._load().get(k)
+        if not e:
+            return None, None
+        ep = (e.get("eps") or {}).get("%d-%d" % (season, number))
+        if not ep:
+            return None, None
+        path = None
+        if ep.get("url"):
+            fname = "%s_e%d_%d.jpg" % (hashlib.sha1(k.encode()).hexdigest()[:12], season, number)
+            p = os.path.join(self._dir(), fname)
+            if os.path.isfile(p) and os.path.getsize(p) > 0:
+                path = p
+            else:
+                self._ask(("episode", ep["url"], p, title))
+        return path, ep.get("name")
+
+    def _ask(self, job):
+        jk = repr(job)
+        with self.lock:
+            if jk in self.pending:
+                return
+            self.pending.add(jk)
+        self.q.put((jk, job))
+
+    # ---- travail en arrière-plan
+    def _worker(self):
+        while True:
+            jk, job = self.q.get()
+            try:
+                if job[0] == "poster":
+                    self._find(*job[1:])
+                else:
+                    self._download(job[1], job[2])
+            except Exception:
+                pass
+            with self.lock:
+                self.pending.discard(jk)
+                self.done += 1
+
+    @staticmethod
+    def _get(url, timeout=10):
+        req = urllib.request.Request(url, headers={"User-Agent": "FLIXORA/1.0 (math_0235)"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return r.read()
+
+    def _json(self, url):
+        return json.loads(self._get(url).decode("utf-8"))
+
+    def _download(self, url, dest):
+        data = self._get(url, 20)
+        if len(data) < 500:
+            raise ValueError("image vide")
+        tmp = dest + ".tmp"
+        with open(tmp, "wb") as f:
+            f.write(data)
+        os.replace(tmp, dest)
+
+    def _find(self, kind, title, year):
+        k = self.key(kind, title, year)
+        found = None   # (url, eps)
+        searches = [self._tvmaze, self._itunes_tv, self._wikipedia] if kind == "serie" \
+            else [self._itunes_movie, self._wikipedia]
+        for fn in searches:
+            try:
+                found = fn(title, year, kind)
+            except Exception:
+                found = None
+            if found and found[0]:
+                break
+        entry = {"t": time.time(), "file": ""}
+        if found and found[0]:
+            fname = hashlib.sha1(k.encode()).hexdigest()[:16] + ".jpg"
+            try:
+                self._download(found[0], os.path.join(self._dir(), fname))
+                entry["file"] = fname
+            except Exception:
+                pass
+            if found[1]:
+                entry["eps"] = found[1]
+        with self.lock:
+            self._load()[k] = entry
+            self._save()
+        if entry["file"] and self.on_found:
+            self.on_found(title)
+
+    # ---- sources
+    @staticmethod
+    def _big_artwork(url):
+        return re.sub(r"/\d+x\d+bb\.(jpg|png)$", "/600x900bb.jpg", url or "")
+
+    def _itunes_movie(self, title, year, kind):
+        url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(
+            {"term": title, "media": "movie", "entity": "movie", "limit": 10, "country": "FR", "lang": "fr_fr"})
+        best, score = None, 0
+        for r in self._json(url).get("results", []):
+            s = max(similar(title, r.get("trackName", "")), similar(title, r.get("trackCensoredName", "")))
+            ry = (r.get("releaseDate") or "")[:4]
+            if year and ry == year:
+                s += 0.3
+            elif year and ry and abs(int(ry) - int(year)) > 1:
+                s -= 0.4
+            if s > score:
+                best, score = r, s
+        if best and score >= 0.75:
+            return self._big_artwork(best.get("artworkUrl100")), None
+        return None
+
+    def _itunes_tv(self, title, year, kind):
+        url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(
+            {"term": title, "media": "tvShow", "entity": "tvSeason", "limit": 10, "country": "FR", "lang": "fr_fr"})
+        for r in self._json(url).get("results", []):
+            name = re.sub(r",?\s*(saison|season)\s*\d+.*$", "", r.get("collectionName", ""), flags=re.I)
+            if similar(title, name) >= 0.8 or similar(title, r.get("artistName", "")) >= 0.85:
+                return self._big_artwork(r.get("artworkUrl100")), None
+        return None
+
+    def _tvmaze(self, title, year, kind):
+        res = self._json("https://api.tvmaze.com/search/shows?" + urllib.parse.urlencode({"q": title}))
+        best, score = None, 0
+        for r in res:
+            show = r.get("show") or {}
+            s = similar(title, show.get("name", ""))
+            py = (show.get("premiered") or "")[:4]
+            if year and py == year:
+                s += 0.3
+            if s > score:
+                best, score = show, s
+        if not best or score < 0.8:
+            return None
+        img = (best.get("image") or {}).get("original") or (best.get("image") or {}).get("medium")
+        eps = {}
+        try:
+            for e in self._json("https://api.tvmaze.com/shows/%d/episodes" % best["id"]):
+                if e.get("season") is None or e.get("number") is None:
+                    continue
+                im = e.get("image") or {}
+                eps["%d-%d" % (e["season"], e["number"])] = {"name": e.get("name") or "",
+                                                              "url": im.get("medium") or im.get("original") or ""}
+        except Exception:
+            pass
+        return img, eps
+
+    def _wikipedia(self, title, year, kind):
+        hint = "série télévisée" if kind == "serie" else "film"
+        q = "%s %s %s" % (title, hint, year or "")
+        url = "https://fr.wikipedia.org/w/api.php?" + urllib.parse.urlencode({
+            "action": "query", "format": "json", "generator": "search", "gsrsearch": q.strip(),
+            "gsrlimit": 5, "prop": "pageimages", "piprop": "thumbnail", "pithumbsize": 600})
+        pages = (self._json(url).get("query") or {}).get("pages") or {}
+        for p in sorted(pages.values(), key=lambda p: p.get("index", 99)):
+            if similar(title, p.get("title", "")) >= 0.85 and p.get("thumbnail", {}).get("source"):
+                src = p["thumbnail"]["source"]
+                if src.lower().endswith((".jpg", ".jpeg", ".png")):
+                    return src, None
+        return None
+
+
+# ----------------------------------------------------------------- catalogue
+class Library:
+    def __init__(self, server):
+        self.server = server
+        self.lock = threading.Lock()
+        self.media = {}     # id -> chemin vidéo
+        self.images = {}    # id -> chemin image
+        self.catalog = {"items": []}
+        self.thumb_queue = queue.Queue()
+        self.thumb_pending = set()
+        self.online = OnlinePosters(lambda: self.cache_dir,
+                                    on_found=lambda t: server.event("Affiche trouvée sur internet : " + t))
+        self.ffmpeg = shutil.which("ffmpeg")
+        if self.ffmpeg:
+            threading.Thread(target=self._thumb_worker, daemon=True).start()
+
+    @property
+    def folder(self):
+        return self.server.cfg["folder"]
+
+    @property
+    def cache_dir(self):
+        d = os.path.join(self.folder, ".flixora_cache")
+        os.makedirs(d, exist_ok=True)
+        if IS_WIN:
+            try:
+                subprocess.call(["attrib", "+h", d], creationflags=NO_WINDOW)
+            except Exception:
+                pass
+        return d
+
+    def rel(self, path):
+        return os.path.relpath(path, self.folder)
+
+    def _img(self, item_id, path, video=None, online=None):
+        """enregistre l'image d'un élément et renvoie sa version (ou '')
+        ordre : ton image > affiche trouvée sur internet > image tirée de la vidéo"""
+        if not path and online:
+            path = self.online.poster(*online)
+        if path:
+            self.images[item_id] = path
+            try:
+                return str(int(os.path.getmtime(path)))
+            except Exception:
+                return "1"
+        if video and self.ffmpeg:
+            thumb = os.path.join(self.cache_dir, item_id + ".jpg")
+            if os.path.isfile(thumb) and os.path.getsize(thumb) > 0:
+                self.images[item_id] = thumb
+                return "auto" + str(int(os.path.getmtime(thumb)))
+            if item_id not in self.thumb_pending:
+                self.thumb_pending.add(item_id)
+                self.thumb_queue.put((item_id, video, thumb))
+        return ""
+
+    def _thumb_worker(self):
+        while True:
+            item_id, video, thumb = self.thumb_queue.get()
+            try:
+                for t in ("00:03:00", "00:00:20", "00:00:02"):
+                    subprocess.call(
+                        [self.ffmpeg, "-y", "-loglevel", "error", "-ss", t, "-i", video,
+                         "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4", thumb],
+                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                        creationflags=NO_WINDOW, timeout=60,
+                    )
+                    if os.path.isfile(thumb) and os.path.getsize(thumb) > 0:
+                        break
+            except Exception:
+                pass
+            self.thumb_pending.discard(item_id)
+
+    def _video_entry(self, prefix, path):
+        st = os.stat(path)
+        vid = make_id(prefix, self.rel(path))
+        self.media[vid] = path
+        return vid, {"size": st.st_size, "ext": os.path.splitext(path)[1].lower().lstrip("."),
+                     "added": int(st.st_mtime)}
+
+    def _film(self, path, folder_img=None, title_from=None):
+        vid, info = self._video_entry("f", path)
+        title, year = clean_title(title_from or os.path.splitext(os.path.basename(path))[0])
+        img = find_image_for_file(path) or folder_img
+        item = {"id": vid, "type": "film", "title": title, "year": year}
+        item.update(info)
+        item["img"] = self._img(vid, img, path, ("film", title, year))
+        item["auto"] = not item["img"] or item["img"].startswith("auto")
+        return item
+
+    def _episodes_from_files(self, files, default_season):
+        """files: liste de chemins -> {saison: [épisodes]}"""
+        seasons = {}
+        for i, path in enumerate(sorted(files, key=lambda p: natural_key(os.path.basename(p)))):
+            stem = os.path.splitext(os.path.basename(path))[0]
+            s, e, title = parse_episode(stem, i + 1)
+            s = s if s is not None else default_season
+            vid, info = self._video_entry("e", path)
+            ep = {"id": vid, "n": e, "title": title or ("Épisode %d" % e)}
+            ep.update(info)
+            ep["img"] = self._img(vid, find_image_for_file(path), path)
+            seasons.setdefault(s, []).append(ep)
+        return seasons
+
+    def _serie(self, name, seasons, img_path, key):
+        sid = make_id("s", key)
+        title, year = clean_title(name)
+        out_seasons = []
+        added = 0
+        for n in sorted(seasons):
+            eps = sorted(seasons[n], key=lambda e: (e["n"], e["title"]))
+            added = max([added] + [e["added"] for e in eps])
+            out_seasons.append({"n": n, "name": "Saison %d" % n, "episodes": eps})
+        first_video = None
+        if out_seasons and out_seasons[0]["episodes"]:
+            first_video = self.media.get(out_seasons[0]["episodes"][0]["id"])
+        item = {"id": sid, "type": "serie", "title": title, "year": year,
+                "seasons": out_seasons, "added": added}
+        item["img"] = self._img(sid, img_path, first_video, ("serie", title, year))
+        item["auto"] = not item["img"] or item["img"].startswith("auto")
+        # image et vrai nom de chaque épisode (si la série est connue sur internet)
+        for season in out_seasons:
+            for ep in season["episodes"]:
+                own = find_image_for_file(self.media.get(ep["id"], ""))
+                path, name = self.online.episode(title, year, season["n"], ep["n"])
+                if name and re.match(r"^(É|E)pisode \d+$", ep["title"]):
+                    ep["title"] = name
+                if path and not own:
+                    self.images[ep["id"]] = path
+                    ep["img"] = "net" + str(int(os.path.getmtime(path)))
+        return item
+
+    def scan(self):
+        with self.lock:
+            self.media, self.images = {}, {}
+            folder = self.folder
+            prepare_folder(folder)
+            items = []
+            loose_series = {}   # nom -> {saison: [chemins]}
+
+            def collect_loose(path):
+                stem = os.path.splitext(os.path.basename(path))[0]
+                m = SXE.search(stem)
+                if not m:
+                    return False
+                show = tidy(JUNK.sub("", stem[: m.start()].replace("_", " ").replace(".", " ")))
+                if not show:
+                    return False
+                loose_series.setdefault(show, []).append(path)
+                return True
+
+            FILM_DIRS = ("films", "film", "movies", "vidéos", "videos")
+            SERIE_DIRS = ("séries", "series", "série", "serie", "séries tv")
+
+            def videos_in(d):
+                vids = []
+                for r, ds, fs in os.walk(d):
+                    ds[:] = [x for x in ds if not x.startswith(".")]
+                    vids += [os.path.join(r, f) for f in fs if is_video(f)]
+                return sorted(vids, key=natural_key)
+
+            def serie_folder(p, name):
+                seasons = {}
+                direct = [os.path.join(p, f) for f in os.listdir(p)
+                          if os.path.isfile(os.path.join(p, f)) and is_video(f)]
+                if direct:
+                    for s_, eps in self._episodes_from_files(direct, 1).items():
+                        seasons.setdefault(s_, []).extend(eps)
+                subdirs = sorted([x for x in os.listdir(p)
+                                  if os.path.isdir(os.path.join(p, x)) and not x.startswith(".")],
+                                 key=natural_key)
+                for i, sd in enumerate(subdirs):
+                    vids = videos_in(os.path.join(p, sd))
+                    if not vids:
+                        continue
+                    default = season_number(sd, i + 1)
+                    for s_, eps in self._episodes_from_files(vids, default).items():
+                        # le numéro du dossier "Saison X" gagne
+                        seasons.setdefault(default if SEASON.search(sd) else s_, []).extend(eps)
+                if seasons:
+                    items.append(self._serie(name, seasons, find_image_in_folder(p), self.rel(p)))
+
+            def handle(p, name, hint=None):
+                if name.startswith("."):
+                    return
+                if os.path.isfile(p):
+                    if not is_video(name) or collect_loose(p):
+                        return
+                    if hint == "serie":
+                        loose_series.setdefault(clean_title(os.path.splitext(name)[0])[0], []).append(p)
+                    else:
+                        items.append(self._film(p))
+                    return
+                if not os.path.isdir(p):
+                    return
+                low = name.lower()
+                if hint is None and low in FILM_DIRS + SERIE_DIRS:
+                    sub = "film" if low in FILM_DIRS else "serie"
+                    for child in sorted(os.listdir(p), key=natural_key):
+                        handle(os.path.join(p, child), child, sub)
+                    return
+                vids = videos_in(p)
+                if not vids:
+                    return
+                single = len(vids) == 1 and not SXE.search(os.path.basename(vids[0]))
+                if single and hint != "serie":
+                    # un dossier avec une seule vidéo = un film
+                    items.append(self._film(vids[0], find_image_in_folder(p), name))
+                elif hint == "film":
+                    for v in vids:
+                        if not collect_loose(v):
+                            items.append(self._film(v, find_image_for_file(v)))
+                else:
+                    # un dossier avec plusieurs vidéos (ex : « Stalk ») = une série
+                    serie_folder(p, name)
+
+            for name in sorted(os.listdir(folder), key=natural_key):
+                handle(os.path.join(folder, name), name)
+
+            for show, files in loose_series.items():
+                seasons = self._episodes_from_files(files, 1)
+                items.append(self._serie(show, seasons, None, "loose/" + show.lower()))
+
+            items.sort(key=lambda it: it.get("added", 0), reverse=True)
+            self.catalog = {"app": APP_NAME, "name": socket.gethostname(), "hosts": all_hosts(),
+                            "time": int(time.time()), "items": items}
+            return self.catalog
+
+    def stats(self):
+        films = sum(1 for i in self.catalog["items"] if i["type"] == "film")
+        series = [i for i in self.catalog["items"] if i["type"] == "serie"]
+        eps = sum(len(s["episodes"]) for i in series for s in i["seasons"])
+        return films, len(series), eps
+
+
+# ----------------------------------------------------------------- serveur HTTP
+class Handler(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+    server_version = "FLIXORA"
+    app = None  # FlixoraServer
+
+    def log_message(self, *args):
+        pass
+
+    def _send_json(self, obj, status=200):
+        data = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def _authorized(self, query):
+        code = self.headers.get("X-Code") or (query.get("c") or [""])[0]
+        return code == self.app.cfg["code"]
+
+    def do_GET(self):
+        url = urllib.parse.urlparse(self.path)
+        path = urllib.parse.unquote(url.path)
+        query = urllib.parse.parse_qs(url.query)
+        client = self.client_address[0]
+        try:
+            if path == "/api/pair":
+                # un téléphone demande à se relier : le PC doit accepter
+                name = (query.get("name") or ["Téléphone"])[0][:60]
+                req = self.app.new_pair_request(name, client)
+                return self._send_json({"req": req, "name": socket.gethostname()})
+            if path == "/api/pair/status":
+                req = (query.get("req") or [""])[0]
+                state = self.app.pairs.get(req, {}).get("state", "no")
+                out = {"state": state, "name": socket.gethostname()}
+                if state == "ok":
+                    out["code"] = self.app.cfg["code"]
+                    out["hosts"] = all_hosts()
+                return self._send_json(out)
+            if path == "/api/ping":
+                ok = self._authorized(query)
+                if ok:
+                    self.app.event("Téléphone connecté : " + client)
+                out = {"app": APP_NAME, "name": socket.gethostname(), "ok": ok}
+                if ok:
+                    out["hosts"] = all_hosts()
+                return self._send_json(out)
+            if not self._authorized(query):
+                return self._send_json({"error": "code"}, 403)
+            if path == "/api/catalog":
+                lib = self.app.library
+                # laisse quelques secondes pour trouver les nouvelles affiches sur internet
+                end = time.time() + 15
+                while True:
+                    before = lib.online.done
+                    cat = lib.scan()
+                    time.sleep(0.2)
+                    while lib.online.pending and time.time() < end:
+                        time.sleep(0.3)
+                    if lib.online.done == before or time.time() >= end:
+                        break
+                self.app.event("Catalogue envoyé au téléphone (%s)" % client)
+                self.app.refresh_stats()
+                return self._send_json(cat)
+            if path.startswith("/media/"):
+                vid = path[len("/media/"):]
+                p = self.app.library.media.get(vid)
+                if not p:
+                    self.app.library.scan()
+                    p = self.app.library.media.get(vid)
+                if not p or not os.path.isfile(p):
+                    return self._send_json({"error": "introuvable"}, 404)
+                return self._send_file(p, "video/" + ("x-matroska" if p.lower().endswith(".mkv") else "mp4"),
+                                       os.path.basename(p))
+            if path.startswith("/img/"):
+                iid = path[len("/img/"):]
+                p = self.app.library.images.get(iid)
+                if not p or not os.path.isfile(p):
+                    return self._send_json({"error": "introuvable"}, 404)
+                ext = os.path.splitext(p)[1].lower()
+                ctype = {".png": "image/png", ".webp": "image/webp"}.get(ext, "image/jpeg")
+                return self._send_file(p, ctype, None)
+            self._send_json({"error": "?"}, 404)
+        except (ConnectionError, BrokenPipeError, socket.timeout):
+            pass
+
+    def _send_file(self, path, ctype, label):
+        size = os.path.getsize(path)
+        start, end, status = 0, size - 1, 200
+        rng = self.headers.get("Range")
+        if rng:
+            m = re.match(r"bytes=(\d*)-(\d*)", rng.strip())
+            if m:
+                s, e = m.groups()
+                if s == "" and e:
+                    start = max(0, size - int(e))
+                else:
+                    start = int(s or 0)
+                    if e:
+                        end = min(int(e), size - 1)
+                status = 206
+        if start >= size:
+            self.send_response(416)
+            self.send_header("Content-Range", "bytes */%d" % size)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        length = end - start + 1
+        self.send_response(status)
+        self.send_header("Content-Type", ctype)
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(length))
+        if status == 206:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
+        self.end_headers()
+        if label and start == 0:
+            self.app.event("Envoi au téléphone : " + label)
+        with open(path, "rb") as f:
+            f.seek(start)
+            left = length
+            while left > 0:
+                chunk = f.read(min(1024 * 1024, left))
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                left -= len(chunk)
+
+
+class FlixoraServer:
+    def __init__(self, on_event=None, on_stats=None):
+        self.cfg = load_config()
+        save_config(self.cfg)
+        prepare_folder(self.cfg["folder"])
+        self.library = Library(self)
+        self.on_event = on_event
+        self.on_stats = on_stats
+        Handler.app = self
+        self.httpd = None
+        self.pairs = {}          # demande -> {name, ip, state: wait/ok/no}
+        self.on_pair = None      # appelé avec (req, name, ip) pour afficher « Accepter ? »
+
+    def new_pair_request(self, name, ip):
+        req = "%08x" % random.getrandbits(32)
+        self.pairs[req] = {"name": name, "ip": ip, "state": "wait"}
+        self.event("« %s » veut se relier (%s)" % (name, ip))
+        if self.on_pair:
+            self.on_pair(req, name, ip)
+        else:
+            self.pairs[req]["state"] = "no"
+        return req
+
+    def answer_pair(self, req, accept):
+        if req in self.pairs:
+            self.pairs[req]["state"] = "ok" if accept else "no"
+            self.event(("Relié : " if accept else "Refusé : ") + self.pairs[req]["name"])
+
+    def event(self, text):
+        line = time.strftime("%H:%M:%S  ") + text
+        if self.on_event:
+            self.on_event(line)
+        else:
+            print(line)
+
+    def refresh_stats(self):
+        if self.on_stats:
+            self.on_stats(*self.library.stats())
+
+    def start(self):
+        self.httpd = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+        self.httpd.daemon_threads = True
+        threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        threading.Thread(target=self._discovery, daemon=True).start()
+        self.library.scan()
+        self.refresh_stats()
+
+    def _discovery(self):
+        """répond au téléphone qui cherche le PC sur le Wi-Fi"""
+        try:
+            s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            s.bind(("", DISCOVERY_PORT))
+        except Exception as e:
+            self.event("Recherche auto indisponible : %s" % e)
+            return
+        while True:
+            try:
+                data, addr = s.recvfrom(1024)
+                if data.startswith(b"FLIXORA?"):
+                    reply = json.dumps({"app": APP_NAME, "name": socket.gethostname(),
+                                        "port": PORT}).encode("utf-8")
+                    s.sendto(reply, addr)
+            except Exception:
+                time.sleep(0.5)
+
+
+# ----------------------------------------------------------------- démarrage avec Windows
+def startup_file():
+    appdata = os.environ.get("APPDATA", "")
+    return os.path.join(appdata, "Microsoft", "Windows", "Start Menu", "Programs",
+                        "Startup", "FLIXORA_PC.bat")
+
+
+def set_startup(enabled):
+    path = startup_file()
+    if not IS_WIN:
+        return
+    if enabled:
+        pyw = sys.executable
+        if pyw.lower().endswith("python.exe"):
+            pyw = pyw[:-10] + "pythonw.exe"
+        with open(path, "w", encoding="mbcs" if IS_WIN else "utf-8") as f:
+            f.write('@echo off\r\nstart "" "%s" "%s"\r\n' % (pyw, os.path.abspath(__file__)))
+    elif os.path.isfile(path):
+        os.remove(path)
+
+
+# ----------------------------------------------------------------- interface
+def run_gui():
+    import tkinter as tk
+    from tkinter import filedialog
+
+    BG, PANEL, RED, TXT, DIM = "#0b0b0b", "#171717", "#e50914", "#f5f5f5", "#9a9a9a"
+    root = tk.Tk()
+    root.title("FLIXORA — PC")
+    root.configure(bg=BG)
+    root.geometry("580x760")
+    root.minsize(480, 520)
+    logo_path = os.path.join(BASE, "logo.png")
+    if os.path.isfile(logo_path):
+        try:
+            icon = tk.PhotoImage(file=logo_path)
+            root.iconphoto(True, icon)
+        except Exception:
+            icon = None
+
+    log_queue = queue.Queue()
+    pair_queue = queue.Queue()
+    stats_var = tk.StringVar(value="Analyse du dossier…")
+    server = FlixoraServer(on_event=log_queue.put,
+                           on_stats=lambda f, s, e: stats_var.set(
+                               "%d film(s)   •   %d série(s)   •   %d épisode(s)" % (f, s, e)))
+    server.on_pair = lambda req, name, ip: pair_queue.put((req, name, ip))
+
+    head = tk.Frame(root, bg=BG)
+    head.pack(fill="x", padx=22, pady=(18, 6))
+    small_logo = None
+    if os.path.isfile(logo_path):
+        try:
+            small_logo = tk.PhotoImage(file=logo_path).subsample(8, 8)
+            tk.Label(head, image=small_logo, bg=BG).pack(side="left", padx=(0, 12))
+        except Exception:
+            pass
+    tk.Label(head, text="FLIXORA", fg=RED, bg=BG,
+             font=("Segoe UI Black", 26, "bold")).pack(side="left")
+    tk.Label(head, text="  programme PC", fg=DIM, bg=BG,
+             font=("Segoe UI", 11)).pack(side="left", pady=(12, 0))
+
+    def card(title):
+        f = tk.Frame(root, bg=PANEL)
+        f.pack(fill="x", padx=22, pady=6)
+        tk.Label(f, text=title, fg=DIM, bg=PANEL, font=("Segoe UI", 9, "bold")).pack(
+            anchor="w", padx=14, pady=(10, 0))
+        return f
+
+    c1 = card("RELIER UN TÉLÉPHONE")
+    tk.Label(c1, text="Ouvre FLIXORA sur ton téléphone (même Wi-Fi) et appuie sur « Relier ».\n"
+                      "Tu n'auras plus qu'à cliquer sur « Accepter » ici.",
+             fg=TXT, bg=PANEL, font=("Segoe UI", 10), justify="left").pack(anchor="w", padx=14, pady=(4, 4))
+    row = tk.Frame(c1, bg=PANEL)
+    row.pack(fill="x", padx=14, pady=(0, 10))
+    tk.Label(row, text="Si besoin, à la main :  adresse", fg=DIM, bg=PANEL,
+             font=("Segoe UI", 9)).pack(side="left")
+    tk.Label(row, text=local_ip(), fg=TXT, bg=PANEL, font=("Consolas", 10, "bold")).pack(side="left", padx=(6, 14))
+    tk.Label(row, text="code", fg=DIM, bg=PANEL, font=("Segoe UI", 9)).pack(side="left")
+    code_lbl = tk.Label(row, text=server.cfg["code"], fg=RED, bg=PANEL, font=("Consolas", 10, "bold"))
+    code_lbl.pack(side="left", padx=6)
+
+    c2 = card("TON DOSSIER : METS TOUT ICI (films, séries, vidéos)")
+    folder_var = tk.StringVar(value=server.cfg["folder"])
+    tk.Label(c2, textvariable=folder_var, fg=TXT, bg=PANEL, font=("Segoe UI", 10),
+             wraplength=480, justify="left").pack(anchor="w", padx=14, pady=(4, 2))
+    tk.Label(c2, textvariable=stats_var, fg=RED, bg=PANEL,
+             font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=14)
+    btns = tk.Frame(c2, bg=PANEL)
+    btns.pack(fill="x", padx=14, pady=(8, 12))
+
+    def mkbtn(parent, text, cmd, primary=False):
+        b = tk.Button(parent, text=text, command=cmd, relief="flat", cursor="hand2",
+                      bg=RED if primary else "#2a2a2a", fg="white",
+                      activebackground="#b20710", activeforeground="white",
+                      font=("Segoe UI", 10, "bold"), padx=12, pady=5, bd=0)
+        b.pack(side="left", padx=(0, 8))
+        return b
+
+    def open_folder():
+        p = server.cfg["folder"]
+        prepare_folder(p)
+        if IS_WIN:
+            os.startfile(p)
+        else:
+            subprocess.Popen(["xdg-open", p])
+
+    def change_folder():
+        p = filedialog.askdirectory(initialdir=server.cfg["folder"],
+                                    title="Choisis le dossier où tu mets tes films et séries")
+        if p:
+            server.cfg["folder"] = os.path.normpath(p)
+            save_config(server.cfg)
+            folder_var.set(server.cfg["folder"])
+            server.library.scan()
+            server.refresh_stats()
+            server.event("Nouveau dossier : " + server.cfg["folder"])
+
+    def rescan():
+        server.library.scan()
+        server.refresh_stats()
+        server.event("Dossier relu")
+
+    def new_code():
+        server.cfg["code"] = "%04d" % random.randint(0, 9999)
+        save_config(server.cfg)
+        code_lbl.config(text=server.cfg["code"])
+        server.event("Nouveau code : il faudra le remettre dans l'appli")
+
+    c4 = card("REGARDER LOIN DE CHEZ TOI (école, chez un pote…)")
+    remote_var = tk.StringVar()
+    remote_lbl = tk.Label(c4, textvariable=remote_var, fg=TXT, bg=PANEL, font=("Segoe UI", 10),
+                          justify="left", wraplength=480)
+    remote_lbl.pack(anchor="w", padx=14, pady=(4, 4))
+    rb = tk.Frame(c4, bg=PANEL)
+    rb.pack(fill="x", padx=14, pady=(0, 10))
+
+    def refresh_remote():
+        ts = tailscale_ip()
+        if ts:
+            remote_var.set("✓ Actif avec Tailscale (%s). Ton téléphone peut regarder tes films de partout "
+                           "tant que ce PC est allumé." % ts)
+            remote_lbl.config(fg="#46d369")
+        else:
+            remote_var.set("Installe Tailscale (gratuit) sur ce PC et sur ton téléphone, avec le même compte. "
+                           "Ensuite FLIXORA marche de partout, pas seulement sur ton Wi-Fi.")
+            remote_lbl.config(fg=TXT)
+
+    def open_ts():
+        import webbrowser
+        webbrowser.open("https://tailscale.com/download")
+
+    refresh_remote()
+
+    mkbtn(rb, "Télécharger Tailscale", open_ts)
+    mkbtn(rb, "Vérifier", refresh_remote)
+    mkbtn(btns, "📂  Ouvrir le dossier", open_folder, True)
+    mkbtn(btns, "Changer", change_folder)
+    mkbtn(btns, "Relire", rescan)
+    mkbtn(btns, "Nouveau code", new_code)
+
+    if IS_WIN:
+        c3 = tk.Frame(root, bg=BG)
+        c3.pack(fill="x", padx=22, pady=(2, 0))
+        auto_var = tk.BooleanVar(value=os.path.isfile(startup_file()))
+        tk.Checkbutton(c3, text="Lancer FLIXORA PC au démarrage de Windows", variable=auto_var,
+                       command=lambda: set_startup(auto_var.get()), bg=BG, fg=TXT,
+                       selectcolor=PANEL, activebackground=BG, activeforeground=TXT,
+                       font=("Segoe UI", 10)).pack(anchor="w")
+
+    tk.Label(root, text="ACTIVITÉ", fg=DIM, bg=BG, font=("Segoe UI", 9, "bold")).pack(
+        anchor="w", padx=22, pady=(10, 2))
+    log = tk.Text(root, bg=PANEL, fg=TXT, relief="flat", font=("Consolas", 9),
+                  height=10, bd=0, padx=10, pady=8, state="disabled")
+    log.pack(fill="both", expand=True, padx=22, pady=(0, 8))
+    tk.Label(root, text="Laisse cette fenêtre ouverte pour que le téléphone récupère les nouveautés.  "
+                        "fait par math_0235", fg=DIM, bg=BG, font=("Segoe UI", 8)).pack(pady=(0, 10))
+
+    def ask_pair(req, name, ip):
+        root.deiconify()
+        root.lift()
+        win = tk.Toplevel(root)
+        win.title("FLIXORA")
+        win.configure(bg=PANEL)
+        win.resizable(False, False)
+        win.attributes("-topmost", True)
+        tk.Label(win, text="Relier ce téléphone ?", fg=TXT, bg=PANEL,
+                 font=("Segoe UI", 15, "bold")).pack(padx=30, pady=(22, 6))
+        tk.Label(win, text="%s\n(%s)" % (name, ip), fg=DIM, bg=PANEL,
+                 font=("Segoe UI", 11)).pack(padx=30)
+        bf = tk.Frame(win, bg=PANEL)
+        bf.pack(pady=20)
+
+        def answer(ok):
+            server.answer_pair(req, ok)
+            win.destroy()
+        mkbtn(bf, "  Accepter  ", lambda: answer(True), True)
+        mkbtn(bf, "Refuser", lambda: answer(False))
+        win.protocol("WM_DELETE_WINDOW", lambda: answer(False))
+        win.update_idletasks()
+        x = root.winfo_x() + (root.winfo_width() - win.winfo_width()) // 2
+        y = root.winfo_y() + 120
+        win.geometry("+%d+%d" % (max(0, x), max(0, y)))
+        win.focus_force()
+        root.bell()
+
+    def pump():
+        while not pair_queue.empty():
+            ask_pair(*pair_queue.get())
+        while not log_queue.empty():
+            line = log_queue.get()
+            log.config(state="normal")
+            log.insert("end", line + "\n")
+            log.see("end")
+            log.config(state="disabled")
+        root.after(300, pump)
+
+    try:
+        server.start()
+        server.event("FLIXORA PC prêt — port %d" % PORT)
+    except OSError as e:
+        server.event("Impossible de démarrer : %s (FLIXORA PC est peut-être déjà ouvert)" % e)
+    pump()
+    root.mainloop()
+
+
+if __name__ == "__main__":
+    if "--sans-fenetre" in sys.argv:
+        srv = FlixoraServer()
+        srv.start()
+        srv.event("FLIXORA PC prêt — dossier %s — code %s" % (srv.cfg["folder"], srv.cfg["code"]))
+        while True:
+            time.sleep(3600)
+    else:
+        run_gui()

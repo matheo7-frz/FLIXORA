@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>FLIXORA</title>
+<style>
+:root{--red:#e50914;--red2:#b20710;--bg:#000;--card:#141414;--line:#2a2a2a;--txt:#fff;--dim:#a3a3a3}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
+html,body{background:var(--bg);color:var(--txt);font-family:"Helvetica Neue",Roboto,Arial,sans-serif;overscroll-behavior:none}
+body{padding-bottom:70px;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+img{display:block}
+.hidden{display:none!important}
+
+/* ---------- haut */
+header{position:fixed;top:0;left:0;right:0;z-index:30;display:flex;align-items:center;gap:10px;padding:12px 14px;
+  background:linear-gradient(#000e,#0000);transition:background .25s}
+header.solid{background:#000}
+header .logo{width:34px;height:34px;border-radius:50%}
+header .name{font-weight:900;font-size:24px;letter-spacing:1px;color:var(--red);text-shadow:0 2px 10px #000a}
+header .sp{flex:1}
+.icon-btn{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center}
+.icon-btn svg{width:24px;height:24px;fill:#fff}
+.icon-btn.spin svg{animation:spin 1.2s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ---------- bandeau de copie */
+#syncBar{position:fixed;left:10px;right:10px;bottom:76px;z-index:40;background:#1d1d1d;border-radius:8px;padding:10px 12px;
+  box-shadow:0 6px 24px #000c;font-size:13px}
+#syncBar .row{display:flex;align-items:center;gap:10px}
+#syncBar .t{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#syncBar .bar{height:3px;background:#444;border-radius:2px;margin-top:8px;overflow:hidden}
+#syncBar .bar i{display:block;height:100%;background:var(--red);width:0;transition:width .4s}
+#syncBar button{color:var(--dim);font-size:12px;padding:2px 6px}
+
+/* ---------- héro */
+.hero{position:relative;height:72vh;min-height:420px;overflow:hidden}
+.hero .bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.hero .ph{position:absolute;inset:0}
+.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 40%,#000d 80%,#000)}
+.hero .info{position:absolute;left:0;right:0;bottom:22px;z-index:2;text-align:center;padding:0 20px}
+.hero h1{font-size:34px;font-weight:900;line-height:1.05;text-shadow:0 3px 18px #000;margin-bottom:6px;letter-spacing:.5px}
+.hero .meta{color:#ddd;font-size:13px;margin-bottom:14px}
+.btns{display:flex;gap:10px;justify-content:center}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;border-radius:5px;padding:9px 20px;font-weight:700;font-size:15px}
+.btn svg{width:20px;height:20px}
+.btn.white{background:#fff;color:#000}.btn.white svg{fill:#000}
+.btn.grey{background:#6d6d6eb3;color:#fff}.btn.grey svg{fill:#fff}
+.btn.red{background:var(--red);color:#fff}.btn.red svg{fill:#fff}
+.btn.wide{width:100%}
+
+/* ---------- rangées */
+.rows{position:relative;z-index:3;margin-top:-6px}
+.page-top{padding-top:68px}
+.row-title{font-size:17px;font-weight:700;margin:18px 14px 8px}
+.slider{display:flex;gap:8px;overflow-x:auto;padding:0 14px 4px;scroll-snap-type:x proximity;scrollbar-width:none}
+.slider::-webkit-scrollbar{display:none}
+.tile{flex:0 0 31%;max-width:150px;scroll-snap-align:start;position:relative;border-radius:5px;overflow:hidden;background:var(--card);aspect-ratio:2/3}
+.tile img{width:100%;height:100%;object-fit:cover}
+.tile.wide{flex-basis:44%;max-width:240px;aspect-ratio:16/10}
+.ph{display:flex;align-items:flex-end;padding:10px;font-weight:900;font-size:15px;line-height:1.1;text-shadow:0 2px 8px #000a}
+.tile .ph{position:absolute;inset:0}
+.badge{position:absolute;top:5px;right:5px;width:20px;height:20px;border-radius:50%;background:#000a;display:flex;align-items:center;justify-content:center}
+.badge svg{width:13px;height:13px;fill:#fff}
+.badge.ok{background:var(--red)}
+.tag{position:absolute;top:6px;left:6px;background:var(--red);color:#fff;font-size:9px;font-weight:800;padding:2px 5px;border-radius:2px;letter-spacing:.5px}
+.pbar{position:absolute;left:0;right:0;bottom:0;height:3px;background:#555}
+.pbar i{display:block;height:100%;background:var(--red)}
+.tile .cap{position:absolute;left:0;right:0;bottom:3px;padding:16px 8px 6px;font-size:12px;font-weight:700;background:linear-gradient(#0000,#000d)}
+.tile .cap small{display:block;color:#ccc;font-weight:400}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 14px}
+.grid .tile{max-width:none}
+
+.empty{text-align:center;color:var(--dim);padding:40px 30px;font-size:15px;line-height:1.5}
+.empty b{color:#fff}
+
+/* ---------- bas */
+nav{position:fixed;left:0;right:0;bottom:0;z-index:35;display:flex;background:#121212;border-top:1px solid #222;padding:6px 0 8px}
+nav button{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;color:#8c8c8c}
+nav svg{width:24px;height:24px;fill:#8c8c8c}
+nav button.on{color:#fff}nav button.on svg{fill:#fff}
+
+/* ---------- fiche */
+.sheet{position:fixed;inset:0;z-index:50;background:#141414;overflow-y:auto;animation:up .22s ease-out}
+@keyframes up{from{transform:translateY(30px);opacity:0}}
+.sheet .close{position:fixed;top:12px;right:12px;z-index:5;width:36px;height:36px;border-radius:50%;background:#000b;display:flex;align-items:center;justify-content:center}
+.sheet .close svg{width:22px;height:22px;fill:#fff}
+.d-hero{position:relative;aspect-ratio:16/10;overflow:hidden;background:#222}
+.d-hero img{width:100%;height:100%;object-fit:cover}
+.d-hero .ph{position:absolute;inset:0;font-size:26px;padding:18px}
+.d-hero:after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 55%,#141414)}
+.d-body{padding:4px 14px 40px}
+.d-body h2{font-size:26px;font-weight:900;margin-bottom:6px}
+.d-meta{display:flex;gap:10px;align-items:center;color:var(--dim);font-size:13px;margin-bottom:12px;flex-wrap:wrap}
+.d-meta .hd{border:1px solid #777;border-radius:3px;padding:0 4px;font-size:10px;color:#ddd}
+.d-meta .match{color:#46d369;font-weight:700}
+.d-btns{display:flex;flex-direction:column;gap:8px;margin-bottom:14px}
+.dl-line{font-size:13px;color:var(--dim);margin-bottom:6px;display:flex;align-items:center;gap:6px}
+.dl-line svg{width:16px;height:16px;fill:var(--red)}
+.acts{display:flex;justify-content:space-around;margin:8px 0 14px}
+.acts button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--dim)}
+.acts svg{width:24px;height:24px;fill:#fff}
+.season-sel{display:flex;justify-content:space-between;align-items:center;border-top:3px solid var(--red);padding-top:12px;margin-top:6px}
+.season-sel select{background:#2a2a2a;color:#fff;border:0;border-radius:4px;padding:8px 10px;font-size:15px;font-weight:700}
+.season-sel span{color:var(--dim);font-size:12px}
+.ep{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid #222}
+.ep .th{position:relative;flex:0 0 128px;aspect-ratio:16/9;border-radius:4px;overflow:hidden;background:#222}
+.ep .th img{width:100%;height:100%;object-fit:cover}
+.ep .th .ph{position:absolute;inset:0;font-size:11px;padding:6px}
+.ep .th .play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.ep .th .play span{width:30px;height:30px;border-radius:50%;border:2px solid #fff;background:#0006;display:flex;align-items:center;justify-content:center}
+.ep .th .play svg{width:14px;height:14px;fill:#fff;margin-left:2px}
+.ep .tx{flex:1;min-width:0}
+.ep .tx b{display:block;font-size:14px;margin-bottom:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ep .tx small{color:var(--dim);font-size:12px}
+.ep .st{flex:0 0 36px;height:36px;display:flex;align-items:center;justify-content:center;border-radius:50%}
+.ep .st svg{width:22px;height:22px;fill:#fff}
+.ep .st.ok svg{fill:var(--red)}
+.ring{width:26px;height:26px;border-radius:50%;background:#444;display:flex;align-items:center;justify-content:center}
+.ring:after{content:"";width:20px;height:20px;border-radius:50%;background:#141414}
+.watched{color:#46d369!important}
+
+/* ---------- réglages / premier lancement */
+.form{padding:70px 18px 40px}
+.form h3{font-size:13px;color:var(--dim);letter-spacing:1px;margin:26px 0 10px;text-transform:uppercase}
+.box{background:#1f1f1f;border-radius:8px;padding:14px}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px}
+.field label{font-size:12px;color:var(--dim)}
+.field input{background:#333;border:0;border-radius:5px;padding:13px 12px;color:#fff;font-size:17px;outline:none}
+.field input:focus{box-shadow:0 0 0 2px var(--red)}
+.msg{font-size:13px;margin-top:10px;line-height:1.4}
+.msg.err{color:#ff5a5f}.msg.ok{color:#46d369}
+.pc{display:flex;align-items:center;gap:10px;padding:12px;background:#2a2a2a;border-radius:6px;margin-top:8px}
+.pc svg{width:26px;height:26px;fill:var(--red)}
+.pc div{flex:1}.pc small{color:var(--dim);display:block}
+.switch{display:flex;align-items:center;justify-content:space-between;gap:14px}
+.switch p{font-size:14px;line-height:1.35}.switch small{color:var(--dim);font-size:12px}
+.tog{position:relative;flex:0 0 46px;height:26px;border-radius:13px;background:#555;transition:.2s}
+.tog:after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;transition:.2s}
+.tog.on{background:var(--red)}.tog.on:after{left:23px}
+.stor{height:8px;border-radius:4px;background:#444;overflow:hidden;margin:10px 0 6px;display:flex}
+.stor i{background:var(--red)}
+.foot{text-align:center;color:#666;font-size:12px;margin-top:30px}
+.welcome{text-align:center;padding:60px 22px 30px}
+.welcome img{width:130px;height:130px;border-radius:50%;margin:0 auto 18px;box-shadow:0 0 60px #e5091455}
+.welcome h1{color:var(--red);font-size:38px;font-weight:900;letter-spacing:2px}
+.welcome p{color:#ccc;font-size:15px;line-height:1.5;margin-top:10px}
+.steps{text-align:left;margin:22px 0 4px;counter-reset:s}
+.steps li{list-style:none;position:relative;padding:0 0 12px 34px;font-size:14px;line-height:1.4;color:#ddd}
+.steps li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:-1px;width:23px;height:23px;border-radius:50%;background:var(--red);color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 16px;border-radius:6px;font-size:14px;z-index:90;font-weight:600}
+.confirm{position:fixed;inset:0;z-index:80;background:#000b;display:flex;align-items:flex-end}
+.confirm .in{background:#1f1f1f;width:100%;border-radius:14px 14px 0 0;padding:20px 18px 26px}
+.confirm p{font-size:16px;margin-bottom:16px;line-height:1.4}
+.confirm .btns{flex-direction:column}
+</style>
+</head>
+<body>
+
+<header id="hdr">
+  <img class="logo" src="logo.png" alt="">
+  <span class="name">FLIXORA</span>
+  <span class="sp"></span>
+  <button class="icon-btn" id="syncBtn" onclick="doSync()" aria-label="Synchroniser"><svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 0 1 5.65 8.03l1.46 1.46A7.95 7.95 0 0 0 20 12a8 8 0 0 0-8-8zm0 14a6 6 0 0 1-5.65-8.03L4.89 8.51A7.95 7.95 0 0 0 4 12a8 8 0 0 0 8 8v3l4-4-4-4v3z"/></svg></button>
+  <button class="icon-btn" onclick="openSettings()" aria-label="Réglages"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.9a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
+</header>
+
+<main id="main"></main>
+
+<div id="syncBar" class="hidden">
+  <div class="row"><span class="t" id="syncTxt"></span><button onclick="App.stopSync()">Arrêter</button></div>
+  <div class="bar"><i id="syncFill"></i></div>
+</div>
+
+<nav id="nav">
+  <button data-tab="home" class="on" onclick="setTab('home')"><svg viewBox="0 0 24 24"><path d="M12 3 2 11h3v10h6v-6h2v6h6V11h3z"/></svg>Accueil</button>
+  <button data-tab="series" onclick="setTab('series')"><svg viewBox="0 0 24 24"><path d="M21 6h-7.6l3.3-3.3-.7-.7L12 6 8 2l-.7.7L10.6 6H3a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h18a1 1 0 0 0 1-1V7a1 1 0 0 0-1-1zm-1 12H4V8h16z"/></svg>Séries</button>
+  <button data-tab="films" onclick="setTab('films')"><svg viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V4z"/></svg>Films</button>
+  <button data-tab="dl" onclick="setTab('dl')"><svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z"/></svg>Sur le tél.</button>
+</nav>
+
+<div id="sheet"></div>
+
+<script>
+/* ======================================================================
+   FLIXORA — interface   (fait par math_0235)
+   ====================================================================== */
+var IC = {
+  play:'<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>',
+  info:'<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/></svg>',
+  dl:'<svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z"/></svg>',
+  ok:'<svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>',
+  okc:'<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15-5-5 1.4-1.4 3.6 3.6 7.6-7.6L19 8z"/></svg>',
+  trash:'<svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg>',
+  close:'<svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>',
+  pc:'<svg viewBox="0 0 24 24"><path d="M20 18a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2H0v2h24v-2zM4 6h16v10H4z"/></svg>',
+  restart:'<svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>',
+  eye:'<svg viewBox="0 0 24 24"><path d="M12 5C7 5 2.7 8.1 1 12.5 2.7 16.9 7 20 12 20s9.3-3.1 11-7.5C21.3 8.1 17 5 12 5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>',
+  cloud:'<svg viewBox="0 0 24 24"><path d="M19.4 10A7.5 7.5 0 0 0 5.4 8 6 6 0 0 0 6 20h13a5 5 0 0 0 .4-10z"/></svg>'
+};
+
+var S = {items:[], local:{}, imgs:{}, progress:{}, ignored:[], host:'', code:'', auto:true};
+var tab = 'home', sheetStack = [], sync = {}, lastPhase = '', heroId = null;
+
+/* ---------- mode test hors téléphone */
+if (!window.App) {
+  window.App = {
+    getState: function(){ return JSON.stringify(window.__demo || S); },
+    syncStatus: function(){ return JSON.stringify(window.__sync || {running:false}); },
+    sync:function(){}, stopSync:function(){}, download:function(){}, deleteLocal:function(){},
+    play:function(id){ toast('Lecture ' + id); }, restart:function(){}, markWatched:function(){},
+    setAuto:function(){}, isMetered:function(){ return false; }, discover:function(){ setTimeout(function(){ onDiscover([{host:'192.168.1.20:8787',name:'PC-MATHEO'}]); },600); },
+    pair:function(h){ setTimeout(function(){ onPair('wait','Clique sur « Accepter » sur ton PC…'); },300); },
+    connect:function(h,c){ setTimeout(function(){ onConnect(true,'Relié à PC-MATHEO'); },500); },
+    storage:function(){ return '{"used":5368709120,"free":42949672960}'; }, deleteAll:function(){},
+    toast:function(m){ toast(m); }
+  };
+}
+
+function $(id){ return document.getElementById(id); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function size(b){ if(!b) return ''; var g = b/1073741824; return g >= 1 ? g.toFixed(1).replace('.', ',') + ' Go' : Math.max(1, Math.round(b/1048576)) + ' Mo'; }
+function hash(s){ var h = 0; for (var i = 0; i < s.length; i++) h = (h*31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
+function phColor(id){ var hues = [0, 350, 10, 270, 220, 200, 330, 20]; var h = hues[hash(id) % hues.length]; return 'background:linear-gradient(160deg,hsl(' + h + ' 70% 32%),hsl(' + h + ' 60% 10%) 70%,#000)'; }
+function art(id, title, fallbackId){
+  var src = S.imgs[id] || (fallbackId && S.imgs[fallbackId]);
+  if (src) return '<img loading="lazy" src="' + esc(src) + '" alt="">';
+  return '<div class="ph" style="' + phColor(fallbackId || id) + '">' + esc(title) + '</div>';
+}
+function toast(m){ var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 2200); }
+
+/* ---------- données */
+function load(){
+  try { S = JSON.parse(App.getState()); } catch(e) {}
+  S.items = S.items || []; S.local = S.local || {}; S.imgs = S.imgs || {}; S.progress = S.progress || {}; S.ignored = S.ignored || [];
+  S.items.forEach(function(it){ it.videos = videosOf(it); });
+}
+function videosOf(it){
+  if (it.type === 'film') return [it];
+  var out = [];
+  (it.seasons || []).forEach(function(s){ (s.episodes || []).forEach(function(e){ e._season = s.n; out.push(e); }); });
+  return out;
+}
+function findItem(id){ for (var i = 0; i < S.items.length; i++) if (S.items[i].id === id) return S.items[i]; return null; }
+function isLocal(id){ return S.local[id] === 1; }
+function itemLocalState(it){ // 'all', 'some', 'none'
+  var n = 0; it.videos.forEach(function(v){ if (isLocal(v.id)) n++; });
+  return n === 0 ? 'none' : (n === it.videos.length ? 'all' : 'some');
+}
+function itemSize(it){ var t = 0; it.videos.forEach(function(v){ t += v.size || 0; }); return t; }
+function prog(id){ return S.progress[id]; }
+function pct(id){ var p = prog(id); if (!p || !p.d || p.w) return 0; return Math.min(100, p.p * 100 / p.d); }
+
+/** où reprendre un élément : {vid, label, pct} */
+function resumeOf(it){
+  if (it.type === 'film') {
+    var p = prog(it.id);
+    return {vid: it.id, label: '', pct: pct(it.id), started: !!(p && p.p > 0 && !p.w), watched: !!(p && p.w), t: p ? p.t : 0};
+  }
+  var best = null, bestT = 0;
+  it.videos.forEach(function(v, i){ var p = prog(v.id); if (p && p.t > bestT) { bestT = p.t; best = i; } });
+  if (best === null) { var f = it.videos[0]; return f ? {vid: f.id, label: 'S' + f._season + ':É' + f.n, pct: 0, started: false, t: 0} : null; }
+  var v = it.videos[best], p = prog(v.id);
+  if (p.w) {
+    var nx = it.videos[best + 1];
+    if (!nx) return {vid: it.videos[0].id, label: 'S' + it.videos[0]._season + ':É' + it.videos[0].n, pct: 0, started: false, done: true, t: p.t};
+    return {vid: nx.id, label: 'S' + nx._season + ':É' + nx.n, pct: pct(nx.id), started: true, t: p.t};
+  }
+  return {vid: v.id, label: 'S' + v._season + ':É' + v.n, pct: pct(v.id), started: true, t: p.t};
+}
+
+/* ---------- tuiles */
+function badge(it){
+  var st = itemLocalState(it);
+  if (sync.running && it.videos.some(function(v){ return v.id === sync.id; })) return '<span class="badge">' + IC.dl + '</span>';
+  if (st === 'all') return '<span class="badge ok">' + IC.ok + '</span>';
+  return '';
+}
+function isNew(it){ return it.added && (Date.now()/1000 - it.added) < 7*86400; }
+function tile(it, extra){
+  var r = extra && extra.resume;
+  var cls = 'tile' + (extra && extra.wide ? ' wide' : '');
+  var h = '<button class="' + cls + '" onclick="' + (r ? "App.play('" + r.vid + "')" : "openDetail('" + it.id + "')") + '">';
+  h += art(it.id, it.title);
+  if (isNew(it) && !r) h += '<span class="tag">NOUVEAU</span>';
+  h += badge(it);
+  if (!r && it.auto && S.imgs[it.id]) h += '<span class="cap">' + esc(it.title) + '</span>';
+  if (r) {
+    h += '<span class="cap">' + esc(it.title) + (r.label ? '<small>' + r.label + '</small>' : '') + '</span>';
+    h += '<span class="pbar"><i style="width:' + r.pct + '%"></i></span>';
+  }
+  return h + '</button>';
+}
+function row(title, items, extra){
+  if (!items.length) return '';
+  return '<div class="row-title">' + esc(title) + '</div><div class="slider">' +
+    items.map(function(it){ return tile(it, extra && extra(it)); }).join('') + '</div>';
+}
+
+/* ---------- pages */
+function render(){
+  var m = $('main');
+  if (!S.host && !S.items.length) { m.innerHTML = welcome(); $('nav').classList.add('hidden'); $('hdr').classList.add('hidden'); searching = false; findPc(); return; }
+  $('nav').classList.remove('hidden'); $('hdr').classList.remove('hidden');
+  if (tab === 'home') m.innerHTML = homePage();
+  else if (tab === 'series') m.innerHTML = gridPage('Séries', S.items.filter(function(i){ return i.type === 'serie'; }));
+  else if (tab === 'films') m.innerHTML = gridPage('Films', S.items.filter(function(i){ return i.type === 'film'; }));
+  else m.innerHTML = dlPage();
+  onScroll();
+}
+
+function homePage(){
+  if (!S.items.length) {
+    return '<div class="page-top"></div><div class="empty"><b>Rien pour l\'instant.</b><br><br>Mets des films et séries dans le dossier <b>« Mettez vos films et séries »</b> sur ton PC, puis appuie sur ' +
+      '<span style="color:var(--red)">⟳</span> en haut.</div>';
+  }
+  var pool = S.items.filter(function(i){ return S.imgs[i.id]; });
+  if (!pool.length) pool = S.items;
+  if (!heroId || !findItem(heroId)) heroId = pool[Math.floor(Math.random()*Math.min(pool.length, 6))].id;
+  var hero = findItem(heroId), hr = resumeOf(hero);
+  var h = '<section class="hero">' + (S.imgs[hero.id] ? '<img class="bgimg" src="' + esc(S.imgs[hero.id]) + '">' : '<div class="ph" style="' + phColor(hero.id) + '"></div>') +
+    '<div class="info"><h1>' + esc(hero.title) + '</h1><div class="meta">' + metaLine(hero) + '</div><div class="btns">' +
+    '<button class="btn white" onclick="App.play(\'' + hr.vid + '\')">' + IC.play + (hr.started ? 'Reprendre' : 'Lecture') + '</button>' +
+    '<button class="btn grey" onclick="openDetail(\'' + hero.id + '\')">' + IC.info + 'Infos</button></div></div></section><div class="rows">';
+
+  var cont = S.items.map(function(it){ var r = resumeOf(it); return r && r.started && !r.done ? {it: it, r: r} : null; })
+    .filter(Boolean).sort(function(a, b){ return b.r.t - a.r.t; });
+  if (cont.length) h += '<div class="row-title">Reprendre</div><div class="slider">' +
+    cont.map(function(c){ return tile(c.it, {resume: c.r, wide: true}); }).join('') + '</div>';
+
+  var recent = S.items.slice().sort(function(a, b){ return (b.added||0) - (a.added||0); }).slice(0, 15);
+  h += row('Ajoutés récemment', recent);
+  h += row('Séries', S.items.filter(function(i){ return i.type === 'serie'; }));
+  h += row('Films', S.items.filter(function(i){ return i.type === 'film'; }));
+  h += row('Disponibles sans réseau', S.items.filter(function(i){ return itemLocalState(i) !== 'none'; }));
+  return h + '</div>';
+}
+
+function metaLine(it){
+  var parts = [];
+  if (it.year) parts.push(it.year);
+  if (it.type === 'serie') { var n = (it.seasons||[]).length; parts.push(n + ' saison' + (n > 1 ? 's' : '')); }
+  else parts.push('Film');
+  var st = itemLocalState(it);
+  parts.push(st === 'all' ? '✓ Sur le téléphone' : st === 'some' ? 'En partie sur le téléphone' : 'Sur le PC');
+  return parts.join('  •  ');
+}
+
+function gridPage(title, items){
+  if (!items.length) return '<div class="page-top"></div><div class="empty">Aucun ' + (title === 'Films' ? 'film' : 'série') + ' pour l\'instant.</div>';
+  return '<div class="page-top"></div><div class="row-title" style="font-size:22px">' + title + '</div><div class="grid">' +
+    items.map(function(it){ return tile(it); }).join('') + '</div>';
+}
+
+function dlPage(){
+  var items = S.items.filter(function(i){ return itemLocalState(i) !== 'none'; });
+  var st = {}; try { st = JSON.parse(App.storage()); } catch(e) {}
+  var h = '<div class="page-top"></div><div class="row-title" style="font-size:22px">Sur le téléphone</div>';
+  h += '<div style="padding:0 14px;color:var(--dim);font-size:13px">Ça marche sans réseau et PC éteint.' + (st.used != null ? '<br>' + size(st.used) + ' utilisés • ' + size(st.free) + ' libres' : '') + '</div>';
+  if (!items.length) return h + '<div class="empty">Rien n\'est encore copié sur le téléphone.<br>Allume le PC avec le programme FLIXORA ouvert, sur le même Wi-Fi.</div>';
+  h += '<div style="padding:6px 14px">';
+  items.forEach(function(it){
+    var loc = it.videos.filter(function(v){ return isLocal(v.id); });
+    var sz = 0; loc.forEach(function(v){ sz += v.size || 0; });
+    h += '<div class="ep" onclick="openDetail(\'' + it.id + '\')"><div class="th">' + art(it.id, it.title) + '</div><div class="tx"><b>' + esc(it.title) + '</b><small>' +
+      (it.type === 'film' ? 'Film' : loc.length + ' épisode' + (loc.length > 1 ? 's' : '')) + ' • ' + size(sz) + '</small></div>' +
+      '<button class="st" onclick="event.stopPropagation();askDelete(\'' + it.id + '\')">' + IC.trash + '</button></div>';
+  });
+  return h + '</div>';
+}
+
+function welcome(){
+  return '<div class="welcome"><img src="logo.png" alt=""><h1>FLIXORA</h1><p>Tes films et séries, sur ton téléphone, même sans réseau.</p>' +
+    '<ol class="steps"><li>Sur ton PC, ouvre <b>FLIXORA PC</b>.</li><li>Mets tes films et séries dans le dossier <b>« Mettez vos films et séries »</b> sur ton Bureau.</li>' +
+    '<li>Même Wi-Fi : appuie sur <b>Relier</b>, puis <b>Accepter</b> sur le PC.</li></ol></div>' + connectBox();
+}
+
+function connectBox(){
+  return '<div style="padding:0 18px 30px"><div class="box">' +
+    '<div id="pcList"><div class="msg">Recherche de ton PC sur le Wi-Fi…</div></div>' +
+    '<button class="btn grey wide" style="margin-top:12px" onclick="findPc()">' + IC.restart + 'Chercher à nouveau</button>' +
+    '<div id="connMsg" class="msg"></div>' +
+    '<details style="margin-top:16px"><summary style="color:var(--dim);font-size:13px">Ça ne marche pas ? Relier à la main</summary><div style="height:10px"></div>' +
+    '<div class="field"><label>Adresse (affichée dans FLIXORA PC)</label><input id="fHost" inputmode="decimal" placeholder="192.168.1.20" value="' + esc((S.host||'').replace(':8787','')) + '"></div>' +
+    '<div class="field"><label>Code (affiché dans FLIXORA PC)</label><input id="fCode" inputmode="numeric" maxlength="4" placeholder="1234"></div>' +
+    '<button class="btn white wide" onclick="doConnect()">Relier</button></details></div></div>';
+}
+var searching = false;
+function findPc(){
+  if (searching) return; searching = true;
+  var l = $('pcList'); if (l) l.innerHTML = '<div class="msg">Recherche de ton PC sur le Wi-Fi…</div>';
+  App.discover();
+}
+window.onDiscover = function(list){
+  searching = false;
+  var l = $('pcList'); if (!l) return;
+  if (!list.length) { l.innerHTML = '<div class="msg err">Aucun PC trouvé. Ouvre FLIXORA PC sur ton ordi et mets le téléphone sur le même Wi-Fi, puis « Chercher à nouveau ».</div>'; return; }
+  l.innerHTML = list.map(function(p){
+    var cur = S.host === p.host;
+    return '<div class="pc">' + IC.pc + '<div><b>' + esc(p.name) + '</b><small>' + (cur ? 'Déjà relié' : 'Trouvé sur ton Wi-Fi') + '</small></div>' +
+      '<button class="btn red" style="padding:8px 16px" onclick="doPair(\'' + esc(p.host) + '\')">Relier</button></div>';
+  }).join('');
+};
+function doPair(h){ setMsg('Demande envoyée…', null); App.pair(h); }
+window.onPair = function(state, text){
+  setMsg(text, state === 'ok' ? true : state === 'no' ? false : null);
+  if (state === 'ok') setTimeout(function(){ load(); closeAllSheets(); render(); }, 900);
+};
+function doConnect(){
+  var h = $('fHost').value.trim(), c = $('fCode').value.trim();
+  if (!h) { setMsg('Mets l\'adresse affichée sur le PC.', false); return; }
+  if (!/^\d{4}$/.test(c)) { setMsg('Le code fait 4 chiffres.', false); return; }
+  setMsg('Connexion…', null); App.connect(h, c);
+}
+function setMsg(t, ok){ var m = $('connMsg'); if (!m) return; m.textContent = t; m.className = 'msg' + (ok === true ? ' ok' : ok === false ? ' err' : ''); }
+window.onConnect = function(ok, text){
+  setMsg(text, ok);
+  if (ok) setTimeout(function(){ load(); closeAllSheets(); render(); }, 700);
+};
+
+/* ---------- fiche détail */
+var curSeason = {};
+function openDetail(id){
+  var it = findItem(id); if (!it) return;
+  pushSheet({type: 'detail', id: id});
+}
+function detailHtml(id){
+  var it = findItem(id); if (!it) return '';
+  var r = resumeOf(it), st = itemLocalState(it);
+  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="d-hero">' + art(it.id, it.title) + '</div><div class="d-body">';
+  h += '<h2>' + esc(it.title) + '</h2><div class="d-meta"><span class="match">' + (it.type === 'film' ? 'Film' : 'Série') + '</span>' +
+    (it.year ? '<span>' + it.year + '</span>' : '') + '<span class="hd">HD</span><span>' + size(itemSize(it)) + '</span></div>';
+  if (st !== 'none') h += '<div class="dl-line">' + IC.okc + (st === 'all' ? 'Sur le téléphone : marche sans réseau' : 'En partie sur le téléphone') + '</div>';
+  h += '<div class="d-btns"><button class="btn white wide" onclick="App.play(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : 'Lecture') + (it.type === 'serie' ? ' ' + r.label : '') + '</button>';
+  if (r.started && r.pct > 0) h += '<div class="pbar" style="position:static;border-radius:2px;margin:-2px 0 2px"><i style="width:' + r.pct + '%"></i></div>';
+  if (st !== 'all') {
+    var downloading = sync.running && it.videos.some(function(v){ return v.id === sync.id; });
+    h += '<button class="btn grey wide" onclick="dlItem(\'' + it.id + '\')">' + IC.dl + (downloading ? 'Copie en cours…' : (it.type === 'serie' ? 'Copier la série sur le téléphone' : 'Copier sur le téléphone')) + '</button>';
+  }
+  h += '</div><div class="acts">';
+  if (it.type === 'film') {
+    var p = prog(it.id);
+    h += '<button onclick="App.restart(\'' + it.id + '\')">' + IC.restart + 'Depuis le début</button>';
+    h += '<button onclick="toggleWatched(\'' + it.id + '\')">' + IC.eye + (p && p.w ? '<span class="watched">Vu</span>' : 'Marquer vu') + '</button>';
+  }
+  if (st !== 'none') h += '<button onclick="askDelete(\'' + it.id + '\')">' + IC.trash + 'Retirer du tél.</button>';
+  h += '</div>';
+  if (it.type === 'serie') h += episodesHtml(it);
+  return h + '</div>';
+}
+function episodesHtml(it){
+  var seasons = it.seasons || [];
+  if (!seasons.length) return '';
+  var sel = curSeason[it.id];
+  if (sel == null) { var r = resumeOf(it); var v = it.videos.filter(function(x){ return x.id === r.vid; })[0]; sel = v ? v._season : seasons[0].n; }
+  var season = seasons.filter(function(s){ return s.n === sel; })[0] || seasons[0];
+  var h = '<div class="season-sel"><select onchange="curSeason[\'' + it.id + '\']=+this.value;refreshSheet()">' +
+    seasons.map(function(s){ return '<option value="' + s.n + '"' + (s.n === season.n ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') +
+    '</select><span>' + season.episodes.length + ' épisode' + (season.episodes.length > 1 ? 's' : '') + '</span></div>';
+  season.episodes.forEach(function(e){
+    var p = prog(e.id), pc = pct(e.id);
+    h += '<div class="ep"><button class="th" onclick="App.play(\'' + e.id + '\')">' + art(e.id, e.title, it.id) +
+      '<span class="play"><span>' + IC.play + '</span></span>' + (pc ? '<span class="pbar"><i style="width:' + pc + '%"></i></span>' : '') + '</button>' +
+      '<div class="tx" onclick="App.play(\'' + e.id + '\')"><b>' + e.n + '. ' + esc(e.title) + '</b><small>' + size(e.size) + (p && p.w ? ' • <span class="watched">Vu</span>' : '') + '</small></div>' +
+      epState(e) + '</div>';
+  });
+  return h;
+}
+function epState(e){
+  if (isLocal(e.id)) return '<button class="st ok" onclick="askDelete(\'' + e.id + '\')">' + IC.okc + '</button>';
+  if (sync.running && sync.id === e.id) {
+    var p = sync.total ? Math.round(sync.done * 100 / sync.total) : 0;
+    return '<button class="st" onclick="App.stopSync()"><span class="ring" style="background:conic-gradient(#e50914 ' + (p*3.6) + 'deg,#444 0)"></span></button>';
+  }
+  return '<button class="st" onclick="dlItem(\'' + e.id + '\')">' + IC.dl + '</button>';
+}
+function dlItem(id, force){
+  if (!S.host) { toast('Relie d\'abord ton PC dans les réglages'); return; }
+  if (!force && App.isMetered && App.isMetered()) {
+    var it = findItem(id), sz = 0, name = 'cet épisode';
+    if (it) { sz = itemSize(it); name = it.title; }
+    else S.items.forEach(function(i){ i.videos.forEach(function(v){ if (v.id === id) sz = v.size || 0; }); });
+    var c = document.createElement('div'); c.className = 'confirm';
+    c.innerHTML = '<div class="in"><p>Tu es sur les <b>données mobiles</b>.<br>Copier <b>' + esc(name) + '</b> va utiliser environ <b>' + size(sz) + '</b> de ton forfait.<br><small style="color:var(--dim)">Sinon, ça se copiera tout seul dès que tu seras sur le Wi-Fi.</small></p>' +
+      '<div class="btns"><button class="btn red wide" id="cYes">' + IC.dl + 'Copier quand même</button><button class="btn grey wide" id="cNo">Attendre le Wi-Fi</button></div></div>';
+    document.body.appendChild(c);
+    $('cNo').onclick = function(){ c.remove(); };
+    $('cYes').onclick = function(){ c.remove(); dlItem(id, true); };
+    return;
+  }
+  App.download(id); toast('Copie demandée'); setTimeout(refreshAll, 800);
+}
+function toggleWatched(id){ var p = prog(id); App.markWatched(id, !(p && p.w)); refreshAll(); }
+function askDelete(id){
+  var it = findItem(id), name = it ? it.title : 'cet épisode';
+  var c = document.createElement('div'); c.className = 'confirm';
+  c.innerHTML = '<div class="in"><p>Retirer <b>' + esc(name) + '</b> du téléphone ?<br><small style="color:var(--dim)">Ça reste sur ton PC, tu pourras le recopier.</small></p>' +
+    '<div class="btns"><button class="btn red wide" id="cYes">' + IC.trash + 'Retirer</button><button class="btn grey wide" id="cNo">Annuler</button></div></div>';
+  document.body.appendChild(c);
+  c.onclick = function(e){ if (e.target === c) c.remove(); };
+  $('cNo').onclick = function(){ c.remove(); };
+  $('cYes').onclick = function(){ App.deleteLocal(id); c.remove(); toast('Retiré du téléphone'); refreshAll(); };
+}
+
+/* ---------- réglages */
+function openSettings(){ pushSheet({type: 'settings'}); }
+function settingsHtml(){
+  var st = {}; try { st = JSON.parse(App.storage()); } catch(e) {}
+  var total = (st.used || 0) + (st.free || 0), usedPct = total ? (st.used * 100 / total) : 0;
+  var last = S.lastSync ? new Date(S.lastSync).toLocaleString('fr-FR', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : 'jamais';
+  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="form"><div style="font-size:26px;font-weight:900">Réglages</div>';
+  h += '<h3>Mon PC</h3>';
+  if (S.host) h += '<div class="pc">' + IC.pc + '<div><b>' + esc(S.pcName || 'PC relié') + '</b><small>' + esc(S.host.replace(':8787','')) + ' • dernière synchro : ' + last + '</small></div></div>' +
+    '<div class="msg ' + (S.remote ? 'ok' : '') + '" style="margin:10px 2px 0">' + (S.remote
+      ? '✓ Regarder de loin activé (Tailscale) : tes films marchent aussi à l\'école, tant que ton PC est allumé.' + (S.away ? '<br>Tu es connecté à ton PC à distance en ce moment.' : '')
+      : 'Pour regarder ce qui est sur ton PC loin de chez toi : installe <b>Tailscale</b> (gratuit) sur ton PC et ton téléphone avec le même compte, puis appuie sur « Synchroniser ».') + '</div>' +
+    '<div style="height:10px"></div><button class="btn red wide" onclick="doSync()">' + IC.restart + 'Synchroniser maintenant</button>';
+  h += '</div>' + connectBox().replace('padding:0 18px 30px', 'padding:0 18px') + '<div class="form" style="padding-top:0">';
+  h += '<h3>Copie</h3><div class="box"><div class="switch"><p>Copier tout seul les nouveautés<br><small>Dès que le PC est allumé sur le même Wi-Fi, les nouveaux films et épisodes arrivent sur le téléphone.</small></p>' +
+    '<button class="tog' + (S.auto ? ' on' : '') + '" onclick="toggleAuto(this)"></button></div></div>';
+  h += '<h3>Stockage du téléphone</h3><div class="box"><div class="stor"><i style="width:' + usedPct + '%"></i></div>' +
+    '<div style="font-size:13px;color:var(--dim)">FLIXORA : ' + size(st.used || 0) + ' • Libre : ' + size(st.free || 0) + '</div>' +
+    '<div style="height:12px"></div><button class="btn grey wide" onclick="askDeleteAll()">' + IC.trash + 'Tout retirer du téléphone</button></div>';
+  h += '<div class="foot"><img src="logo.png" style="width:44px;height:44px;border-radius:50%;margin:0 auto 8px">FLIXORA 1.0<br>fait par math_0235</div></div>';
+  return h;
+}
+function toggleAuto(b){ S.auto = !S.auto; b.classList.toggle('on', S.auto); App.setAuto(S.auto); }
+function askDeleteAll(){
+  var c = document.createElement('div'); c.className = 'confirm';
+  c.innerHTML = '<div class="in"><p>Retirer <b>tous</b> les films et séries du téléphone ?<br><small style="color:var(--dim)">Ils restent sur ton PC.</small></p><div class="btns"><button class="btn red wide" id="cYes">Tout retirer</button><button class="btn grey wide" id="cNo">Annuler</button></div></div>';
+  document.body.appendChild(c);
+  $('cNo').onclick = function(){ c.remove(); };
+  $('cYes').onclick = function(){ App.deleteAll(); c.remove(); toast('Téléphone vidé'); refreshAll(); };
+}
+
+/* ---------- pile des fiches */
+function pushSheet(s){ sheetStack.push(s); drawSheet(); }
+function drawSheet(){
+  setTimeout(function(){ if ($('pcList') && !searching && $('pcList').textContent.indexOf('Recherche') === 0) findPc(); }, 50);
+  var box = $('sheet');
+  if (!sheetStack.length) { box.innerHTML = ''; return; }
+  var s = sheetStack[sheetStack.length - 1];
+  var scroll = box.firstChild ? box.firstChild.scrollTop : 0;
+  box.innerHTML = '<div class="sheet">' + (s.type === 'detail' ? detailHtml(s.id) : settingsHtml()) + '</div>';
+  if (s._drawn) box.firstChild.scrollTop = scroll; else box.firstChild.style.animation = '';
+  s._drawn = true;
+}
+function refreshSheet(){ if (sheetStack.length) drawSheet(); }
+function closeAllSheets(){ sheetStack = []; drawSheet(); }
+window.goBack = function(){
+  if (document.querySelector('.confirm')) { document.querySelector('.confirm').remove(); return true; }
+  if (sheetStack.length) { sheetStack.pop(); drawSheet(); render(); return true; }
+  if (tab !== 'home') { setTab('home'); return true; }
+  return false;
+};
+
+/* ---------- navigation */
+function setTab(t){
+  tab = t;
+  [].forEach.call(document.querySelectorAll('nav button'), function(b){ b.classList.toggle('on', b.dataset.tab === t); });
+  render(); window.scrollTo(0, 0);
+}
+function onScroll(){ $('hdr').classList.toggle('solid', tab !== 'home' || window.scrollY > 60); }
+window.addEventListener('scroll', onScroll, {passive: true});
+
+function refreshAll(){
+  load();
+  var focused = document.activeElement && document.activeElement.tagName === 'INPUT';
+  if (!focused) { render(); refreshSheet(); }
+}
+window.onAppResume = refreshAll;
+
+/* ---------- synchro */
+function doSync(){
+  if (!S.host) { openSettings(); return; }
+  App.sync(); toast('Synchronisation avec le PC…');
+}
+function pollSync(){
+  try { sync = JSON.parse(App.syncStatus()); } catch(e) { sync = {}; }
+  var bar = $('syncBar');
+  $('syncBtn').classList.toggle('spin', !!sync.running);
+  if (sync.running && sync.phase === 'videos' && sync.count > 0) {
+    bar.classList.remove('hidden');
+    var p = sync.total ? Math.round(sync.done * 100 / sync.total) : 0;
+    $('syncTxt').textContent = 'Copie ' + sync.index + '/' + sync.count + ' · ' + (sync.title || '') + ' · ' + p + '%';
+    $('syncFill').style.width = p + '%';
+    // anneau de l'épisode en cours
+    var rings = document.querySelectorAll('.ring'); [].forEach.call(rings, function(r){ r.style.background = 'conic-gradient(#e50914 ' + (p*3.6) + 'deg,#444 0)'; });
+  } else {
+    bar.classList.add('hidden');
+  }
+  if (lastPhase !== sync.phase || (sync.running && sync.id !== pollSync._id)) {
+    var was = lastPhase; lastPhase = sync.phase; pollSync._id = sync.id;
+    if (was) {
+      refreshAll();
+      if (!sync.running && sync.phase === 'erreur' && sync.message) toast(sync.message);
+      if (!sync.running && sync.phase === 'fini' && sync.message && was === 'videos') toast(sync.message);
+    }
+  }
+}
+
+load(); render(); pollSync();
+setInterval(pollSync, 1000);
+</script>
+</body>
+</html>

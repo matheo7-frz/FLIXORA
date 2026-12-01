@@ -1,0 +1,168 @@
+package com.math0235.flixora;
+
+import android.content.Context;
+
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.io.RandomAccessFile;
+import java.net.DatagramPacket;
+import java.net.DatagramSocket;
+import java.net.HttpURLConnection;
+import java.net.InetAddress;
+import java.net.NetworkInterface;
+import java.net.InterfaceAddress;
+import java.net.SocketTimeoutException;
+import java.net.URL;
+import java.util.ArrayList;
+import java.util.Enumeration;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/** Communication avec le programme FLIXORA du PC. */
+public class Net {
+
+    public interface Progress {
+        /** renvoie false pour arrêter */
+        boolean onProgress(long done, long total);
+    }
+
+    static HttpURLConnection open(String url, String code, int timeout) throws Exception {
+        HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
+        con.setConnectTimeout(timeout);
+        con.setReadTimeout(Math.max(timeout, 15000));
+        con.setRequestProperty("X-Code", code);
+        return con;
+    }
+
+    static JSONObject getJson(String url, String code, int timeout) throws Exception {
+        HttpURLConnection con = open(url, code, timeout);
+        int status = con.getResponseCode();
+        InputStream in = status >= 400 ? con.getErrorStream() : con.getInputStream();
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n;
+        if (in != null) {
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            in.close();
+        }
+        con.disconnect();
+        if (status == 403) throw new Exception("CODE");
+        if (status >= 400) throw new Exception("HTTP " + status);
+        return new JSONObject(bo.toString("UTF-8"));
+    }
+
+    /** télécharge dans part puis renomme en dest ; reprend là où ça s'était arrêté */
+    static boolean download(String url, String code, File part, File dest, Progress cb) throws Exception {
+        long have = part.exists() ? part.length() : 0;
+        HttpURLConnection con = open(url, code, 6000);
+        if (have > 0) con.setRequestProperty("Range", "bytes=" + have + "-");
+        int status = con.getResponseCode();
+        if (status == 416) { // déjà complet
+            con.disconnect();
+            return part.renameTo(dest);
+        }
+        if (status >= 400) { con.disconnect(); throw new Exception("HTTP " + status); }
+        long total;
+        if (status == 206) {
+            String cr = con.getHeaderField("Content-Range");
+            total = cr != null && cr.contains("/") ? Long.parseLong(cr.substring(cr.indexOf('/') + 1).trim()) : have + con.getContentLength();
+        } else {
+            have = 0;
+            total = con.getContentLength();
+            try { String cl = con.getHeaderField("Content-Length"); if (cl != null) total = Long.parseLong(cl); } catch (Exception ignored) { }
+        }
+        RandomAccessFile out = new RandomAccessFile(part, "rw");
+        out.setLength(have);
+        out.seek(have);
+        InputStream in = con.getInputStream();
+        byte[] buf = new byte[256 * 1024];
+        int n;
+        long done = have;
+        long lastCb = 0;
+        boolean ok = true;
+        try {
+            while ((n = in.read(buf)) > 0) {
+                out.write(buf, 0, n);
+                done += n;
+                long now = System.currentTimeMillis();
+                if (now - lastCb > 400) {
+                    lastCb = now;
+                    if (cb != null && !cb.onProgress(done, total)) { ok = false; break; }
+                }
+            }
+        } finally {
+            out.close();
+            in.close();
+            con.disconnect();
+        }
+        if (!ok) return false;
+        if (total > 0 && done < total) throw new Exception("coupé");
+        if (dest.exists()) dest.delete();
+        return part.renameTo(dest);
+    }
+
+    static void downloadSmall(String url, String code, File dest) throws Exception {
+        HttpURLConnection con = open(url, code, 5000);
+        if (con.getResponseCode() != 200) { con.disconnect(); throw new Exception("HTTP"); }
+        File tmp = new File(dest.getPath() + ".tmp");
+        InputStream in = con.getInputStream();
+        FileOutputStream out = new FileOutputStream(tmp);
+        byte[] buf = new byte[32768];
+        int n;
+        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+        out.close();
+        in.close();
+        con.disconnect();
+        tmp.renameTo(dest);
+    }
+
+    /** cherche le PC FLIXORA sur le Wi-Fi. Renvoie une liste de {host, name} */
+    static List<JSONObject> discover(Context c) {
+        List<JSONObject> found = new ArrayList<>();
+        Set<String> seen = new HashSet<>();
+        DatagramSocket sock = null;
+        try {
+            sock = new DatagramSocket();
+            sock.setBroadcast(true);
+            sock.setSoTimeout(700);
+            byte[] msg = "FLIXORA?".getBytes("UTF-8");
+            List<InetAddress> targets = new ArrayList<>();
+            targets.add(InetAddress.getByName("255.255.255.255"));
+            Enumeration<NetworkInterface> ifs = NetworkInterface.getNetworkInterfaces();
+            while (ifs != null && ifs.hasMoreElements()) {
+                NetworkInterface ni = ifs.nextElement();
+                if (!ni.isUp() || ni.isLoopback()) continue;
+                for (InterfaceAddress ia : ni.getInterfaceAddresses()) {
+                    if (ia.getBroadcast() != null) targets.add(ia.getBroadcast());
+                }
+            }
+            long end = System.currentTimeMillis() + 2500;
+            int round = 0;
+            while (System.currentTimeMillis() < end) {
+                if (round++ < 3) {
+                    for (InetAddress t : targets) {
+                        try { sock.send(new DatagramPacket(msg, msg.length, t, 8788)); } catch (Exception ignored) { }
+                    }
+                }
+                try {
+                    byte[] buf = new byte[1024];
+                    DatagramPacket p = new DatagramPacket(buf, buf.length);
+                    sock.receive(p);
+                    JSONObject o = new JSONObject(new String(p.getData(), 0, p.getLength(), "UTF-8"));
+                    String host = p.getAddress().getHostAddress() + ":" + o.optInt("port", 8787);
+                    if (seen.add(host)) found.add(new JSONObject().put("host", host).put("name", o.optString("name")));
+                } catch (SocketTimeoutException ignored) {
+                }
+            }
+        } catch (Exception ignored) {
+        } finally {
+            if (sock != null) sock.close();
+        }
+        return found;
+    }
+}

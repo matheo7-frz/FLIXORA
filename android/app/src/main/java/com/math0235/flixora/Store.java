@@ -1,0 +1,342 @@
+package com.math0235.flixora;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.io.FileInputStream;
+import java.io.FileOutputStream;
+import java.io.ByteArrayOutputStream;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+/** Tout ce qui est gardé sur le téléphone : réglages, catalogue, progression. */
+public class Store {
+
+    static SharedPreferences prefs(Context c) {
+        return c.getSharedPreferences("flixora", Context.MODE_PRIVATE);
+    }
+
+    static SharedPreferences progressPrefs(Context c) {
+        return c.getSharedPreferences("flixora_progress", Context.MODE_PRIVATE);
+    }
+
+    // ---------------------------------------------------------------- réglages
+    static String host(Context c) { return prefs(c).getString("host", ""); }
+    static String code(Context c) { return prefs(c).getString("code", ""); }
+    static boolean auto(Context c) { return prefs(c).getBoolean("auto", true); }
+
+    static void setServer(Context c, String host, String code) {
+        prefs(c).edit().putString("host", host).putString("code", code).apply();
+    }
+
+    /** toutes les adresses connues du PC (Wi-Fi + Tailscale pour regarder de loin) */
+    static List<String> hosts(Context c) {
+        List<String> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(prefs(c).getString("hosts", "[]"));
+            for (int i = 0; i < a.length(); i++) out.add(a.getString(i));
+        } catch (Exception ignored) { }
+        String h = host(c);
+        if (!h.isEmpty() && !out.contains(h)) out.add(0, h);
+        return out;
+    }
+
+    static void setHosts(Context c, JSONArray a) {
+        if (a == null || a.length() == 0) return;
+        prefs(c).edit().putString("hosts", a.toString()).apply();
+    }
+
+    static boolean hasRemote(Context c) {
+        for (String h : hosts(c)) if (h.startsWith("100.")) return true;
+        return false;
+    }
+
+    static boolean metered(Context c) {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            return cm.isActiveNetworkMetered();
+        } catch (Exception e) { return false; }
+    }
+
+    static void setAuto(Context c, boolean v) { prefs(c).edit().putBoolean("auto", v).apply(); }
+
+    static String baseUrl(Context c) {
+        String h = host(c);
+        if (h.isEmpty()) return "";
+        if (!h.contains(":")) h = h + ":8787";
+        return "http://" + h;
+    }
+
+    /** éléments que l'utilisateur a supprimés du téléphone : on ne les re-télécharge pas tout seul */
+    static Set<String> ignored(Context c) {
+        return new HashSet<>(prefs(c).getStringSet("ignored", new HashSet<String>()));
+    }
+
+    static void setIgnored(Context c, String id, boolean ignore) {
+        Set<String> s = ignored(c);
+        if (ignore) s.add(id); else s.remove(id);
+        prefs(c).edit().putStringSet("ignored", s).apply();
+    }
+
+    // ---------------------------------------------------------------- dossiers
+    static File mediaDir(Context c) {
+        File d = c.getExternalFilesDir("media");
+        if (d == null) d = new File(c.getFilesDir(), "media");
+        d.mkdirs();
+        return d;
+    }
+
+    static File imgDir(Context c) {
+        File d = new File(c.getFilesDir(), "img");
+        d.mkdirs();
+        return d;
+    }
+
+    static File mediaFile(Context c, String id, String ext) {
+        return new File(mediaDir(c), id + "." + ext);
+    }
+
+    static File partFile(Context c, String id, String ext) {
+        return new File(mediaDir(c), id + "." + ext + ".part");
+    }
+
+    static File localMedia(Context c, JSONObject entry) {
+        File f = mediaFile(c, entry.optString("id"), entry.optString("ext", "mp4"));
+        return f.exists() ? f : null;
+    }
+
+    static File imageFile(Context c, String id, String version) {
+        String v = version.replaceAll("[^A-Za-z0-9]", "");
+        return new File(imgDir(c), id + "_" + v + ".jpg");
+    }
+
+    // ---------------------------------------------------------------- catalogue
+    static synchronized JSONObject catalog(Context c) {
+        try {
+            File f = new File(c.getFilesDir(), "catalog.json");
+            if (!f.exists()) return new JSONObject().put("items", new JSONArray());
+            return new JSONObject(readText(f));
+        } catch (Exception e) {
+            try { return new JSONObject().put("items", new JSONArray()); } catch (Exception x) { return new JSONObject(); }
+        }
+    }
+
+    static synchronized void saveCatalog(Context c, JSONObject cat) {
+        try {
+            File tmp = new File(c.getFilesDir(), "catalog.json.tmp");
+            FileOutputStream out = new FileOutputStream(tmp);
+            out.write(cat.toString().getBytes("UTF-8"));
+            out.close();
+            tmp.renameTo(new File(c.getFilesDir(), "catalog.json"));
+        } catch (Exception ignored) { }
+    }
+
+    static String readText(File f) throws Exception {
+        FileInputStream in = new FileInputStream(f);
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+        in.close();
+        return bo.toString("UTF-8");
+    }
+
+    /**
+     * Fusionne le catalogue du PC avec l'ancien : ce qui a été enlevé du PC
+     * mais qui est encore sur le téléphone reste visible.
+     */
+    static JSONObject merge(Context c, JSONObject oldCat, JSONObject newCat) throws Exception {
+        JSONArray newItems = newCat.optJSONArray("items");
+        if (newItems == null) newItems = new JSONArray();
+        Set<String> newIds = new HashSet<>();
+        for (int i = 0; i < newItems.length(); i++) newIds.add(newItems.getJSONObject(i).optString("id"));
+
+        JSONArray oldItems = oldCat.optJSONArray("items");
+        if (oldItems == null) oldItems = new JSONArray();
+        for (int i = 0; i < oldItems.length(); i++) {
+            JSONObject old = oldItems.getJSONObject(i);
+            String id = old.optString("id");
+            if (newIds.contains(id)) {
+                if ("serie".equals(old.optString("type"))) {
+                    JSONObject fresh = findItem(newItems, id);
+                    if (fresh != null) keepLocalEpisodes(c, old, fresh);
+                }
+                continue;
+            }
+            if ("film".equals(old.optString("type"))) {
+                if (localMedia(c, old) != null) newItems.put(old);
+            } else {
+                JSONObject copy = new JSONObject(old.toString());
+                copy.put("seasons", new JSONArray());
+                keepLocalEpisodes(c, old, copy);
+                if (copy.getJSONArray("seasons").length() > 0) newItems.put(copy);
+            }
+        }
+        newCat.put("items", newItems);
+        return newCat;
+    }
+
+    private static void keepLocalEpisodes(Context c, JSONObject oldSerie, JSONObject target) throws Exception {
+        JSONArray oldSeasons = oldSerie.optJSONArray("seasons");
+        if (oldSeasons == null) return;
+        JSONArray seasons = target.optJSONArray("seasons");
+        if (seasons == null) { seasons = new JSONArray(); target.put("seasons", seasons); }
+        Set<String> present = new HashSet<>();
+        for (int s = 0; s < seasons.length(); s++) {
+            JSONArray eps = seasons.getJSONObject(s).optJSONArray("episodes");
+            if (eps != null) for (int e = 0; e < eps.length(); e++) present.add(eps.getJSONObject(e).optString("id"));
+        }
+        for (int s = 0; s < oldSeasons.length(); s++) {
+            JSONObject os = oldSeasons.getJSONObject(s);
+            JSONArray eps = os.optJSONArray("episodes");
+            if (eps == null) continue;
+            for (int e = 0; e < eps.length(); e++) {
+                JSONObject ep = eps.getJSONObject(e);
+                if (present.contains(ep.optString("id")) || localMedia(c, ep) == null) continue;
+                JSONObject season = null;
+                for (int k = 0; k < seasons.length(); k++) {
+                    if (seasons.getJSONObject(k).optInt("n") == os.optInt("n")) { season = seasons.getJSONObject(k); break; }
+                }
+                if (season == null) {
+                    season = new JSONObject().put("n", os.optInt("n")).put("name", os.optString("name"))
+                            .put("episodes", new JSONArray());
+                    seasons.put(season);
+                }
+                season.getJSONArray("episodes").put(ep);
+            }
+        }
+    }
+
+    static JSONObject findItem(JSONArray items, String id) throws Exception {
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.getJSONObject(i);
+            if (id.equals(it.optString("id"))) return it;
+        }
+        return null;
+    }
+
+    /** Toutes les vidéos (films + épisodes) dans l'ordre. Chaque entrée : {entry, item} */
+    static List<JSONObject[]> allVideos(JSONObject cat) {
+        List<JSONObject[]> out = new ArrayList<>();
+        JSONArray items = cat.optJSONArray("items");
+        if (items == null) return out;
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it == null) continue;
+            if ("film".equals(it.optString("type"))) {
+                out.add(new JSONObject[]{it, it});
+            } else {
+                JSONArray seasons = it.optJSONArray("seasons");
+                if (seasons == null) continue;
+                for (int s = 0; s < seasons.length(); s++) {
+                    JSONArray eps = seasons.optJSONObject(s).optJSONArray("episodes");
+                    if (eps == null) continue;
+                    for (int e = 0; e < eps.length(); e++) out.add(new JSONObject[]{eps.optJSONObject(e), it});
+                }
+            }
+        }
+        return out;
+    }
+
+    /** {entry, item, saison} pour un id de film ou d'épisode */
+    static JSONObject[] findVideo(JSONObject cat, String id) {
+        JSONArray items = cat.optJSONArray("items");
+        if (items == null) return null;
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it == null) continue;
+            if (id.equals(it.optString("id")) && "film".equals(it.optString("type"))) return new JSONObject[]{it, it, null};
+            JSONArray seasons = it.optJSONArray("seasons");
+            if (seasons == null) continue;
+            for (int s = 0; s < seasons.length(); s++) {
+                JSONObject season = seasons.optJSONObject(s);
+                JSONArray eps = season.optJSONArray("episodes");
+                if (eps == null) continue;
+                for (int e = 0; e < eps.length(); e++) {
+                    if (id.equals(eps.optJSONObject(e).optString("id"))) return new JSONObject[]{eps.optJSONObject(e), it, season};
+                }
+            }
+        }
+        return null;
+    }
+
+    /** épisode suivant dans la série (saison suivante comprise), ou null */
+    static JSONObject nextEpisode(JSONObject cat, String id) {
+        JSONObject[] found = findVideo(cat, id);
+        if (found == null || found[2] == null) return null;
+        JSONArray seasons = found[1].optJSONArray("seasons");
+        boolean take = false;
+        for (int s = 0; s < seasons.length(); s++) {
+            JSONArray eps = seasons.optJSONObject(s).optJSONArray("episodes");
+            if (eps == null) continue;
+            for (int e = 0; e < eps.length(); e++) {
+                JSONObject ep = eps.optJSONObject(e);
+                if (take) return ep;
+                if (id.equals(ep.optString("id"))) take = true;
+            }
+        }
+        return null;
+    }
+
+    // ---------------------------------------------------------------- progression
+    static void saveProgress(Context c, String id, String itemId, long pos, long dur) {
+        try {
+            boolean watched = dur > 0 && pos >= dur * 0.93;
+            JSONObject o = new JSONObject();
+            o.put("p", watched ? 0 : pos);
+            o.put("d", dur);
+            o.put("t", System.currentTimeMillis());
+            o.put("w", watched);
+            o.put("s", itemId);
+            progressPrefs(c).edit().putString(id, o.toString()).apply();
+        } catch (Exception ignored) { }
+    }
+
+    static long savedPosition(Context c, String id) {
+        try {
+            String s = progressPrefs(c).getString(id, null);
+            if (s == null) return 0;
+            JSONObject o = new JSONObject(s);
+            if (o.optBoolean("w")) return 0;
+            return o.optLong("p");
+        } catch (Exception e) { return 0; }
+    }
+
+    static JSONObject allProgress(Context c) {
+        JSONObject out = new JSONObject();
+        for (Map.Entry<String, ?> e : progressPrefs(c).getAll().entrySet()) {
+            try { out.put(e.getKey(), new JSONObject(String.valueOf(e.getValue()))); } catch (Exception ignored) { }
+        }
+        return out;
+    }
+
+    static void clearProgress(Context c, String id) {
+        progressPrefs(c).edit().remove(id).apply();
+    }
+
+    static void deleteRecursive(File f) {
+        if (f.isDirectory()) {
+            File[] kids = f.listFiles();
+            if (kids != null) for (File k : kids) deleteRecursive(k);
+        }
+        f.delete();
+    }
+
+    static long dirSize(File f) {
+        if (f.isFile()) return f.length();
+        long t = 0;
+        File[] kids = f.listFiles();
+        if (kids != null) for (File k : kids) t += dirSize(k);
+        return t;
+    }
+
+    static Iterator<String> keys(JSONObject o) { return o.keys(); }
+}

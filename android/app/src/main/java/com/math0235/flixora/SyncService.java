@@ -1,0 +1,299 @@
+package com.math0235.flixora;
+
+import android.app.Notification;
+import android.app.NotificationChannel;
+import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.app.Service;
+import android.content.Context;
+import android.content.Intent;
+import android.content.pm.ServiceInfo;
+import android.net.wifi.WifiManager;
+import android.os.Build;
+import android.os.IBinder;
+import android.os.PowerManager;
+import android.os.StatFs;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+
+/**
+ * Récupère le catalogue du PC et copie les films / épisodes sur le téléphone,
+ * même si on quitte l'appli (notification visible pendant ce temps).
+ */
+public class SyncService extends Service {
+
+    static final String CHANNEL = "flixora_sync";
+    static final int NOTIF_ID = 42;
+
+    // état lu par l'interface toutes les secondes
+    static volatile boolean running = false;
+    static volatile boolean stopAsked = false;
+    static volatile String phase = "";       // "connexion", "images", "videos", "fini", "erreur"
+    static volatile String message = "";
+    static volatile String currentId = "";
+    static volatile String currentTitle = "";
+    static volatile long curDone = 0, curTotal = 0;
+    static volatile int index = 0, count = 0;
+    static volatile long lastSync = 0;
+    static final Set<String> wanted = new HashSet<>(); // téléchargements demandés à la main
+
+    public static void start(Context c) {
+        Intent i = new Intent(c, SyncService.class);
+        if (Build.VERSION.SDK_INT >= 26) c.startForegroundService(i); else c.startService(i);
+    }
+
+    @Override
+    public IBinder onBind(Intent intent) { return null; }
+
+    @Override
+    public int onStartCommand(Intent intent, int flags, int startId) {
+        if (intent != null && "STOP".equals(intent.getAction())) {
+            stopAsked = true;
+            return START_NOT_STICKY;
+        }
+        goForeground("Connexion au PC…", 0, 0);
+        if (!running) {
+            running = true;
+            stopAsked = false;
+            new Thread(new Runnable() { public void run() { work(); } }, "flixora-sync").start();
+        }
+        return START_NOT_STICKY;
+    }
+
+    private Notification buildNotif(String text, int max, int progress) {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= 26) {
+            if (nm.getNotificationChannel(CHANNEL) == null) {
+                NotificationChannel ch = new NotificationChannel(CHANNEL, "Copie des films", NotificationManager.IMPORTANCE_LOW);
+                nm.createNotificationChannel(ch);
+            }
+            b = new Notification.Builder(this, CHANNEL);
+        } else {
+            b = new Notification.Builder(this);
+        }
+        Intent open = new Intent(this, MainActivity.class);
+        PendingIntent pi = PendingIntent.getActivity(this, 0, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        Intent stop = new Intent(this, SyncService.class).setAction("STOP");
+        PendingIntent ps = PendingIntent.getService(this, 1, stop, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+        b.setSmallIcon(R.drawable.ic_notif)
+                .setContentTitle("FLIXORA")
+                .setContentText(text)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setContentIntent(pi)
+                .addAction(new Notification.Action.Builder(null, "Arrêter", ps).build());
+        if (max > 0) b.setProgress(max, progress, false);
+        return b.build();
+    }
+
+    private void goForeground(String text, int max, int progress) {
+        Notification n = buildNotif(text, max, progress);
+        if (Build.VERSION.SDK_INT >= 29) startForeground(NOTIF_ID, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC);
+        else startForeground(NOTIF_ID, n);
+    }
+
+    private void updateNotif(String text, int max, int progress) {
+        NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
+        nm.notify(NOTIF_ID, buildNotif(text, max, progress));
+    }
+
+    private void work() {
+        WifiManager.WifiLock wifiLock = null;
+        PowerManager.WakeLock wake = null;
+        try {
+            WifiManager wm = (WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+            wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "flixora:wifi");
+            wifiLock.acquire();
+            PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+            wake = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "flixora:sync");
+            wake.acquire(6 * 60 * 60 * 1000L);
+        } catch (Exception ignored) { }
+
+        Context c = this;
+        try {
+            String base = Store.baseUrl(c);
+            String code = Store.code(c);
+            if (base.isEmpty()) throw new Exception("Aucun PC relié");
+            phase = "connexion";
+            message = "Connexion au PC…";
+            index = 0; count = 0; currentTitle = ""; currentId = "";
+            JSONObject fresh;
+            try {
+                fresh = Net.getJson(base + "/api/catalog", code, 4000);
+            } catch (Exception e) {
+                if ("CODE".equals(e.getMessage())) throw new Exception("Le PC a changé de code : relie-le à nouveau dans les réglages");
+                // on essaie les autres adresses du PC (Tailscale = de loin), puis on le cherche sur le Wi-Fi
+                message = "Recherche du PC…";
+                String newHost = null;
+                for (String h : Store.hosts(c)) {
+                    if (h.equals(Store.host(c))) continue;
+                    try {
+                        JSONObject ping = Net.getJson("http://" + h + "/api/ping", code, 4000);
+                        if (ping.optBoolean("ok")) { newHost = h; break; }
+                    } catch (Exception ignored) { }
+                }
+                String pcName = Store.prefs(c).getString("pcName", "");
+                if (newHost == null) for (JSONObject pc : Net.discover(c)) {
+                    if (pcName.isEmpty() || pcName.equals(pc.optString("name"))) { newHost = pc.optString("host"); break; }
+                }
+                if (newHost == null) throw new Exception("PC introuvable (allumé, programme ouvert, même Wi-Fi ?)");
+                Store.setServer(c, newHost, code);
+                base = Store.baseUrl(c);
+                try {
+                    fresh = Net.getJson(base + "/api/catalog", code, 4000);
+                } catch (Exception e2) {
+                    throw new Exception("PC introuvable (allumé, programme ouvert, même Wi-Fi ?)");
+                }
+            }
+            Store.setHosts(c, fresh.optJSONArray("hosts"));
+            // de retour à la maison : on repasse sur l'adresse Wi-Fi (plus rapide)
+            if (Store.host(c).startsWith("100.")) {
+                JSONArray hs = fresh.optJSONArray("hosts");
+                String lan = hs != null && hs.length() > 0 ? hs.optString(0) : "";
+                if (!lan.isEmpty() && !lan.startsWith("100.")) {
+                    try {
+                        if (Net.getJson("http://" + lan + "/api/ping", code, 1500).optBoolean("ok")) {
+                            Store.setServer(c, lan, code);
+                            base = Store.baseUrl(c);
+                        }
+                    } catch (Exception ignored) { }
+                }
+            }
+            JSONObject merged = Store.merge(c, Store.catalog(c), fresh);
+            merged.put("pcName", fresh.optString("name"));
+            Store.saveCatalog(c, merged);
+            lastSync = System.currentTimeMillis();
+            Store.prefs(c).edit().putLong("lastSync", lastSync).apply();
+
+            // ------- images
+            phase = "images";
+            message = "Affiches…";
+            downloadImages(merged, base, code);
+
+            // ------- vidéos
+            List<JSONObject[]> todo = new ArrayList<>();
+            Set<String> ignored = Store.ignored(c);
+            // en données mobiles, on ne copie rien tout seul (pour ne pas vider le forfait)
+            boolean auto = Store.auto(c) && !Store.metered(c);
+            Set<String> freshIds = new HashSet<>();
+            for (JSONObject[] v : Store.allVideos(fresh)) freshIds.add(v[0].optString("id"));
+            for (JSONObject[] v : Store.allVideos(merged)) {
+                String id = v[0].optString("id");
+                if (!freshIds.contains(id)) continue; // plus sur le PC
+                if (Store.localMedia(c, v[0]) != null) continue;
+                boolean want;
+                synchronized (wanted) { want = wanted.contains(id) || wanted.contains(v[1].optString("id")); }
+                if (want || (auto && !ignored.contains(id) && !ignored.contains(v[1].optString("id")))) todo.add(v);
+            }
+            phase = "videos";
+            count = todo.size();
+            for (int i = 0; i < todo.size() && !stopAsked; i++) {
+                JSONObject entry = todo.get(i)[0];
+                JSONObject item = todo.get(i)[1];
+                index = i + 1;
+                currentId = entry.optString("id");
+                currentTitle = labelFor(entry, item);
+                long size = entry.optLong("size");
+                File dir = Store.mediaDir(c);
+                long free = new StatFs(dir.getPath()).getAvailableBytes();
+                File part = Store.partFile(c, currentId, entry.optString("ext", "mp4"));
+                long need = size - (part.exists() ? part.length() : 0);
+                if (need > free - 200L * 1024 * 1024) {
+                    message = "Plus assez de place sur le téléphone pour « " + currentTitle + " »";
+                    continue;
+                }
+                message = "Copie de « " + currentTitle + " »";
+                curDone = part.exists() ? part.length() : 0;
+                curTotal = size;
+                final String label = currentTitle;
+                final int fi = i;
+                final int fcount = todo.size();
+                boolean ok = false;
+                for (int attempt = 0; attempt < 3 && !ok && !stopAsked; attempt++) {
+                    try {
+                        ok = Net.download(base + "/media/" + currentId, code, part,
+                                Store.mediaFile(c, currentId, entry.optString("ext", "mp4")),
+                                new Net.Progress() {
+                                    long lastN = 0;
+                                    public boolean onProgress(long done, long total) {
+                                        curDone = done;
+                                        curTotal = total;
+                                        long now = System.currentTimeMillis();
+                                        if (now - lastN > 1500) {
+                                            lastN = now;
+                                            int pct = total > 0 ? (int) (done * 100 / total) : 0;
+                                            updateNotif((fi + 1) + "/" + fcount + " · " + label + " · " + pct + "%", 100, pct);
+                                        }
+                                        return !stopAsked;
+                                    }
+                                });
+                    } catch (Exception e) {
+                        try { Thread.sleep(2000); } catch (InterruptedException ignored2) { }
+                    }
+                }
+                if (ok) synchronized (wanted) { wanted.remove(currentId); }
+            }
+            phase = "fini";
+            currentId = "";
+            if (stopAsked) message = "Copie arrêtée";
+            else if (count == 0) message = Store.metered(c) && Store.auto(c) ? "À jour (les copies attendent le Wi-Fi)" : "Tout est à jour";
+            else message = "Copie terminée";
+        } catch (Exception e) {
+            phase = "erreur";
+            message = e.getMessage() == null ? "Erreur" : e.getMessage();
+        } finally {
+            running = false;
+            currentId = "";
+            try { if (wifiLock != null && wifiLock.isHeld()) wifiLock.release(); } catch (Exception ignored) { }
+            try { if (wake != null && wake.isHeld()) wake.release(); } catch (Exception ignored) { }
+            if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE); else stopForeground(true);
+            stopSelf();
+        }
+    }
+
+    static String labelFor(JSONObject entry, JSONObject item) {
+        if ("film".equals(item.optString("type"))) return item.optString("title");
+        return item.optString("title") + " · É" + entry.optInt("n") + " " + entry.optString("title");
+    }
+
+    private void downloadImages(JSONObject cat, String base, String code) {
+        JSONArray items = cat.optJSONArray("items");
+        if (items == null) return;
+        List<String[]> imgs = new ArrayList<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it.optString("img").length() > 0) imgs.add(new String[]{it.optString("id"), it.optString("img")});
+            JSONArray seasons = it.optJSONArray("seasons");
+            if (seasons == null) continue;
+            for (int s = 0; s < seasons.length(); s++) {
+                JSONArray eps = seasons.optJSONObject(s).optJSONArray("episodes");
+                if (eps == null) continue;
+                for (int e = 0; e < eps.length(); e++) {
+                    JSONObject ep = eps.optJSONObject(e);
+                    if (ep.optString("img").length() > 0) imgs.add(new String[]{ep.optString("id"), ep.optString("img")});
+                }
+            }
+        }
+        for (String[] im : imgs) {
+            if (stopAsked) return;
+            File f = Store.imageFile(this, im[0], im[1]);
+            if (f.exists()) continue;
+            try {
+                Net.downloadSmall(base + "/img/" + im[0], code, f);
+                // supprime les anciennes versions de cette image
+                File[] old = Store.imgDir(this).listFiles();
+                if (old != null) for (File o : old) {
+                    if (o.getName().startsWith(im[0] + "_") && !o.getName().equals(f.getName())) o.delete();
+                }
+            } catch (Exception ignored) { }
+        }
+    }
+}

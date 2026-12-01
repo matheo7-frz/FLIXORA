@@ -1,0 +1,41 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.math0235.flixora'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId "com.math0235.flixora"
+        minSdk 24
+        targetSdk 34
+        versionCode 1
+        versionName "1.0"
+    }
+
+    // clé fixe : les mises à jour s'installent par-dessus sans perdre les films ni la progression
+    signingConfigs {
+        flixora {
+            storeFile file('flixora.jks')
+            storePassword 'flixora0235'
+            keyAlias 'flixora'
+            keyPassword 'flixora0235'
+        }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig signingConfigs.flixora
+        }
+        debug {
+            signingConfig signingConfigs.flixora
+        }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_1_8
+        targetCompatibility JavaVersion.VERSION_1_8
+    }
+}
