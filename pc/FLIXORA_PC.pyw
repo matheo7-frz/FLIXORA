@@ -190,6 +190,9 @@ YEAR = re.compile(r"[\s(\[._-]((?:19|20)\d{2})(?:[\s)\]._-]|$)")
 
 
 def tidy(text):
+    # « 401_Unauthorized.mkv (1) » -> « Unauthorized »
+    text = re.sub(r"\s*\(\d+\)\s*$", "", text)
+    text = re.sub(r"[ ._-]*\b(mkv|mp4|avi|m4v|mov|webm)\s*$", "", text, flags=re.I)
     text = text.replace("_", " ").replace(".", " ")
     text = re.sub(r"\s+", " ", text).strip(" -_[]()")
     return text
@@ -212,8 +215,10 @@ def parse_episode(stem, index):
     m = SXE.search(stem) or XE.search(stem)
     if m:
         season, ep = int(m.group(1)), int(m.group(2))
-        rest = stem[m.end():]
-        rest = JUNK.sub("", rest.replace("_", " ").replace(".", " "))
+        rest = tidy(stem[m.end():])
+        rest = JUNK.sub("", rest)
+        # numéro d'épisode répété au début (« 401 Unauthorized ») : on l'enlève
+        rest = re.sub(r"^0*%d%02d\s+" % (season, ep), "", rest.strip())
         title = tidy(rest)
         return season, ep, title
     m = EP.search(stem)
