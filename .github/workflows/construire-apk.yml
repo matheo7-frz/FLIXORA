@@ -1,15 +1,17 @@
-name: Construire l'APK FLIXORA
+name: Construire FLIXORA
 
+# Seulement quand math_0235 envoie du code sur main (jamais pour les propositions d'autres personnes)
 on:
   push:
-    branches: [ main, master ]
+    branches: [ main ]
   workflow_dispatch:
 
 permissions:
   contents: write
 
 jobs:
-  apk:
+  construire:
+    if: github.repository == 'matheo7-frz/FLIXORA'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -23,23 +25,44 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Construire
+      - name: Clés secrètes
+        env:
+          FLIXORA_SECRETS: ${{ secrets.FLIXORA_SECRETS }}
+        run: |
+          if [ -z "$FLIXORA_SECRETS" ]; then
+            echo "::error::Le secret FLIXORA_SECRETS manque (Settings > Secrets and variables > Actions)."
+            exit 1
+          fi
+          mkdir -p "$RUNNER_TEMP/s"
+          echo "$FLIXORA_SECRETS" | base64 -d | tar xz -C "$RUNNER_TEMP/s"
+
+      - name: Construire l'APK
         working-directory: android
         run: |
           echo "sdk.dir=$ANDROID_HOME" > local.properties
-          gradle assembleRelease --no-daemon --stacktrace
+          gradle assembleRelease --no-daemon \
+            -PvcCode=${{ github.run_number }} \
+            -PksFile="$RUNNER_TEMP/s/release.jks" \
+            -PksPass="$(cat "$RUNNER_TEMP/s/pass.txt")"
+          cp app/build/outputs/apk/release/app-release.apk ../FLIXORA.apk
 
-      - name: Renommer
-        run: cp android/app/build/outputs/apk/release/app-release.apk FLIXORA.apk
+      - name: Préparer et signer le programme PC
+        run: |
+          sed "s/^BUILD = 0 /BUILD = ${{ github.run_number }} /" pc/FLIXORA_PC.pyw > FLIXORA_PC.pyw
+          grep -q "^BUILD = ${{ github.run_number }} " FLIXORA_PC.pyw
+          openssl dgst -sha256 -sign "$RUNNER_TEMP/s/pc_sign.pem" -out FLIXORA_PC.pyw.sig FLIXORA_PC.pyw
+          rm -rf "$RUNNER_TEMP/s"
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: FLIXORA-apk
-          path: FLIXORA.apk
-
-      - name: Publier (lien facile à ouvrir depuis le téléphone)
+      - name: Publier
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v1.0.${{ github.run_number }}
           name: FLIXORA 1.0.${{ github.run_number }}
-          files: FLIXORA.apk
+          body: |
+            FLIXORA 1.0.${{ github.run_number }} — fait par math_0235
+            Téléphone : FLIXORA.apk
+            PC : FLIXORA_PC.pyw (signé, vérifié par le programme avant chaque mise à jour)
+          files: |
+            FLIXORA.apk
+            FLIXORA_PC.pyw
+            FLIXORA_PC.pyw.sig

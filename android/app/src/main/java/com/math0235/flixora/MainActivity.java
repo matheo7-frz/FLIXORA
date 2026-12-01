@@ -66,6 +66,40 @@ public class MainActivity extends Activity {
         }
     }
 
+    static final int PICK_VIDEOS = 7;
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode != PICK_VIDEOS) return;
+        JSONArray picked = new JSONArray();
+        if (resultCode == RESULT_OK && data != null) {
+            java.util.List<android.net.Uri> uris = new java.util.ArrayList<>();
+            if (data.getClipData() != null) {
+                for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
+            } else if (data.getData() != null) uris.add(data.getData());
+            for (android.net.Uri u : uris) {
+                try {
+                    try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+                    String name = "video.mp4";
+                    long size = -1;
+                    android.database.Cursor cur = getContentResolver().query(u, null, null, null, null);
+                    if (cur != null) {
+                        if (cur.moveToFirst()) {
+                            int ni = cur.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                            int si = cur.getColumnIndex(android.provider.OpenableColumns.SIZE);
+                            if (ni >= 0 && !cur.isNull(ni)) name = cur.getString(ni);
+                            if (si >= 0 && !cur.isNull(si)) size = cur.getLong(si);
+                        }
+                        cur.close();
+                    }
+                    picked.put(new JSONObject().put("uri", u.toString()).put("name", name).put("size", size));
+                } catch (Exception ignored) { }
+            }
+        }
+        js("onPicked(" + picked.toString() + ")");
+    }
+
     @Override
     protected void onResume() {
         super.onResume();
@@ -291,6 +325,75 @@ public class MainActivity extends Activity {
                     js("onConnect(false," + q("PC introuvable. Vérifie que le programme FLIXORA est ouvert sur le PC et que tu es sur le même Wi-Fi.") + ")");
                 }
             } }).start();
+        }
+
+        // ------------------------------------------------ envoyer vers le PC
+        @JavascriptInterface
+        public void pickVideos() {
+            ui.post(new Runnable() { public void run() {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("video/*");
+                i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                try { startActivityForResult(i, PICK_VIDEOS); }
+                catch (Exception e) { toast("Impossible d'ouvrir tes fichiers"); }
+            } });
+        }
+
+        /** jobs : [{uri, name, folder, size}] */
+        @JavascriptInterface
+        public void upload(String jobs) {
+            try { UploadService.start(MainActivity.this, new JSONArray(jobs)); }
+            catch (Exception e) { toast("Envoi impossible"); }
+        }
+
+        @JavascriptInterface
+        public void stopUpload() { UploadService.stopAsked = true; }
+
+        @JavascriptInterface
+        public String uploadStatus() {
+            try {
+                return new JSONObject().put("running", UploadService.running).put("title", UploadService.title)
+                        .put("message", UploadService.message).put("done", UploadService.done)
+                        .put("total", UploadService.total).put("index", UploadService.index)
+                        .put("count", UploadService.count).toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        // ------------------------------------------------ mises à jour
+        @JavascriptInterface
+        public String appVersion() { return "1.0." + Updater.currentBuild(MainActivity.this); }
+
+        /** répond à onUpdate(info ou null) */
+        @JavascriptInterface
+        public void checkUpdate() {
+            new Thread(new Runnable() { public void run() {
+                String r = "null";
+                try { JSONObject o = Updater.check(MainActivity.this); if (o != null) r = o.toString(); } catch (Exception ignored) { }
+                js("onUpdate(" + r + ")");
+            } }).start();
+        }
+
+        @JavascriptInterface
+        public void installUpdate(final String url) {
+            ui.post(new Runnable() { public void run() {
+                if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                    toast("Autorise FLIXORA à installer des applis, puis reviens et réappuie sur « Mettre à jour »");
+                    startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            android.net.Uri.parse("package:" + getPackageName())));
+                    return;
+                }
+                Updater.downloadAndInstall(MainActivity.this, url);
+            } });
+        }
+
+        @JavascriptInterface
+        public String updateStatus() {
+            try {
+                return new JSONObject().put("downloading", Updater.downloading).put("done", Updater.done)
+                        .put("total", Updater.total).put("error", Updater.error).toString();
+            } catch (Exception e) { return "{}"; }
         }
 
         @JavascriptInterface

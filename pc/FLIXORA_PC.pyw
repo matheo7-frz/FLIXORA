@@ -35,6 +35,11 @@ import urllib.parse
 from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
 
 APP_NAME = "FLIXORA"
+BUILD = 0          # remplacé par GitHub à chaque version (ne pas toucher)
+REPO = "matheo7-frz/FLIXORA"
+# clé publique de math_0235 : seule une mise à jour signée avec SA clé secrète est acceptée
+PUB_N = ("BA33E7DDC7F639A5E81AF01CE1B339B36B3FB9673C85248DA69FB25A1AC8EE6DE8FDEDD46231B0667D40508C3D6E5D8F3079278D54F6DAAF6B0D80FA4AB81B78B4F7BFFE35EB0DB10D880ED8EC5E85515DAB32949256072F2C534D93B5AE3F5B9D647EDBBA29A8A5F1A7D2A815C3D9E63D0A1C6DD43429742D8C91FF1133A4B589ECCD84B0E8828B0B451103D82931EC4D676F7A20BA96604AEC4C93C9934413456E1149BAE0439B1B2A049EB5E4EAFE38D4045DAF84A3C19A23BD34957991EE68E5730FDE90C9EB2D96F502634EF5F7F3B8626262AD392625A72D39AA7E683DAA8BA5E7D7355A4D567E4ECFA838B43C47CEC5854E5CAC878E7D21D488038A65945206C3768E6E932B9B07F7FD43243F8DE42B374AC1DDB7846F323B5DDE8383D10B0F569B429CC88ED72C512626E0FA07FFA6378CF6B5DA53F6F2F576DB5988FB87A79BB75212F7377E8151E962F85681BA751279D1F1B6D4E2299B64836EC197C305D51D306FC23E5A4BE95CB429994BCF2FE91B6BEDFC3F475BAC8B751CBF")
+PUB_E = 65537
 PORT = 8787
 DISCOVERY_PORT = 8788
 VIDEO_EXT = {".mp4", ".mkv", ".m4v", ".webm", ".mov", ".avi", ".ts", ".3gp"}
@@ -81,6 +86,20 @@ def load_config():
     except Exception:
         pass
     cfg.setdefault("folder", default_folder())
+    # ancienne version : dossier créé dans OneDrive. S'il est encore vide, on le sort de OneDrive.
+    old = cfg["folder"]
+    if "onedrive" in old.lower() and old != default_folder():
+        has_video = False
+        for _r, _d, files in os.walk(old):
+            if any(is_video(f) for f in files):
+                has_video = True
+                break
+        if not has_video:
+            cfg["folder"] = default_folder()
+            try:
+                os.rmdir(old)
+            except Exception:
+                pass
     cfg.setdefault("code", "%04d" % random.randint(0, 9999))
     return cfg
 
@@ -130,6 +149,18 @@ def all_hosts():
     if ts:
         hosts.append("%s:%d" % (ts, PORT))
     return hosts
+
+
+def safe_name(text):
+    """nom de fichier ou de dossier sans caractères interdits par Windows"""
+    text = re.sub(r'[<>:"/\\|?*\x00-\x1f]', " ", text or "").strip().strip(".")
+    return re.sub(r"\s+", " ", text)[:150]
+
+
+def human_size(b):
+    if b >= 1024 ** 3:
+        return ("%.1f Go" % (b / 1024 ** 3)).replace(".", ",")
+    return "%d Mo" % max(1, b // (1024 ** 2))
 
 
 def local_ip():
@@ -246,6 +277,7 @@ def find_image_in_folder(folder):
 import difflib
 import unicodedata
 import urllib.request
+import urllib.error
 
 
 def norm(text):
@@ -270,11 +302,13 @@ class OnlinePosters:
     (iTunes, TVmaze, Wikipédia), et pour les séries l'image et le nom de chaque épisode.
     Tout est gardé dans le dossier caché, donc une seule recherche par titre.
     """
-    RETRY = 24 * 3600   # on réessaie un titre pas trouvé le lendemain
+    RETRY = 6 * 3600     # titre pas trouvé : on réessaie 6 h plus tard
+    RETRY_NET = 10 * 60  # problème d'internet : on réessaie 10 min plus tard
 
-    def __init__(self, cache_dir_fn, on_found=None):
+    def __init__(self, cache_dir_fn, on_found=None, on_log=None):
         self.cache_dir_fn = cache_dir_fn
         self.on_found = on_found
+        self.on_log = on_log
         self.lock = threading.Lock()
         self.q = queue.Queue()
         self.pending = set()
@@ -326,7 +360,8 @@ class OnlinePosters:
             p = os.path.join(self._dir(), e["file"])
             if os.path.isfile(p):
                 return p
-        if not e or (not e.get("file") and time.time() - e.get("t", 0) > self.RETRY):
+        wait = self.RETRY_NET if (e or {}).get("net") else self.RETRY
+        if not e or (not e.get("file") and time.time() - e.get("t", 0) > wait):
             self._ask(("poster", kind, title, year))
         return None
 
@@ -375,9 +410,26 @@ class OnlinePosters:
 
     @staticmethod
     def _get(url, timeout=10):
+        import ssl
         req = urllib.request.Request(url, headers={"User-Agent": "FLIXORA/1.0 (math_0235)"})
-        with urllib.request.urlopen(req, timeout=timeout) as r:
-            return r.read()
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()
+        except urllib.error.URLError as e:
+            if not isinstance(getattr(e, "reason", None), ssl.SSLError):
+                raise
+        # certains PC (antivirus, Python sans certificats) bloquent la vérification HTTPS :
+        # on réessaie avec les certificats de Windows, puis sans vérification
+        # (ce ne sont que des affiches publiques, rien de personnel n'est envoyé)
+        ctx = ssl.create_default_context()
+        try:
+            ctx.load_default_certs()
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
+                return r.read()
+        except Exception:
+            ctx = ssl._create_unverified_context()
+            with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
+                return r.read()
 
     def _json(self, url):
         return json.loads(self._get(url).decode("utf-8"))
@@ -394,12 +446,14 @@ class OnlinePosters:
     def _find(self, kind, title, year):
         k = self.key(kind, title, year)
         found = None   # (url, eps)
-        searches = [self._tvmaze, self._itunes_tv, self._wikipedia] if kind == "serie" \
-            else [self._itunes_movie, self._wikipedia]
+        errors = []
+        searches = [self._tvmaze, self._itunes_tv, self._wikipedia, self._wikipedia_en] if kind == "serie" \
+            else [self._itunes_movie, self._itunes_movie_us, self._wikipedia, self._wikipedia_en]
         for fn in searches:
             try:
                 found = fn(title, year, kind)
-            except Exception:
+            except Exception as ex:
+                errors.append(ex)
                 found = None
             if found and found[0]:
                 break
@@ -409,24 +463,43 @@ class OnlinePosters:
             try:
                 self._download(found[0], os.path.join(self._dir(), fname))
                 entry["file"] = fname
-            except Exception:
-                pass
+            except Exception as ex:
+                errors.append(ex)
             if found[1]:
                 entry["eps"] = found[1]
+        net_problem = not entry["file"] and len(errors) >= len(searches)
+        if net_problem:
+            entry["net"] = True
         with self.lock:
             self._load()[k] = entry
             self._save()
-        if entry["file"] and self.on_found:
-            self.on_found(title)
+        if entry["file"]:
+            if self.on_found:
+                self.on_found(title)
+        elif self.on_log:
+            if net_problem:
+                self.on_log("Affiche : pas d'accès à internet pour « %s » (%s). Nouvel essai dans 10 min."
+                            % (title, str(errors[-1])[:120]))
+            else:
+                self.on_log("Affiche introuvable pour « %s ». Vérifie le nom (ex : « Inception (2010) ») "
+                            "ou mets ton image affiche.jpg." % title)
+
+    def forget_misses(self):
+        """« Relire » : on réessaie tout de suite les titres pas trouvés"""
+        with self.lock:
+            idx = self._load()
+            for k in [k for k, v in idx.items() if not v.get("file")]:
+                del idx[k]
+            self._save()
 
     # ---- sources
     @staticmethod
     def _big_artwork(url):
         return re.sub(r"/\d+x\d+bb\.(jpg|png)$", "/600x900bb.jpg", url or "")
 
-    def _itunes_movie(self, title, year, kind):
+    def _itunes_movie(self, title, year, kind, country="FR", lang="fr_fr"):
         url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(
-            {"term": title, "media": "movie", "entity": "movie", "limit": 10, "country": "FR", "lang": "fr_fr"})
+            {"term": title, "media": "movie", "entity": "movie", "limit": 10, "country": country, "lang": lang})
         best, score = None, 0
         for r in self._json(url).get("results", []):
             s = max(similar(title, r.get("trackName", "")), similar(title, r.get("trackCensoredName", "")))
@@ -440,6 +513,9 @@ class OnlinePosters:
         if best and score >= 0.75:
             return self._big_artwork(best.get("artworkUrl100")), None
         return None
+
+    def _itunes_movie_us(self, title, year, kind):
+        return self._itunes_movie(title, year, kind, country="US", lang="en_us")
 
     def _itunes_tv(self, title, year, kind):
         url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(
@@ -476,10 +552,16 @@ class OnlinePosters:
             pass
         return img, eps
 
-    def _wikipedia(self, title, year, kind):
-        hint = "série télévisée" if kind == "serie" else "film"
+    def _wikipedia_en(self, title, year, kind):
+        return self._wikipedia(title, year, kind, lang="en")
+
+    def _wikipedia(self, title, year, kind, lang="fr"):
+        if lang == "fr":
+            hint = "série télévisée" if kind == "serie" else "film"
+        else:
+            hint = "TV series" if kind == "serie" else "film"
         q = "%s %s %s" % (title, hint, year or "")
-        url = "https://fr.wikipedia.org/w/api.php?" + urllib.parse.urlencode({
+        url = "https://%s.wikipedia.org/w/api.php?" % lang + urllib.parse.urlencode({
             "action": "query", "format": "json", "generator": "search", "gsrsearch": q.strip(),
             "gsrlimit": 5, "prop": "pageimages", "piprop": "thumbnail", "pithumbsize": 600})
         pages = (self._json(url).get("query") or {}).get("pages") or {}
@@ -502,7 +584,8 @@ class Library:
         self.thumb_queue = queue.Queue()
         self.thumb_pending = set()
         self.online = OnlinePosters(lambda: self.cache_dir,
-                                    on_found=lambda t: server.event("Affiche trouvée sur internet : " + t))
+                                    on_found=lambda t: server.event("Affiche trouvée sur internet : " + t),
+                                    on_log=server.event)
         self.ffmpeg = shutil.which("ffmpeg")
         if self.ffmpeg:
             threading.Thread(target=self._thumb_worker, daemon=True).start()
@@ -607,7 +690,8 @@ class Library:
         if out_seasons and out_seasons[0]["episodes"]:
             first_video = self.media.get(out_seasons[0]["episodes"][0]["id"])
         item = {"id": sid, "type": "serie", "title": title, "year": year,
-                "seasons": out_seasons, "added": added}
+                "seasons": out_seasons, "added": added,
+                "folder": "" if key.startswith("loose/") else key.replace("\\", "/")}
         item["img"] = self._img(sid, img_path, first_video, ("serie", title, year))
         item["auto"] = not item["img"] or item["img"].startswith("auto")
         # image et vrai nom de chaque épisode (si la série est connue sur internet)
@@ -812,6 +896,61 @@ class Handler(BaseHTTPRequestHandler):
         except (ConnectionError, BrokenPipeError, socket.timeout):
             pass
 
+    def do_POST(self):
+        """le téléphone envoie une vidéo dans le dossier des films"""
+        url = urllib.parse.urlparse(self.path)
+        query = urllib.parse.parse_qs(url.query)
+        if urllib.parse.unquote(url.path) != "/api/upload":
+            return self._send_json({"error": "?"}, 404)
+        if not self._authorized(query):
+            return self._send_json({"error": "code"}, 403)
+        try:
+            length = int(self.headers.get("Content-Length") or 0)
+        except ValueError:
+            length = 0
+        name = safe_name((query.get("name") or ["video.mp4"])[0]) or "video.mp4"
+        sub = [safe_name(p) for p in re.split(r"[\\/]+", (query.get("folder") or [""])[0])]
+        sub = [p for p in sub if p and p not in (".", "..")]
+        root = self.app.cfg["folder"]
+        dest_dir = os.path.join(root, *sub)
+        os.makedirs(dest_dir, exist_ok=True)
+        dest = os.path.join(dest_dir, name)
+        stem, ext = os.path.splitext(dest)
+        n = 2
+        while os.path.exists(dest):
+            dest = "%s (%d)%s" % (stem, n, ext)
+            n += 1
+        tmp = dest + ".flixora-envoi"
+        self.app.event("Réception depuis le téléphone : %s (%s)" % (name, human_size(length)))
+        got = 0
+        try:
+            with open(tmp, "wb") as f:
+                while got < length:
+                    chunk = self.rfile.read(min(1024 * 1024, length - got))
+                    if not chunk:
+                        break
+                    f.write(chunk)
+                    got += len(chunk)
+            if got < length:
+                raise IOError("envoi coupé")
+            os.replace(tmp, dest)
+        except Exception as e:
+            try:
+                os.remove(tmp)
+            except Exception:
+                pass
+            self.app.event("Envoi raté : %s (%s)" % (name, e))
+            try:
+                return self._send_json({"error": "coupé"}, 500)
+            except Exception:
+                return
+        self.app.event("Reçu : " + os.path.relpath(dest, root))
+        lib = self.app.library
+        lib.scan()
+        self.app.refresh_stats()
+        vid = next((k for k, v in lib.media.items() if os.path.abspath(v) == os.path.abspath(dest)), "")
+        return self._send_json({"ok": True, "id": vid, "path": os.path.relpath(dest, root)})
+
     def _send_file(self, path, ctype, label):
         size = os.path.getsize(path)
         start, end, status = 0, size - 1, 200
@@ -922,6 +1061,60 @@ class FlixoraServer:
                 time.sleep(0.5)
 
 
+# ----------------------------------------------------------------- mises à jour
+def verify_signature(data, sig):
+    """vérifie une signature RSA (PKCS#1 v1.5, SHA-256) faite avec la clé secrète de math_0235"""
+    import hmac
+    n = int(PUB_N, 16)
+    k = (n.bit_length() + 7) // 8
+    if len(sig) != k:
+        return False
+    m = pow(int.from_bytes(sig, "big"), PUB_E, n).to_bytes(k, "big")
+    info = bytes.fromhex("3031300d060960864801650304020105000420") + hashlib.sha256(data).digest()
+    expected = b"\x00\x01" + b"\xff" * (k - 3 - len(info)) + b"\x00" + info
+    return hmac.compare_digest(m, expected)
+
+
+def check_update():
+    """(numéro, url du programme, url de la signature) si une version plus récente existe"""
+    data = json.loads(OnlinePosters._get("https://api.github.com/repos/%s/releases/latest" % REPO, 10))
+    tag = data.get("tag_name", "")
+    try:
+        build = int(tag.rsplit(".", 1)[-1])
+    except ValueError:
+        return None
+    if build <= BUILD:
+        return None
+    assets = {a.get("name"): a.get("browser_download_url") for a in data.get("assets", [])}
+    if "FLIXORA_PC.pyw" in assets and "FLIXORA_PC.pyw.sig" in assets:
+        return build, assets["FLIXORA_PC.pyw"], assets["FLIXORA_PC.pyw.sig"]
+    return None
+
+
+def apply_update(code_url, sig_url):
+    """télécharge, vérifie la signature, remplace ce programme. Lève une erreur si quelque chose cloche."""
+    code = OnlinePosters._get(code_url, 60)
+    sig = OnlinePosters._get(sig_url, 30)
+    if not verify_signature(code, sig):
+        raise ValueError("signature invalide : mise à jour refusée (fichier pas fait par math_0235)")
+    me = os.path.abspath(__file__)
+    tmp = me + ".nouveau"
+    with open(tmp, "wb") as f:
+        f.write(code)
+    try:
+        shutil.copy2(me, me + ".ancien")
+    except Exception:
+        pass
+    os.replace(tmp, me)
+
+
+def restart_program():
+    exe = sys.executable
+    if IS_WIN and exe.lower().endswith("python.exe"):
+        exe = exe[:-10] + "pythonw.exe"
+    subprocess.Popen([exe, os.path.abspath(__file__), "--attendre"], creationflags=NO_WINDOW)
+
+
 # ----------------------------------------------------------------- démarrage avec Windows
 def startup_file():
     appdata = os.environ.get("APPDATA", "")
@@ -984,6 +1177,47 @@ def run_gui():
     tk.Label(head, text="  programme PC", fg=DIM, bg=BG,
              font=("Segoe UI", 11)).pack(side="left", pady=(12, 0))
 
+    upd_frame = tk.Frame(root, bg="#2a0a0c", highlightbackground=RED, highlightthickness=1)
+    upd_var = tk.StringVar()
+    tk.Label(upd_frame, textvariable=upd_var, fg=TXT, bg="#2a0a0c", font=("Segoe UI", 10, "bold"),
+             wraplength=360, justify="left").pack(side="left", padx=12, pady=8)
+    upd_info = {}
+
+    def do_update():
+        if not upd_info:
+            return
+        upd_var.set("Téléchargement de la mise à jour…")
+
+        def run():
+            try:
+                apply_update(upd_info["code"], upd_info["sig"])
+                log_queue.put(time.strftime("%H:%M:%S  ") + "Mise à jour installée, redémarrage…")
+                restart_queue.put(True)
+            except Exception as e:
+                log_queue.put(time.strftime("%H:%M:%S  ") + "Mise à jour impossible : %s" % e)
+                upd_var.set("Mise à jour impossible : %s" % str(e)[:80])
+        threading.Thread(target=run, daemon=True).start()
+
+    upd_btn = tk.Button(upd_frame, text="Mettre à jour", command=do_update, relief="flat", cursor="hand2",
+                        bg=RED, fg="white", activebackground="#b20710", activeforeground="white",
+                        font=("Segoe UI", 10, "bold"), padx=12, pady=4, bd=0)
+    upd_btn.pack(side="right", padx=10)
+    restart_queue = queue.Queue()
+
+    def look_for_update():
+        def run():
+            try:
+                r = check_update()
+            except Exception:
+                r = None
+            if r:
+                upd_info.update({"build": r[0], "code": r[1], "sig": r[2]})
+                update_queue.put(r[0])
+        threading.Thread(target=run, daemon=True).start()
+        root.after(6 * 3600 * 1000, look_for_update)
+
+    update_queue = queue.Queue()
+
     def card(title):
         f = tk.Frame(root, bg=PANEL)
         f.pack(fill="x", padx=22, pady=6)
@@ -1041,6 +1275,7 @@ def run_gui():
             server.event("Nouveau dossier : " + server.cfg["folder"])
 
     def rescan():
+        server.library.online.forget_misses()
         server.library.scan()
         server.refresh_stats()
         server.event("Dossier relu")
@@ -1098,7 +1333,7 @@ def run_gui():
                   height=10, bd=0, padx=10, pady=8, state="disabled")
     log.pack(fill="both", expand=True, padx=22, pady=(0, 8))
     tk.Label(root, text="Laisse cette fenêtre ouverte pour que le téléphone récupère les nouveautés.  "
-                        "fait par math_0235", fg=DIM, bg=BG, font=("Segoe UI", 8)).pack(pady=(0, 10))
+                        "fait par math_0235  —  version 1.0.%d" % BUILD, fg=DIM, bg=BG, font=("Segoe UI", 8)).pack(pady=(0, 10))
 
     def ask_pair(req, name, ip):
         root.deiconify()
@@ -1129,6 +1364,21 @@ def run_gui():
         root.bell()
 
     def pump():
+        while not update_queue.empty():
+            b = update_queue.get()
+            upd_var.set("Mise à jour disponible : FLIXORA PC 1.0.%d" % b)
+            if not upd_frame.winfo_ismapped():
+                upd_frame.pack(fill="x", padx=22, pady=(0, 6), after=head)
+        if not restart_queue.empty():
+            restart_queue.get()
+            try:
+                server.httpd.shutdown()
+                server.httpd.server_close()
+            except Exception:
+                pass
+            restart_program()
+            root.destroy()
+            os._exit(0)
         while not pair_queue.empty():
             ask_pair(*pair_queue.get())
         while not log_queue.empty():
@@ -1145,10 +1395,13 @@ def run_gui():
     except OSError as e:
         server.event("Impossible de démarrer : %s (FLIXORA PC est peut-être déjà ouvert)" % e)
     pump()
+    root.after(3000, look_for_update)
     root.mainloop()
 
 
 if __name__ == "__main__":
+    if "--attendre" in sys.argv:
+        time.sleep(2.5)   # laisse l'ancienne version se fermer
     if "--sans-fenetre" in sys.argv:
         srv = FlixoraServer()
         srv.start()

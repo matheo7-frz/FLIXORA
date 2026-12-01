@@ -2,6 +2,12 @@ plugins {
     id 'com.android.application'
 }
 
+// La clé de signature n'est PAS dans le code : GitHub la donne pendant la construction
+// (secret FLIXORA_SECRETS). Sans elle, personne ne peut publier une mise à jour de FLIXORA.
+def ksFile = project.findProperty('ksFile')
+def ksPass = project.findProperty('ksPass')
+def build = (project.findProperty('vcCode') ?: '1').toString().toInteger()
+
 android {
     namespace 'com.math0235.flixora'
     compileSdk 34
@@ -10,27 +16,25 @@ android {
         applicationId "com.math0235.flixora"
         minSdk 24
         targetSdk 34
-        versionCode 1
-        versionName "1.0"
+        versionCode build
+        versionName "1.0." + build
     }
 
-    // clé fixe : les mises à jour s'installent par-dessus sans perdre les films ni la progression
     signingConfigs {
         flixora {
-            storeFile file('flixora.jks')
-            storePassword 'flixora0235'
-            keyAlias 'flixora'
-            keyPassword 'flixora0235'
+            if (ksFile) {
+                storeFile file(ksFile)
+                storePassword ksPass
+                keyAlias 'flixora'
+                keyPassword ksPass
+            }
         }
     }
 
     buildTypes {
         release {
             minifyEnabled false
-            signingConfig signingConfigs.flixora
-        }
-        debug {
-            signingConfig signingConfigs.flixora
+            signingConfig ksFile ? signingConfigs.flixora : signingConfigs.debug
         }
     }
 

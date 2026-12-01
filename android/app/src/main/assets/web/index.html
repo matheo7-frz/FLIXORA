@@ -25,6 +25,18 @@ header .sp{flex:1}
 .icon-btn.spin svg{animation:spin 1.2s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
+/* ---------- mise à jour */
+#updBar{position:fixed;top:58px;left:10px;right:10px;z-index:45;background:#1d1d1d;border:1px solid var(--red);border-radius:8px;
+  padding:10px 12px;display:flex;align-items:center;gap:10px;font-size:14px;box-shadow:0 6px 24px #000c}
+#updBar span{flex:1}#updBar .btn{padding:7px 14px;font-size:13px}
+.radio{display:flex;gap:8px;margin:6px 0 12px}
+.radio button{flex:1;padding:11px;border-radius:6px;background:#333;font-weight:700;font-size:14px}
+.radio button.on{background:var(--red)}
+.field select{background:#333;border:0;border-radius:5px;padding:12px;color:#fff;font-size:16px}
+.pick{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid #2a2a2a;font-size:13px}
+.pick span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pick small{color:var(--dim);flex:0 0 auto}
+
 /* ---------- bandeau de copie */
 #syncBar{position:fixed;left:10px;right:10px;bottom:76px;z-index:40;background:#1d1d1d;border-radius:8px;padding:10px 12px;
   box-shadow:0 6px 24px #000c;font-size:13px}
@@ -162,14 +174,16 @@ nav button.on{color:#fff}nav button.on svg{fill:#fff}
   <img class="logo" src="logo.png" alt="">
   <span class="name">FLIXORA</span>
   <span class="sp"></span>
+  <button class="icon-btn" onclick="openSend()" aria-label="Envoyer vers le PC"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg></button>
   <button class="icon-btn" id="syncBtn" onclick="doSync()" aria-label="Synchroniser"><svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 0 1 5.65 8.03l1.46 1.46A7.95 7.95 0 0 0 20 12a8 8 0 0 0-8-8zm0 14a6 6 0 0 1-5.65-8.03L4.89 8.51A7.95 7.95 0 0 0 4 12a8 8 0 0 0 8 8v3l4-4-4-4v3z"/></svg></button>
   <button class="icon-btn" onclick="openSettings()" aria-label="Réglages"><svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L6.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L11 21h4l.4-2.9a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM13 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z" transform="translate(-1 0)"/></svg></button>
 </header>
 
+<div id="updBar" class="hidden"><span id="updTxt"></span><button class="btn red" id="updBtn" onclick="doUpdate()">Mettre à jour</button></div>
 <main id="main"></main>
 
 <div id="syncBar" class="hidden">
-  <div class="row"><span class="t" id="syncTxt"></span><button onclick="App.stopSync()">Arrêter</button></div>
+  <div class="row"><span class="t" id="syncTxt"></span><button>Arrêter</button></div>
   <div class="bar"><i id="syncFill"></i></div>
 </div>
 
@@ -210,7 +224,7 @@ if (!window.App) {
     syncStatus: function(){ return JSON.stringify(window.__sync || {running:false}); },
     sync:function(){}, stopSync:function(){}, download:function(){}, deleteLocal:function(){},
     play:function(id){ toast('Lecture ' + id); }, restart:function(){}, markWatched:function(){},
-    setAuto:function(){}, isMetered:function(){ return false; }, discover:function(){ setTimeout(function(){ onDiscover([{host:'192.168.1.20:8787',name:'PC-MATHEO'}]); },600); },
+    setAuto:function(){}, pickVideos:function(){ setTimeout(function(){ onPicked([{uri:'content://1',name:'VID_2026_vacances.mp4',size:734003200},{uri:'content://2',name:'clip.mp4',size:52428800}]); },300); }, upload:function(j){ window.__up=j; }, appVersion:function(){ return '1.0.3'; }, checkUpdate:function(){ setTimeout(function(){ onUpdate(window.__upd||null); },200); }, installUpdate:function(){}, updateStatus:function(){ return '{}'; }, isMetered:function(){ return false; }, discover:function(){ setTimeout(function(){ onDiscover([{host:'192.168.1.20:8787',name:'PC-MATHEO'}]); },600); },
     pair:function(h){ setTimeout(function(){ onPair('wait','Clique sur « Accepter » sur ton PC…'); },300); },
     connect:function(h,c){ setTimeout(function(){ onConnect(true,'Relié à PC-MATHEO'); },500); },
     storage:function(){ return '{"used":5368709120,"free":42949672960}'; }, deleteAll:function(){},
@@ -522,7 +536,7 @@ function settingsHtml(){
   h += '<h3>Stockage du téléphone</h3><div class="box"><div class="stor"><i style="width:' + usedPct + '%"></i></div>' +
     '<div style="font-size:13px;color:var(--dim)">FLIXORA : ' + size(st.used || 0) + ' • Libre : ' + size(st.free || 0) + '</div>' +
     '<div style="height:12px"></div><button class="btn grey wide" onclick="askDeleteAll()">' + IC.trash + 'Tout retirer du téléphone</button></div>';
-  h += '<div class="foot"><img src="logo.png" style="width:44px;height:44px;border-radius:50%;margin:0 auto 8px">FLIXORA 1.0<br>fait par math_0235</div></div>';
+  h += '<div class="foot"><img src="logo.png" style="width:44px;height:44px;border-radius:50%;margin:0 auto 8px">FLIXORA ' + esc(App.appVersion ? App.appVersion() : '1.0') + '<br>fait par math_0235<br><br><button class="btn grey" onclick="checkUpd(true)">Rechercher une mise à jour</button></div></div>';
   return h;
 }
 function toggleAuto(b){ S.auto = !S.auto; b.classList.toggle('on', S.auto); App.setAuto(S.auto); }
@@ -534,6 +548,99 @@ function askDeleteAll(){
   $('cYes').onclick = function(){ App.deleteAll(); c.remove(); toast('Téléphone vidé'); refreshAll(); };
 }
 
+/* ---------- envoyer des vidéos vers le PC */
+var send = {files: [], kind: 'film', serie: '', newSerie: '', season: 1};
+function openSend(){
+  if (!S.host) { toast('Relie d\'abord ton PC'); openSettings(); return; }
+  send = {files: [], kind: 'film', serie: '', newSerie: '', season: 1};
+  pushSheet({type: 'send'});
+}
+function sendHtml(){
+  var series = S.items.filter(function(i){ return i.type === 'serie' && i.folder; });
+  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="form"><div style="font-size:26px;font-weight:900">Envoyer sur mon PC</div>' +
+    '<p style="color:var(--dim);font-size:14px;margin-top:6px;line-height:1.4">Choisis des vidéos sur ton téléphone : elles vont directement dans ton dossier « Mettez vos films et séries » du PC.</p>';
+  h += '<div style="height:16px"></div><button class="btn red wide" onclick="App.pickVideos()">' + IC.dl.replace('M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z','M5 20h14v-2H5zm0-10h4v6h6v-6h4l-7-7z') + 'Choisir des vidéos</button>';
+  if (!send.files.length) return h + '</div>';
+  var tot = 0;
+  h += '<h3>' + send.files.length + ' vidéo' + (send.files.length > 1 ? 's' : '') + '</h3><div class="box">';
+  send.files.forEach(function(f){ tot += Math.max(0, f.size); h += '<div class="pick"><span>' + esc(f.name) + '</span><small>' + size(f.size) + '</small></div>'; });
+  h += '</div><h3>C\'est quoi ?</h3><div class="radio"><button class="' + (send.kind === 'film' ? 'on' : '') + '" onclick="send.kind=\'film\';refreshSheet()">Film' + (send.files.length > 1 ? 's' : '') + '</button>' +
+    '<button class="' + (send.kind === 'serie' ? 'on' : '') + '" onclick="send.kind=\'serie\';refreshSheet()">Épisodes d\'une série</button></div>';
+  if (send.kind === 'serie') {
+    h += '<div class="box"><div class="field"><label>Quelle série ?</label><select onchange="send.serie=this.value;refreshSheet()">' +
+      '<option value="">➕ Nouvelle série</option>' +
+      series.map(function(i){ return '<option value="' + esc(i.folder) + '"' + (send.serie === i.folder ? ' selected' : '') + '>' + esc(i.title) + '</option>'; }).join('') + '</select></div>';
+    if (!send.serie) h += '<div class="field"><label>Nom de la nouvelle série</label><input id="sNew" placeholder="Ex : Stalk" value="' + esc(send.newSerie) + '" oninput="send.newSerie=this.value"></div>';
+    h += '<div class="field"><label>Saison</label><input id="sSeason" inputmode="numeric" value="' + send.season + '" oninput="send.season=parseInt(this.value)||1"></div></div>';
+  }
+  h += '<div style="height:16px"></div><button class="btn white wide" onclick="startSend()">Envoyer (' + size(tot) + ')</button><div id="sendMsg" class="msg"></div></div>';
+  return h;
+}
+window.onPicked = function(list){
+  list = (list || []).filter(function(f){ return f.size !== 0; });
+  if (!list.length) return;
+  send.files = list; refreshSheet();
+};
+function startSend(force){
+  var jobs = [], folder = '';
+  if (send.kind === 'serie') {
+    var serieFolder = send.serie, base = 0;
+    if (!serieFolder) {
+      var nm = (send.newSerie || '').trim();
+      if (!nm) { $('sendMsg').className = 'msg err'; $('sendMsg').textContent = 'Écris le nom de la série.'; return; }
+      serieFolder = nm;
+    } else {
+      var it = S.items.filter(function(i){ return i.folder === serieFolder; })[0];
+      if (it) (it.seasons || []).forEach(function(se){ if (se.n === send.season) se.episodes.forEach(function(e){ base = Math.max(base, e.n); }); });
+    }
+    folder = serieFolder + '/Saison ' + send.season;
+    send.files.forEach(function(f, i){
+      var n = base + i + 1, pad = function(x){ return (x < 10 ? '0' : '') + x; };
+      jobs.push({uri: f.uri, size: f.size, folder: folder, name: 'S' + pad(send.season) + 'E' + pad(n) + ' - ' + f.name});
+    });
+  } else {
+    send.files.forEach(function(f){ jobs.push({uri: f.uri, size: f.size, folder: '', name: f.name}); });
+  }
+  if (!force && App.isMetered && App.isMetered()) {
+    var tot = 0; send.files.forEach(function(f){ tot += Math.max(0, f.size); });
+    var c = document.createElement('div'); c.className = 'confirm';
+    c.innerHTML = '<div class="in"><p>Tu es sur les <b>données mobiles</b>. L\'envoi va utiliser environ <b>' + size(tot) + '</b> de ton forfait.</p><div class="btns"><button class="btn red wide" id="cYes">Envoyer quand même</button><button class="btn grey wide" id="cNo">Annuler</button></div></div>';
+    document.body.appendChild(c);
+    $('cNo').onclick = function(){ c.remove(); };
+    $('cYes').onclick = function(){ c.remove(); startSend(true); };
+    return;
+  }
+  App.upload(JSON.stringify(jobs));
+  toast('Envoi vers le PC…'); closeAllSheets(); render();
+}
+
+/* ---------- mises à jour */
+var upd = null, updShown = false;
+function checkUpd(manual){
+  if (!App.checkUpdate) return;
+  checkUpd.manual = manual; App.checkUpdate();
+}
+window.onUpdate = function(info){
+  upd = info;
+  if (!info) { if (checkUpd.manual) toast('FLIXORA est à jour'); $('updBar').classList.add('hidden'); return; }
+  $('updTxt').innerHTML = '<b>Mise à jour</b> disponible : FLIXORA ' + esc(info.name);
+  $('updBar').classList.remove('hidden');
+};
+function doUpdate(){
+  if (!upd) return;
+  App.installUpdate(upd.url);
+  $('updBtn').disabled = true;
+  var t = setInterval(function(){
+    var st = {}; try { st = JSON.parse(App.updateStatus()); } catch(e) {}
+    if (st.downloading) { $('updTxt').textContent = 'Téléchargement… ' + (st.total > 0 ? Math.round(st.done * 100 / st.total) + '%' : ''); }
+    else {
+      clearInterval(t); $('updBtn').disabled = false;
+      if (st.error) { $('updTxt').textContent = 'Échec : ' + st.error; }
+      else if (st.done > 0) { $('updTxt').textContent = 'Installation… confirme sur l\'écran d\'Android'; }
+    }
+  }, 500);
+}
+
 /* ---------- pile des fiches */
 function pushSheet(s){ sheetStack.push(s); drawSheet(); }
 function drawSheet(){
@@ -542,7 +649,7 @@ function drawSheet(){
   if (!sheetStack.length) { box.innerHTML = ''; return; }
   var s = sheetStack[sheetStack.length - 1];
   var scroll = box.firstChild ? box.firstChild.scrollTop : 0;
-  box.innerHTML = '<div class="sheet">' + (s.type === 'detail' ? detailHtml(s.id) : settingsHtml()) + '</div>';
+  box.innerHTML = '<div class="sheet">' + (s.type === 'detail' ? detailHtml(s.id) : s.type === 'send' ? sendHtml() : settingsHtml()) + '</div>';
   if (s._drawn) box.firstChild.scrollTop = scroll; else box.firstChild.style.animation = '';
   s._drawn = true;
 }
@@ -580,6 +687,17 @@ function pollSync(){
   try { sync = JSON.parse(App.syncStatus()); } catch(e) { sync = {}; }
   var bar = $('syncBar');
   $('syncBtn').classList.toggle('spin', !!sync.running);
+  var up = {}; try { up = JSON.parse(App.uploadStatus ? App.uploadStatus() : '{}'); } catch(e) {}
+  if (up.running) {
+    bar.classList.remove('hidden');
+    var pu = up.total ? Math.round(up.done * 100 / up.total) : 0;
+    $('syncTxt').textContent = 'Envoi vers le PC ' + up.index + '/' + up.count + ' · ' + (up.title || '') + ' · ' + pu + '%';
+    $('syncFill').style.width = pu + '%';
+    bar.querySelector('button').onclick = function(){ App.stopUpload(); };
+    pollSync._up = true;
+    return;
+  }
+  if (pollSync._up) { pollSync._up = false; if (up.message) toast(up.message); bar.querySelector('button').onclick = function(){ App.stopSync(); }; }
   if (sync.running && sync.phase === 'videos' && sync.count > 0) {
     bar.classList.remove('hidden');
     var p = sync.total ? Math.round(sync.done * 100 / sync.total) : 0;
@@ -601,6 +719,8 @@ function pollSync(){
 }
 
 load(); render(); pollSync();
+document.querySelector('#syncBar button').onclick = function(){ App.stopSync(); };
+setTimeout(function(){ checkUpd(false); }, 1500);
 setInterval(pollSync, 1000);
 </script>
 </body>

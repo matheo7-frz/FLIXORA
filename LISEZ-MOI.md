@@ -87,6 +87,24 @@ ils arrivent sur le téléphone la prochaine fois que tu ouvres l'appli à la ma
   Il te demande avant de copier, et te dit combien ça va prendre. Regarder un film depuis le PC
   en données mobiles utilise environ 1 à 3 Go par film.
 
+## 6. Envoyer une vidéo du téléphone vers le PC
+
+Bouton **+** en haut de l'appli → « Choisir des vidéos » → Film ou Épisodes d'une série → **Envoyer**.
+La vidéo arrive directement dans « Mettez vos films et séries » sur le PC (allumé, FLIXORA PC ouvert).
+
+## 7. Mises à jour
+
+- **Téléphone** : quand une nouvelle version existe, un bandeau **Mise à jour** apparaît en haut. Appuie sur
+  « Mettre à jour » et confirme. Tes films et ta progression sont gardés.
+- **PC** : même chose, un bandeau **Mise à jour** apparaît en haut de FLIXORA PC. Un clic, il se met à jour et redémarre.
+
+## 8. Protection
+
+- La **clé de signature** de FLIXORA n'est pas dans le code : elle est cachée dans les secrets GitHub.
+  Android refuse toute mise à jour qui n'est pas signée avec cette clé.
+- Le **programme PC** vérifie la signature de chaque mise à jour avant de l'installer : un fichier modifié est refusé.
+- Le dépôt est public (tout le monde peut **lire** le code) mais **personne ne peut le modifier** sans ton accord.
+
 ## Dans l'appli
 
 - Reprend tout seul là où tu t'es arrêté (films et épisodes), rangée « Reprendre ».
