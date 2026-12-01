@@ -50,6 +50,11 @@ header .sp{flex:1}
 .hero{position:relative;height:72vh;min-height:420px;overflow:hidden}
 .hero .bgimg{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .hero .ph{position:absolute;inset:0}
+.trail{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;opacity:0;transition:opacity 1s}
+.trail.on{opacity:1}
+.mute{position:absolute;right:14px;z-index:4;width:34px;height:34px;border-radius:50%;border:1px solid #fffa;background:#0006;display:flex;align-items:center;justify-content:center}
+.mute svg{width:18px;height:18px;fill:#fff}
+.hero .mute{bottom:110px}.d-hero .mute{bottom:14px}
 .hero:after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 40%,#000d 80%,#000)}
 .hero .info{position:absolute;left:0;right:0;bottom:22px;z-index:2;text-align:center;padding:0 20px}
 .hero h1{font-size:34px;font-weight:900;line-height:1.05;text-shadow:0 3px 18px #000;margin-bottom:6px;letter-spacing:.5px}
@@ -211,6 +216,9 @@ var IC = {
   pc:'<svg viewBox="0 0 24 24"><path d="M20 18a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2H0v2h24v-2zM4 6h16v10H4z"/></svg>',
   restart:'<svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>',
   eye:'<svg viewBox="0 0 24 24"><path d="M12 5C7 5 2.7 8.1 1 12.5 2.7 16.9 7 20 12 20s9.3-3.1 11-7.5C21.3 8.1 17 5 12 5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>',
+  mute:'<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.6 3 2.7-2.7-1.4-1.4L15.2 10.6l-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z"/></svg>',
+  sound:'<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>',
+  film:'<svg viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V4z"/></svg>',
   cloud:'<svg viewBox="0 0 24 24"><path d="M19.4 10A7.5 7.5 0 0 0 5.4 8 6 6 0 0 0 6 20h13a5 5 0 0 0 .4-10z"/></svg>'
 };
 
@@ -223,7 +231,7 @@ if (!window.App) {
     getState: function(){ return JSON.stringify(window.__demo || S); },
     syncStatus: function(){ return JSON.stringify(window.__sync || {running:false}); },
     sync:function(){}, stopSync:function(){}, download:function(){}, deleteLocal:function(){},
-    play:function(id){ toast('Lecture ' + id); }, restart:function(){}, markWatched:function(){},
+    play:function(id){ toast('Lecture ' + id); }, playTrailer:function(u){ toast('BA ' + u); }, youtubeTrailer:function(t){ toast('YT ' + t); }, restart:function(){}, markWatched:function(){},
     setAuto:function(){}, pickVideos:function(){ setTimeout(function(){ onPicked([{uri:'content://1',name:'VID_2026_vacances.mp4',size:734003200},{uri:'content://2',name:'clip.mp4',size:52428800}]); },300); }, upload:function(j){ window.__up=j; }, appVersion:function(){ return '1.0.3'; }, checkUpdate:function(){ setTimeout(function(){ onUpdate(window.__upd||null); },200); }, installUpdate:function(){}, updateStatus:function(){ return '{}'; }, isMetered:function(){ return false; }, discover:function(){ setTimeout(function(){ onDiscover([{host:'192.168.1.20:8787',name:'PC-MATHEO'}]); },600); },
     pair:function(h){ setTimeout(function(){ onPair('wait','Clique sur « Accepter » sur ton PC…'); },300); },
     connect:function(h,c){ setTimeout(function(){ onConnect(true,'Relié à PC-MATHEO'); },500); },
@@ -284,6 +292,23 @@ function resumeOf(it){
   return {vid: v.id, label: 'S' + v._season + ':É' + v.n, pct: pct(v.id), started: true, t: p.t};
 }
 
+/* ---------- bandes-annonces */
+function canAutoplay(){ return navigator.onLine !== false && !(App.isMetered && App.isMetered()); }
+function trailerBg(it){
+  if (!it.trailer || !canAutoplay()) return '';
+  return '<video class="trail" src="' + esc(it.trailer) + '" autoplay muted loop playsinline preload="auto" onplaying="this.classList.add(\'on\')" onerror="if(this.nextSibling)this.nextSibling.remove();this.remove()"></video>' +
+    '<button class="mute" onclick="event.stopPropagation();toggleMute(this)">' + IC.mute + '</button>';
+}
+function toggleMute(b){
+  var v = b.parentNode.querySelector('video.trail'); if (!v) return;
+  v.muted = !v.muted; b.innerHTML = v.muted ? IC.mute : IC.sound;
+}
+function trailerBtn(it){
+  return it.trailer
+    ? '<button class="btn grey wide" onclick="App.playTrailer(\'' + esc(it.trailer) + '\',\'' + esc(it.title).replace(/'/g, "\\'") + '\')">' + IC.film + 'Bande-annonce</button>'
+    : '<button class="btn grey wide" onclick="App.youtubeTrailer(\'' + esc(it.title).replace(/'/g, "\\'") + '\')">' + IC.film + 'Bande-annonce (YouTube)</button>';
+}
+
 /* ---------- tuiles */
 function badge(it){
   var st = itemLocalState(it);
@@ -329,11 +354,12 @@ function homePage(){
     return '<div class="page-top"></div><div class="empty"><b>Rien pour l\'instant.</b><br><br>Mets des films et séries dans le dossier <b>« Mettez vos films et séries »</b> sur ton PC, puis appuie sur ' +
       '<span style="color:var(--red)">⟳</span> en haut.</div>';
   }
-  var pool = S.items.filter(function(i){ return S.imgs[i.id]; });
+  var pool = S.items.filter(function(i){ return S.imgs[i.id] && i.trailer; });
+  if (!pool.length) pool = S.items.filter(function(i){ return S.imgs[i.id]; });
   if (!pool.length) pool = S.items;
   if (!heroId || !findItem(heroId)) heroId = pool[Math.floor(Math.random()*Math.min(pool.length, 6))].id;
   var hero = findItem(heroId), hr = resumeOf(hero);
-  var h = '<section class="hero">' + (S.imgs[hero.id] ? '<img class="bgimg" src="' + esc(S.imgs[hero.id]) + '">' : '<div class="ph" style="' + phColor(hero.id) + '"></div>') +
+  var h = '<section class="hero">' + (S.imgs[hero.id] ? '<img class="bgimg" src="' + esc(S.imgs[hero.id]) + '">' : '<div class="ph" style="' + phColor(hero.id) + '"></div>') + trailerBg(hero) +
     '<div class="info"><h1>' + esc(hero.title) + '</h1><div class="meta">' + metaLine(hero) + '</div><div class="btns">' +
     '<button class="btn white" onclick="App.play(\'' + hr.vid + '\')">' + IC.play + (hr.started ? 'Reprendre' : 'Lecture') + '</button>' +
     '<button class="btn grey" onclick="openDetail(\'' + hero.id + '\')">' + IC.info + 'Infos</button></div></div></section><div class="rows">';
@@ -442,12 +468,13 @@ function openDetail(id){
 function detailHtml(id){
   var it = findItem(id); if (!it) return '';
   var r = resumeOf(it), st = itemLocalState(it);
-  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="d-hero">' + art(it.id, it.title) + '</div><div class="d-body">';
+  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="d-hero">' + art(it.id, it.title) + trailerBg(it) + '</div><div class="d-body">';
   h += '<h2>' + esc(it.title) + '</h2><div class="d-meta"><span class="match">' + (it.type === 'film' ? 'Film' : 'Série') + '</span>' +
     (it.year ? '<span>' + it.year + '</span>' : '') + '<span class="hd">HD</span><span>' + size(itemSize(it)) + '</span></div>';
   if (st !== 'none') h += '<div class="dl-line">' + IC.okc + (st === 'all' ? 'Sur le téléphone : marche sans réseau' : 'En partie sur le téléphone') + '</div>';
   h += '<div class="d-btns"><button class="btn white wide" onclick="App.play(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : 'Lecture') + (it.type === 'serie' ? ' ' + r.label : '') + '</button>';
   if (r.started && r.pct > 0) h += '<div class="pbar" style="position:static;border-radius:2px;margin:-2px 0 2px"><i style="width:' + r.pct + '%"></i></div>';
+  h += trailerBtn(it);
   if (st !== 'all') {
     var downloading = sync.running && it.videos.some(function(v){ return v.id === sync.id; });
     h += '<button class="btn grey wide" onclick="dlItem(\'' + it.id + '\')">' + IC.dl + (downloading ? 'Copie en cours…' : (it.type === 'serie' ? 'Copier la série sur le téléphone' : 'Copier sur le téléphone')) + '</button>';
@@ -642,7 +669,10 @@ function doUpdate(){
 }
 
 /* ---------- pile des fiches */
-function pushSheet(s){ sheetStack.push(s); drawSheet(); }
+function pushSheet(s){
+  [].forEach.call(document.querySelectorAll('#main video'), function(v){ v.pause(); });
+  sheetStack.push(s); drawSheet();
+}
 function drawSheet(){
   setTimeout(function(){ if ($('pcList') && !searching && $('pcList').textContent.indexOf('Recherche') === 0) findPc(); }, 50);
   var box = $('sheet');
@@ -653,7 +683,13 @@ function drawSheet(){
   if (s._drawn) box.firstChild.scrollTop = scroll; else box.firstChild.style.animation = '';
   s._drawn = true;
 }
-function refreshSheet(){ if (sheetStack.length) drawSheet(); }
+function refreshSheet(){
+  if (!sheetStack.length) return;
+  var v = document.querySelector('#sheet video.trail'), t = v ? v.currentTime : 0, mu = v ? v.muted : true;
+  drawSheet();
+  var n = document.querySelector('#sheet video.trail');
+  if (n && v) { try { n.currentTime = t; } catch(e) {} n.muted = mu; }
+}
 function closeAllSheets(){ sheetStack = []; drawSheet(); }
 window.goBack = function(){
   if (document.querySelector('.confirm')) { document.querySelector('.confirm').remove(); return true; }

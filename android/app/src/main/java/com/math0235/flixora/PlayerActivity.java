@@ -61,7 +61,9 @@ public class PlayerActivity extends Activity {
         }
         buildUi();
         catalog = Store.catalog(this);
-        load(getIntent().getStringExtra("id"));
+        String url = getIntent().getStringExtra("url");
+        if (url != null) loadTrailer(url, getIntent().getStringExtra("title"));
+        else load(getIntent().getStringExtra("id"));
     }
 
     int dp(float v) {
@@ -208,7 +210,7 @@ public class PlayerActivity extends Activity {
         video.setOnPreparedListener(new MediaPlayer.OnPreparedListener() { public void onPrepared(MediaPlayer mp) {
             prepared = true;
             centerMsg.setVisibility(View.GONE);
-            long pos = Store.savedPosition(PlayerActivity.this, id);
+            long pos = trailerMode ? 0 : Store.savedPosition(PlayerActivity.this, id);
             int dur = video.getDuration();
             if (pos > 5000 && (dur <= 0 || pos < dur - 20000)) video.seekTo((int) pos);
             video.start();
@@ -218,6 +220,12 @@ public class PlayerActivity extends Activity {
         } });
         video.setOnCompletionListener(new MediaPlayer.OnCompletionListener() { public void onCompletion(MediaPlayer mp) { onEnded(); } });
         video.setOnErrorListener(new MediaPlayer.OnErrorListener() { public boolean onError(MediaPlayer mp, int what, int extra) {
+            if (trailerMode) {
+                centerMsg.setText("Bande-annonce indisponible (il faut internet).");
+                centerMsg.setVisibility(View.VISIBLE);
+                showControls(true);
+                return true;
+            }
             centerMsg.setText("Impossible de lire cette vidéo.\nLe format n'est peut-être pas pris en charge par ce téléphone "
                     + "(conseil : MP4 en H.264 avec son AAC).");
             centerMsg.setVisibility(View.VISIBLE);
@@ -279,6 +287,22 @@ public class PlayerActivity extends Activity {
         h.post(tick);
     }
 
+    boolean trailerMode = false;
+
+    /** bande-annonce : lue sur internet, rien n'est enregistré */
+    void loadTrailer(String url, String title) {
+        trailerMode = true;
+        id = "";
+        titleView.setText(title == null ? "" : title);
+        subView.setText("Bande-annonce");
+        nextBtn.setVisibility(View.GONE);
+        centerMsg.setText("Chargement de la bande-annonce…");
+        centerMsg.setVisibility(View.VISIBLE);
+        video.setVideoURI(Uri.parse(url));
+        h.removeCallbacks(tick);
+        h.post(tick);
+    }
+
     final Runnable tick = new Runnable() {
         public void run() {
             if (prepared && !dragging) {
@@ -287,7 +311,7 @@ public class PlayerActivity extends Activity {
                 if (dur > 0) seek.setProgress((int) ((long) pos * 1000 / dur));
                 timeView.setText(fmt(pos));
                 long now = System.currentTimeMillis();
-                if (now - lastSave > 5000 && pos > 0) {
+                if (!trailerMode && now - lastSave > 5000 && pos > 0) {
                     lastSave = now;
                     Store.saveProgress(PlayerActivity.this, id, itemId, pos, dur);
                 }
@@ -343,6 +367,7 @@ public class PlayerActivity extends Activity {
 
     void onEnded() {
         ended = true;
+        if (trailerMode) { finish(); return; }
         int dur = video.getDuration();
         Store.saveProgress(this, id, itemId, dur, dur);
         playBtn.setText("▶");
@@ -371,7 +396,7 @@ public class PlayerActivity extends Activity {
     }
 
     void save() {
-        if (prepared && !ended) {
+        if (prepared && !ended && !trailerMode) {
             Store.saveProgress(this, id, itemId, video.getCurrentPosition(), video.getDuration());
         }
     }

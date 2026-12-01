@@ -125,8 +125,15 @@ public class MainActivity extends Activity {
     }
 
     @Override
+    protected void onPause() {
+        super.onPause();
+        web.onPause();   // coupe les bandes-annonces quand on quitte l'écran
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        web.onResume();
         if (!firstResume) js("window.onAppResume && onAppResume()");
         firstResume = false;
     }
@@ -259,6 +266,27 @@ public class MainActivity extends Activity {
                 Intent i = new Intent(MainActivity.this, PlayerActivity.class);
                 i.putExtra("id", id);
                 startActivity(i);
+            } });
+        }
+
+        @JavascriptInterface
+        public void playTrailer(final String url, final String title) {
+            ui.post(new Runnable() { public void run() {
+                Intent i = new Intent(MainActivity.this, PlayerActivity.class);
+                i.putExtra("url", url);
+                i.putExtra("title", title);
+                startActivity(i);
+            } });
+        }
+
+        /** pas de bande-annonce trouvée : on la cherche sur YouTube */
+        @JavascriptInterface
+        public void youtubeTrailer(final String title) {
+            ui.post(new Runnable() { public void run() {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                            "https://www.youtube.com/results?search_query=" + android.net.Uri.encode(title + " bande annonce"))));
+                } catch (Exception e) { toast("YouTube introuvable"); }
             } });
         }
 

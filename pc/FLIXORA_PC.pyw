@@ -357,6 +357,8 @@ class OnlinePosters:
         with self.lock:
             e = self._load().get(k)
         if e and e.get("file"):
+            if "trailer" not in e:
+                self._ask(("trailer", kind, title, year))
             p = os.path.join(self._dir(), e["file"])
             if os.path.isfile(p):
                 return p
@@ -400,6 +402,8 @@ class OnlinePosters:
             try:
                 if job[0] == "poster":
                     self._find(*job[1:])
+                elif job[0] == "trailer":
+                    self._fill_trailer(*job[1:])
                 else:
                     self._download(job[1], job[2])
             except Exception:
@@ -467,12 +471,18 @@ class OnlinePosters:
                 errors.append(ex)
             if found[1]:
                 entry["eps"] = found[1]
+        try:
+            entry["trailer"] = self._find_trailer(kind, title, year)
+        except Exception:
+            pass
         net_problem = not entry["file"] and len(errors) >= len(searches)
         if net_problem:
             entry["net"] = True
         with self.lock:
             self._load()[k] = entry
             self._save()
+        if entry.get("trailer") and self.on_log:
+            self.on_log("Bande-annonce trouvée : " + title)
         if entry["file"]:
             if self.on_found:
                 self.on_found(title)
@@ -498,6 +508,12 @@ class OnlinePosters:
         return re.sub(r"/\d+x\d+bb\.(jpg|png)$", "/600x900bb.jpg", url or "")
 
     def _itunes_movie(self, title, year, kind, country="FR", lang="fr_fr"):
+        best = self._itunes_movie_best(title, year, country, lang)
+        if best:
+            return self._big_artwork(best.get("artworkUrl100")), None
+        return None
+
+    def _itunes_movie_best(self, title, year, country="FR", lang="fr_fr"):
         url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(
             {"term": title, "media": "movie", "entity": "movie", "limit": 10, "country": country, "lang": lang})
         best, score = None, 0
@@ -510,9 +526,49 @@ class OnlinePosters:
                 s -= 0.4
             if s > score:
                 best, score = r, s
-        if best and score >= 0.75:
-            return self._big_artwork(best.get("artworkUrl100")), None
-        return None
+        return best if best and score >= 0.75 else None
+
+    def _find_trailer(self, kind, title, year):
+        """lien de la bande-annonce (vidéo Apple), ou "" """
+        if kind == "film":
+            for country, lang in (("FR", "fr_fr"), ("US", "en_us")):
+                try:
+                    best = self._itunes_movie_best(title, year, country, lang)
+                except Exception:
+                    best = None
+                if best and best.get("previewUrl"):
+                    return best["previewUrl"]
+            return ""
+        for country, lang in (("FR", "fr_fr"), ("US", "en_us")):
+            try:
+                url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(
+                    {"term": title, "media": "tvShow", "entity": "tvEpisode", "limit": 25,
+                     "country": country, "lang": lang})
+                for r in self._json(url).get("results", []):
+                    show = re.sub(r",?\s*(saison|season)\s*\d+.*$", "", r.get("collectionName", ""), flags=re.I)
+                    if r.get("previewUrl") and (similar(title, r.get("artistName", "")) >= 0.85
+                                                or similar(title, show) >= 0.85):
+                        return r["previewUrl"]
+            except Exception:
+                pass
+        return ""
+
+    def trailer(self, kind, title, year):
+        k = self.key(kind, title, year)
+        with self.lock:
+            e = self._load().get(k) or {}
+        return e.get("trailer", "")
+
+    def _fill_trailer(self, kind, title, year):
+        k = self.key(kind, title, year)
+        t = self._find_trailer(kind, title, year)
+        with self.lock:
+            e = self._load().get(k)
+            if e is not None:
+                e["trailer"] = t
+                self._save()
+        if t and self.on_log:
+            self.on_log("Bande-annonce trouvée : " + title)
 
     def _itunes_movie_us(self, title, year, kind):
         return self._itunes_movie(title, year, kind, country="US", lang="en_us")
@@ -660,6 +716,7 @@ class Library:
         item = {"id": vid, "type": "film", "title": title, "year": year}
         item.update(info)
         item["img"] = self._img(vid, img, path, ("film", title, year))
+        item["trailer"] = self.online.trailer("film", title, year)
         item["auto"] = not item["img"] or item["img"].startswith("auto")
         return item
 
@@ -693,6 +750,7 @@ class Library:
                 "seasons": out_seasons, "added": added,
                 "folder": "" if key.startswith("loose/") else key.replace("\\", "/")}
         item["img"] = self._img(sid, img_path, first_video, ("serie", title, year))
+        item["trailer"] = self.online.trailer("serie", title, year)
         item["auto"] = not item["img"] or item["img"].startswith("auto")
         # image et vrai nom de chaque épisode (si la série est connue sur internet)
         for season in out_seasons:
