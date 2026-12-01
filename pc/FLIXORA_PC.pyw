@@ -52,12 +52,25 @@ FOLDER_NAME = "Mettez vos films et séries"
 
 
 def default_folder():
-    home = os.path.expanduser("~")
-    for cand in (os.path.join(home, "OneDrive", "Bureau"), os.path.join(home, "OneDrive", "Desktop"),
-                 os.path.join(home, "Desktop"), os.path.join(home, "Bureau")):
-        if os.path.isdir(cand):
-            return os.path.join(cand, FOLDER_NAME)
-    return os.path.join(home, FOLDER_NAME)
+    # hors de OneDrive : sinon OneDrive enverrait tous les films sur internet
+    return os.path.join(os.path.expanduser("~"), FOLDER_NAME)
+
+
+def make_desktop_shortcut(folder):
+    """met un raccourci du dossier sur le Bureau (Windows)"""
+    if not IS_WIN:
+        return
+    ps = (
+        "$d=[Environment]::GetFolderPath('Desktop');"
+        "$l=Join-Path $d '%s.lnk';"
+        "if(-not (Test-Path $l)){$s=(New-Object -ComObject WScript.Shell).CreateShortcut($l);"
+        "$s.TargetPath='%s';$s.Save()}" % (FOLDER_NAME.replace("'", "''"), folder.replace("'", "''"))
+    )
+    try:
+        subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps],
+                         creationflags=NO_WINDOW)
+    except Exception:
+        pass
 
 
 def load_config():
@@ -846,6 +859,7 @@ class FlixoraServer:
         self.cfg = load_config()
         save_config(self.cfg)
         prepare_folder(self.cfg["folder"])
+        make_desktop_shortcut(self.cfg["folder"])
         self.library = Library(self)
         self.on_event = on_event
         self.on_stats = on_stats

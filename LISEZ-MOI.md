@@ -26,7 +26,7 @@ Il s'installe par-dessus l'ancien sans perdre tes films ni où tu t'es arrêté.
 
 1. Installe Python (python.org) si tu ne l'as pas, en cochant **Add Python to PATH**.
 2. Double-clique sur `pc/LANCER_FLIXORA_PC.bat`.
-3. Un dossier **« Mettez vos films et séries »** apparaît sur ton Bureau.
+3. Un dossier **« Mettez vos films et séries »** est créé sur ton PC (hors de OneDrive), avec un raccourci sur ton Bureau.
 4. Si Windows demande d'autoriser Python sur le réseau, coche **réseau privé** et accepte.
 5. Coche « Lancer FLIXORA PC au démarrage de Windows » si tu veux qu'il tourne tout le temps.
 
