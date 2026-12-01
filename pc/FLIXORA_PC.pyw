@@ -819,6 +819,23 @@ class Library:
                     vids += [os.path.join(r, f) for f in fs if is_video(f)]
                 return sorted(vids, key=natural_key)
 
+            EXTRA = re.compile(r"(sample|trailer|bande[ ._-]?annonce|teaser|extrait|making[ ._-]?of)", re.I)
+
+            def looks_like_film(vids, name):
+                main = [v for v in vids if not EXTRA.search(os.path.basename(v))] or vids
+                stems = [os.path.splitext(os.path.basename(v))[0] for v in main]
+                if any(SXE.search(t) or XE.search(t) or EP.search(t) for t in stems):
+                    return False
+                if len(main) == 1:
+                    return True
+                sizes = [os.path.getsize(v) for v in main]
+                if max(sizes) >= 0.7 * sum(sizes):          # un gros fichier + des petits
+                    return True
+                titles = {norm(clean_title(re.sub(r"\(\d+\)$", "", t).strip())[0]) for t in stems}
+                if len(titles) == 1:                        # le même film en double
+                    return True
+                return bool(YEAR.search(" " + name + " ")) and len(main) <= 3
+
             def serie_folder(p, name):
                 seasons = {}
                 direct = [os.path.join(p, f) for f in os.listdir(p)
@@ -862,10 +879,10 @@ class Library:
                 vids = videos_in(p)
                 if not vids:
                     return
-                single = len(vids) == 1 and not SXE.search(os.path.basename(vids[0]))
-                if single and hint != "serie":
-                    # un dossier avec une seule vidéo = un film
-                    items.append(self._film(vids[0], find_image_in_folder(p), name))
+                if hint != "serie" and looks_like_film(vids, name):
+                    # un dossier avec une vidéo (+ éventuels extraits, doublons) = un film
+                    main = max(vids, key=lambda v: os.path.getsize(v))
+                    items.append(self._film(main, find_image_in_folder(p), name))
                 elif hint == "film":
                     for v in vids:
                         if not collect_loose(v):
