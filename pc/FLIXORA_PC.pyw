@@ -294,6 +294,9 @@ def norm(text):
 
 def similar(a, b):
     a, b = norm(a), norm(b)
+    strip = lambda t: re.sub(r"^(the|les|le|la|l) ", "", t)
+    if a and b and strip(a) == strip(b):
+        return 1
     if not a or not b:
         return 0
     if a == b:
@@ -440,7 +443,22 @@ class OnlinePosters:
             with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
                 return r.read()
 
+    _last_apple = 0.0
+
     def _json(self, url):
+        # Apple n'accepte qu'environ 20 recherches par minute : on espace et on réessaie
+        if "itunes.apple.com" in url:
+            for attempt in range(3):
+                wait = 3.2 - (time.time() - OnlinePosters._last_apple)
+                if wait > 0:
+                    time.sleep(wait)
+                OnlinePosters._last_apple = time.time()
+                try:
+                    return json.loads(self._get(url).decode("utf-8"))
+                except urllib.error.HTTPError as e:
+                    if e.code not in (403, 429, 503) or attempt == 2:
+                        raise
+                    time.sleep(20 * (attempt + 1))
         return json.loads(self._get(url).decode("utf-8"))
 
     def _download(self, url, dest):
@@ -624,7 +642,8 @@ class OnlinePosters:
         q = "%s %s %s" % (title, hint, year or "")
         url = "https://%s.wikipedia.org/w/api.php?" % lang + urllib.parse.urlencode({
             "action": "query", "format": "json", "generator": "search", "gsrsearch": q.strip(),
-            "gsrlimit": 5, "prop": "pageimages", "piprop": "thumbnail", "pithumbsize": 600})
+            "gsrlimit": 5, "prop": "pageimages", "piprop": "thumbnail", "pithumbsize": 600,
+            "pilicense": "any"})
         pages = (self._json(url).get("query") or {}).get("pages") or {}
         for p in sorted(pages.values(), key=lambda p: p.get("index", 99)):
             if similar(title, p.get("title", "")) >= 0.85 and p.get("thumbnail", {}).get("source"):
