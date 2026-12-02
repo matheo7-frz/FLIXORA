@@ -52,6 +52,89 @@ IS_WIN = sys.platform.startswith("win")
 NO_WINDOW = 0x08000000 if IS_WIN else 0
 
 
+# ----------------------------------------------------------------- appli PC (même écran que le téléphone)
+WEB_HTML_B64 = ""   # rempli par GitHub à chaque version (ne pas toucher)
+WEB_LOGO_B64 = ""   # idem
+WEB_ICO_B64 = ""    # idem (icône de l'appli PC)
+
+
+def app_url():
+    return "http://127.0.0.1:%d/app" % PORT
+
+
+def open_app_window():
+    """ouvre FLIXORA dans sa propre fenêtre (Edge ou Chrome en mode appli), sinon dans le navigateur"""
+    cands = []
+    for env in ("ProgramFiles(x86)", "ProgramFiles", "LOCALAPPDATA"):
+        root = os.environ.get(env, "")
+        if root:
+            cands.append(os.path.join(root, "Microsoft", "Edge", "Application", "msedge.exe"))
+            cands.append(os.path.join(root, "Google", "Chrome", "Application", "chrome.exe"))
+    for c in cands:
+        if os.path.isfile(c):
+            try:
+                subprocess.Popen([c, "--app=" + app_url(), "--window-size=1440,880", "--start-maximized"])
+                return
+            except Exception:
+                pass
+    import webbrowser
+    webbrowser.open(app_url())
+
+
+def server_running():
+    try:
+        with urllib.request.urlopen("http://127.0.0.1:%d/api/ping" % PORT, timeout=1.5) as r:
+            return b"FLIXORA" in r.read()
+    except Exception:
+        return False
+
+
+def make_app_shortcuts():
+    """icône « FLIXORA » sur le Bureau et dans le menu Démarrer (ouvre l'appli PC)"""
+    if not IS_WIN:
+        return
+    import base64
+    ico = os.path.join(BASE, "flixora.ico")
+    if WEB_ICO_B64 and not os.path.isfile(ico):
+        try:
+            with open(ico, "wb") as f:
+                f.write(base64.b64decode(WEB_ICO_B64))
+        except Exception:
+            pass
+    pyw = sys.executable
+    if pyw.lower().endswith("python.exe"):
+        pyw = pyw[:-10] + "pythonw.exe"
+    q = lambda t: t.replace("'", "''")
+    ps = (
+        "$w=New-Object -ComObject WScript.Shell;"
+        "$dirs=@([Environment]::GetFolderPath('Desktop'),[Environment]::GetFolderPath('Programs'));"
+        "foreach($d in $dirs){$s=$w.CreateShortcut((Join-Path $d 'FLIXORA.lnk'));"
+        "$s.TargetPath='%s';$s.Arguments='\"%s\" --app';$s.WorkingDirectory='%s';"
+        "$s.IconLocation='%s';$s.Description='FLIXORA - fait par math_0235';$s.Save()}"
+        % (q(pyw), q(os.path.abspath(__file__)), q(BASE), q(ico if os.path.isfile(ico) else pyw))
+    )
+    try:
+        subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps], creationflags=NO_WINDOW)
+    except Exception:
+        pass
+
+
+def web_files():
+    """(html, logo) de l'appli : intégrés au programme, ou lus depuis le projet pour tester"""
+    import base64
+    if WEB_HTML_B64:
+        return base64.b64decode(WEB_HTML_B64), base64.b64decode(WEB_LOGO_B64)
+    d = os.path.join(BASE, "..", "android", "app", "src", "main", "assets", "web")
+    try:
+        with open(os.path.join(d, "index.html"), "rb") as f:
+            html = f.read()
+        with open(os.path.join(d, "logo.png"), "rb") as f:
+            logo = f.read()
+        return html, logo
+    except OSError:
+        return b"<h1>FLIXORA</h1><p>Interface introuvable.</p>", b""
+
+
 # ----------------------------------------------------------------- config
 FOLDER_NAME = "Mettez vos films et séries"
 
@@ -1115,6 +1198,28 @@ class Handler(BaseHTTPRequestHandler):
                     out["code"] = self.app.cfg["code"]
                     out["hosts"] = all_hosts()
                 return self._send_json(out)
+            if path in ("/", "/app", "/app/"):
+                if client not in ("127.0.0.1", "::1"):
+                    return self._send_json({"error": "seulement sur ce PC"}, 403)
+                html, _ = web_files()
+                inject = ('<script>window.DESKTOP={code:%s,name:%s};</script>' % (
+                    json.dumps(self.app.cfg["code"]), json.dumps(socket.gethostname()))).encode("utf-8")
+                html = html.replace(b"<head>", b"<head>" + inject, 1)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(html)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(html)
+                return
+            if path in ("/logo.png", "/app/logo.png"):
+                _, logo = web_files()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(logo)))
+                self.end_headers()
+                self.wfile.write(logo)
+                return
             if path == "/api/ping":
                 ok = self._authorized(query)
                 if ok:
@@ -1125,6 +1230,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(out)
             if not self._authorized(query):
                 return self._send_json({"error": "code"}, 403)
+            if path.startswith("/api/store/"):
+                return self._send_json(self.app.store_get(path[len("/api/store/"):]))
+            if path == "/api/catalog" and query.get("fast"):
+                cat = self.app.library.catalog if self.app.library.catalog.get("items") else self.app.library.scan()
+                return self._send_json(cat)
             if path == "/api/catalog":
                 lib = self.app.library
                 # laisse quelques secondes pour trouver les nouvelles affiches sur internet
@@ -1163,6 +1273,21 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def do_POST(self):
+        url = urllib.parse.urlparse(self.path)
+        path = urllib.parse.unquote(url.path)
+        if path.startswith("/api/store/"):
+            if not self._authorized(urllib.parse.parse_qs(url.query)):
+                return self._send_json({"error": "code"}, 403)
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                data = json.loads(self.rfile.read(n).decode("utf-8") or "null")
+            except ValueError:
+                return self._send_json({"error": "json"}, 400)
+            self.app.store_set(path[len("/api/store/"):], data)
+            return self._send_json({"ok": True})
+        return self._upload()
+
+    def _upload(self):
         """envoi depuis le téléphone : désactivé, seul le PC choisit les films et séries"""
         return self._send_json({"error": "désactivé"}, 403)
         url = urllib.parse.urlparse(self.path)
@@ -1316,6 +1441,7 @@ class Upscaler:
                              capture_output=True, text=True, timeout=60, creationflags=NO_WINDOW).stdout
         d = json.loads(out or "{}")
         st = (d.get("streams") or [{}])[0]
+        self.last_codec = st.get("codec_name") or ""
         return int(st.get("height") or 0), float((d.get("format") or {}).get("duration") or 0)
 
     def _loop(self):
@@ -1357,11 +1483,13 @@ class Upscaler:
                 done[key] = "illisible"
                 self._save_done(done)
                 continue
-            if height == 0 or height >= 1080:
+            ext = os.path.splitext(path)[1].lower()
+            if height == 0 or (height >= 1080 and ext in (".mp4", ".m4v")):
                 done[key] = "ok"
                 self._save_done(done)
                 continue
-            ok = self._encode(ffmpeg, path, vid, height, duration)
+            # 1080p / 4K en .mkv, .avi… : conversion en .mp4 SANS toucher à l'image (lisible partout)
+            ok = self._encode(ffmpeg, path, vid, height, duration, remux=height >= 1080)
             done = self._load_done()
             if ok:
                 try:
@@ -1376,16 +1504,21 @@ class Upscaler:
             self.server.refresh_stats()
         self.status = ""
 
-    def _encode(self, ffmpeg, path, vid, height, duration):
+    def _encode(self, ffmpeg, path, vid, height, duration, remux=False):
         name = os.path.basename(path)
         stem = os.path.splitext(path)[0]
         final = stem + ".mp4"
         tmp = stem + ".flixora-1080p.tmp"
         self.current = name
-        self.server.event("Amélioration 1080p : %s (%dp → 1080p)…" % (name, height))
-        vf = "hqdn3d=1.2:1.2:5:5,scale=-2:1080:flags=lanczos,unsharp=5:5:0.55:5:5:0.0,format=yuv420p"
-        base = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a?",
-                "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+        label = "Conversion MP4" if remux else "Amélioration 1080p"
+        if remux:
+            self.server.event("Conversion MP4 (sans perte, %dp gardé) : %s…" % (height, name))
+            video = ["-c:v", "copy"] + (["-tag:v", "hvc1"] if getattr(self, "last_codec", "") in ("hevc", "h265") else [])
+        else:
+            self.server.event("Amélioration 1080p : %s (%dp → 1080p)…" % (name, height))
+            vf = "hqdn3d=1.2:1.2:5:5,scale=-2:1080:flags=lanczos,unsharp=5:5:0.55:5:5:0.0,format=yuv420p"
+            video = ["-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20"]
+        base = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a?"] + video + [
                 "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart",
                 "-progress", "pipe:1", "-nostats", "-f", "mp4"]
         attempts = [base[:11] + ["-map", "0:s?"] + base[11:] + ["-c:s", "mov_text", tmp], base + ["-sn", tmp]]
@@ -1404,7 +1537,7 @@ class Upscaler:
                         self.status = "%s : %d %%" % (name, pct)
                         if pct >= last + 10:
                             last = pct - pct % 10
-                            self.server.event("Amélioration 1080p : %s — %d %%" % (name, last))
+                            self.server.event("%s : %s — %d %%" % (label, name, last))
                     if not self.enabled:
                         self.proc.kill()
                 rc = self.proc.wait()
@@ -1441,7 +1574,8 @@ class Upscaler:
         # le nouveau fichier garde le même identifiant : le téléphone ne voit pas de « nouveau » film
         self.server.aliases[lib.rel(final).replace("\\", "/")] = vid
         self.server.save_aliases()
-        self.server.event("✓ %s est maintenant en 1080p (original dans « FLIXORA originaux »)" % os.path.basename(final))
+        self.server.event("✓ %s est maintenant %s (original dans « FLIXORA originaux »)"
+                          % (os.path.basename(final), "en MP4" if remux else "en 1080p"))
         self.current = None
         return final
 
@@ -1467,6 +1601,32 @@ class FlixoraServer:
             pass
         self.upscaler = None
         self.on_pair = None      # appelé avec (req, name, ip) pour afficher « Accepter ? »
+
+    # ---- données de l'appli PC (progression, ma liste, tickets…)
+    STORE_KEYS = ("progress", "mylist", "fun")
+
+    def _store_path(self, key):
+        return os.path.join(self.library.cache_dir, "appli_%s.json" % key)
+
+    def store_get(self, key):
+        if key not in self.STORE_KEYS:
+            return {}
+        try:
+            with open(self._store_path(key), "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {} if key != "mylist" else []
+
+    def store_set(self, key, data):
+        if key not in self.STORE_KEYS:
+            return
+        try:
+            tmp = self._store_path(key) + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(data, f)
+            os.replace(tmp, self._store_path(key))
+        except Exception:
+            pass
 
     def save_aliases(self):
         try:
@@ -1798,7 +1958,8 @@ def run_gui():
         lambda m: log_queue.put(time.strftime("%H:%M:%S  ") + m)), root.after(0, refresh_remote)), daemon=True).start())
     mkbtn(rb, "Page Tailscale", open_ts)
     mkbtn(rb, "Vérifier", refresh_remote)
-    mkbtn(btns, "📂  Ouvrir le dossier", open_folder, True)
+    mkbtn(btns, "▶  Ouvrir FLIXORA", open_app_window, True)
+    mkbtn(btns, "📂  Dossier", open_folder)
     mkbtn(btns, "Changer", change_folder)
     mkbtn(btns, "Relire", rescan)
     mkbtn(btns, "Nouveau code", new_code)
@@ -1928,12 +2089,18 @@ def run_gui():
         server.event("Impossible de démarrer : %s (FLIXORA PC est peut-être déjà ouvert)" % e)
     pump()
     root.after(3000, look_for_update)
+    root.after(2500, make_app_shortcuts)
+    if "--app" in sys.argv:
+        root.after(1500, open_app_window)
     root.mainloop()
 
 
 if __name__ == "__main__":
     if "--attendre" in sys.argv:
         time.sleep(2.5)   # laisse l'ancienne version se fermer
+    if "--app" in sys.argv and server_running():
+        open_app_window()          # FLIXORA PC tourne déjà : on ouvre juste l'appli
+        sys.exit(0)
     if "--sans-fenetre" in sys.argv:
         srv = FlixoraServer()
         srv.start()

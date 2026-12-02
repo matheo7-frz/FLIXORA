@@ -50,6 +50,16 @@ jobs:
         run: |
           sed "s/^BUILD = 0 /BUILD = ${{ github.run_number }} /" pc/FLIXORA_PC.pyw > FLIXORA_PC.pyw
           grep -q "^BUILD = ${{ github.run_number }} " FLIXORA_PC.pyw
+          python3 - <<'PY'
+          import base64
+          b = lambda f: base64.b64encode(open(f, "rb").read()).decode()
+          src = open("FLIXORA_PC.pyw", encoding="utf-8").read()
+          src = src.replace('WEB_HTML_B64 = ""', 'WEB_HTML_B64 = "%s"' % b("android/app/src/main/assets/web/index.html"), 1)
+          src = src.replace('WEB_LOGO_B64 = ""', 'WEB_LOGO_B64 = "%s"' % b("android/app/src/main/assets/web/logo.png"), 1)
+          src = src.replace('WEB_ICO_B64 = ""', 'WEB_ICO_B64 = "%s"' % b("pc/flixora.ico"), 1)
+          assert 'WEB_HTML_B64 = ""' not in src
+          open("FLIXORA_PC.pyw", "w", encoding="utf-8").write(src)
+          PY
           openssl dgst -sha256 -sign "$RUNNER_TEMP/s/pc_sign.pem" -out FLIXORA_PC.pyw.sig FLIXORA_PC.pyw
           rm -rf "$RUNNER_TEMP/s"
 
