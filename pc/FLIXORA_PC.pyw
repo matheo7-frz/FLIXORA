@@ -109,7 +109,8 @@ def make_app_shortcuts():
     ps = (
         "$w=New-Object -ComObject WScript.Shell;"
         "$dirs=@([Environment]::GetFolderPath('Desktop'),[Environment]::GetFolderPath('Programs'));"
-        "foreach($d in $dirs){$s=$w.CreateShortcut((Join-Path $d 'FLIXORA.lnk'));"
+        "foreach($d in $dirs){$o=Join-Path $d 'FLIXORA.lnk';if(Test-Path $o){Remove-Item $o -Force};"
+        "$s=$w.CreateShortcut((Join-Path $d 'FLIXORA PC.lnk'));"
         "$s.TargetPath='%s';$s.Arguments='\"%s\"';$s.WorkingDirectory='%s';"
         "$s.IconLocation='%s';$s.Description='FLIXORA - fait par math_0235';$s.Save()}"
         % (q(pyw), q(os.path.abspath(__file__)), q(BASE), q(ico if os.path.isfile(ico) else pyw))
@@ -1492,6 +1493,7 @@ class Handler(BaseHTTPRequestHandler):
                     if lib.online.done == before or time.time() >= end:
                         break
                 self.app.event("Catalogue envoyé au téléphone (%s)" % client)
+                self.app.last_phone = (time.time(), client)
                 self.app.refresh_stats()
                 return self._send_json(cat if local or not up else up.phone_catalog(cat))
             if path.startswith("/media/"):
@@ -2699,6 +2701,7 @@ class FlixoraServer:
         self.upscaler = None
         self.on_pair = None      # appelé avec (req, name, ip) pour afficher « Accepter ? »
         self.on_pick_folder = None
+        self.last_phone = None
 
     # ---- données de l'appli PC (progression, ma liste, tickets…)
     STORE_KEYS = ("progress", "mylist", "fun")
@@ -3084,7 +3087,7 @@ def run_gui():
     root = tk.Tk()
     root.title("FLIXORA — PC")
     root.configure(bg=BG)
-    root.geometry("600x860")
+    root.geometry("620x900")
     root.minsize(480, 520)
     logo_path = os.path.join(BASE, "logo.png")
     if os.path.isfile(logo_path):
@@ -3097,9 +3100,12 @@ def run_gui():
     log_queue = queue.Queue()
     pair_queue = queue.Queue()
     stats_var = tk.StringVar(value="Analyse du dossier…")
-    server = FlixoraServer(on_event=log_queue.put,
-                           on_stats=lambda f, s, e: stats_var.set(
-                               "%d film(s)   •   %d série(s)   •   %d épisode(s)" % (f, s, e)))
+    n_films, n_series, n_eps = tk.StringVar(value="…"), tk.StringVar(value="…"), tk.StringVar(value="…")
+
+    def on_stats(f, s_, e):
+        stats_var.set("%d film(s)   •   %d série(s)   •   %d épisode(s)" % (f, s_, e))
+        n_films.set(str(f)); n_series.set(str(s_)); n_eps.set(str(e))
+    server = FlixoraServer(on_event=log_queue.put, on_stats=lambda f, s_, e: root.after(0, on_stats, f, s_, e))
     server.on_pair = lambda req, name, ip: pair_queue.put((req, name, ip))
     folder_queue = queue.Queue()
     server.on_pick_folder = lambda: folder_queue.put(1)
@@ -3115,8 +3121,49 @@ def run_gui():
             pass
     tk.Label(head, text="FLIXORA", fg=RED, bg=BG,
              font=("Segoe UI Black", 26, "bold")).pack(side="left")
-    tk.Label(head, text="  programme PC · version 1.0.%s · mises à jour automatiques" % BUILD, fg=DIM, bg=BG,
-             font=("Segoe UI", 11)).pack(side="left", pady=(12, 0))
+    tk.Label(head, text=" PC", fg=TXT, bg=BG, font=("Segoe UI Black", 26, "bold")).pack(side="left")
+    live = tk.Label(head, text="●  En ligne", fg="#46d369", bg="#10251a", font=("Segoe UI", 9, "bold"), padx=10, pady=3)
+    live.pack(side="right", pady=(10, 0))
+    tk.Label(head, text="v1.0.%s" % BUILD, fg=DIM, bg="#1f1f1f", font=("Segoe UI", 9, "bold"), padx=8, pady=3).pack(
+        side="right", padx=8, pady=(10, 0))
+
+    # chiffres de ta collection
+    tiles = tk.Frame(root, bg=BG)
+    tiles.pack(fill="x", padx=22, pady=(8, 4))
+    for i, (var, lab) in enumerate(((n_films, "FILMS"), (n_series, "SÉRIES"), (n_eps, "ÉPISODES"))):
+        t = tk.Frame(tiles, bg=PANEL)
+        t.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 6, 0))
+        tiles.grid_columnconfigure(i, weight=1)
+        tk.Label(t, textvariable=var, fg=TXT, bg=PANEL, font=("Segoe UI Black", 22, "bold")).pack(anchor="w", padx=14, pady=(10, 0))
+        tk.Label(t, text=lab, fg=DIM, bg=PANEL, font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=14, pady=(0, 10))
+
+    # état du téléphone
+    phone = tk.Frame(root, bg=PANEL)
+    phone.pack(fill="x", padx=22, pady=(6, 0))
+    tk.Label(phone, text="📱", bg=PANEL, fg=TXT, font=("Segoe UI Emoji", 18)).pack(side="left", padx=(14, 8), pady=10)
+    phone_box = tk.Frame(phone, bg=PANEL)
+    phone_box.pack(side="left", fill="x", expand=True, pady=8)
+    phone_var = tk.StringVar(value="Ton téléphone ne s'est pas encore connecté.")
+    phone_sub = tk.StringVar(value="Ouvre FLIXORA sur le téléphone (même Wi-Fi ou Tailscale).")
+    phone_lbl = tk.Label(phone_box, textvariable=phone_var, fg=TXT, bg=PANEL, font=("Segoe UI", 10, "bold"), anchor="w")
+    phone_lbl.pack(fill="x")
+    tk.Label(phone_box, textvariable=phone_sub, fg=DIM, bg=PANEL, font=("Segoe UI", 9), anchor="w").pack(fill="x")
+
+    def refresh_phone():
+        lp = server.last_phone
+        sending = len(server.sending)
+        if sending:
+            phone_var.set("Copie en cours vers le téléphone…")
+            phone_sub.set("%d vidéo(s) en train de partir" % sending)
+            phone_lbl.config(fg="#46d369")
+        elif lp:
+            ago = int(time.time() - lp[0])
+            when = "à l'instant" if ago < 60 else "il y a %d min" % (ago // 60) if ago < 3600 else "il y a %d h" % (ago // 3600)
+            phone_var.set("✓ Téléphone relié — dernier contact %s" % when)
+            phone_sub.set("Tout ce que tu mets dans ton dossier se copie tout seul sur le téléphone.")
+            phone_lbl.config(fg="#46d369" if ago < 900 else TXT)
+        root.after(2000, refresh_phone)
+    root.after(1500, refresh_phone)
 
     upd_frame = tk.Frame(root, bg="#2a0a0c", highlightbackground=RED, highlightthickness=1)
     upd_var = tk.StringVar()
@@ -3190,8 +3237,6 @@ def run_gui():
     folder_var = tk.StringVar(value=server.cfg["folder"])
     tk.Label(c2, textvariable=folder_var, fg=TXT, bg=PANEL, font=("Segoe UI", 10),
              wraplength=480, justify="left").pack(anchor="w", padx=14, pady=(4, 2))
-    tk.Label(c2, textvariable=stats_var, fg=RED, bg=PANEL,
-             font=("Segoe UI", 10, "bold")).pack(anchor="w", padx=14)
     btns = tk.Frame(c2, bg=PANEL)
     btns.pack(fill="x", padx=14, pady=(8, 12))
 
@@ -3302,6 +3347,8 @@ def run_gui():
     log = tk.Text(root, bg=PANEL, fg=TXT, relief="flat", font=("Consolas", 9),
                   height=10, bd=0, padx=10, pady=8, state="disabled")
     log.pack(fill="both", expand=True, padx=22, pady=(0, 8))
+    log.tag_config("ok", foreground="#46d369")
+    log.tag_config("err", foreground="#ff6b6b")
     tk.Label(root, text="Laisse cette fenêtre ouverte pour que le téléphone récupère les nouveautés.  "
                         "fait par math_0235  —  version 1.0.%d" % BUILD, fg=DIM, bg=BG, font=("Segoe UI", 8)).pack(pady=(0, 10))
 
@@ -3364,7 +3411,9 @@ def run_gui():
         while not log_queue.empty():
             line = log_queue.get()
             log.config(state="normal")
-            log.insert("end", line + "\n")
+            low = line.lower()
+            tag = "ok" if "✓" in line else "err" if any(w in low for w in ("impossible", "erreur", "refus", "introuvable")) else ""
+            log.insert("end", line + "\n", tag)
             log.see("end")
             log.config(state="disabled")
         root.after(300, pump)
