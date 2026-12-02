@@ -365,6 +365,33 @@ def find_tool(name):
     return None
 
 
+def image_size(path):
+    """(largeur, hauteur) d'une image JPEG / PNG / WEBP sans bibliothèque, ou None"""
+    try:
+        with open(path, "rb") as f:
+            head = f.read(64 * 1024)
+        if head[:8] == b"\x89PNG\r\n\x1a\n":
+            return int.from_bytes(head[16:20], "big"), int.from_bytes(head[20:24], "big")
+        if head[:4] == b"RIFF" and head[8:12] == b"WEBP":
+            if head[12:16] == b"VP8 ":
+                return int.from_bytes(head[26:28], "little") & 0x3fff, int.from_bytes(head[28:30], "little") & 0x3fff
+            if head[12:16] == b"VP8X":
+                return 1 + int.from_bytes(head[24:27], "little"), 1 + int.from_bytes(head[27:30], "little")
+        if head[:2] == b"\xff\xd8":
+            i = 2
+            while i < len(head) - 9:
+                if head[i] != 0xFF:
+                    i += 1
+                    continue
+                m = head[i + 1]
+                if m in (0xC0, 0xC1, 0xC2, 0xC3, 0xC5, 0xC6, 0xC7, 0xC9, 0xCA, 0xCB, 0xCD, 0xCE, 0xCF):
+                    return int.from_bytes(head[i + 7:i + 9], "big"), int.from_bytes(head[i + 5:i + 7], "big")
+                i += 2 + int.from_bytes(head[i + 2:i + 4], "big")
+    except Exception:
+        pass
+    return None
+
+
 # ----------------------------------------------------------------- noms
 JUNK = re.compile(
     r"[\s\-\[\(]*\b(2160p|1080p|720p|480p|4k|uhd|x264|x265|h\.?264|h\.?265|hevc|web-?dl|webrip|"
@@ -1009,7 +1036,13 @@ class Library:
 
     def _img(self, item_id, path, video=None, online=None):
         """enregistre l'image d'un élément et renvoie sa version (ou '')
-        ordre : ton image > affiche trouvée sur internet > image tirée de la vidéo"""
+        ordre : ton image (si elle est assez nette) > affiche HD trouvée sur internet > image tirée de la vidéo"""
+        if path and online:
+            sz = image_size(path)
+            if sz and sz[1] < 700:
+                hd = self.online.poster(*online)    # ton image est petite ou floue : on prend l'affiche HD
+                if hd:
+                    path = hd
         if not path and online:
             path = self.online.poster(*online)
         if path:

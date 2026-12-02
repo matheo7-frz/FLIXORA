@@ -104,7 +104,9 @@ nav button.on{color:#fff}nav button.on svg{fill:#fff}
 .sheet .close{position:fixed;top:12px;right:12px;z-index:5;width:36px;height:36px;border-radius:50%;background:#000b;display:flex;align-items:center;justify-content:center}
 .sheet .close svg{width:22px;height:22px;fill:#fff}
 .d-hero{position:relative;aspect-ratio:16/10;overflow:hidden;background:#222}
-.d-hero img{width:100%;height:100%;object-fit:cover}
+.d-hero img{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 10px 30px #000c)}
+.d-hero img.d-blur{position:absolute;inset:-40px;width:calc(100% + 80px);height:calc(100% + 80px);object-fit:cover;filter:blur(28px) brightness(.5) saturate(1.3);z-index:0}
+.d-hero video{z-index:2}
 .d-hero .ph{position:absolute;inset:0;font-size:26px;padding:18px}
 .d-hero:after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 55%,#141414)}
 .d-body{padding:4px 14px 40px}
@@ -185,7 +187,7 @@ header .name{font-size:22px}
 .chips button.on{background:#fff;color:#000;border-color:#fff}
 .chips-gap{padding-top:112px}
 /* carte du haut */
-.hero{position:relative;margin:112px 16px 0;height:auto;min-height:0;aspect-ratio:2/2.75;max-height:76vh;border-radius:10px;overflow:hidden;
+.hero{position:relative;margin:112px 16px 0;height:auto;min-height:0;aspect-ratio:2/3;max-height:76vh;border-radius:10px;overflow:hidden;
   box-shadow:0 14px 50px #000c,0 0 0 1px #ffffff1a;background:#181818}
 .hero:after{background:linear-gradient(#0000 45%,#000b 78%,#000e)}
 .hero .bgimg{animation:fadein .6s ease}
@@ -1295,7 +1297,7 @@ function openDetail(id){
 function detailHtml(id){
   var it = findItem(id); if (!it) return '';
   var r = resumeOf(it), st = itemLocalState(it);
-  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="d-hero">' + art(it.id, it.title) + trailerBg(it) + '</div><div class="d-body">';
+  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="d-hero">' + (S.imgs[it.id] ? '<img class="d-blur" src="' + esc(S.imgs[it.id]) + '" alt="">' : '') + art(it.id, it.title) + trailerBg(it) + '</div><div class="d-body">';
   h += '<div class="d-kind"><img src="logo.png">' + (it.type === 'serie' ? 'SÉRIE' : 'FILM') + '</div>';
   h += '<h2>' + esc(it.title) + '</h2><div class="d-meta">' + (isNew(it) ? '<span class="match">Nouveau</span>' : '') +
     (it.year ? '<span>' + it.year + '</span>' : '') + (it.rating ? '<span class="age">' + esc(it.rating) + '</span>' : '') +
