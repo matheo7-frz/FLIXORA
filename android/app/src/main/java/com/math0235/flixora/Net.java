@@ -118,6 +118,33 @@ public class Net {
         return part.renameTo(dest);
     }
 
+    static void postJson(String url, String code, String body, int timeout) throws Exception {
+        HttpURLConnection con = open(url, code, timeout);
+        con.setRequestMethod("POST");
+        con.setDoOutput(true);
+        con.setRequestProperty("Content-Type", "application/json");
+        byte[] b = body.getBytes("UTF-8");
+        con.setFixedLengthStreamingMode(b.length);
+        con.getOutputStream().write(b);
+        con.getOutputStream().close();
+        int st = con.getResponseCode();
+        con.disconnect();
+        if (st >= 400) throw new Exception("HTTP " + st);
+    }
+
+    static Object getAny(String url, String code, int timeout) throws Exception {
+        HttpURLConnection con = open(url, code, timeout);
+        if (con.getResponseCode() != 200) { con.disconnect(); throw new Exception("HTTP"); }
+        InputStream in = con.getInputStream();
+        ByteArrayOutputStream bo = new ByteArrayOutputStream();
+        byte[] buf = new byte[16384];
+        int n;
+        while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+        in.close();
+        con.disconnect();
+        return new org.json.JSONTokener(bo.toString("UTF-8")).nextValue();
+    }
+
     static void downloadSmall(String url, String code, File dest) throws Exception {
         HttpURLConnection con = open(url, code, 5000);
         if (con.getResponseCode() != 200) { con.disconnect(); throw new Exception("HTTP"); }

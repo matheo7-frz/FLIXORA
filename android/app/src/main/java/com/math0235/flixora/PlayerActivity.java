@@ -177,7 +177,9 @@ public class PlayerActivity extends Activity {
         cb.setCornerRadius(dp(4));
         credits.setBackground(cb);
         credits.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { creditsChosen = true; hideNextCard(); } });
-        box.addView(credits);
+        credits.setGravity(Gravity.CENTER);
+        credits.setPadding(dp(16), 0, dp(16), 0);
+        box.addView(credits, new LinearLayout.LayoutParams(-2, dp(48)));
         FrameLayout card = new FrameLayout(this);
         GradientDrawable kb = new GradientDrawable();
         kb.setColor(0xFF6D6D6D);
@@ -191,7 +193,7 @@ public class PlayerActivity extends Activity {
         card.addView(fillv, new FrameLayout.LayoutParams(-1, -1));
         LinearLayout inner = new LinearLayout(this);
         inner.setGravity(Gravity.CENTER_VERTICAL);
-        inner.setPadding(dp(16), dp(12), dp(18), dp(12));
+        inner.setPadding(dp(4), 0, dp(4), 0);
         IconView pi = new IconView(this, IconView.PLAY);
         pi.shadow = false;
         pi.setColor(0xFF000000);
@@ -201,9 +203,9 @@ public class PlayerActivity extends Activity {
         nt.setShadowLayer(0, 0, 0, 0);
         nt.setPadding(dp(8), 0, 0, 0);
         inner.addView(nt);
-        card.addView(inner);
+        card.addView(inner, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         card.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { playNext(); } });
-        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(-2, -2);
+        LinearLayout.LayoutParams cl = new LinearLayout.LayoutParams(dp(200), dp(48));
         cl.setMargins(dp(10), 0, 0, 0);
         box.addView(card, cl);
         box.setVisibility(View.GONE);
@@ -357,6 +359,15 @@ public class PlayerActivity extends Activity {
         final GestureDetector gd = new GestureDetector(this, new GestureDetector.SimpleOnGestureListener() {
             public boolean onDown(MotionEvent e) { return true; }
             public boolean onSingleTapConfirmed(MotionEvent e) { showControls(!controlsShown); return true; }
+            public boolean onScroll(MotionEvent a, MotionEvent b, float dx, float dy) {
+                if (a == null || Math.abs(dy) < Math.abs(dx) * 1.5f) return false;
+                float h0 = root.getHeight();
+                if (a.getY() < h0 * 0.12f || a.getY() > h0 * 0.85f) return false; // pas sur les barres
+                float delta = dy / (h0 * 0.8f);
+                if (a.getX() < root.getWidth() / 2f) changeBrightness(delta);
+                else changeVolume(delta);
+                return true;
+            }
             public boolean onDoubleTap(MotionEvent e) {
                 seekBy(e.getX() > root.getWidth() / 2f ? 10000 : -10000);
                 return true;
@@ -559,6 +570,62 @@ public class PlayerActivity extends Activity {
     }
 
     final Runnable hideHint = new Runnable() { public void run() { seekHint.setVisibility(View.GONE); } };
+
+    float volAcc = 0;
+
+    void changeBrightness(float d) {
+        WindowManager.LayoutParams lp = getWindow().getAttributes();
+        float cur = lp.screenBrightness < 0 ? 0.5f : lp.screenBrightness;
+        cur = Math.max(0.02f, Math.min(1f, cur + d));
+        lp.screenBrightness = cur;
+        getWindow().setAttributes(lp);
+        toastHint("☀  Luminosité " + Math.round(cur * 100) + " %");
+    }
+
+    void changeVolume(float d) {
+        android.media.AudioManager am = (android.media.AudioManager) getSystemService(AUDIO_SERVICE);
+        int max = am.getStreamMaxVolume(android.media.AudioManager.STREAM_MUSIC);
+        volAcc += d * max;
+        int steps = (int) volAcc;
+        if (steps != 0) {
+            volAcc -= steps;
+            int v = Math.max(0, Math.min(max, am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC) + steps));
+            am.setStreamVolume(android.media.AudioManager.STREAM_MUSIC, v, 0);
+        }
+        int v = am.getStreamVolume(android.media.AudioManager.STREAM_MUSIC);
+        toastHint("🔊  Volume " + Math.round(v * 100f / max) + " %");
+    }
+
+    // ---- image dans l'image : la vidéo continue dans une petite fenêtre
+    boolean inPip = false;
+
+    @Override
+    protected void onUserLeaveHint() {
+        super.onUserLeaveHint();
+        if (Build.VERSION.SDK_INT >= 26 && prepared && video.isPlaying() && !trailerMode) {
+            try {
+                int vw = mp != null ? mp.getVideoWidth() : 16, vh = mp != null ? mp.getVideoHeight() : 9;
+                if (vw <= 0 || vh <= 0) { vw = 16; vh = 9; }
+                float r = (float) vw / vh;
+                if (r > 2.39f) { vw = 239; vh = 100; } else if (r < 0.42f) { vw = 42; vh = 100; }
+                enterPictureInPictureMode(new android.app.PictureInPictureParams.Builder()
+                        .setAspectRatio(new android.util.Rational(vw, vh)).build());
+            } catch (Exception ignored) { }
+        }
+    }
+
+    @Override
+    public void onPictureInPictureModeChanged(boolean isInPip, android.content.res.Configuration cfg) {
+        super.onPictureInPictureModeChanged(isInPip, cfg);
+        inPip = isInPip;
+        if (isInPip) {
+            showControls(false);
+            subText.setTextSize(11);
+        } else {
+            subText.setTextSize(18);
+            showControls(true);
+        }
+    }
 
     void toastHint(String t) {
         seekHint.setText(t);
@@ -809,11 +876,19 @@ public class PlayerActivity extends Activity {
     protected void onPause() {
         super.onPause();
         save();
+        Store.pushProgressAsync(this);
+        if (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode()) return;
         if (video.isPlaying()) {
             video.pause();
             playBtn.setType(IconView.PLAY);
         }
         h.removeCallbacks(countdownTick);
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        if (inPip) { save(); video.pause(); finish(); }   // fenêtre fermée
     }
 
     @Override

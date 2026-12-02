@@ -429,6 +429,22 @@ html.desktop .searchbar,html.desktop #sres{max-width:1100px;margin-left:auto;mar
 html.desktop .me,html.desktop .menu{max-width:640px;margin-left:auto;margin-right:auto}
 html.desktop #syncBar{display:none!important}
 html.desktop .confirm{align-items:center;justify-content:center}html.desktop .confirm .in{max-width:480px;border-radius:12px}
+/* aperçu au survol (PC) */
+.hov{position:fixed;z-index:60;background:#181818;border-radius:8px;overflow:hidden;box-shadow:0 12px 40px #000e;animation:hovin .22s ease-out}
+@keyframes hovin{from{transform:scale(.8);opacity:0}}
+.hov-img{aspect-ratio:16/9;overflow:hidden;cursor:pointer;background:#222;position:relative}
+.hov-img img{width:100%;height:100%;object-fit:cover}.hov-img .ph{position:absolute;inset:0;font-size:20px}
+.hov-b{padding:12px 14px 14px}
+.hov-btns{display:flex;gap:8px;align-items:center}
+.hb{width:38px;height:38px;border-radius:50%;border:2px solid #ffffff80;display:flex;align-items:center;justify-content:center;background:#2a2a2a}
+.hb:hover{border-color:#fff}.hb svg{width:22px;height:22px;fill:#fff}
+.hb.w{background:#fff;border-color:#fff}.hb.w svg{fill:#000}
+.hov-m{display:flex;gap:8px;align-items:center;margin:10px 0 6px;font-size:13px;color:#bbb}
+.hov-m .match{color:#46d369;font-weight:700}.hov-m .age{border:1px solid #888;padding:0 5px;font-size:11px}
+.hov-m .hd{border:1px solid #777;border-radius:3px;padding:0 4px;font-size:10px}
+.hov-p{height:3px;background:#555;margin:4px 0 2px}.hov-p i{display:block;height:100%;background:var(--red)}
+.hov-l{color:#bbb;font-size:12px}
+.hov-g{font-size:13px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -476,6 +492,7 @@ var IC = {
   restart:'<svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>',
   eye:'<svg viewBox="0 0 24 24"><path d="M12 5C7 5 2.7 8.1 1 12.5 2.7 16.9 7 20 12 20s9.3-3.1 11-7.5C21.3 8.1 17 5 12 5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>',
   dots:'<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
+  chevDown:'<svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg>',
   plus:'<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>',
   search:'<svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>',
   playc:'<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 14.5v-9l6 4.5z"/></svg>',
@@ -704,7 +721,7 @@ if (!window.App) {
     pair:function(h){ setTimeout(function(){ onPair('wait','Clique sur « Accepter » sur ton PC…'); },300); },
     connect:function(h,c){ setTimeout(function(){ onConnect(true,'Relié à PC-MATHEO'); },500); },
     storage:function(){ return '{"used":5368709120,"free":42949672960}'; }, deleteAll:function(){},
-    toast:function(m){ toast(m); }, hasTailscale:function(){ return false; }, openTailscale:function(){ toast('Play Store'); }, getData:function(){ return window.__fun || '{}'; }, setData:function(j){ window.__fun = j; }
+    toast:function(m){ toast(m); }, hasTailscale:function(){ return false; }, getSmart:function(){ return true; }, setSmart:function(){}, openTailscale:function(){ toast('Play Store'); }, getData:function(){ return window.__fun || '{}'; }, setData:function(j){ window.__fun = j; }
   };
 }
 
@@ -1230,7 +1247,9 @@ function settingsHtml(){
     '<div style="height:10px"></div><button class="btn red wide" onclick="doSync()">' + IC.restart + 'Synchroniser maintenant</button>';
   h += '</div>' + connectBox().replace('padding:0 18px 30px', 'padding:0 18px') + '<div class="form" style="padding-top:0">';
   h += '<h3>Copie</h3><div class="box"><div class="switch"><p>Copier tout seul les nouveautés<br><small>Dès que le PC est allumé sur le même Wi-Fi, les nouveaux films et épisodes arrivent sur le téléphone.</small></p>' +
-    '<button class="tog' + (S.auto ? ' on' : '') + '" onclick="toggleAuto(this)"></button></div></div>';
+    '<button class="tog' + (S.auto ? ' on' : '') + '" onclick="toggleAuto(this)"></button></div>' +
+    '<div class="switch" style="margin-top:14px"><p>Téléchargements intelligents<br><small>Quand tu as fini un épisode, il est supprimé du téléphone et le suivant se télécharge. Ton stockage reste léger.</small></p>' +
+    '<button class="tog' + (App.getSmart && App.getSmart() ? ' on' : '') + '" onclick="this.classList.toggle(\'on\');App.setSmart(this.classList.contains(\'on\'))"></button></div></div>';
   h += '<h3>Stockage du téléphone</h3><div class="box"><div class="stor"><i style="width:' + usedPct + '%"></i></div>' +
     '<div style="font-size:13px;color:var(--dim)">FLIXORA : ' + size(st.used || 0) + ' • Libre : ' + size(st.free || 0) + '</div>' +
     '<div style="height:12px"></div><button class="btn grey wide" onclick="askDeleteAll()">' + IC.trash + 'Tout retirer du téléphone</button></div>';
@@ -1518,6 +1537,46 @@ function lookHtml(){
   if (FUN.badges.length) h += '<h3>Badges</h3><div class="pick-row">' + FUN.badges.map(function(b){ return '<span class="badge2">🏅 ' + esc(b) + '</span>'; }).join('') + '</div>';
   return h + '<p style="color:var(--dim);font-size:13px;margin-top:18px">Débloque d\'autres couleurs, avatars et effets dans la boutique et le calendrier de l\'Avent.</p></div>';
 }
+
+
+/* ---------- PC : aperçu au survol façon Netflix ---------- */
+(function(){
+  if (!window.DESKTOP) return;
+  var card = null, timer = null, curTile = null;
+  function kill(){ clearTimeout(timer); if (card) { card.remove(); card = null; } curTile = null; }
+  function idOf(t){ var m = (t.getAttribute('onclick') || '').match(/'([^']+)'/); return m ? m[1] : null; }
+  document.addEventListener('mouseover', function(e){
+    var t = e.target.closest && e.target.closest('#main .tile');
+    if (card && (e.target.closest('.hov') )) return;
+    if (!t) { if (card && !e.target.closest('.hov')) kill(); return; }
+    if (t === curTile) return;
+    kill(); curTile = t;
+    timer = setTimeout(function(){
+      var id = idOf(t), it = findItem(id);
+      if (!it) { var f = null; S.items.forEach(function(i){ if (i.videos.some(function(v){ return v.id === id; })) f = i; }); it = f; }
+      if (!it) return;
+      var r = t.getBoundingClientRect(), rr = resumeOf(it), g = genresOf(it).slice(0, 3);
+      card = document.createElement('div'); card.className = 'hov';
+      var w = Math.max(r.width * 1.5, 300), left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
+      card.style.cssText = 'left:' + left + 'px;top:' + Math.max(70, r.top - 30) + 'px;width:' + w + 'px';
+      card.innerHTML = '<div class="hov-img">' + (S.imgs[it.id] ? '<img src="' + esc(S.imgs[it.id]) + '">' : '<div class="ph" style="' + phColor(it.id) + '">' + esc(it.title) + '</div>') + '</div>' +
+        '<div class="hov-b"><div class="hov-btns"><button class="hb w" title="Lecture">' + IC.play + '</button><button class="hb" title="Ma liste">' + (inList(it.id) ? IC.ok : IC.plus) + '</button>' +
+        '<span style="flex:1"></span><button class="hb" title="Plus d\'infos">' + IC.chevDown + '</button></div>' +
+        '<div class="hov-m">' + (isNew(it) ? '<span class="match">Nouveau</span>' : '') + (it.rating ? '<span class="age">' + esc(it.rating) + '</span>' : '') +
+        (duration(it) ? '<span>' + duration(it) + '</span>' : '') + '<span class="hd">HD</span></div>' +
+        (rr.started && rr.pct ? '<div class="hov-p"><i style="width:' + rr.pct + '%"></i></div><small class="hov-l">' + (rr.label || '') + '</small>' : '') +
+        '<div class="hov-g">' + (g.length ? g.map(esc).join('<span class="sep">•</span>') : (it.type === 'serie' ? 'Série' : 'Film')) + '</div></div>';
+      document.body.appendChild(card);
+      var bs = card.querySelectorAll('.hb');
+      bs[0].onclick = function(){ kill(); App.play(rr.vid); };
+      bs[1].onclick = function(){ toggleList(it.id); bs[1].innerHTML = inList(it.id) ? IC.ok : IC.plus; };
+      bs[2].onclick = function(){ kill(); openDetail(it.id); };
+      card.querySelector('.hov-img').onclick = function(){ kill(); openDetail(it.id); };
+      card.onmouseleave = kill;
+    }, 550);
+  });
+  window.addEventListener('scroll', kill, {passive: true});
+})();
 
 /* ---------- pile des fiches */
 function pushSheet(s){

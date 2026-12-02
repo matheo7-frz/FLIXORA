@@ -173,6 +173,13 @@ public class SyncService extends Service {
             lastSync = System.currentTimeMillis();
             Store.prefs(c).edit().putLong("lastSync", lastSync).apply();
 
+            // progression et Ma liste partagées avec l'appli PC
+            message = "Synchronisation de ta progression…";
+            Store.syncWithPc(c, base, code);
+
+            // téléchargements intelligents : épisode fini -> supprimé, le suivant arrive
+            if (Store.prefs(c).getBoolean("smart", true)) smartDownloads(c, merged);
+
             // ------- images
             phase = "images";
             message = "Affiches…";
@@ -256,6 +263,25 @@ public class SyncService extends Service {
             try { if (wake != null && wake.isHeld()) wake.release(); } catch (Exception ignored) { }
             if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE); else stopForeground(true);
             stopSelf();
+        }
+    }
+
+    private void smartDownloads(Context c, JSONObject cat) {
+        JSONObject prog = Store.allProgress(c);
+        for (JSONObject[] v : Store.allVideos(cat)) {
+            JSONObject e = v[0], it = v[1];
+            if (!"serie".equals(it.optString("type"))) continue;
+            JSONObject p = prog.optJSONObject(e.optString("id"));
+            if (p == null || !p.optBoolean("w")) continue;
+            File f = Store.localMedia(c, e);
+            if (f == null) continue;
+            JSONObject next = Store.nextEpisode(cat, e.optString("id"));
+            f.delete();
+            Store.setIgnored(c, e.optString("id"), true);
+            if (next != null) {
+                Store.setIgnored(c, next.optString("id"), false);
+                synchronized (wanted) { wanted.add(next.optString("id")); }
+            }
         }
     }
 

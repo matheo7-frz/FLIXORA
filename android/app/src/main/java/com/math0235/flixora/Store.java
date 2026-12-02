@@ -318,6 +318,62 @@ public class Store {
         return out;
     }
 
+    /**
+     * Fusionne la progression du téléphone et celle du PC (la plus récente gagne),
+     * puis renvoie le résultat au PC. Pareil pour « Ma liste ».
+     */
+    static void syncWithPc(Context c, String base, String code) {
+        try {
+            Object remote = Net.getAny(base + "/api/store/progress", code, 4000);
+            JSONObject pc = remote instanceof JSONObject ? (JSONObject) remote : new JSONObject();
+            JSONObject mine = allProgress(c);
+            SharedPreferences.Editor ed = progressPrefs(c).edit();
+            Iterator<String> it = pc.keys();
+            while (it.hasNext()) {
+                String k = it.next();
+                JSONObject r = pc.optJSONObject(k);
+                JSONObject l = mine.optJSONObject(k);
+                if (r != null && (l == null || r.optLong("t") > l.optLong("t"))) {
+                    ed.putString(k, r.toString());
+                    mine.put(k, r);
+                }
+            }
+            ed.apply();
+            Net.postJson(base + "/api/store/progress", code, mine.toString(), 6000);
+        } catch (Exception ignored) { }
+        try {
+            Object remote = Net.getAny(base + "/api/store/mylist", code, 4000);
+            JSONArray pcList = remote instanceof JSONArray ? (JSONArray) remote : new JSONArray();
+            JSONArray mine = new JSONArray(prefs(c).getString("myList", "[]"));
+            Set<String> seen = new HashSet<>();
+            JSONArray out = new JSONArray();
+            for (int i = 0; i < mine.length(); i++) if (seen.add(mine.optString(i))) out.put(mine.optString(i));
+            for (int i = 0; i < pcList.length(); i++) if (seen.add(pcList.optString(i))) out.put(pcList.optString(i));
+            prefs(c).edit().putString("myList", out.toString()).apply();
+            Net.postJson(base + "/api/store/mylist", code, out.toString(), 6000);
+        } catch (Exception ignored) { }
+    }
+
+    /** envoie vite la progression au PC (sans bloquer), si on le joint */
+    static void pushProgressAsync(final Context c) {
+        final String base = baseUrl(c), code = code(c);
+        if (base.isEmpty()) return;
+        new Thread(new Runnable() { public void run() {
+            try {
+                Object remote = Net.getAny(base + "/api/store/progress", code, 2500);
+                JSONObject pc = remote instanceof JSONObject ? (JSONObject) remote : new JSONObject();
+                JSONObject mine = allProgress(c);
+                Iterator<String> it = mine.keys();
+                while (it.hasNext()) {
+                    String k = it.next();
+                    JSONObject l = mine.optJSONObject(k), r = pc.optJSONObject(k);
+                    if (r == null || l.optLong("t") >= r.optLong("t")) pc.put(k, l);
+                }
+                Net.postJson(base + "/api/store/progress", code, pc.toString(), 4000);
+            } catch (Exception ignored) { }
+        } }).start();
+    }
+
     static void clearProgress(Context c, String id) {
         progressPrefs(c).edit().remove(id).apply();
     }

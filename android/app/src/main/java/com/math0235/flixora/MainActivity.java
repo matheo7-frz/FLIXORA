@@ -303,6 +303,12 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
+        public boolean getSmart() { return Store.prefs(MainActivity.this).getBoolean("smart", true); }
+
+        @JavascriptInterface
+        public void setSmart(boolean v) { Store.prefs(MainActivity.this).edit().putBoolean("smart", v).apply(); }
+
+        @JavascriptInterface
         public void setAuto(boolean v) {
             Store.setAuto(MainActivity.this, v);
             if (v) sync();
