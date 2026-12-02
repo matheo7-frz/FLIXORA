@@ -446,6 +446,23 @@ def send_to_trash(path):
         return False
 
 
+SMALL_WORDS = {"de", "du", "des", "la", "le", "les", "et", "à", "a", "au", "aux", "en", "of", "the", "and", "in", "on", "d", "l"}
+
+
+def nice_case(t):
+    """« cobra kai » -> « Cobra Kai », « les goonies » -> « Les Goonies » (seulement si tout est en minuscules)"""
+    if not t or t != t.lower() or not re.search(r"[a-zà-ÿ]", t):
+        return t
+    words = t.split(" ")
+    out = []
+    for i, w in enumerate(words):
+        if i > 0 and w in SMALL_WORDS:
+            out.append(w)
+        else:
+            out.append(w[:1].upper() + w[1:])
+    return " ".join(out)
+
+
 def clean_title(stem):
     stem = COPY_TAG.sub("", stem) or stem
     t = stem.replace("_", " ").replace(".", " ")
@@ -455,7 +472,7 @@ def clean_title(stem):
         year = m.group(1)
         t = (" " + t + " ")[: m.start()]
     t = JUNK.sub("", t)
-    t = tidy(t)
+    t = nice_case(tidy(t))
     return (t or stem), year
 
 
@@ -3098,7 +3115,7 @@ def run_gui():
             pass
     tk.Label(head, text="FLIXORA", fg=RED, bg=BG,
              font=("Segoe UI Black", 26, "bold")).pack(side="left")
-    tk.Label(head, text="  programme PC", fg=DIM, bg=BG,
+    tk.Label(head, text="  programme PC · version 1.0.%s · mises à jour automatiques" % BUILD, fg=DIM, bg=BG,
              font=("Segoe UI", 11)).pack(side="left", pady=(12, 0))
 
     upd_frame = tk.Frame(root, bg="#2a0a0c", highlightbackground=RED, highlightthickness=1)
@@ -3262,7 +3279,6 @@ def run_gui():
         prepare_wake()
         log_queue.put(time.strftime("%H:%M:%S  ") + "Réveil à distance : accepte la fenêtre de Windows. "
                       "Il reste à activer « Wake on LAN » dans le BIOS (voir le mode d'emploi).")
-    mkbtn(rb, "Préparer le réveil à distance", setup_wake)
     mkbtn(rb, "Vérifier", refresh_remote)
     mkbtn(btns, "📂  Dossier", open_folder)
     mkbtn(btns, "Changer", change_folder)
