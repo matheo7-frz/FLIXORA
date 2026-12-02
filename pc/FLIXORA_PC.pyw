@@ -1705,11 +1705,11 @@ class Upscaler:
     # ---------------------------------------------------------- réglages
     @property
     def enabled(self):
-        return self.server.cfg.get("upscale", False) or self.server.cfg.get("sonfix", True)
+        return self.server.cfg.get("sonfix", True)
 
     @property
     def upscale_on(self):
-        return self.server.cfg.get("upscale", False)
+        return False     # amélioration automatique de l'image retirée
 
     @property
     def target(self):
@@ -3177,179 +3177,8 @@ def run_gui():
     mkbtn(btns, "Relire", rescan)
     mkbtn(btns, "Nouveau code", new_code)
 
-    c5 = card("QUALITÉ — AMÉLIORATION AUTOMATIQUE")
-    up_var = tk.BooleanVar(value=server.cfg.get("upscale", False))
-    q4k_var = tk.BooleanVar(value=server.cfg.get("upscale_target", 2160) == 2160)
-    ia_var = tk.BooleanVar(value=server.cfg.get("ia", True))
-    iaall_var = tk.BooleanVar(value=server.cfg.get("ia_all", False))
-    vis_var = tk.BooleanVar(value=server.cfg.get("visibilite", True))
-    fps_var = tk.BooleanVar(value=server.cfg.get("fps60", True))
-    turbo_var = tk.BooleanVar(value=server.cfg.get("turbo", True))
-
-    def save_q():
-        server.cfg["upscale"] = up_var.get()
-        server.cfg["upscale_target"] = 2160 if q4k_var.get() else 1080
-        server.cfg["fps60"] = fps_var.get()
-        server.cfg["turbo"] = turbo_var.get()
-        server.cfg["ia"] = ia_var.get()
-        server.cfg["ia_all"] = iaall_var.get()
-        server.cfg["visibilite"] = vis_var.get()
-        save_config(server.cfg)
-        if server.upscaler:
-            if not up_var.get():
-                server.upscaler.stop_all()
-            server.upscaler.wake.set()
-
-    def chk(text, var):
-        tk.Checkbutton(c5, text=text, variable=var, command=save_q, bg=PANEL, fg=TXT, selectcolor=BG,
-                       activebackground=PANEL, activeforeground=TXT, font=("Segoe UI", 10),
-                       anchor="w", justify="left").pack(anchor="w", padx=10, pady=(3, 0))
-    son_var = tk.BooleanVar(value=server.cfg.get("sonfix", True))
-
-    def save_son():
-        server.cfg["sonfix"] = son_var.get()
-        save_config(server.cfg)
-        if server.upscaler:
-            server.upscaler.wake.set()
-    tk.Checkbutton(c5, text="Réparer le son tout seul quand le téléphone ne sait pas le lire (l'image ne change pas)",
-                   variable=son_var, command=save_son, bg=PANEL, fg=TXT, selectcolor=BG, activebackground=PANEL,
-                   activeforeground=TXT, font=("Segoe UI", 10), anchor="w", justify="left").pack(anchor="w", padx=10, pady=(3, 0))
-    chk("Améliorer toutes les vidéos (HD, MP4 lu partout)", up_var)
-    chk("4K sur le PC (le téléphone reçoit une version 1080p plus légère)", q4k_var)
-    chk("IA : redessine les dessins animés en haute définition (Real-ESRGAN)", ia_var)
-    chk("IA aussi pour les films et séries filmés (plus lent, image plus lisse)", iaall_var)
-    chk("Image plus visible : scènes sombres éclaircies, couleurs plus vives", vis_var)
-    chk("60 images par seconde (mouvements très fluides — calcul long)", fps_var)
-    chk("TURBO : carte graphique + plusieurs vidéos en même temps", turbo_var)
-    up_status = tk.StringVar(value="")
-    tk.Label(c5, textvariable=up_status, fg=DIM, bg=PANEL, font=("Segoe UI", 9), wraplength=520,
-             justify="left").pack(anchor="w", padx=14, pady=(4, 0))
-    qb = tk.Frame(c5, bg=PANEL)
-    qb.pack(fill="x", padx=14, pady=(6, 10))
-
-    def improve_now():
-        if server.upscaler:
-            up_var.set(True)
-            save_q()
-            server.event("Amélioration : je regarde toutes les vidéos maintenant…")
-
-    def install_ffmpeg():
-        try:
-            subprocess.Popen(["cmd", "/c", "start", "Installation de ffmpeg", "cmd", "/k",
-                              "winget install --id Gyan.FFmpeg -e --accept-source-agreements --accept-package-agreements"
-                              " && echo. && echo ffmpeg est installe, tu peux fermer cette fenetre."])
-        except Exception as e:
-            server.event("Installation de ffmpeg impossible : %s" % e)
-
-    def open_originals():
-        d = server.upscaler.originals_dir() if server.upscaler else ""
-        if d:
-            os.makedirs(d, exist_ok=True)
-            if IS_WIN:
-                os.startfile(d)
-
-    mkbtn(qb, "⚡ Tout améliorer maintenant", improve_now, True)
-    def enhance_window():
-        win = tk.Toplevel(root)
-        win.title("FLIXORA — Améliorer des vidéos")
-        win.configure(bg=BG)
-        win.geometry("640x520")
-        win.minsize(520, 420)
-        tk.Label(win, text="Améliorer des vidéos", fg=TXT, bg=BG, font=("Segoe UI", 16, "bold")).pack(anchor="w", padx=20, pady=(16, 2))
-        tk.Label(win, text="Choisis tes vidéos et le dossier où mettre les nouvelles versions.\n"
-                           "Tes fichiers d'origine ne sont jamais modifiés.", fg=DIM, bg=BG,
-                 font=("Segoe UI", 10), justify="left").pack(anchor="w", padx=20)
-        out_var = tk.StringVar(value=server.cfg.get("enhance_out") or server.cfg["folder"])
-        hd_var = tk.BooleanVar(value=True)
-        f60_var = tk.BooleanVar(value=True)
-        chosen = []
-        box = tk.Frame(win, bg=PANEL)
-        box.pack(fill="x", padx=20, pady=12)
-        row1 = tk.Frame(box, bg=PANEL)
-        row1.pack(fill="x", padx=12, pady=(10, 4))
-        files_lbl = tk.Label(box, text="Aucune vidéo choisie", fg=TXT, bg=PANEL, font=("Segoe UI", 10), anchor="w", justify="left")
-
-        def pick_files():
-            ps = filedialog.askopenfilenames(parent=win, title="Choisis les vidéos à améliorer",
-                                             initialdir=server.cfg["folder"],
-                                             filetypes=[("Vidéos", "*.mp4 *.mkv *.avi *.mov *.m4v *.webm *.ts"), ("Tous", "*.*")])
-            if ps:
-                chosen[:] = list(ps)
-                files_lbl.config(text="%d vidéo(s) : %s" % (len(chosen), ", ".join(os.path.basename(x) for x in chosen[:3]) + (" …" if len(chosen) > 3 else "")))
-
-        def pick_dir():
-            d = filedialog.askdirectory(parent=win, title="Dossier où mettre les vidéos améliorées", initialdir=out_var.get())
-            if d:
-                out_var.set(os.path.normpath(d))
-                server.cfg["enhance_out"] = out_var.get()
-                save_config(server.cfg)
-        mkbtn(row1, "1. Choisir les vidéos", pick_files, True)
-        files_lbl.pack(fill="x", padx=12, pady=(0, 8))
-        row2 = tk.Frame(box, bg=PANEL)
-        row2.pack(fill="x", padx=12, pady=(4, 4))
-        mkbtn(row2, "2. Choisir le dossier", pick_dir)
-        tk.Label(box, textvariable=out_var, fg=DIM, bg=PANEL, font=("Segoe UI", 9), anchor="w", wraplength=560,
-                 justify="left").pack(fill="x", padx=12, pady=(0, 6))
-        for txt, var in (("1080p (plus net)", hd_var), ("60 images par seconde (plus fluide, plus long)", f60_var)):
-            tk.Checkbutton(box, text=txt, variable=var, bg=PANEL, fg=TXT, selectcolor=BG, activebackground=PANEL,
-                           activeforeground=TXT, font=("Segoe UI", 10)).pack(anchor="w", padx=10)
-        row3 = tk.Frame(box, bg=PANEL)
-        row3.pack(fill="x", padx=12, pady=(8, 12))
-        status = tk.Text(win, bg=PANEL, fg=TXT, relief="flat", font=("Consolas", 9), height=8, bd=0, padx=10, pady=8, state="disabled")
-        status.pack(fill="both", expand=True, padx=20, pady=(0, 16))
-
-        def start():
-            if not chosen:
-                pick_files()
-                if not chosen:
-                    return
-            server.cfg["enhance_out"] = out_var.get()
-            save_config(server.cfg)
-            server.enhancer.add(list(chosen), out_var.get(), hd_var.get(), f60_var.get())
-        mkbtn(row3, "▶  3. Lancer", start, True)
-        mkbtn(row3, "Arrêter", lambda: server.enhancer.cancel())
-        mkbtn(row3, "Ouvrir le dossier", lambda: os.startfile(out_var.get()) if IS_WIN and os.path.isdir(out_var.get()) else None)
-
-        def refresh():
-            if not win.winfo_exists():
-                return
-            lines = []
-            for p, it in list(server.enhancer.items.items()):
-                st = it["state"] + (" %d %%" % it["pct"] if it["state"] == "en cours" else "")
-                if it.get("msg") and it["state"] == "erreur":
-                    st += " (" + it["msg"] + ")"
-                lines.append("%-12s %s" % (st if len(st) < 13 else st, os.path.basename(p)))
-            status.config(state="normal")
-            status.delete("1.0", "end")
-            status.insert("end", "\n".join(lines) if lines else "Les vidéos lancées apparaîtront ici.\n"
-                          "Astuce : choisis ton dossier « Mettez vos films et séries » pour les voir directement dans FLIXORA.")
-            status.config(state="disabled")
-            win.after(1000, refresh)
-        refresh()
-
-    mkbtn(qb, "⚡ Améliorer des vidéos", enhance_window, True)
-    mkbtn(qb, "Installer ffmpeg", install_ffmpeg)
-    mkbtn(qb, "Diagnostic du son", lambda: threading.Thread(target=server.upscaler.diagnose, daemon=True).start() if server.upscaler else None)
-    mkbtn(qb, "Voir les originaux", open_originals)
-
-    def refresh_up():
-        u = server.upscaler
-        if u and u.status:
-            up_status.set("En cours : " + u.status)
-        elif not up_var.get():
-            up_status.set("Amélioration de l'image désactivée — tes vidéos restent comme tu les as mises.")
-        elif u and u.status:
-            up_status.set("En cours : " + u.status)
-        elif not find_tool("ffmpeg"):
-            up_status.set("ffmpeg s'installe tout seul… (sinon clique sur « Installer ffmpeg »)")
-        else:
-            moteur = ""
-            if u and u.hw is not None:
-                moteur = "  •  moteur : " + ({"h264_nvenc": "carte NVIDIA", "h264_qsv": "Intel", "h264_amf": "carte AMD"}.get(u.hw, "processeur"))
-                moteur += "  •  IA : " + ("prête" if u.ai else "indisponible" if u.ai == "" else "…")
-            up_status.set("✓ Tout est à jour. Les nouvelles vidéos seront améliorées toutes seules." + moteur)
-        root.after(2000, refresh_up)
-    root.after(1500, refresh_up)
+    # (carte « Qualité » retirée : tes vidéos restent comme tu les as mises ;
+    #  seul le son illisible par le téléphone est réparé, sans toucher à l'image)
 
     if IS_WIN:
         c3 = tk.Frame(root, bg=BG)
