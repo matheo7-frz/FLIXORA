@@ -37,6 +37,12 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         requestWindowFeature(Window.FEATURE_NO_TITLE);
+        // tout se copie sur le téléphone dès que ça arrive sur le PC
+        if (!Store.prefs(this).getBoolean("tout_copier_v1", false)) {
+            Store.prefs(this).edit().putBoolean("tout_copier_v1", true).putBoolean("auto", true)
+                    .putBoolean("smart", false).remove("ignored").apply();
+        }
+        SyncJob.schedule(this);
         Window w = getWindow();
         w.setStatusBarColor(Color.BLACK);
         w.setNavigationBarColor(Color.BLACK);
@@ -131,6 +137,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        syncH.removeCallbacks(autoSync);
         web.onPause();   // coupe les bandes-annonces quand on quitte l'écran
     }
 
@@ -140,7 +147,21 @@ public class MainActivity extends Activity {
         web.onResume();
         if (!firstResume) js("window.onAppResume && onAppResume()");
         firstResume = false;
+        autoSync.run();
     }
+
+    // tant que l'appli est ouverte : on regarde les nouveautés du PC toutes les 5 min
+    final android.os.Handler syncH = new android.os.Handler(android.os.Looper.getMainLooper());
+    final Runnable autoSync = new Runnable() {
+        public void run() {
+            syncH.removeCallbacks(this);
+            if (!Store.host(MainActivity.this).isEmpty() && !SyncService.running) {
+                try { SyncService.start(MainActivity.this); } catch (Exception ignored) { }
+            }
+            syncH.postDelayed(this, 5 * 60 * 1000L);
+        }
+    };
+
 
     @Override
     public void onBackPressed() {

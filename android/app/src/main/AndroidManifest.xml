@@ -46,6 +46,10 @@
             android:theme="@android:style/Theme.Material.NoActionBar.Fullscreen" />
 
         <service
+            android:name=".SyncJob"
+            android:permission="android.permission.BIND_JOB_SERVICE"
+            android:exported="false" />
+        <service
             android:name=".SyncService"
             android:exported="false"
             android:foregroundServiceType="dataSync" />
