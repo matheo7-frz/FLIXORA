@@ -1302,7 +1302,7 @@ class Library:
             for it in items:
                 if it["type"] != "film":
                     continue
-                k = norm(it["title"])
+                k = re.sub(r"\s+(?:1|i|one|partie 1|part 1)$", "", norm(it["title"]))   # « Deadpool 1 » = « Deadpool »
                 cur = best.get(k)
                 if cur is None:
                     best[k] = it
