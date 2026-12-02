@@ -104,7 +104,19 @@ public class Discord {
                 byte[] img = get("https://cdn.discordapp.com/avatars/" + id + "/" + av + ".png?size=256", null);
                 data = "data:image/png;base64," + Base64.encodeToString(img, Base64.NO_WRAP);
             }
-            JSONObject o = new JSONObject().put("id", id).put("name", name).put("avatar", data);
+            // l'image de fond du profil (bannière) et sa couleur
+            String banner = "";
+            String bh = u.optString("banner", "");
+            if (!bh.isEmpty() && !"null".equals(bh)) {
+                try {
+                    byte[] img = get("https://cdn.discordapp.com/banners/" + id + "/" + bh + ".png?size=600", null);
+                    banner = "data:image/png;base64," + Base64.encodeToString(img, Base64.NO_WRAP);
+                } catch (Exception ignored) { }
+            }
+            int accent = u.optInt("accent_color", u.optInt("banner_color", -1));
+            String color = accent >= 0 ? String.format("#%06x", accent & 0xFFFFFF) : "";
+            JSONObject o = new JSONObject().put("id", id).put("name", name).put("avatar", data)
+                    .put("banner", banner).put("color", color).put("user", u.optString("username"));
             Store.prefs(c).edit().putString("discord", o.toString()).apply();
             cb.done(o.toString(), null);
         } catch (Exception e) {
