@@ -431,6 +431,20 @@ html.desktop .sheet{left:50%;width:880px;max-width:96vw;transform:translateX(-50
 html.desktop .d-hero{aspect-ratio:16/8}
 html.desktop .d-body{padding:4px 40px 40px}
 .fs-btn{display:none}
+.enh h2{font-size:26px;margin:6px 0 6px}.enh-sub{color:#aaa;font-size:14px;margin-bottom:18px;line-height:1.45}
+.enh-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:46px 20px;border:2px dashed #555;border-radius:12px;
+  background:#1b1b1b;cursor:pointer;transition:all .2s;text-align:center;color:#bbb}
+.enh-drop input{display:none}.enh-drop b{font-size:19px;color:#fff}
+.enh-drop .enh-ic svg{width:54px;height:54px;fill:#e50914;filter:drop-shadow(0 0 10px #e5091488)}
+.enh-drop:hover,.enh-drop.over{border-color:#e50914;background:#2a0a0e;transform:scale(1.01)}
+.enh-opts{display:flex;gap:22px;flex-wrap:wrap;margin:16px 2px;font-size:14px}.enh-opts input{accent-color:#e50914;margin-right:6px}
+.enh-dest{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#1b1b1b;border-radius:8px;padding:10px 14px;font-size:13px;color:#aaa;margin-bottom:16px}
+.enh-dest b{color:#fff;word-break:break-all}.enh-dest .btn{padding:7px 14px;flex:0 0 auto}
+.enh-row{background:#1b1b1b;border-radius:8px;padding:10px 14px;margin-bottom:8px}
+.enh-n{display:flex;justify-content:space-between;gap:10px;font-size:14px;font-weight:700;margin-bottom:7px;word-break:break-all}
+.enh-n small{font-weight:600;color:#aaa;white-space:nowrap}.enh-n small.good{color:#46d369}.enh-n small.bad{color:#ff6b6b;white-space:normal}
+.enh-bar{height:5px;border-radius:4px;background:#333;overflow:hidden}.enh-bar i{display:block;height:100%;background:linear-gradient(90deg,#b20710,#ff4b55);transition:width .4s}
+.enh-empty{color:#777;font-size:13px;text-align:center;padding:10px}
 /* ---- image plus belle partout */
 img{image-rendering:auto}
 .hero .bgblur{display:none}
@@ -565,6 +579,7 @@ var IC = {
   eye:'<svg viewBox="0 0 24 24"><path d="M12 5C7 5 2.7 8.1 1 12.5 2.7 16.9 7 20 12 20s9.3-3.1 11-7.5C21.3 8.1 17 5 12 5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>',
   dots:'<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
   chevDown:'<svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg>',
+  up4k:'<svg viewBox="0 0 24 24"><path d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 14H3V5h18zM7 15l3.5-4.5 2.5 3 3.5-4.5L21 15z"/></svg>',
   power:'<svg viewBox="0 0 24 24"><path d="M13 3h-2v10h2zm4.83 2.17-1.42 1.42A6.92 6.92 0 0 1 19 12a7 7 0 1 1-11.42-5.42L6.17 5.17A8.96 8.96 0 0 0 3 12a9 9 0 0 0 18 0c0-2.74-1.23-5.18-3.17-6.83z"/></svg>',
   plus:'<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>',
   search:'<svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>',
@@ -1228,6 +1243,7 @@ function mePage(){
   h += '<div class="menu">' +
     (adventDay() ? '<button onclick="openAdvent()"><span class="mi xmas">🎄</span><span>Calendrier de l\'Avent<small>' + (adventDay() <= 24 && FUN.opened.indexOf(adventDay()) < 0 ? 'La case du jour t\'attend !' : 'Reviens demain') + '</small></span>' + IC.chev + '</button>' : '') +
     (!window.DESKTOP && App.canWake && App.canWake() ? '<button onclick="wakePc()"><span class="mi">' + IC.power + '</span><span>Allumer mon PC<small>Même si tu n\'es pas à la maison</small></span>' + IC.chev + '</button>' : '') +
+    (window.DESKTOP ? '<button onclick="openEnh()"><span class="mi">' + IC.up4k + '</span><span>Améliorer une vidéo<small>1080p et 60 images par seconde, gratuit</small></span>' + IC.chev + '</button>' : '') +
     '<button onclick="openShop()"><span class="mi">' + TICKET + '</span><span>Boutique<small>Thèmes, avatars, effets</small></span>' + IC.chev + '</button>' +
     '<button onclick="openLook()"><span class="mi">🎨</span><span>Personnaliser<small>Couleur, avatar, effets</small></span>' + IC.chev + '</button>' +
     (window.DESKTOP ? '' : '<button onclick="prevTab=\'me\';setTab(\'dl\')"><span class="mi">' + IC.dl + '</span><span>Téléchargements<small>' + (st.used != null ? size(st.used) + ' sur le téléphone' : '') + '</small></span>' + IC.chev + '</button>') +
@@ -1709,6 +1725,66 @@ function lookHtml(){
 }
 
 
+/* ---------- PC : améliorer une vidéo (glisse-la dans la zone) ---------- */
+var ENH = {hd: true, f60: true, up: null, timer: null, data: {items: [], folder: ''}};
+function enhApi(what, cb){
+  var x = new XMLHttpRequest(); x.open('POST', '/api/enhance/' + what + '?c=' + encodeURIComponent(DESKTOP.code));
+  x.onload = function(){ try { cb && cb(JSON.parse(x.responseText)); } catch(e) {} }; x.send('');
+}
+function openEnh(){ pushSheet({type: 'enh'}); enhPoll(); }
+function enhPoll(){
+  clearTimeout(ENH.timer);
+  if (!sheetStack.length || sheetStack[sheetStack.length - 1].type !== 'enh') return;
+  enhApi('status', function(d){ ENH.data = d; enhList(); });
+  ENH.timer = setTimeout(enhPoll, 1500);
+}
+function enhList(){
+  var b = $('enhList'); if (!b) return;
+  var f = $('enhFolder'); if (f) f.textContent = ENH.data.folder || '';
+  var rows = (ENH.up ? [ENH.up] : []).concat((ENH.data.items || []).slice().reverse());
+  b.innerHTML = rows.length ? rows.map(function(it){
+    var pct = it.state === 'fini' ? 100 : it.pct || 0;
+    var lab = it.state === 'envoi' ? 'Préparation ' + pct + ' %' : it.state === 'en cours' ? 'Amélioration ' + pct + ' %' : it.state === 'fini' ? '✓ Terminé' : it.state === 'erreur' ? 'Erreur' + (it.msg ? ' : ' + it.msg : '') : it.state;
+    return '<div class="enh-row"><div class="enh-n">' + esc(it.name) + '<small class="' + (it.state === 'erreur' ? 'bad' : it.state === 'fini' ? 'good' : '') + '">' + esc(lab) + '</small></div><div class="enh-bar"><i style="width:' + pct + '%"></i></div></div>';
+  }).join('') : '<p class="enh-empty">Tes vidéos améliorées apparaîtront ici.</p>';
+}
+function enhHtml(){
+  return '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="form enh">' +
+    '<h2>Améliorer une vidéo</h2><p class="enh-sub">Glisse ta vidéo dans la zone : FLIXORA crée une nouvelle version plus nette et plus fluide. Ton fichier d\'origine n\'est pas modifié.</p>' +
+    '<label class="enh-drop" id="enhDrop"><input type="file" accept="video/*,.mkv,.avi" multiple onchange="enhFiles(this.files);this.value=\'\'">' +
+    '<span class="enh-ic">' + IC.up4k + '</span><b>Glisse ta vidéo ici</b><span>ou clique pour la choisir</span></label>' +
+    '<div class="enh-opts"><label><input type="checkbox" ' + (ENH.hd ? 'checked' : '') + ' onchange="ENH.hd=this.checked"> 1080p (plus net)</label>' +
+    '<label><input type="checkbox" ' + (ENH.f60 ? 'checked' : '') + ' onchange="ENH.f60=this.checked"> 60 images par seconde (plus fluide)</label></div>' +
+    '<div class="enh-dest"><span>Dossier : <b id="enhFolder">' + esc(ENH.data.folder || '') + '</b></span><button class="btn grey" onclick="enhApi(\'folder\')">Changer</button></div>' +
+    '<div id="enhList"></div><button class="btn grey wide" style="margin-top:14px" onclick="enhApi(\'cancel\')">Tout arrêter</button></div>';
+}
+function enhFiles(files){
+  var list = [].slice.call(files || []).filter(function(f){ return /\.(mp4|mkv|avi|mov|m4v|webm|ts)$/i.test(f.name) || /^video\//.test(f.type); });
+  if (!list.length) { toast('Ce n\'est pas une vidéo'); return; }
+  (function next(){
+    var f = list.shift(); if (!f) { ENH.up = null; enhList(); return; }
+    ENH.up = {name: f.name, state: 'envoi', pct: 0}; enhList();
+    var x = new XMLHttpRequest();
+    x.open('POST', '/api/enhance/upload?c=' + encodeURIComponent(DESKTOP.code) + '&name=' + encodeURIComponent(f.name) + '&hd=' + (ENH.hd ? 1 : 0) + '&f60=' + (ENH.f60 ? 1 : 0));
+    x.upload.onprogress = function(e){ if (e.lengthComputable && ENH.up) { ENH.up.pct = Math.floor(e.loaded * 100 / e.total); enhList(); } };
+    x.onload = function(){ var r = {}; try { r = JSON.parse(x.responseText); } catch(e) {} if (r.error) toast(r.error); next(); enhPoll(); };
+    x.onerror = function(){ toast('Envoi impossible'); next(); };
+    x.send(f);
+  })();
+}
+// glisser une vidéo n'importe où dans l'appli PC
+(function(){
+  if (!window.DESKTOP) return;
+  document.addEventListener('dragover', function(e){ if (e.dataTransfer && [].indexOf.call(e.dataTransfer.types || [], 'Files') >= 0) { e.preventDefault(); var d = $('enhDrop'); if (d) d.classList.add('over'); } });
+  document.addEventListener('dragleave', function(e){ var d = $('enhDrop'); if (d && !e.relatedTarget) d.classList.remove('over'); });
+  document.addEventListener('drop', function(e){
+    if (!e.dataTransfer || !e.dataTransfer.files.length) return;
+    e.preventDefault(); var d = $('enhDrop'); if (d) d.classList.remove('over');
+    if (!sheetStack.length || sheetStack[sheetStack.length - 1].type !== 'enh') openEnh();
+    enhFiles(e.dataTransfer.files);
+  });
+})();
+
 /* ---------- Surprends-moi ---------- */
 var DICE = '<svg viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM7.5 18a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm0-9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm4.5 4.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm4.5 4.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm0-9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>';
 function surprise(){
@@ -1853,7 +1929,7 @@ function drawSheet(){
   if (!sheetStack.length) { box.innerHTML = ''; return; }
   var s = sheetStack[sheetStack.length - 1];
   var scroll = box.firstChild ? box.firstChild.scrollTop : 0;
-  box.innerHTML = '<div class="sheet">' + (s.type === 'detail' ? detailHtml(s.id) : s.type === 'send' ? sendHtml() : s.type === 'advent' ? adventHtml() : s.type === 'shop' ? shopHtml() : s.type === 'look' ? lookHtml() : settingsHtml()) + '</div>';
+  box.innerHTML = '<div class="sheet">' + (s.type === 'detail' ? detailHtml(s.id) : s.type === 'send' ? sendHtml() : s.type === 'advent' ? adventHtml() : s.type === 'shop' ? shopHtml() : s.type === 'look' ? lookHtml() : s.type === 'enh' ? enhHtml() : settingsHtml()) + '</div>';
   if (s._drawn) box.firstChild.scrollTop = scroll; else box.firstChild.style.animation = '';
   s._drawn = true;
 }

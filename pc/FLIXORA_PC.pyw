@@ -1420,6 +1420,11 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         url = urllib.parse.urlparse(self.path)
         path = urllib.parse.unquote(url.path)
+        if path.startswith("/api/enhance/"):
+            q = urllib.parse.parse_qs(url.query)
+            if self.client_address[0] not in ("127.0.0.1", "::1") or not self._authorized(q):
+                return self._send_json({"error": "code"}, 403)
+            return self._enhance(path[len("/api/enhance/"):], q)
         if path == "/api/relay":
             if not self._authorized(urllib.parse.parse_qs(url.query)):
                 return self._send_json({"error": "code"}, 403)
@@ -1500,6 +1505,52 @@ class Handler(BaseHTTPRequestHandler):
         self.app.refresh_stats()
         vid = next((k for k, v in lib.media.items() if os.path.abspath(v) == os.path.abspath(dest)), "")
         return self._send_json({"ok": True, "id": vid, "path": os.path.relpath(dest, root)})
+
+    def _enhance(self, what, q):
+        """petit outil « mets ta vidéo ici » de l'appli PC"""
+        en = self.app.enhancer
+        n = int(self.headers.get("Content-Length") or 0)
+        if what == "status":
+            if n:
+                self.rfile.read(n)
+            items = [{"name": os.path.basename(it.get("label") or p), "state": it["state"], "pct": it["pct"],
+                      "out": it.get("out", ""), "msg": it.get("msg", "")} for p, it in list(en.items.items())]
+            return self._send_json({"items": items, "folder": self.app.cfg.get("enhance_out") or self.app.cfg["folder"]})
+        if what == "cancel":
+            en.cancel()
+            return self._send_json({"ok": True})
+        if what == "folder":
+            if self.app.on_pick_folder:
+                self.app.on_pick_folder()
+            return self._send_json({"ok": True})
+        if what == "upload":
+            name = os.path.basename((q.get("name") or ["video.mp4"])[0])[:150] or "video.mp4"
+            if not is_video(name):
+                return self._send_json({"error": "Ce fichier n'est pas une vidéo."}, 400)
+            d = os.path.join(self.app.library.cache_dir, "a_ameliorer")
+            os.makedirs(d, exist_ok=True)
+            dest = os.path.join(d, "%d_%s" % (int(time.time() * 1000), name))
+            left = n
+            try:
+                with open(dest, "wb") as f:
+                    while left > 0:
+                        b = self.rfile.read(min(1 << 20, left))
+                        if not b:
+                            break
+                        f.write(b)
+                        left -= len(b)
+            except Exception:
+                left = 1
+            if left:
+                try:
+                    os.remove(dest)
+                except OSError:
+                    pass
+                return self._send_json({"error": "envoi interrompu"}, 400)
+            out = self.app.cfg.get("enhance_out") or self.app.cfg["folder"]
+            en.add([dest], out, (q.get("hd") or ["1"])[0] == "1", (q.get("f60") or ["1"])[0] == "1", temp=True, label=name)
+            return self._send_json({"ok": True})
+        return self._send_json({"error": "?"}, 404)
 
     def _send_live(self, vid, query):
         if self.app.upscaler:
@@ -1654,6 +1705,10 @@ class Upscaler:
     # ---------------------------------------------------------- réglages
     @property
     def enabled(self):
+        return self.server.cfg.get("upscale", False) or self.server.cfg.get("sonfix", True)
+
+    @property
+    def upscale_on(self):
         return self.server.cfg.get("upscale", False)
 
     @property
@@ -1911,6 +1966,11 @@ class Upscaler:
         h, fps = info.get("h", 0), info.get("fps", 0)
         if h == 0:
             return None
+        if not self.upscale_on:
+            # seulement le son (et le format MP4) : l'image reste exactement la même
+            if info.get("ac", "") not in ("", "aac", "mp3") or ext not in (".mp4", ".m4v"):
+                return {"up": False, "interp": False, "remux": True}
+            return None
         up = h < self.target - 40
         if info.get("mine") and not up and not (self.want60 and 0 < fps < 47):
             return None
@@ -1942,7 +2002,8 @@ class Upscaler:
             self.status = "ffmpeg manquant"
             return
         self._detect(ffmpeg)
-        self._ensure_ai(ffmpeg)
+        if self.upscale_on:
+            self._ensure_ai(ffmpeg)
         anim = self._anim_ids()
         lib = self.server.library
         done = self._load_done()
@@ -1982,7 +2043,7 @@ class Upscaler:
             need = self._needs(info, os.path.splitext(path)[1].lower(), vid, anim)
             if need:
                 todo.append((vid, path, info, need, key))
-            elif info.get("mine") and info.get("h", 0) > 1100 and not self.phone_file(vid):
+            elif self.upscale_on and info.get("mine") and info.get("h", 0) > 1100 and not self.phone_file(vid):
                 todo.append((vid, path, info, {"phone": True}, key))
         if changed:
             with self.lock:
@@ -2534,6 +2595,7 @@ class FlixoraServer:
             pass
         self.upscaler = None
         self.on_pair = None      # appelé avec (req, name, ip) pour afficher « Accepter ? »
+        self.on_pick_folder = None
 
     # ---- données de l'appli PC (progression, ma liste, tickets…)
     STORE_KEYS = ("progress", "mylist", "fun")
@@ -2605,6 +2667,7 @@ class FlixoraServer:
             self.restore_originals()
         self.library.scan()
         self.upscaler = Upscaler(self)
+        self.enhancer = Enhancer(self)
         self.refresh_stats()
 
     def restore_originals(self):
@@ -2757,6 +2820,158 @@ def set_startup(enabled):
         os.remove(path)
 
 
+class Enhancer:
+    """« Améliorer des vidéos » : tu choisis des vidéos et un dossier, FLIXORA PC crée une copie
+    1080p (et 60 images/s) dans ce dossier. Tes fichiers d'origine ne sont jamais modifiés."""
+
+    def __init__(self, server):
+        self.server = server
+        self.queue = []
+        self.items = {}          # chemin -> {"state", "pct", "out"}
+        self.running = False
+        self.stop = False
+        self.proc = None
+        self.lock = threading.Lock()
+
+    def add(self, paths, out_dir, hd=True, fps60=True, temp=False, label=None):
+        with self.lock:
+            for p in paths:
+                if p not in self.items or self.items[p]["state"] in ("fini", "erreur", "annulé"):
+                    self.items[p] = {"state": "en attente", "pct": 0, "out": "", "dir": out_dir, "hd": hd, "fps60": fps60,
+                                     "temp": temp, "label": label}
+                    self.queue.append(p)
+            if not self.running:
+                self.running = True
+                self.stop = False
+                threading.Thread(target=self._loop, daemon=True).start()
+
+    def cancel(self):
+        self.stop = True
+        with self.lock:
+            for p in self.queue:
+                self.items[p]["state"] = "annulé"
+            self.queue = []
+        if self.proc:
+            try:
+                self.proc.kill()
+            except Exception:
+                pass
+
+    def _loop(self):
+        try:
+            while not self.stop:
+                with self.lock:
+                    if not self.queue:
+                        break
+                    p = self.queue.pop(0)
+                try:
+                    self._one(p)
+                finally:
+                    if self.items.get(p, {}).get("temp"):
+                        try:
+                            os.remove(p)        # la copie envoyée depuis l'appli n'est plus utile
+                        except OSError:
+                            pass
+        finally:
+            self.running = False
+
+    def _one(self, path):
+        it = self.items[path]
+        up = self.server.upscaler
+        ffmpeg, ffprobe = find_tool("ffmpeg"), find_tool("ffprobe")
+        if (not ffmpeg or not ffprobe) and up:
+            it["state"] = "installation de ffmpeg…"
+            up._auto_install()
+            ffmpeg, ffprobe = find_tool("ffmpeg"), find_tool("ffprobe")
+        if not ffmpeg or not ffprobe:
+            it["state"] = "erreur"
+            it["msg"] = "ffmpeg manquant : clique sur « Installer ffmpeg »"
+            return
+        if up:
+            up._detect(ffmpeg)
+        try:
+            info = up.probe(ffprobe, path) if up else {}
+        except Exception:
+            it["state"] = "erreur"
+            it["msg"] = "vidéo illisible"
+            return
+        h, fps, dur = info.get("h", 0), info.get("fps", 0), info.get("dur", 0)
+        f = []
+        if it["hd"] and h and h < 1040:
+            f += up._prefilters(info, {"up": True}) if up else ["hqdn3d=1.4:1.2:5:5"]
+        interp = it["fps60"] and 0 < fps < 47
+        if interp:
+            f.append("minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1:scd=fdiff:scd_threshold=8")
+        if it["hd"] and h and h < 1040:
+            f.append("scale=-2:1080:flags=lanczos+accurate_rnd+full_chroma_int")
+            amt = 0.7 if h <= 480 else 0.55 if h <= 720 else 0.4
+            f.append(("cas=%.2f" % amt) if (up and up.has_cas) else ("unsharp=5:5:%.2f:5:5:0.0" % (amt + 0.1)))
+        hw = up.hw if up else ""
+        copy_video = not f and info.get("codec") == "h264"
+        f.append("format=nv12" if hw == "h264_qsv" else "format=yuv420p")
+        stem = os.path.splitext(it.get("label") or os.path.basename(path))[0]
+        tag = []
+        if it["hd"]:
+            tag.append("1080p" if h < 1040 else "%dp" % h)
+        if interp or fps >= 47:
+            tag.append("60 ips")
+        out_dir = it["dir"]
+        os.makedirs(out_dir, exist_ok=True)
+        out = os.path.join(out_dir, "%s (%s).mp4" % (stem, " ".join(tag) or "MP4"))
+        if os.path.abspath(out) == os.path.abspath(path):
+            out = os.path.join(out_dir, "%s (FLIXORA).mp4" % stem)
+        tmp = out + ".tmp"
+        base = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a?", "-vf", ",".join(f)]
+        tail = ["-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", "-f", "mp4", tmp]
+        soft = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-tune", "film", "-profile:v", "high"]
+        tries = []
+        if copy_video:
+            cb = base[:base.index("-vf")]
+            tries.append(cb + ["-c:v", "copy"] + tail)
+        if hw:
+            tries.append(base + up._hw_args(18) + tail)
+        sbase = list(base)
+        sbase[sbase.index("-vf") + 1] = sbase[sbase.index("-vf") + 1].replace("format=nv12", "format=yuv420p")
+        tries.append(sbase + soft + tail)
+        it["state"] = "en cours"
+        self.server.event("Amélioration : %s → %s" % (os.path.basename(path), os.path.basename(out)))
+        ok = False
+        for cmd in tries:
+            if self.stop:
+                break
+            try:
+                self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, creationflags=NO_WINDOW)
+                for line in self.proc.stdout:
+                    if line.startswith("out_time_ms=") and dur > 0:
+                        try:
+                            it["pct"] = min(99, int(int(line.split("=")[1]) / 1e6 / dur * 100))
+                        except ValueError:
+                            pass
+                ok = self.proc.wait() == 0 and os.path.isfile(tmp) and os.path.getsize(tmp) > 1024
+            except Exception:
+                ok = False
+            self.proc = None
+            if ok:
+                break
+        if ok and not self.stop:
+            os.replace(tmp, out)
+            it["state"], it["pct"], it["out"] = "fini", 100, out
+            self.server.event("✓ Vidéo améliorée : %s" % out)
+            try:
+                self.server.library.scan()
+                self.server.refresh_stats()
+            except Exception:
+                pass
+        else:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            it["state"] = "annulé" if self.stop else "erreur"
+            if not self.stop:
+                it["msg"] = "conversion impossible"
+
+
 # ----------------------------------------------------------------- interface
 def run_gui():
     import tkinter as tk
@@ -2783,6 +2998,8 @@ def run_gui():
                            on_stats=lambda f, s, e: stats_var.set(
                                "%d film(s)   •   %d série(s)   •   %d épisode(s)" % (f, s, e)))
     server.on_pair = lambda req, name, ip: pair_queue.put((req, name, ip))
+    folder_queue = queue.Queue()
+    server.on_pick_folder = lambda: folder_queue.put(1)
 
     head = tk.Frame(root, bg=BG)
     head.pack(fill="x", padx=22, pady=(18, 6))
@@ -2987,6 +3204,16 @@ def run_gui():
         tk.Checkbutton(c5, text=text, variable=var, command=save_q, bg=PANEL, fg=TXT, selectcolor=BG,
                        activebackground=PANEL, activeforeground=TXT, font=("Segoe UI", 10),
                        anchor="w", justify="left").pack(anchor="w", padx=10, pady=(3, 0))
+    son_var = tk.BooleanVar(value=server.cfg.get("sonfix", True))
+
+    def save_son():
+        server.cfg["sonfix"] = son_var.get()
+        save_config(server.cfg)
+        if server.upscaler:
+            server.upscaler.wake.set()
+    tk.Checkbutton(c5, text="Réparer le son tout seul quand le téléphone ne sait pas le lire (l'image ne change pas)",
+                   variable=son_var, command=save_son, bg=PANEL, fg=TXT, selectcolor=BG, activebackground=PANEL,
+                   activeforeground=TXT, font=("Segoe UI", 10), anchor="w", justify="left").pack(anchor="w", padx=10, pady=(3, 0))
     chk("Améliorer toutes les vidéos (HD, MP4 lu partout)", up_var)
     chk("4K sur le PC (le téléphone reçoit une version 1080p plus légère)", q4k_var)
     chk("IA : redessine les dessins animés en haute définition (Real-ESRGAN)", ia_var)
@@ -3022,14 +3249,95 @@ def run_gui():
                 os.startfile(d)
 
     mkbtn(qb, "⚡ Tout améliorer maintenant", improve_now, True)
+    def enhance_window():
+        win = tk.Toplevel(root)
+        win.title("FLIXORA — Améliorer des vidéos")
+        win.configure(bg=BG)
+        win.geometry("640x520")
+        win.minsize(520, 420)
+        tk.Label(win, text="Améliorer des vidéos", fg=TXT, bg=BG, font=("Segoe UI", 16, "bold")).pack(anchor="w", padx=20, pady=(16, 2))
+        tk.Label(win, text="Choisis tes vidéos et le dossier où mettre les nouvelles versions.\n"
+                           "Tes fichiers d'origine ne sont jamais modifiés.", fg=DIM, bg=BG,
+                 font=("Segoe UI", 10), justify="left").pack(anchor="w", padx=20)
+        out_var = tk.StringVar(value=server.cfg.get("enhance_out") or server.cfg["folder"])
+        hd_var = tk.BooleanVar(value=True)
+        f60_var = tk.BooleanVar(value=True)
+        chosen = []
+        box = tk.Frame(win, bg=PANEL)
+        box.pack(fill="x", padx=20, pady=12)
+        row1 = tk.Frame(box, bg=PANEL)
+        row1.pack(fill="x", padx=12, pady=(10, 4))
+        files_lbl = tk.Label(box, text="Aucune vidéo choisie", fg=TXT, bg=PANEL, font=("Segoe UI", 10), anchor="w", justify="left")
+
+        def pick_files():
+            ps = filedialog.askopenfilenames(parent=win, title="Choisis les vidéos à améliorer",
+                                             initialdir=server.cfg["folder"],
+                                             filetypes=[("Vidéos", "*.mp4 *.mkv *.avi *.mov *.m4v *.webm *.ts"), ("Tous", "*.*")])
+            if ps:
+                chosen[:] = list(ps)
+                files_lbl.config(text="%d vidéo(s) : %s" % (len(chosen), ", ".join(os.path.basename(x) for x in chosen[:3]) + (" …" if len(chosen) > 3 else "")))
+
+        def pick_dir():
+            d = filedialog.askdirectory(parent=win, title="Dossier où mettre les vidéos améliorées", initialdir=out_var.get())
+            if d:
+                out_var.set(os.path.normpath(d))
+                server.cfg["enhance_out"] = out_var.get()
+                save_config(server.cfg)
+        mkbtn(row1, "1. Choisir les vidéos", pick_files, True)
+        files_lbl.pack(fill="x", padx=12, pady=(0, 8))
+        row2 = tk.Frame(box, bg=PANEL)
+        row2.pack(fill="x", padx=12, pady=(4, 4))
+        mkbtn(row2, "2. Choisir le dossier", pick_dir)
+        tk.Label(box, textvariable=out_var, fg=DIM, bg=PANEL, font=("Segoe UI", 9), anchor="w", wraplength=560,
+                 justify="left").pack(fill="x", padx=12, pady=(0, 6))
+        for txt, var in (("1080p (plus net)", hd_var), ("60 images par seconde (plus fluide, plus long)", f60_var)):
+            tk.Checkbutton(box, text=txt, variable=var, bg=PANEL, fg=TXT, selectcolor=BG, activebackground=PANEL,
+                           activeforeground=TXT, font=("Segoe UI", 10)).pack(anchor="w", padx=10)
+        row3 = tk.Frame(box, bg=PANEL)
+        row3.pack(fill="x", padx=12, pady=(8, 12))
+        status = tk.Text(win, bg=PANEL, fg=TXT, relief="flat", font=("Consolas", 9), height=8, bd=0, padx=10, pady=8, state="disabled")
+        status.pack(fill="both", expand=True, padx=20, pady=(0, 16))
+
+        def start():
+            if not chosen:
+                pick_files()
+                if not chosen:
+                    return
+            server.cfg["enhance_out"] = out_var.get()
+            save_config(server.cfg)
+            server.enhancer.add(list(chosen), out_var.get(), hd_var.get(), f60_var.get())
+        mkbtn(row3, "▶  3. Lancer", start, True)
+        mkbtn(row3, "Arrêter", lambda: server.enhancer.cancel())
+        mkbtn(row3, "Ouvrir le dossier", lambda: os.startfile(out_var.get()) if IS_WIN and os.path.isdir(out_var.get()) else None)
+
+        def refresh():
+            if not win.winfo_exists():
+                return
+            lines = []
+            for p, it in list(server.enhancer.items.items()):
+                st = it["state"] + (" %d %%" % it["pct"] if it["state"] == "en cours" else "")
+                if it.get("msg") and it["state"] == "erreur":
+                    st += " (" + it["msg"] + ")"
+                lines.append("%-12s %s" % (st if len(st) < 13 else st, os.path.basename(p)))
+            status.config(state="normal")
+            status.delete("1.0", "end")
+            status.insert("end", "\n".join(lines) if lines else "Les vidéos lancées apparaîtront ici.\n"
+                          "Astuce : choisis ton dossier « Mettez vos films et séries » pour les voir directement dans FLIXORA.")
+            status.config(state="disabled")
+            win.after(1000, refresh)
+        refresh()
+
+    mkbtn(qb, "⚡ Améliorer des vidéos", enhance_window, True)
     mkbtn(qb, "Installer ffmpeg", install_ffmpeg)
     mkbtn(qb, "Diagnostic du son", lambda: threading.Thread(target=server.upscaler.diagnose, daemon=True).start() if server.upscaler else None)
     mkbtn(qb, "Voir les originaux", open_originals)
 
     def refresh_up():
         u = server.upscaler
-        if not up_var.get():
-            up_status.set("Désactivé")
+        if u and u.status:
+            up_status.set("En cours : " + u.status)
+        elif not up_var.get():
+            up_status.set("Amélioration de l'image désactivée — tes vidéos restent comme tu les as mises.")
         elif u and u.status:
             up_status.set("En cours : " + u.status)
         elif not find_tool("ffmpeg"):
@@ -3104,6 +3412,15 @@ def run_gui():
             restart_program()
             root.destroy()
             os._exit(0)
+        while not folder_queue.empty():
+            folder_queue.get()
+            root.attributes("-topmost", True)
+            d = filedialog.askdirectory(parent=root, title="Dossier où mettre les vidéos améliorées",
+                                        initialdir=server.cfg.get("enhance_out") or server.cfg["folder"])
+            root.attributes("-topmost", False)
+            if d:
+                server.cfg["enhance_out"] = os.path.normpath(d)
+                save_config(server.cfg)
         while not pair_queue.empty():
             ask_pair(*pair_queue.get())
         while not log_queue.empty():
