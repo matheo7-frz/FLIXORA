@@ -818,6 +818,10 @@ function itemLocalState(it){ // 'all', 'some', 'none'
   var n = 0; it.videos.forEach(function(v){ if (isLocal(v.id)) n++; });
   return n === 0 ? 'none' : (n === it.videos.length ? 'all' : 'some');
 }
+function qualBadge(it){
+  var q = 0, f = 0; (it.videos || []).forEach(function(v){ q = Math.max(q, v.q || 0); f = Math.max(f, v.fps || 0); });
+  return '<span class="hd">' + (q >= 2000 ? '4K' : q >= 1000 || !q ? 'HD' : 'SD') + '</span>' + (f >= 50 ? '<span class="hd">60 i/s</span>' : '');
+}
 function itemSize(it){ var t = 0; it.videos.forEach(function(v){ t += v.size || 0; }); return t; }
 function prog(id){ return S.progress[id]; }
 function pct(id){ var p = prog(id); if (!p || !p.d || p.w) return 0; return Math.min(100, p.p * 100 / p.d); }
@@ -1233,7 +1237,7 @@ function detailHtml(id){
   h += '<div class="d-kind"><img src="logo.png">' + (it.type === 'serie' ? 'SÉRIE' : 'FILM') + '</div>';
   h += '<h2>' + esc(it.title) + '</h2><div class="d-meta">' + (isNew(it) ? '<span class="match">Nouveau</span>' : '') +
     (it.year ? '<span>' + it.year + '</span>' : '') + (it.rating ? '<span class="age">' + esc(it.rating) + '</span>' : '') +
-    (duration(it) ? '<span>' + duration(it) + '</span>' : '') + '<span class="hd">HD</span></div>';
+    (duration(it) ? '<span>' + duration(it) + '</span>' : '') + qualBadge(it) + '</div>';
   if (st !== 'none') h += '<div class="dl-line">' + IC.okc + (st === 'all' ? 'Téléchargé : marche sans réseau' : 'En partie téléchargé') + '</div>';
   h += '<div class="d-btns"><button class="btn white wide" onclick="App.play(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : 'Lecture') + (it.type === 'serie' ? ' ' + r.label : '') + '</button>';
   if (r.started && r.pct > 0) h += '<div class="pbar" style="position:static;border-radius:2px;margin:-2px 0 2px"><i style="width:' + r.pct + '%"></i></div>';
@@ -1745,7 +1749,7 @@ function toggleFull(){
         '<div class="hov-b"><div class="hov-btns"><button class="hb w" title="Lecture">' + IC.play + '</button><button class="hb" title="Ma liste">' + (inList(it.id) ? IC.ok : IC.plus) + '</button>' +
         '<span style="flex:1"></span><button class="hb" title="Plus d\'infos">' + IC.chevDown + '</button></div>' +
         '<div class="hov-m">' + (isNew(it) ? '<span class="match">Nouveau</span>' : '') + (it.rating ? '<span class="age">' + esc(it.rating) + '</span>' : '') +
-        (duration(it) ? '<span>' + duration(it) + '</span>' : '') + '<span class="hd">HD</span></div>' +
+        (duration(it) ? '<span>' + duration(it) + '</span>' : '') + qualBadge(it) + '</div>' +
         (rr.started && rr.pct ? '<div class="hov-p"><i style="width:' + rr.pct + '%"></i></div><small class="hov-l">' + (rr.label || '') + '</small>' : '') +
         '<div class="hov-g">' + (g.length ? g.map(esc).join('<span class="sep">•</span>') : (it.type === 'serie' ? 'Série' : 'Film')) + '</div></div>';
       document.body.appendChild(card);
