@@ -90,7 +90,8 @@ def server_running():
 
 
 def make_app_shortcuts():
-    """icône « FLIXORA » sur le Bureau et dans le menu Démarrer (ouvre l'appli PC)"""
+    """icône « FLIXORA » sur le Bureau et dans le menu Démarrer (ouvre FLIXORA PC ;
+    l'appli pour regarder sur le PC a été retirée, on regarde sur le téléphone)"""
     if not IS_WIN:
         return
     import base64
@@ -109,7 +110,7 @@ def make_app_shortcuts():
         "$w=New-Object -ComObject WScript.Shell;"
         "$dirs=@([Environment]::GetFolderPath('Desktop'),[Environment]::GetFolderPath('Programs'));"
         "foreach($d in $dirs){$s=$w.CreateShortcut((Join-Path $d 'FLIXORA.lnk'));"
-        "$s.TargetPath='%s';$s.Arguments='\"%s\" --app';$s.WorkingDirectory='%s';"
+        "$s.TargetPath='%s';$s.Arguments='\"%s\"';$s.WorkingDirectory='%s';"
         "$s.IconLocation='%s';$s.Description='FLIXORA - fait par math_0235';$s.Save()}"
         % (q(pyw), q(os.path.abspath(__file__)), q(BASE), q(ico if os.path.isfile(ico) else pyw))
     )
@@ -1322,8 +1323,16 @@ class Handler(BaseHTTPRequestHandler):
                     out["hosts"] = all_hosts()
                 return self._send_json(out)
             if path in ("/", "/app", "/app/"):
-                if client not in ("127.0.0.1", "::1"):
-                    return self._send_json({"error": "seulement sur ce PC"}, 403)
+                # l'appli pour regarder sur le PC a été retirée : on regarde sur le téléphone
+                page = ("<html><body style='background:#000;color:#fff;font-family:Segoe UI,sans-serif;text-align:center;padding-top:20vh'>"
+                        "<h1 style='color:#e50914'>FLIXORA</h1><p>Regarde tes films et séries sur ton téléphone.</p></body></html>").encode("utf-8")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(page)))
+                self.end_headers()
+                self.wfile.write(page)
+                return
+            if False:
                 html, _ = web_files()
                 inject = ('<script>window.DESKTOP={code:%s,name:%s};</script>' % (
                     json.dumps(self.app.cfg["code"]), json.dumps(socket.gethostname()))).encode("utf-8")
@@ -3171,7 +3180,6 @@ def run_gui():
                       "Il reste à activer « Wake on LAN » dans le BIOS (voir le mode d'emploi).")
     mkbtn(rb, "Préparer le réveil à distance", setup_wake)
     mkbtn(rb, "Vérifier", refresh_remote)
-    mkbtn(btns, "▶  Ouvrir FLIXORA", open_app_window, True)
     mkbtn(btns, "📂  Dossier", open_folder)
     mkbtn(btns, "Changer", change_folder)
     mkbtn(btns, "Relire", rescan)
@@ -3268,8 +3276,7 @@ def run_gui():
     pump()
     root.after(3000, look_for_update)
     root.after(2500, make_app_shortcuts)
-    if "--app" in sys.argv:
-        root.after(1500, open_app_window)
+
     root.mainloop()
 
 
@@ -3277,8 +3284,7 @@ if __name__ == "__main__":
     if "--attendre" in sys.argv:
         time.sleep(2.5)   # laisse l'ancienne version se fermer
     if "--app" in sys.argv and server_running():
-        open_app_window()          # FLIXORA PC tourne déjà : on ouvre juste l'appli
-        sys.exit(0)
+        sys.exit(0)                # FLIXORA PC tourne déjà
     if "--sans-fenetre" in sys.argv:
         srv = FlixoraServer()
         srv.start()

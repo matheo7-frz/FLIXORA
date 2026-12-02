@@ -486,6 +486,82 @@ public class PlayerActivity extends Activity {
     }
     int resumeAt = -1;
 
+    boolean fixTried = false;
+
+    /** le son du fichier ne passe pas sur téléphone : le PC le répare tout de suite (≈ 1 min), puis on lit */
+    boolean tryFix() {
+        if (trailerMode || fixTried || id == null || id.isEmpty()) return false;
+        final String base = Store.baseUrl(this);
+        if (base.isEmpty()) return false;
+        fixTried = true;
+        final String myId = id;
+        centerMsg.setText("Ton PC répare le son de cet épisode…");
+        centerMsg.setVisibility(View.VISIBLE);
+        showControls(true);
+        new Thread(new Runnable() { public void run() {
+            long end = System.currentTimeMillis() + 20 * 60 * 1000L;
+            String state = "error";
+            boolean worked = false;
+            while (System.currentTimeMillis() < end && !isFinishing() && myId.equals(id)) {
+                try {
+                    JSONObject o = Net.getJson(base + "/api/fix/" + myId + "?c=" + Uri.encode(Store.code(PlayerActivity.this)), Store.code(PlayerActivity.this), 10000);
+                    state = o.optString("state", "error");
+                    final int pct = o.optInt("pct", 0);
+                    if (!"working".equals(state)) break;
+                    worked = true;
+                    h.post(new Runnable() { public void run() {
+                        if (myId.equals(id)) centerMsg.setText("Ton PC répare le son de cet épisode… " + pct + " %\n(une seule fois, ensuite c'est instantané)");
+                    } });
+                } catch (Exception e) {
+                    state = "error";
+                    break;
+                }
+                try { Thread.sleep(2000); } catch (InterruptedException ignored) { }
+            }
+            final String fs = state;
+            final boolean fw = worked;
+            h.post(new Runnable() { public void run() {
+                if (!myId.equals(id) || isFinishing()) return;
+                if ("ok".equals(fs)) playFromPc(base, fw);
+                else {
+                    File l = Store.localMedia(PlayerActivity.this, entry);
+                    if (l != null) {             // PC injoignable : on lit quand même la copie du téléphone
+                        fromLocal = true;
+                        centerMsg.setText("Ton PC ne répond pas : le son de cet épisode sera réparé quand FLIXORA PC sera allumé.");
+                        video.setVideoURI(Uri.fromFile(l));
+                        h.postDelayed(new Runnable() { public void run() { centerMsg.setVisibility(View.GONE); } }, 6000);
+                    } else showUnplayable();
+                }
+            } });
+        } }).start();
+        return true;
+    }
+
+    void playFromPc(String base, boolean repaired) {
+        // l'ancienne copie du téléphone avait le mauvais son : on l'enlève (la bonne se recopiera)
+        if (repaired) Store.dropOldVersions(this, id);
+        prepared = false;
+        File l = repaired ? null : Store.localMedia(this, entry);
+        if (l != null) {                     // déjà bon sur le téléphone : lecture sans réseau
+            fromLocal = true;
+            centerMsg.setVisibility(View.GONE);
+            video.setVideoURI(Uri.fromFile(l));
+            return;
+        }
+        Map<String, String> headers = new HashMap<>();
+        headers.put("X-Code", Store.code(this));
+        centerMsg.setText("Son réparé ! Lecture depuis ton PC…");
+        centerMsg.setVisibility(View.VISIBLE);
+        video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(this))), headers);
+    }
+
+    void showUnplayable() {
+        centerMsg.setText("Impossible de lire cette vidéo sur ce téléphone pour l'instant.\n"
+                + "Allume FLIXORA PC : il la convertit tout seul (image et son), puis elle se recopiera.");
+        centerMsg.setVisibility(View.VISIBLE);
+        showControls(true);
+    }
+
     // ------------------------------------------------------------------ chargement
     void setTitleLine(String bold, String rest) {
         SpannableStringBuilder sb = new SpannableStringBuilder(bold);
@@ -496,7 +572,7 @@ public class PlayerActivity extends Activity {
 
     void load(String newId) {
         prepared = false;
-        retries = 0; lastPos = 0; forceRemote = false; resumeAt = -1;
+        retries = 0; lastPos = 0; forceRemote = false; resumeAt = -1; fixTried = false;
         ended = false;
         trailerMode = false;
         creditsChosen = false;
@@ -524,6 +600,13 @@ public class PlayerActivity extends Activity {
         nextBtn.setVisibility(nextEp != null ? View.VISIBLE : View.GONE);
         epBtn.setVisibility(isFilm ? View.GONE : View.VISIBLE);
 
+        String ac = entry.optString("ac", "").split(",")[0].trim();
+        if (!ac.isEmpty() && !ac.matches("aac|mp3|opus|vorbis|flac|mp2") && !Store.baseUrl(this).isEmpty()) {
+            // son pas lisible par le téléphone (E-AC3, AC3, DTS…) : le PC le répare tout de suite, puis on lit
+            h.removeCallbacks(tick);
+            h.post(tick);
+            if (tryFix()) return;
+        }
         File local = forceRemote ? null : Store.localMedia(this, entry);
         fromLocal = local != null;
         if (local != null) {
