@@ -133,23 +133,26 @@ public class SyncService extends Service {
                 // on essaie les autres adresses du PC (Tailscale = de loin), puis on le cherche sur le Wi-Fi
                 message = "Recherche du PC…";
                 String newHost = null;
+                boolean wrongCode = false;
                 for (String h : Store.hosts(c)) {
-                    if (h.equals(Store.host(c))) continue;
                     try {
                         JSONObject ping = Net.getJson("http://" + h + "/api/ping", code, 4000);
                         if (ping.optBoolean("ok")) { newHost = h; break; }
+                        wrongCode = true;          // le PC répond, mais il ne connaît plus ce code
                     } catch (Exception ignored) { }
                 }
                 String pcName = Store.prefs(c).getString("pcName", "");
                 if (newHost == null) for (JSONObject pc : Net.discover(c)) {
                     if (pcName.isEmpty() || pcName.equals(pc.optString("name"))) { newHost = pc.optString("host"); break; }
                 }
+                if (newHost == null && wrongCode) throw new Exception("Le PC a changé de code : relie-le à nouveau dans les réglages");
                 if (newHost == null) throw new Exception("PC introuvable (allumé, programme ouvert, même Wi-Fi ?)");
                 Store.setServer(c, newHost, code);
                 base = Store.baseUrl(c);
                 try {
                     fresh = Net.getJson(base + "/api/catalog", code, 4000);
                 } catch (Exception e2) {
+                    if ("CODE".equals(e2.getMessage())) throw new Exception("Le PC a changé de code : relie-le à nouveau dans les réglages");
                     throw new Exception("PC introuvable (allumé, programme ouvert, même Wi-Fi ?)");
                 }
             }

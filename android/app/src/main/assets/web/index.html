@@ -1072,6 +1072,16 @@ function tsCard(){
     '</small></span><span class="ts-go">' + (has ? 'Ouvrir' : 'Installer') + '</span></button>';
 }
 var pcDown = false;
+/* carte claire quand le téléphone n'arrive pas à parler au PC (jamais « PC éteint » à tort) */
+var linkErr = '';
+function linkCard(){
+  if (window.DESKTOP || !linkErr) return '';
+  var code = /code/i.test(linkErr);
+  return '<button class="ts-card link-card" onclick="' + (code ? 'openSettings()' : 'doSync()') + '"><span class="ts-ic">' + IC.pc + '</span><span><b>' +
+    (code ? 'Relie ton téléphone au PC' : 'Ton PC ne répond pas') + '</b><small>' +
+    (code ? 'Le code du PC a changé : appuie ici puis sur « Relier », et accepte sur le PC.' : 'Ouvre FLIXORA PC et mets le téléphone sur le même Wi-Fi. Tes vidéos déjà copiées marchent quand même.') +
+    '</small></span><span class="ts-go">' + (code ? 'Relier' : 'Réessayer') + '</span></button>';
+}
 function wakeCard(){
   if (!pcDown || window.DESKTOP || !(App.canWake && App.canWake())) return '';
   return '<button class="ts-card wake-card" onclick="wakePc()"><span class="ts-ic">' + IC.power + '</span><span><b>Ton PC est éteint ?</b><small>Allume-le à distance pour regarder ce qui n\'est pas sur ton téléphone.</small></span><span class="ts-go">Allumer</span></button>';
@@ -1090,15 +1100,8 @@ window.onWake = function(state, text){
   if (state === 'ok') { pcDown = false; toast('Ton PC est allumé !'); setTimeout(function(){ if (box) box.remove(); refreshAll(); }, 1500); }
 };
 function homeRows(){
-  var h = wakeCard() + tsCard();
-  var ad = adventDay();
-  if (ad && ad <= 24) {
-    var todo = FUN.opened.indexOf(ad) < 0;
-    h += '<button class="adv-banner" onclick="openAdvent()"><span class="ab-ic">🎄</span><span><b>Calendrier de l\'Avent</b><small>' +
-      (todo ? 'La case du ' + ad + ' décembre t\'attend !' : 'Case du jour ouverte · reviens demain') + '</small></span>' + (todo ? '<span class="ab-dot"></span>' : '') + '</button>';
-  }
+  var h = linkCard();
   h += contRow();
-  if (S.items.length >= 2) h += '<button class="surp" onclick="surprise()"><span class="sp-dice">' + DICE + '</span><span><b>Je sais pas quoi regarder</b><small>Laisse FLIXORA choisir pour toi</small></span><span class="ts-go">Surprends-moi</span></button>';
   h += row('Ma liste', myList.map(findItem).filter(Boolean));
   // Top 10 : ce que tu regardes le plus, puis les derniers ajouts
   var score = function(it){ var n = 0; it.videos.forEach(function(v){ if (prog(v.id)) n++; }); return n * 1e10 + (it.added || 0); };
@@ -1238,17 +1241,11 @@ function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(
 /* ---------- ma flixora */
 function mePage(){
   var st = {}; try { st = JSON.parse(App.storage()); } catch(e) {}
-  var h = '<div class="me">' + avatarHtml('me-av') + '<b>math_0235</b><small>FLIXORA ' + esc(App.appVersion ? App.appVersion() : '') + '</small>' +
-    '<div class="tkbox" style="margin:10px auto 0" onclick="openShop()">' + TICKET + '<span class="tk-n">' + FUN.tickets + '</span> tickets</div></div>';
+  var h = '<div class="me"><img src="logo.png" class="me-av" alt=""><b>math_0235</b><small>FLIXORA ' + esc(App.appVersion ? App.appVersion() : '') + '</small></div>';
   h += '<div class="menu">' +
-    (adventDay() ? '<button onclick="openAdvent()"><span class="mi xmas">🎄</span><span>Calendrier de l\'Avent<small>' + (adventDay() <= 24 && FUN.opened.indexOf(adventDay()) < 0 ? 'La case du jour t\'attend !' : 'Reviens demain') + '</small></span>' + IC.chev + '</button>' : '') +
-    (!window.DESKTOP && App.canWake && App.canWake() ? '<button onclick="wakePc()"><span class="mi">' + IC.power + '</span><span>Allumer mon PC<small>Même si tu n\'es pas à la maison</small></span>' + IC.chev + '</button>' : '') +
-    (window.DESKTOP ? '<button onclick="openEnh()"><span class="mi">' + IC.up4k + '</span><span>Améliorer une vidéo<small>1080p et 60 images par seconde, gratuit</small></span>' + IC.chev + '</button>' : '') +
-    '<button onclick="openShop()"><span class="mi">' + TICKET + '</span><span>Boutique<small>Thèmes, avatars, effets</small></span>' + IC.chev + '</button>' +
-    '<button onclick="openLook()"><span class="mi">🎨</span><span>Personnaliser<small>Couleur, avatar, effets</small></span>' + IC.chev + '</button>' +
     (window.DESKTOP ? '' : '<button onclick="prevTab=\'me\';setTab(\'dl\')"><span class="mi">' + IC.dl + '</span><span>Téléchargements<small>' + (st.used != null ? size(st.used) + ' sur le téléphone' : '') + '</small></span>' + IC.chev + '</button>') +
-    (window.DESKTOP ? '' : '<button onclick="openSettings()"><span class="mi">' + IC.gear + '</span><span>Réglages<small>' + esc(S.pcName || '') + '</small></span>' + IC.chev + '</button>') +
-    (!S.remote ? '<button onclick="App.openTailscale()"><span class="mi">' + IC.pc + '</span><span>Regarder hors de chez moi<small>' + (App.hasTailscale && App.hasTailscale() ? 'Ouvrir Tailscale' : 'Installer Tailscale') + '</small></span>' + IC.chev + '</button>' : '') +
+    (window.DESKTOP ? '' : '<button onclick="openSettings()"><span class="mi">' + IC.gear + '</span><span>Réglages<small>' + esc(S.pcName || 'Relier mon PC') + '</small></span>' + IC.chev + '</button>') +
+    (!S.remote && !(App.hasTailscale && App.hasTailscale()) ? '<button onclick="App.openTailscale()"><span class="mi">' + IC.pc + '</span><span>Regarder hors de chez moi<small>Installer Tailscale</small></span>' + IC.chev + '</button>' : '') +
     '<button onclick="checkUpd(true)"><span class="mi">' + IC.restart + '</span><span>Rechercher une mise à jour</span>' + IC.chev + '</button></div>';
   h += contRow();
   h += row('Ma liste', myList.map(findItem).filter(Boolean));
@@ -1431,11 +1428,6 @@ function settingsHtml(){
     '<button class="tog' + (S.auto ? ' on' : '') + '" onclick="toggleAuto(this)"></button></div>' +
     '<div class="switch" style="margin-top:14px"><p>Téléchargements intelligents<br><small>Quand tu as fini un épisode, il est supprimé du téléphone et le suivant se télécharge. Ton stockage reste léger.</small></p>' +
     '<button class="tog' + (App.getSmart && App.getSmart() ? ' on' : '') + '" onclick="this.classList.toggle(\'on\');App.setSmart(this.classList.contains(\'on\'))"></button></div></div>';
-  var ri = {}; try { ri = JSON.parse(App.relayInfo ? App.relayInfo() : '{}'); } catch(e) {}
-  h += '<h3>Téléphone relais (rallumer le PC à distance)</h3><div class="box"><div class="switch"><p>Ce téléphone reste à la maison comme relais<br><small>À activer sur un <b>vieux téléphone</b> qui reste branché à la maison, sur le Wi-Fi, avec Tailscale. Il pourra allumer ton PC quand tu es dehors.</small></p>' +
-    '<button class="tog' + (ri.on ? ' on' : '') + '" onclick="this.classList.toggle(\'on\');App.setRelay(this.classList.contains(\'on\'));setTimeout(refreshSheet,800)"></button></div>' +
-    (ri.on ? '<div class="msg ' + (ri.running && ri.ip ? 'ok' : 'err') + '">' + (ri.running && ri.ip ? '✓ Relais actif (' + esc(ri.ip) + ')' + (ri.last ? ' · ' + esc(ri.last) : '') : 'Relais pas prêt : vérifie que Tailscale est allumé sur ce téléphone.') + '</div>' : '') +
-    (!ri.on ? '<div class="msg">' + (ri.known ? '✓ Un téléphone relais est enregistré : tu peux allumer ton PC depuis n\'importe où.' : 'Aucun téléphone relais pour l\'instant.') + '</div>' : '') + '</div>';
   h += '<h3>Stockage du téléphone</h3><div class="box"><div class="stor"><i style="width:' + usedPct + '%"></i></div>' +
     '<div style="font-size:13px;color:var(--dim)">FLIXORA : ' + size(st.used || 0) + ' • Libre : ' + size(st.free || 0) + '</div>' +
     '<div style="height:12px"></div><button class="btn grey wide" onclick="askDeleteAll()">' + IC.trash + 'Tout retirer du téléphone</button></div>';
@@ -1570,7 +1562,7 @@ try { var _f = JSON.parse(App.getData ? App.getData() : '{}'); for (var k in _f)
 function saveFun(){ if (App.setData) App.setData(JSON.stringify(FUN)); }
 function owns(id){ return FUN.owned.indexOf(id) >= 0; }
 function give(id){ if (!owns(id)) FUN.owned.push(id); }
-function addTickets(n, why){ FUN.tickets += n; saveFun(); if (why) toast('+' + n + ' tickets · ' + why); updTickets(); }
+function addTickets(n, why){ FUN.tickets += n; saveFun(); }
 function updTickets(){ [].forEach.call(document.querySelectorAll('.tk-n'), function(e){ e.textContent = FUN.tickets; }); }
 var TICKET = '<svg class="tk" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5z" fill="currentColor"/><path d="M14 6v12" stroke="#0008" stroke-width="1.4" stroke-dasharray="1.6 1.6"/></svg>';
 
@@ -1588,7 +1580,8 @@ function earnTickets(){
 }
 
 function applyLook(){
-  var th = THEMES[FUN.theme] || THEMES.rouge;
+  FUN.theme = 'rouge'; FUN.fx = {}; FUN.avatar = 'logo';
+  var th = THEMES.rouge;
   document.documentElement.style.setProperty('--red', th.c);
   document.body.classList.toggle('noel', FUN.theme === 'noel');
   var on = function(k){ return FUN.fx[k] && owns('e:' + k); };
@@ -2011,9 +2004,9 @@ function pollSync(){
       refreshAll();
       if (!sync.running && sync.phase === 'erreur' && sync.message) {
         toast(sync.message);
-        if (/introuvable/i.test(sync.message) && !pcDown) { pcDown = true; render(); }
+        if (linkErr !== sync.message) { linkErr = sync.message; if (tab === 'home') render(); }
       }
-      if (sync.phase === 'fini' || sync.phase === 'videos') pcDown = false;
+      if ((sync.phase === 'fini' || sync.phase === 'videos') && linkErr) { linkErr = ''; if (tab === 'home') render(); }
       if (!sync.running && sync.phase === 'fini' && sync.message && was === 'videos') toast(sync.message);
     }
   }
