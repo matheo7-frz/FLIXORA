@@ -79,6 +79,66 @@ public class Updater {
         return null;
     }
 
+    /** true si Android laisse FLIXORA se mettre à jour toute seule, sans rien demander
+     *  (Android 12+, et FLIXORA s'est déjà installée elle-même une fois) */
+    static boolean silentOk(Context c) {
+        if (Build.VERSION.SDK_INT < 31) return false;
+        try {
+            String inst = c.getPackageManager().getInstallSourceInfo(c.getPackageName()).getInstallingPackageName();
+            return c.getPackageName().equals(inst);
+        } catch (Exception e) { return false; }
+    }
+
+    static File readyFile(Context c, int build) { return new File(c.getCacheDir(), "flixora-maj-" + build + ".apk"); }
+
+    /** en arrière-plan : regarde s'il y a une nouvelle version et la télécharge (sans l'installer) */
+    static void prefetch(final Context c) {
+        if (downloading) return;
+        new Thread(new Runnable() { public void run() {
+            try {
+                JSONObject o = check(c);
+                if (o == null) return;
+                File f = readyFile(c, o.optInt("build"));
+                if (f.exists() && f.length() == o.optLong("size")) return;
+                downloading = true;
+                File tmp = new File(f.getPath() + ".tmp");
+                HttpURLConnection con = open(o.optString("url"));
+                con.setRequestProperty("Accept", "application/octet-stream");
+                if (con.getResponseCode() != 200) { con.disconnect(); return; }
+                InputStream in = con.getInputStream();
+                OutputStream out = new FileOutputStream(tmp);
+                byte[] buf = new byte[65536];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                out.close();
+                in.close();
+                con.disconnect();
+                tmp.renameTo(f);
+            } catch (Exception ignored) {
+            } finally {
+                downloading = false;
+            }
+        } }).start();
+    }
+
+    /** installe sans rien demander la version déjà téléchargée (quand FLIXORA n'est pas à l'écran) */
+    static boolean installIfReady(Context c) {
+        if (!silentOk(c) || PlayerActivity.open > 0 || SyncService.running) return false;
+        File[] fs = c.getCacheDir().listFiles();
+        if (fs == null) return false;
+        int cur = currentBuild(c);
+        for (File f : fs) {
+            String n = f.getName();
+            if (!n.startsWith("flixora-maj-") || !n.endsWith(".apk")) continue;
+            try {
+                int b = Integer.parseInt(n.substring(12, n.length() - 4));
+                if (b > cur) { install(c, f); return true; }
+                f.delete();
+            } catch (Exception ignored) { }
+        }
+        return false;
+    }
+
     /** télécharge puis demande à Android d'installer (Android vérifie la signature) */
     static void downloadAndInstall(final Context c, final String url) {
         if (downloading) return;
@@ -114,6 +174,7 @@ public class Updater {
         PackageInstaller pi = c.getPackageManager().getPackageInstaller();
         PackageInstaller.SessionParams params = new PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL);
         params.setAppPackageName(c.getPackageName());
+        if (Build.VERSION.SDK_INT >= 31) params.setRequireUserAction(PackageInstaller.SessionParams.USER_ACTION_NOT_REQUIRED);
         int id = pi.createSession(params);
         PackageInstaller.Session s = pi.openSession(id);
         OutputStream out = s.openWrite("flixora.apk", 0, apk.length());

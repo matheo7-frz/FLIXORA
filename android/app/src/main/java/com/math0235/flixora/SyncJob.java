@@ -28,6 +28,8 @@ public class SyncJob extends JobService {
         if (!Store.host(this).isEmpty() && !SyncService.running) {
             try { SyncService.start(this); } catch (Exception ignored) { }   // Android peut refuser en arrière-plan : on réessaiera
         }
+        Updater.prefetch(this);
+        Updater.installIfReady(this);
         return false;
     }
 

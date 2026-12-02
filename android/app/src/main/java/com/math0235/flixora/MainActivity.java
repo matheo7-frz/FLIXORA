@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
                     .putBoolean("smart", false).remove("ignored").apply();
         }
         SyncJob.schedule(this);
+        Updater.prefetch(this);          // la nouvelle version se télécharge toute seule
         Window w = getWindow();
         w.setStatusBarColor(Color.BLACK);
         w.setNavigationBarColor(Color.BLACK);
@@ -132,6 +133,13 @@ public class MainActivity extends Activity {
             }
         }
         js("onPicked(" + picked.toString() + ")");
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        // FLIXORA n'est plus à l'écran : on installe la mise à jour sans rien demander (si Android le permet)
+        if (!isChangingConfigurations()) Updater.installIfReady(this);
     }
 
     @Override
@@ -449,6 +457,9 @@ public class MainActivity extends Activity {
         public String appVersion() { return "1.0." + Updater.currentBuild(MainActivity.this); }
 
         /** répond à onUpdate(info ou null) */
+        @JavascriptInterface
+        public boolean updateSilent() { return Updater.silentOk(MainActivity.this); }
+
         @JavascriptInterface
         public void checkUpdate() {
             new Thread(new Runnable() { public void run() {

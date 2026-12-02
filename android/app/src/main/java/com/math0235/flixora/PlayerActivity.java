@@ -72,9 +72,12 @@ public class PlayerActivity extends Activity {
     long lastSave = 0;
     int countdownLeft = 0;
 
+    static volatile int open = 0;      // un film est à l'écran : jamais de mise à jour à ce moment-là
+
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        open++;
         requestWindowFeature(Window.FEATURE_NO_TITLE);
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if (Build.VERSION.SDK_INT >= 28) {
@@ -1124,6 +1127,7 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onDestroy() {
         super.onDestroy();
+        open = Math.max(0, open - 1);
         h.removeCallbacksAndMessages(null);
     }
 }

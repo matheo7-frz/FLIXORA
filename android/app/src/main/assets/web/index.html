@@ -1519,8 +1519,15 @@ function checkUpd(manual){
 window.onUpdate = function(info){
   upd = info;
   if (!info) { if (checkUpd.manual) toast('FLIXORA est à jour'); $('updBar').classList.add('hidden'); return; }
+  if (App.updateSilent && App.updateSilent()) {
+    // elle s'installe toute seule quand tu quittes FLIXORA : rien à faire
+    if (checkUpd.manual) toast('FLIXORA ' + info.name + ' s\'installera toute seule quand tu quitteras l\'appli');
+    return;
+  }
   $('updTxt').innerHTML = '<b>Mise à jour</b> disponible : FLIXORA ' + esc(info.name);
   $('updBar').classList.remove('hidden');
+  // installation lancée toute seule (Android demande de confirmer une seule fois ; ensuite plus jamais)
+  if (!checkUpd.autoDone) { checkUpd.autoDone = true; setTimeout(doUpdate, 800); }
 };
 function doUpdate(){
   if (!upd) return;

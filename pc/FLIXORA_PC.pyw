@@ -3045,6 +3045,13 @@ def run_gui():
                 upd_var.set("Mise à jour impossible : %s" % str(e)[:80])
         threading.Thread(target=run, daemon=True).start()
 
+    def auto_update():
+        # toute seule, mais jamais pendant qu'une vidéo part vers le téléphone
+        if server.sending or (server.upscaler and server.upscaler.jobs):
+            root.after(60 * 1000, auto_update)
+            return
+        do_update()
+
     upd_btn = tk.Button(upd_frame, text="Mettre à jour", command=do_update, relief="flat", cursor="hand2",
                         bg=RED, fg="white", activebackground="#b20710", activeforeground="white",
                         font=("Segoe UI", 10, "bold"), padx=12, pady=4, bd=0)
@@ -3061,7 +3068,7 @@ def run_gui():
                 upd_info.update({"build": r[0], "code": r[1], "sig": r[2]})
                 update_queue.put(r[0])
         threading.Thread(target=run, daemon=True).start()
-        root.after(6 * 3600 * 1000, look_for_update)
+        root.after(30 * 60 * 1000, look_for_update)      # toutes les 30 min
 
     update_queue = queue.Queue()
 
@@ -3236,9 +3243,10 @@ def run_gui():
     def pump():
         while not update_queue.empty():
             b = update_queue.get()
-            upd_var.set("Mise à jour disponible : FLIXORA PC 1.0.%d" % b)
+            upd_var.set("Mise à jour FLIXORA PC 1.0.%d : installation automatique…" % b)
             if not upd_frame.winfo_ismapped():
                 upd_frame.pack(fill="x", padx=22, pady=(0, 6), after=head)
+            auto_update()
         if not restart_queue.empty():
             restart_queue.get()
             try:
