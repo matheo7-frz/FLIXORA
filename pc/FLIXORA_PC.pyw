@@ -144,6 +144,40 @@ def tailscale_ip():
     return None
 
 
+def tailscale_installed():
+    if shutil.which("tailscale"):
+        return True
+    pf = os.environ.get("ProgramFiles", r"C:\Program Files")
+    return os.path.isfile(os.path.join(pf, "Tailscale", "tailscale.exe"))
+
+
+def install_tailscale(log):
+    """installe Tailscale avec winget (Windows demande « Oui » une fois), puis ouvre sa connexion"""
+    if not IS_WIN:
+        return
+    log("Installation de Tailscale… (accepte la fenêtre de Windows)")
+    try:
+        r = subprocess.run(["winget", "install", "--id", "Tailscale.Tailscale", "-e", "--silent",
+                            "--accept-source-agreements", "--accept-package-agreements"],
+                           capture_output=True, text=True, timeout=900, creationflags=NO_WINDOW)
+        ok = tailscale_installed()
+    except Exception as e:
+        log("Installation de Tailscale impossible (%s). Utilise le bouton « Télécharger Tailscale »." % e)
+        return
+    if not ok:
+        log("Tailscale ne s'est pas installé. Utilise le bouton « Télécharger Tailscale ».")
+        return
+    log("✓ Tailscale installé. Connecte-toi dans la fenêtre Tailscale (même compte que sur ton téléphone).")
+    pf = os.environ.get("ProgramFiles", r"C:\Program Files")
+    gui = os.path.join(pf, "Tailscale", "tailscale-ipn.exe")
+    try:
+        if os.path.isfile(gui):
+            subprocess.Popen([gui])
+        subprocess.Popen([os.path.join(pf, "Tailscale", "tailscale.exe"), "login"], creationflags=NO_WINDOW)
+    except Exception:
+        pass
+
+
 def all_hosts():
     """toutes les adresses où le téléphone peut joindre le PC (Wi-Fi, puis à distance)"""
     hosts = ["%s:%d" % (local_ip(), PORT)]
@@ -1748,7 +1782,21 @@ def run_gui():
 
     refresh_remote()
 
-    mkbtn(rb, "Télécharger Tailscale", open_ts)
+    def auto_tailscale():
+        # une seule fois : installer Tailscale tout seul s'il manque
+        if IS_WIN and not tailscale_installed() and not server.cfg.get("ts_auto_done"):
+            server.cfg["ts_auto_done"] = True
+            save_config(server.cfg)
+
+            def run():
+                install_tailscale(lambda m: log_queue.put(time.strftime("%H:%M:%S  ") + m))
+                root.after(0, refresh_remote)
+            threading.Thread(target=run, daemon=True).start()
+    root.after(4000, auto_tailscale)
+
+    mkbtn(rb, "Installer Tailscale", lambda: threading.Thread(target=lambda: (install_tailscale(
+        lambda m: log_queue.put(time.strftime("%H:%M:%S  ") + m)), root.after(0, refresh_remote)), daemon=True).start())
+    mkbtn(rb, "Page Tailscale", open_ts)
     mkbtn(rb, "Vérifier", refresh_remote)
     mkbtn(btns, "📂  Ouvrir le dossier", open_folder, True)
     mkbtn(btns, "Changer", change_folder)

@@ -455,6 +455,26 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void setData(String json) { Store.prefs(MainActivity.this).edit().putString("fun", json).apply(); }
 
+        // ------------------------------------------------ Tailscale (regarder hors de chez soi)
+        @JavascriptInterface
+        public boolean hasTailscale() {
+            try { getPackageManager().getPackageInfo("com.tailscale.ipn", 0); return true; }
+            catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface
+        public void openTailscale() {
+            ui.post(new Runnable() { public void run() {
+                Intent launch = getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn");
+                try {
+                    if (launch != null) startActivity(launch);
+                    else startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.tailscale.ipn")));
+                } catch (Exception e) {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=com.tailscale.ipn")));
+                }
+            } });
+        }
+
         // ------------------------------------------------ ma liste
         @JavascriptInterface
         public String getMyList() { return Store.prefs(MainActivity.this).getString("myList", "[]"); }

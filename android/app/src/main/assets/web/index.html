@@ -326,6 +326,9 @@ body.fx-guirlande header:after{content:"";position:absolute;left:0;right:0;botto
 @keyframes blink{50%{filter:hue-rotate(120deg) brightness(1.3)}}
 body.noel .hero{box-shadow:0 14px 50px #000c,0 0 0 2px #d4a01766}
 body.noel header .name{text-shadow:0 0 14px #d4a01788}
+.ts-card{display:flex;align-items:center;gap:12px;width:calc(100% - 28px);margin:16px 14px 0;padding:12px 14px;border-radius:8px;text-align:left;background:#1f1f1f;border:1px solid #333}
+.ts-ic svg{width:28px;height:28px;fill:var(--red)}.ts-card b{display:block;font-size:15px}.ts-card small{color:var(--dim);font-size:12px}
+.ts-card>span:nth-child(2){flex:1}.ts-go{background:#fff;color:#000;font-weight:800;font-size:13px;padding:7px 12px;border-radius:4px}
 </style>
 </head>
 <body>
@@ -398,7 +401,7 @@ if (!window.App) {
     pair:function(h){ setTimeout(function(){ onPair('wait','Clique sur « Accepter » sur ton PC…'); },300); },
     connect:function(h,c){ setTimeout(function(){ onConnect(true,'Relié à PC-MATHEO'); },500); },
     storage:function(){ return '{"used":5368709120,"free":42949672960}'; }, deleteAll:function(){},
-    toast:function(m){ toast(m); }, getData:function(){ return window.__fun || '{}'; }, setData:function(j){ window.__fun = j; }
+    toast:function(m){ toast(m); }, hasTailscale:function(){ return false; }, openTailscale:function(){ toast('Play Store'); }, getData:function(){ return window.__fun || '{}'; }, setData:function(j){ window.__fun = j; }
   };
 }
 
@@ -550,8 +553,15 @@ function render(){
   onScroll();
 }
 
+function tsCard(){
+  if (S.remote || !S.host) return '';
+  var has = App.hasTailscale && App.hasTailscale();
+  return '<button class="ts-card" onclick="App.openTailscale()"><span class="ts-ic">' + IC.pc + '</span><span><b>Regarde tes films hors de chez toi</b><small>' +
+    (has ? 'Ouvre Tailscale et connecte-toi avec le même compte que sur ton PC.' : 'Installe Tailscale (gratuit) : un seul appui.') +
+    '</small></span><span class="ts-go">' + (has ? 'Ouvrir' : 'Installer') + '</span></button>';
+}
 function homeRows(){
-  var h = '';
+  var h = tsCard();
   var ad = adventDay();
   if (ad && ad <= 24) {
     var todo = FUN.opened.indexOf(ad) < 0;
@@ -709,6 +719,7 @@ function mePage(){
     '<button onclick="openLook()"><span class="mi">🎨</span><span>Personnaliser<small>Couleur, avatar, effets</small></span>' + IC.chev + '</button>' +
     '<button onclick="prevTab=\'me\';setTab(\'dl\')"><span class="mi">' + IC.dl + '</span><span>Téléchargements<small>' + (st.used != null ? size(st.used) + ' sur le téléphone' : '') + '</small></span>' + IC.chev + '</button>' +
     '<button onclick="openSettings()"><span class="mi">' + IC.gear + '</span><span>Réglages<small>' + esc(S.pcName || '') + '</small></span>' + IC.chev + '</button>' +
+    (!S.remote ? '<button onclick="App.openTailscale()"><span class="mi">' + IC.pc + '</span><span>Regarder hors de chez moi<small>' + (App.hasTailscale && App.hasTailscale() ? 'Ouvrir Tailscale' : 'Installer Tailscale') + '</small></span>' + IC.chev + '</button>' : '') +
     '<button onclick="checkUpd(true)"><span class="mi">' + IC.restart + '</span><span>Rechercher une mise à jour</span>' + IC.chev + '</button></div>';
   var cont = S.items.map(function(it){ var r = resumeOf(it); return r && r.started && !r.done ? {it: it, r: r} : null; }).filter(Boolean)
     .sort(function(a, b){ return b.r.t - a.r.t; });
