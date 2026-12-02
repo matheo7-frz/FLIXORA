@@ -215,7 +215,8 @@ public class SyncService extends Service {
                 else {
                     long sz = v[0].optLong("size");
                     if (sz <= 0 || lf.length() == sz) continue;
-                    lf.delete();                                            // le PC a réparé cette vidéo
+                    // nouvelle version sur le PC : on la copie à côté, l'ancienne reste lisible
+                    // jusqu'à ce que la nouvelle soit complète (puis elle la remplace d'un coup)
                     replaced = true;
                 }
                 boolean want;

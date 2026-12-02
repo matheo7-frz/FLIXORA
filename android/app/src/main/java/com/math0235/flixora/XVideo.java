@@ -43,6 +43,13 @@ public class XVideo extends FrameLayout {
     }
 
     final SurfaceView surface;
+    // si ExoPlayer n'y arrive pas, on essaie le lecteur d'Android (comme avant)
+    android.widget.VideoView legacy;
+    android.media.MediaPlayer legacyMp;
+    boolean legacyTried = false;
+    Uri lastUri;
+    Map<String, String> lastHeaders;
+    String exoError = "";
     ExoPlayer player;
     Events events;
     boolean preparedSent = false;
@@ -77,7 +84,16 @@ public class XVideo extends FrameLayout {
 
             @Override
             public void onPlayerError(PlaybackException e) {
-                if (events != null) events.onError(e.getErrorCodeName());
+                StringBuilder why = new StringBuilder(e.getErrorCodeName().replace("ERROR_CODE_", ""));
+                Throwable t = e.getCause();
+                for (int i = 0; t != null && i < 3; i++, t = t.getCause()) {
+                    String m = t.getMessage();
+                    why.append(" / ").append(t.getClass().getSimpleName());
+                    if (m != null) why.append(": ").append(m.length() > 90 ? m.substring(0, 90) : m);
+                }
+                exoError = why.toString();
+                if (!legacyTried && lastUri != null) { useLegacy(); return; }
+                if (events != null) events.onError(exoError);
             }
 
             @Override
@@ -110,6 +126,16 @@ public class XVideo extends FrameLayout {
     public void setVideoURI(Uri uri) { setVideoURI(uri, null); }
 
     public void setVideoURI(Uri uri, Map<String, String> headers) {
+        lastUri = uri;
+        lastHeaders = headers;
+        legacyTried = false;
+        if (legacy != null) {
+            try { legacy.stopPlayback(); } catch (Exception ignored) { }
+            removeView(legacy);
+            legacy = null;
+            legacyMp = null;
+            surface.setVisibility(View.VISIBLE);
+        }
         if (player == null) create();
         preparedSent = false;
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
@@ -123,21 +149,60 @@ public class XVideo extends FrameLayout {
         player.setPlayWhenReady(false);
     }
 
-    public void start() { if (player != null) player.play(); }
-    public void pause() { if (player != null) player.pause(); }
-    public boolean isPlaying() { return player != null && player.isPlaying(); }
+    /** plan B : le lecteur intégré d'Android */
+    void useLegacy() {
+        legacyTried = true;
+        if (player != null) { player.release(); player = null; }
+        surface.setVisibility(View.GONE);
+        legacy = new android.widget.VideoView(getContext());
+        addView(legacy, new FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER));
+        legacy.setOnPreparedListener(new android.media.MediaPlayer.OnPreparedListener() {
+            public void onPrepared(android.media.MediaPlayer m) {
+                legacyMp = m;
+                vw = Math.max(1, m.getVideoWidth());
+                vh = Math.max(1, m.getVideoHeight());
+                pixelRatio = 1f;
+                if (events != null) events.onPrepared();
+            }
+        });
+        legacy.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
+            public void onCompletion(android.media.MediaPlayer m) { if (events != null) events.onCompletion(); }
+        });
+        legacy.setOnErrorListener(new android.media.MediaPlayer.OnErrorListener() {
+            public boolean onError(android.media.MediaPlayer m, int what, int extra) {
+                if (events != null) events.onError(exoError + " | Android " + what + "/" + extra);
+                return true;
+            }
+        });
+        if (lastHeaders != null) legacy.setVideoURI(lastUri, lastHeaders); else legacy.setVideoURI(lastUri);
+    }
 
-    public int getCurrentPosition() { return player == null ? 0 : (int) Math.max(0, player.getCurrentPosition()); }
+    public void start() { if (legacy != null) legacy.start(); else if (player != null) player.play(); }
+    public void pause() { if (legacy != null) legacy.pause(); else if (player != null) player.pause(); }
+    public boolean isPlaying() { return legacy != null ? legacy.isPlaying() : player != null && player.isPlaying(); }
+
+    public int getCurrentPosition() {
+        if (legacy != null) return legacy.getCurrentPosition();
+        return player == null ? 0 : (int) Math.max(0, player.getCurrentPosition());
+    }
 
     public int getDuration() {
+        if (legacy != null) return legacy.getDuration();
         if (player == null) return -1;
         long d = player.getDuration();
         return d == C.TIME_UNSET ? -1 : (int) d;
     }
 
-    public void seekTo(int ms) { if (player != null) player.seekTo(Math.max(0, ms)); }
+    public void seekTo(int ms) { if (legacy != null) legacy.seekTo(Math.max(0, ms)); else if (player != null) player.seekTo(Math.max(0, ms)); }
 
     public void stopPlayback() {
+        if (legacy != null) {
+            try { legacy.stopPlayback(); } catch (Exception ignored) { }
+            removeView(legacy);
+            legacy = null;
+            legacyMp = null;
+            surface.setVisibility(View.VISIBLE);
+        }
         if (player != null) {
             player.release();
             player = null;
@@ -147,7 +212,15 @@ public class XVideo extends FrameLayout {
     public int getVideoWidth() { return Math.round(vw * pixelRatio); }
     public int getVideoHeight() { return vh; }
 
-    public void setSpeed(float s) { if (player != null) player.setPlaybackSpeed(s); }
+    public void setSpeed(float s) {
+        if (legacyMp != null && android.os.Build.VERSION.SDK_INT >= 23) {
+            try {
+                boolean was = legacyMp.isPlaying();
+                legacyMp.setPlaybackParams(legacyMp.getPlaybackParams().setSpeed(s));
+                if (!was) legacyMp.pause();
+            } catch (Exception ignored) { }
+        } else if (player != null) player.setPlaybackSpeed(s);
+    }
 
     // ---- pistes audio et sous-titres
     public static class Track {
@@ -203,10 +276,15 @@ public class XVideo extends FrameLayout {
         int w = W, h = Math.round(W / ar);
         if (h > H) { h = H; w = Math.round(H * ar); }
         surface.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
+        if (legacy != null) legacy.measure(MeasureSpec.makeMeasureSpec(W, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(H, MeasureSpec.AT_MOST));
     }
 
     @Override
     protected void onLayout(boolean changed, int l, int t, int r, int b) {
+        if (legacy != null) {
+            int W0 = r - l, H0 = b - t, lw = legacy.getMeasuredWidth(), lh = legacy.getMeasuredHeight();
+            legacy.layout((W0 - lw) / 2, (H0 - lh) / 2, (W0 - lw) / 2 + lw, (H0 - lh) / 2 + lh);
+        }
         int W = r - l, H = b - t, w = surface.getMeasuredWidth(), h = surface.getMeasuredHeight();
         int x = (W - w) / 2, y = (H - h) / 2;
         surface.layout(x, y, x + w, y + h);

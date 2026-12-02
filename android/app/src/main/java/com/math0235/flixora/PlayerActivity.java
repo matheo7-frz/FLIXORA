@@ -413,7 +413,7 @@ public class PlayerActivity extends Activity {
             public void onError(String why) {
                 if (!trailerMode && recover()) return;
                 centerMsg.setText(trailerMode ? "Bande-annonce indisponible (il faut internet)."
-                        : "Impossible de lire cette vidéo (" + why + ").\nLe fichier est peut-être abîmé : essaie de le recopier depuis le PC.");
+                        : "Impossible de lire cette vidéo (" + (fromLocal ? "copie du téléphone" : "depuis le PC") + ").\n" + why);
                 centerMsg.setVisibility(View.VISIBLE);
                 showControls(true);
             }
