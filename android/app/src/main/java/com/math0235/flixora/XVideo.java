@@ -144,7 +144,11 @@ public class XVideo extends FrameLayout {
                 .setReadTimeoutMs(30000)
                 .setDefaultRequestProperties(headers == null ? new HashMap<String, String>() : headers);
         DefaultDataSource.Factory ds = new DefaultDataSource.Factory(getContext(), http);
-        player.setMediaSource(new DefaultMediaSourceFactory(ds).createMediaSource(MediaItem.fromUri(uri)));
+        // avancer / reculer marche aussi dans les fichiers sans index (.ts, certains .mkv, .avi…)
+        androidx.media3.extractor.DefaultExtractorsFactory ef = new androidx.media3.extractor.DefaultExtractorsFactory()
+                .setConstantBitrateSeekingEnabled(true)
+                .setConstantBitrateSeekingAlwaysEnabled(true);
+        player.setMediaSource(new DefaultMediaSourceFactory(ds, ef).createMediaSource(MediaItem.fromUri(uri)));
         player.prepare();
         player.setPlayWhenReady(false);
     }
@@ -163,6 +167,7 @@ public class XVideo extends FrameLayout {
                 vh = Math.max(1, m.getVideoHeight());
                 pixelRatio = 1f;
                 if (events != null) events.onPrepared();
+                if (pendingSeek > 0) { m.seekTo(pendingSeek); pendingSeek = -1; }
             }
         });
         legacy.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
@@ -193,7 +198,20 @@ public class XVideo extends FrameLayout {
         return d == C.TIME_UNSET ? -1 : (int) d;
     }
 
-    public void seekTo(int ms) { if (legacy != null) legacy.seekTo(Math.max(0, ms)); else if (player != null) player.seekTo(Math.max(0, ms)); }
+    int pendingSeek = -1;
+
+    public void seekTo(int ms) {
+        ms = Math.max(0, ms);
+        if (legacy != null) { legacy.seekTo(ms); return; }
+        if (player == null) return;
+        if (!player.isCurrentMediaItemSeekable() && ms > 0 && lastUri != null && !legacyTried) {
+            // ce fichier ne se laisse pas parcourir par ExoPlayer : on passe au lecteur d'Android à cet endroit
+            pendingSeek = ms;
+            useLegacy();
+            return;
+        }
+        player.seekTo(ms);
+    }
 
     public void stopPlayback() {
         if (legacy != null) {

@@ -358,7 +358,8 @@ public class PlayerActivity extends Activity {
             public void onStartTrackingTouch(SeekBar s) { dragging = true; h.removeCallbacks(hideControls); }
             public void onStopTrackingTouch(SeekBar s) {
                 dragging = false;
-                if (prepared) video.seekTo((int) ((long) video.getDuration() * s.getProgress() / 1000));
+                int d = video.getDuration();
+                if (prepared && d > 0) video.seekTo((int) ((long) d * s.getProgress() / 1000));
                 scheduleHide();
             }
         });
