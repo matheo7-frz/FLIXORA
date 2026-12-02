@@ -26,7 +26,7 @@ import java.net.URL;
 public class Discord {
 
     /** identifiant de l'application Discord de math_0235 (pas secret) */
-    static final String CLIENT_ID = "";
+    static final String CLIENT_ID = "1577735928166748383";
     static final String REDIRECT = "https://flixora.app/discord";
 
     public interface Done { void done(String json, String error); }
