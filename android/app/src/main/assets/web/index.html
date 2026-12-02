@@ -445,6 +445,15 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 .hov-p{height:3px;background:#555;margin:4px 0 2px}.hov-p i{display:block;height:100%;background:var(--red)}
 .hov-l{color:#bbb;font-size:12px}
 .hov-g{font-size:13px;margin-top:6px}
+.wake-card .ts-ic svg{fill:#46d369}
+.wk{text-align:center;padding:26px 20px!important}
+.wk-ic svg{width:54px;height:54px;fill:#46d369;animation:pulseo 1.4s infinite}
+@keyframes pulseo{50%{opacity:.4}}
+.wk b{display:block;font-size:19px;margin:8px 0 4px}.wk p{color:#ccc;font-size:14px;margin:6px 0 14px;line-height:1.4}
+.wk-bar{height:3px;background:#333;border-radius:2px;overflow:hidden;margin-bottom:16px}
+.wk-bar i{display:block;height:100%;width:35%;background:#46d369;animation:slide 1.3s infinite ease-in-out}
+@keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
+.done .wk-bar,.done .wk-ic svg{animation:none}
 </style>
 </head>
 <body>
@@ -493,6 +502,7 @@ var IC = {
   eye:'<svg viewBox="0 0 24 24"><path d="M12 5C7 5 2.7 8.1 1 12.5 2.7 16.9 7 20 12 20s9.3-3.1 11-7.5C21.3 8.1 17 5 12 5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>',
   dots:'<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
   chevDown:'<svg viewBox="0 0 24 24"><path d="M7.4 8.6 12 13.2l4.6-4.6L18 10l-6 6-6-6z"/></svg>',
+  power:'<svg viewBox="0 0 24 24"><path d="M13 3h-2v10h2zm4.83 2.17-1.42 1.42A6.92 6.92 0 0 1 19 12a7 7 0 1 1-11.42-5.42L6.17 5.17A8.96 8.96 0 0 0 3 12a9 9 0 0 0 18 0c0-2.74-1.23-5.18-3.17-6.83z"/></svg>',
   plus:'<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>',
   search:'<svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>',
   playc:'<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 14.5v-9l6 4.5z"/></svg>',
@@ -721,7 +731,7 @@ if (!window.App) {
     pair:function(h){ setTimeout(function(){ onPair('wait','Clique sur « Accepter » sur ton PC…'); },300); },
     connect:function(h,c){ setTimeout(function(){ onConnect(true,'Relié à PC-MATHEO'); },500); },
     storage:function(){ return '{"used":5368709120,"free":42949672960}'; }, deleteAll:function(){},
-    toast:function(m){ toast(m); }, hasTailscale:function(){ return false; }, getSmart:function(){ return true; }, setSmart:function(){}, openTailscale:function(){ toast('Play Store'); }, getData:function(){ return window.__fun || '{}'; }, setData:function(j){ window.__fun = j; }
+    toast:function(m){ toast(m); }, hasTailscale:function(){ return false; }, canWake:function(){ return true; }, relayInfo:function(){ return '{"on":false,"known":""}'; }, setRelay:function(){}, wakePc:function(){ setTimeout(function(){ onWake('wait','Le téléphone relais a allumé ton PC. Démarrage…'); },500); }, getSmart:function(){ return true; }, setSmart:function(){}, openTailscale:function(){ toast('Play Store'); }, getData:function(){ return window.__fun || '{}'; }, setData:function(j){ window.__fun = j; }
   };
 }
 
@@ -911,8 +921,26 @@ function tsCard(){
     (has ? 'Ouvre Tailscale et connecte-toi avec le même compte que sur ton PC.' : 'Installe Tailscale (gratuit) : un seul appui.') +
     '</small></span><span class="ts-go">' + (has ? 'Ouvrir' : 'Installer') + '</span></button>';
 }
+var pcDown = false;
+function wakeCard(){
+  if (!pcDown || window.DESKTOP || !(App.canWake && App.canWake())) return '';
+  return '<button class="ts-card wake-card" onclick="wakePc()"><span class="ts-ic">' + IC.power + '</span><span><b>Ton PC est éteint ?</b><small>Allume-le à distance pour regarder ce qui n\'est pas sur ton téléphone.</small></span><span class="ts-go">Allumer</span></button>';
+}
+function wakePc(){
+  var c = document.createElement('div'); c.className = 'confirm'; c.id = 'wakeBox';
+  c.innerHTML = '<div class="in wk"><div class="wk-ic">' + IC.power + '</div><b>Allumer mon PC</b><p id="wakeMsg">Envoi du signal de réveil…</p><div class="wk-bar"><i></i></div>' +
+    '<button class="btn grey wide" onclick="this.closest(\'.confirm\').remove()">Fermer</button></div>';
+  document.body.appendChild(c);
+  App.wakePc();
+}
+window.onWake = function(state, text){
+  var m = $('wakeMsg'); if (m) m.textContent = text;
+  var box = $('wakeBox');
+  if (box) box.classList.toggle('done', state === 'ok' || state === 'fail');
+  if (state === 'ok') { pcDown = false; toast('Ton PC est allumé !'); setTimeout(function(){ if (box) box.remove(); refreshAll(); }, 1500); }
+};
 function homeRows(){
-  var h = tsCard();
+  var h = wakeCard() + tsCard();
   var ad = adventDay();
   if (ad && ad <= 24) {
     var todo = FUN.opened.indexOf(ad) < 0;
@@ -1063,6 +1091,7 @@ function mePage(){
     '<div class="tkbox" style="margin:10px auto 0" onclick="openShop()">' + TICKET + '<span class="tk-n">' + FUN.tickets + '</span> tickets</div></div>';
   h += '<div class="menu">' +
     (adventDay() ? '<button onclick="openAdvent()"><span class="mi xmas">🎄</span><span>Calendrier de l\'Avent<small>' + (adventDay() <= 24 && FUN.opened.indexOf(adventDay()) < 0 ? 'La case du jour t\'attend !' : 'Reviens demain') + '</small></span>' + IC.chev + '</button>' : '') +
+    (!window.DESKTOP && App.canWake && App.canWake() ? '<button onclick="wakePc()"><span class="mi">' + IC.power + '</span><span>Allumer mon PC<small>Même si tu n\'es pas à la maison</small></span>' + IC.chev + '</button>' : '') +
     '<button onclick="openShop()"><span class="mi">' + TICKET + '</span><span>Boutique<small>Thèmes, avatars, effets</small></span>' + IC.chev + '</button>' +
     '<button onclick="openLook()"><span class="mi">🎨</span><span>Personnaliser<small>Couleur, avatar, effets</small></span>' + IC.chev + '</button>' +
     (window.DESKTOP ? '' : '<button onclick="prevTab=\'me\';setTab(\'dl\')"><span class="mi">' + IC.dl + '</span><span>Téléchargements<small>' + (st.used != null ? size(st.used) + ' sur le téléphone' : '') + '</small></span>' + IC.chev + '</button>') +
@@ -1250,6 +1279,11 @@ function settingsHtml(){
     '<button class="tog' + (S.auto ? ' on' : '') + '" onclick="toggleAuto(this)"></button></div>' +
     '<div class="switch" style="margin-top:14px"><p>Téléchargements intelligents<br><small>Quand tu as fini un épisode, il est supprimé du téléphone et le suivant se télécharge. Ton stockage reste léger.</small></p>' +
     '<button class="tog' + (App.getSmart && App.getSmart() ? ' on' : '') + '" onclick="this.classList.toggle(\'on\');App.setSmart(this.classList.contains(\'on\'))"></button></div></div>';
+  var ri = {}; try { ri = JSON.parse(App.relayInfo ? App.relayInfo() : '{}'); } catch(e) {}
+  h += '<h3>Téléphone relais (rallumer le PC à distance)</h3><div class="box"><div class="switch"><p>Ce téléphone reste à la maison comme relais<br><small>À activer sur un <b>vieux téléphone</b> qui reste branché à la maison, sur le Wi-Fi, avec Tailscale. Il pourra allumer ton PC quand tu es dehors.</small></p>' +
+    '<button class="tog' + (ri.on ? ' on' : '') + '" onclick="this.classList.toggle(\'on\');App.setRelay(this.classList.contains(\'on\'));setTimeout(refreshSheet,800)"></button></div>' +
+    (ri.on ? '<div class="msg ' + (ri.running && ri.ip ? 'ok' : 'err') + '">' + (ri.running && ri.ip ? '✓ Relais actif (' + esc(ri.ip) + ')' + (ri.last ? ' · ' + esc(ri.last) : '') : 'Relais pas prêt : vérifie que Tailscale est allumé sur ce téléphone.') + '</div>' : '') +
+    (!ri.on ? '<div class="msg">' + (ri.known ? '✓ Un téléphone relais est enregistré : tu peux allumer ton PC depuis n\'importe où.' : 'Aucun téléphone relais pour l\'instant.') + '</div>' : '') + '</div>';
   h += '<h3>Stockage du téléphone</h3><div class="box"><div class="stor"><i style="width:' + usedPct + '%"></i></div>' +
     '<div style="font-size:13px;color:var(--dim)">FLIXORA : ' + size(st.used || 0) + ' • Libre : ' + size(st.free || 0) + '</div>' +
     '<div style="height:12px"></div><button class="btn grey wide" onclick="askDeleteAll()">' + IC.trash + 'Tout retirer du téléphone</button></div>';
@@ -1669,7 +1703,11 @@ function pollSync(){
     var was = lastPhase; lastPhase = sync.phase; pollSync._id = sync.id;
     if (was) {
       refreshAll();
-      if (!sync.running && sync.phase === 'erreur' && sync.message) toast(sync.message);
+      if (!sync.running && sync.phase === 'erreur' && sync.message) {
+        toast(sync.message);
+        if (/introuvable/i.test(sync.message) && !pcDown) { pcDown = true; render(); }
+      }
+      if (sync.phase === 'fini' || sync.phase === 'videos') pcDown = false;
       if (!sync.running && sync.phase === 'fini' && sync.message && was === 'videos') toast(sync.message);
     }
   }

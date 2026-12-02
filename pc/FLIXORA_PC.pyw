@@ -261,6 +261,55 @@ def install_tailscale(log):
         pass
 
 
+def wake_info():
+    """adresse de la carte réseau câblée (pour rallumer le PC à distance) + adresse de diffusion du réseau"""
+    mac = ""
+    if IS_WIN:
+        try:
+            out = subprocess.run(["getmac", "/v", "/fo", "csv", "/nh"], capture_output=True, text=True,
+                                 timeout=10, creationflags=NO_WINDOW).stdout
+            rows = []
+            for line in out.splitlines():
+                cols = [c.strip('"') for c in line.split('","')]
+                if len(cols) >= 3 and re.match(r"^([0-9A-F]{2}-){5}[0-9A-F]{2}$", cols[2].strip('"'), re.I):
+                    rows.append((cols[0].lower() + " " + cols[1].lower(), cols[2].strip('"')))
+            wired = [m for n, m in rows if "ethernet" in n or "realtek" in n or "intel(r) ethernet" in n or "gbe" in n]
+            wifi = [m for n, m in rows if "wi-fi" in n or "wireless" in n or "wlan" in n]
+            mac = (wired or [m for n, m in rows if (n, m) not in wifi] or [""])[0]
+        except Exception:
+            pass
+    if not mac:
+        import uuid
+        n = uuid.getnode()
+        mac = "-".join("%02X" % ((n >> s) & 0xFF) for s in range(40, -1, -8))
+    ip = local_ip().split(".")
+    bcast = ".".join(ip[:3] + ["255"]) if len(ip) == 4 else "255.255.255.255"
+    return {"mac": mac.replace(":", "-").upper(), "bcast": bcast}
+
+
+def prepare_wake():
+    """active le réveil par le réseau dans Windows (demande « Oui » une fois)"""
+    if not IS_WIN:
+        return
+    import base64
+    script = r"""
+Get-NetAdapter -Physical | Where-Object { $_.MediaType -match '802.3' } | ForEach-Object {
+  Set-NetAdapterPowerManagement -Name $_.Name -WakeOnMagicPacket Enabled -ErrorAction SilentlyContinue
+  foreach ($k in '*WakeOnMagicPacket','S5WakeOnLan','EnablePME') {
+    Set-NetAdapterAdvancedProperty -Name $_.Name -RegistryKeyword $k -RegistryValue 1 -ErrorAction SilentlyContinue
+  }
+}
+New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\Power' -Name HiberbootEnabled -Value 0 -PropertyType DWord -Force | Out-Null
+"""
+    enc = base64.b64encode(script.encode("utf-16-le")).decode()
+    outer = ("Start-Process powershell -Verb RunAs -WindowStyle Hidden "
+             "-ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','%s'" % enc)
+    try:
+        subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", outer], creationflags=NO_WINDOW)
+    except Exception:
+        pass
+
+
 def all_hosts():
     """toutes les adresses où le téléphone peut joindre le PC (Wi-Fi, puis à distance)"""
     hosts = ["%s:%d" % (local_ip(), PORT)]
@@ -1147,7 +1196,10 @@ class Library:
                 items.append(self._serie(show, seasons, None, "loose/" + show.lower()))
 
             items.sort(key=lambda it: it.get("added", 0), reverse=True)
+            if not getattr(self, "_wake", None):
+                self._wake = wake_info()
             self.catalog = {"app": APP_NAME, "name": socket.gethostname(), "hosts": all_hosts(),
+                            "wake": self._wake, "relay": self.server.cfg.get("relay", ""),
                             "time": int(time.time()), "items": items}
             return self.catalog
 
@@ -1275,6 +1327,19 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         url = urllib.parse.urlparse(self.path)
         path = urllib.parse.unquote(url.path)
+        if path == "/api/relay":
+            if not self._authorized(urllib.parse.parse_qs(url.query)):
+                return self._send_json({"error": "code"}, 403)
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                host = json.loads(self.rfile.read(n).decode("utf-8") or "{}").get("host", "")
+            except ValueError:
+                host = ""
+            if re.match(r"^[0-9.]+:\d+$", host) and host != self.app.cfg.get("relay"):
+                self.app.cfg["relay"] = host
+                save_config(self.app.cfg)
+                self.app.event("Téléphone relais enregistré (%s) : ton PC pourra être rallumé à distance" % host)
+            return self._send_json({"ok": True})
         if path.startswith("/api/store/"):
             if not self._authorized(urllib.parse.parse_qs(url.query)):
                 return self._send_json({"error": "code"}, 403)
@@ -1957,6 +2022,12 @@ def run_gui():
     mkbtn(rb, "Installer Tailscale", lambda: threading.Thread(target=lambda: (install_tailscale(
         lambda m: log_queue.put(time.strftime("%H:%M:%S  ") + m)), root.after(0, refresh_remote)), daemon=True).start())
     mkbtn(rb, "Page Tailscale", open_ts)
+
+    def setup_wake():
+        prepare_wake()
+        log_queue.put(time.strftime("%H:%M:%S  ") + "Réveil à distance : accepte la fenêtre de Windows. "
+                      "Il reste à activer « Wake on LAN » dans le BIOS (voir le mode d'emploi).")
+    mkbtn(rb, "Préparer le réveil à distance", setup_wake)
     mkbtn(rb, "Vérifier", refresh_remote)
     mkbtn(btns, "▶  Ouvrir FLIXORA", open_app_window, True)
     mkbtn(btns, "📂  Dossier", open_folder)

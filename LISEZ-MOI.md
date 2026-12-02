@@ -105,6 +105,27 @@ La vidéo arrive directement dans « Mettez vos films et séries » sur le PC (a
 - Le **programme PC** vérifie la signature de chaque mise à jour avant de l'installer : un fichier modifié est refusé.
 - Le dépôt est public (tout le monde peut **lire** le code) mais **personne ne peut le modifier** sans ton accord.
 
+## 9. Rallumer le PC à distance (téléphone relais)
+
+Pour regarder ce qui est sur ton PC alors qu'il est **éteint** et que tu n'es pas à la maison.
+
+**Une seule fois, sur le PC :**
+1. Le PC doit être branché à la box **avec un câble**.
+2. Dans FLIXORA PC, clique sur **« Préparer le réveil à distance »** et accepte la fenêtre de Windows
+   (ça active le réveil par le réseau et coupe le « démarrage rapide » de Windows, qui l'empêche).
+3. Dans le **BIOS** : redémarre le PC et appuie sur **Suppr** ou **F2** au démarrage. Cherche
+   **Wake on LAN**, **Power On By PCI-E** ou **Resume by LAN** et mets-le sur **Enabled**.
+   Si tu vois **ErP** ou **EuP**, mets-le sur **Disabled**. Sauvegarde (souvent **F10**).
+4. Coche **« Lancer FLIXORA PC au démarrage de Windows »** pour que tout redémarre tout seul.
+
+**Une seule fois, sur le vieux téléphone (qui reste à la maison) :**
+1. Installe FLIXORA et Tailscale (même compte), relie-le au PC (**Relier** → **Accepter**).
+2. Dans FLIXORA → **Ma FLIXORA → Réglages**, active **« Ce téléphone reste à la maison comme relais »**.
+3. Laisse-le branché au chargeur, sur le Wi-Fi, avec Tailscale allumé.
+
+**Ensuite, depuis n'importe où :** si ton PC est éteint, FLIXORA affiche **« Ton PC est éteint ? → Allumer »**
+(aussi dans **Ma FLIXORA → Allumer mon PC**). Le PC démarre et l'appli se reconnecte toute seule (1 à 3 minutes).
+
 ## Dans l'appli
 
 - Reprend tout seul là où tu t'es arrêté (films et épisodes), rangée « Reprendre ».

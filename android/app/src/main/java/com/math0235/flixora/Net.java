@@ -160,6 +160,49 @@ public class Net {
         tmp.renameTo(dest);
     }
 
+    /** envoie le « paquet magique » qui allume le PC (sur le réseau de la maison) */
+    static boolean wakeOnLan(String mac, String bcast) {
+        try {
+            String hex = mac.replaceAll("[^0-9A-Fa-f]", "");
+            if (hex.length() != 12) return false;
+            byte[] m = new byte[6];
+            for (int i = 0; i < 6; i++) m[i] = (byte) Integer.parseInt(hex.substring(i * 2, i * 2 + 2), 16);
+            byte[] pkt = new byte[6 + 16 * 6];
+            for (int i = 0; i < 6; i++) pkt[i] = (byte) 0xFF;
+            for (int i = 6; i < pkt.length; i += 6) System.arraycopy(m, 0, pkt, i, 6);
+            DatagramSocket sock = new DatagramSocket();
+            sock.setBroadcast(true);
+            String[] targets = {bcast == null || bcast.isEmpty() ? "255.255.255.255" : bcast, "255.255.255.255"};
+            for (int round = 0; round < 3; round++) {
+                for (String t : targets) for (int port : new int[]{9, 7}) {
+                    try { sock.send(new DatagramPacket(pkt, pkt.length, InetAddress.getByName(t), port)); } catch (Exception ignored) { }
+                }
+                Thread.sleep(150);
+            }
+            sock.close();
+            return true;
+        } catch (Exception e) { return false; }
+    }
+
+    /** adresse Tailscale de ce téléphone (100.x.x.x), ou "" */
+    static String tailscaleIp() {
+        try {
+            Enumeration<NetworkInterface> ifs = NetworkInterface.getNetworkInterfaces();
+            while (ifs != null && ifs.hasMoreElements()) {
+                NetworkInterface ni = ifs.nextElement();
+                for (InterfaceAddress ia : ni.getInterfaceAddresses()) {
+                    String a = ia.getAddress().getHostAddress();
+                    String[] p = a.split("\\.");
+                    if (p.length == 4 && p[0].equals("100")) {
+                        int b = Integer.parseInt(p[1]);
+                        if (b >= 64 && b <= 127) return a;
+                    }
+                }
+            }
+        } catch (Exception ignored) { }
+        return "";
+    }
+
     /** cherche le PC FLIXORA sur le Wi-Fi. Renvoie une liste de {host, name} */
     static List<JSONObject> discover(Context c) {
         List<JSONObject> found = new ArrayList<>();

@@ -154,6 +154,17 @@ public class SyncService extends Service {
                 }
             }
             Store.setHosts(c, fresh.optJSONArray("hosts"));
+            JSONObject wk = fresh.optJSONObject("wake");
+            if (wk != null) Store.prefs(c).edit().putString("wakeMac", wk.optString("mac"))
+                    .putString("wakeBcast", wk.optString("bcast")).apply();
+            if (fresh.has("relay")) Store.prefs(c).edit().putString("relayHost", fresh.optString("relay")).apply();
+            if (Store.prefs(c).getBoolean("relay", false)) {
+                String ts = Net.tailscaleIp();
+                if (!ts.isEmpty()) {
+                    try { Net.postJson(base + "/api/relay", code, "{\"host\":\"" + ts + ":" + RelayService.PORT + "\"}", 4000); }
+                    catch (Exception ignored) { }
+                }
+            }
             // de retour à la maison : on repasse sur l'adresse Wi-Fi (plus rapide)
             if (Store.host(c).startsWith("100.")) {
                 JSONArray hs = fresh.optJSONArray("hosts");

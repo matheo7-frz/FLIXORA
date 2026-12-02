@@ -3,6 +3,7 @@ package com.math0235.flixora;
 import android.Manifest;
 import android.app.Activity;
 import android.content.Intent;
+import android.content.Context;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.os.Build;
@@ -83,6 +84,9 @@ public class MainActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 33
                 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+        }
+        if (Store.prefs(this).getBoolean("relay", false) && !RelayService.running) {
+            try { RelayService.start(this); } catch (Exception ignored) { }
         }
         // copie automatique des nouveautés à l'ouverture
         if (!Store.host(this).isEmpty() && !SyncService.running) {
@@ -479,6 +483,63 @@ public class MainActivity extends Activity {
                     startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=com.tailscale.ipn")));
                 }
             } });
+        }
+
+        // ------------------------------------------------ allumer le PC à distance
+        @JavascriptInterface
+        public boolean canWake() { return !Store.prefs(MainActivity.this).getString("wakeMac", "").isEmpty(); }
+
+        @JavascriptInterface
+        public boolean isRelay() { return Store.prefs(MainActivity.this).getBoolean("relay", false); }
+
+        @JavascriptInterface
+        public String relayInfo() {
+            try {
+                return new JSONObject().put("on", isRelay()).put("running", RelayService.running)
+                        .put("ip", Net.tailscaleIp()).put("last", RelayService.last)
+                        .put("known", Store.prefs(MainActivity.this).getString("relayHost", "")).toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        @JavascriptInterface
+        public void setRelay(boolean on) {
+            Store.prefs(MainActivity.this).edit().putBoolean("relay", on).apply();
+            if (on) { RelayService.start(MainActivity.this); sync(); }
+            else RelayService.stop(MainActivity.this);
+        }
+
+        /** répond à onWake(état, message) : "send", "wait", "ok", "fail" */
+        @JavascriptInterface
+        public void wakePc() {
+            new Thread(new Runnable() { public void run() {
+                Context c = MainActivity.this;
+                String mac = Store.prefs(c).getString("wakeMac", ""), bc = Store.prefs(c).getString("wakeBcast", "");
+                String relay = Store.prefs(c).getString("relayHost", ""), code = Store.code(c);
+                js("onWake('send'," + q("Envoi du signal de réveil…") + ")");
+                Net.wakeOnLan(mac, bc);                       // si on est à la maison
+                boolean viaRelay = false;
+                if (!relay.isEmpty()) {
+                    try { Net.getJson("http://" + relay + "/wake", code, 6000); viaRelay = true; } catch (Exception ignored) { }
+                }
+                js("onWake('wait'," + q(viaRelay ? "Le téléphone relais a allumé ton PC. Démarrage…" : "Signal envoyé. Démarrage du PC…") + ")");
+                long end = System.currentTimeMillis() + 180000;
+                while (System.currentTimeMillis() < end) {
+                    for (String h : Store.hosts(c)) {
+                        try {
+                            if (Net.getJson("http://" + h + "/api/ping", code, 2500).optBoolean("ok")) {
+                                Store.setServer(c, h, code);
+                                js("onWake('ok'," + q("Ton PC est allumé !") + ")");
+                                sync();
+                                return;
+                            }
+                        } catch (Exception ignored) { }
+                    }
+                    try { Thread.sleep(4000); } catch (InterruptedException e) { return; }
+                }
+                js("onWake('fail'," + q(relay.isEmpty() && !viaRelay
+                        ? "Le PC ne répond pas. Depuis l'extérieur, il faut le téléphone relais à la maison."
+                        : "Le PC ne s'est pas allumé. Vérifie le réglage « Wake on LAN » dans le BIOS.") + ")");
+            } }).start();
         }
 
         // ------------------------------------------------ ma liste
