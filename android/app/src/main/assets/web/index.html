@@ -780,8 +780,22 @@ var WebPlayer = (function(){
     $('wpTitle').innerHTML = '<b>' + esc(f.it.title) + '</b>' + (f.s ? '&nbsp; ' + (multi ? 'S' + f.s.n + ':' : '') + 'É' + f.e.n + '&nbsp; ' + esc(f.e.title) : '');
     $('wpNext').style.display = nextEp ? '' : 'none'; $('wpEps').style.display = f.s ? '' : 'none';
     el.classList.add('on'); stopHero();
+    if (f.e.ac && !/^(aac|mp3|opus|vorbis|flac)$/.test(f.e.ac) && window.DESKTOP) {
+      // son pas lisible par le navigateur (E-AC3, AC3, DTS…) : FLIXORA PC le convertit pendant la lecture
+      msg('Préparation du son…'); showUi(); goLive(); return;
+    }
     v.src = '/media/' + id + '?c=' + encodeURIComponent(window.DESKTOP ? DESKTOP.code : '');
     var p = (window.__desktopProgress ? __desktopProgress() : S.progress)[id];
+    // filet de sécurité : l'image passe mais aucun son n'est décodé → conversion du son par le PC
+    var myId = id;
+    v.addEventListener('playing', function chk(){
+      v.removeEventListener('playing', chk);
+      setTimeout(function(){
+        if (cur !== myId || live || v.paused || typeof v.webkitAudioDecodedByteCount !== 'number' || v.webkitAudioDecodedByteCount > 0) return;
+        var r = null; try { var x = new XMLHttpRequest(); x.open('GET', '/api/probe/' + cur + '?c=' + encodeURIComponent(DESKTOP.code), false); x.send(); r = JSON.parse(x.responseText); } catch(e) {}
+        if (r && r.ac) { var t = v.currentTime; save(); App.saveProgress(cur, item.id, t * 1000, (v.duration || r.dur) * 1000); goLive(); }
+      }, 2500);
+    });
     v.onloadedmetadata = function(){ var pos = p && !p.w ? p.p / 1000 : 0; if (pos > 5 && pos < v.duration - 20) v.currentTime = pos; v.play().catch(function(){}); v.onloadedmetadata = null; };
     msg('Chargement…'); showUi();
   }

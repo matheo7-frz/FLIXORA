@@ -1369,7 +1369,7 @@ class Handler(BaseHTTPRequestHandler):
                     info = up.probe(fp, p) if up else {}
                 except Exception:
                     info = {}
-                return self._send_json({"dur": info.get("dur", 0), "h": info.get("h", 0)})
+                return self._send_json({"dur": info.get("dur", 0), "h": info.get("h", 0), "ac": info.get("ac", "")})
             if path.startswith("/live/"):
                 return self._send_live(path[len("/live/"):], query)
             if path == "/api/catalog":
