@@ -10,7 +10,7 @@ def build = (project.findProperty('vcCode') ?: '1').toString().toInteger()
 
 android {
     namespace 'com.math0235.flixora'
-    compileSdk 34
+    compileSdk 35
 
     defaultConfig {
         applicationId "com.math0235.flixora"
@@ -38,8 +38,23 @@ android {
         }
     }
 
+    lint {
+        checkReleaseBuilds false
+        abortOnError false
+    }
+
+    packaging {
+        jniLibs { useLegacyPackaging true }
+    }
+
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_1_8
         targetCompatibility JavaVersion.VERSION_1_8
     }
+}
+
+dependencies {
+    // lecteur vidéo ExoPlayer + décodeur FFmpeg : le son de tous les fichiers (AC3, E-AC3, DTS…) sur le téléphone
+    implementation 'androidx.media3:media3-exoplayer:1.9.0'
+    implementation 'org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1'
 }

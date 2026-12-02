@@ -26,7 +26,6 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.SeekBar;
 import android.widget.TextView;
-import android.widget.VideoView;
 
 import org.json.JSONArray;
 import org.json.JSONObject;
@@ -48,8 +47,8 @@ public class PlayerActivity extends Activity {
     static final int RED = 0xFFE50914;
 
     FrameLayout root, panelBox;
-    VideoView video;
-    MediaPlayer mp;
+    XVideo video;
+    XVideo mp;
     View controls;
     LinearLayout bottom;
     TextView titleView, remainView, centerMsg, seekHint, countdown, subText;
@@ -237,7 +236,7 @@ public class PlayerActivity extends Activity {
         root = new FrameLayout(this);
         root.setBackgroundColor(Color.BLACK);
 
-        video = new VideoView(this);
+        video = new XVideo(this);
         root.addView(video, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
 
         // sous-titres
@@ -395,38 +394,31 @@ public class PlayerActivity extends Activity {
             return gd.onTouchEvent(e);
         } });
 
-        video.setOnPreparedListener(new MediaPlayer.OnPreparedListener() { public void onPrepared(MediaPlayer m) {
-            mp = m;
-            prepared = true;
-            centerMsg.setVisibility(View.GONE);
-            applySpeed();
-            try {
-                m.setOnTimedTextListener(new MediaPlayer.OnTimedTextListener() {
-                    public void onTimedText(MediaPlayer p, TimedText t) {
-                        final String s = t == null ? "" : t.getText();
-                        h.post(new Runnable() { public void run() { subText.setText(s == null ? "" : s.trim()); } });
-                    }
-                });
-            } catch (Exception ignored) { }
-            long pos = trailerMode ? 0 : Store.savedPosition(PlayerActivity.this, id);
-            if (resumeAt > 0) { pos = resumeAt; resumeAt = -1; }
-            int dur = video.getDuration();
-            if (pos > 5000 && (dur <= 0 || pos < dur - 20000)) video.seekTo((int) pos);
-            video.start();
-            playBtn.setType(IconView.PAUSE);
-            if (zoomed) applyZoom();
-            scheduleHide();
-        } });
-        video.setOnCompletionListener(new MediaPlayer.OnCompletionListener() { public void onCompletion(MediaPlayer m) { onEnded(); } });
-        video.setOnErrorListener(new MediaPlayer.OnErrorListener() { public boolean onError(MediaPlayer m, int what, int extra) {
-            if (!trailerMode && recover()) return true;
-            centerMsg.setText(trailerMode ? "Bande-annonce indisponible (il faut internet)."
-                    : "Impossible de lire cette vidéo.\nLe format n'est peut-être pas pris en charge par ce téléphone "
-                    + "(conseil : MP4 en H.264 avec son AAC).");
-            centerMsg.setVisibility(View.VISIBLE);
-            showControls(true);
-            return true;
-        } });
+        video.setEvents(new XVideo.Events() {
+            public void onPrepared() {
+                mp = video;
+                prepared = true;
+                centerMsg.setVisibility(View.GONE);
+                applySpeed();
+                long pos = trailerMode ? 0 : Store.savedPosition(PlayerActivity.this, id);
+                if (resumeAt > 0) { pos = resumeAt; resumeAt = -1; }
+                int dur = video.getDuration();
+                if (pos > 5000 && (dur <= 0 || pos < dur - 20000)) video.seekTo((int) pos);
+                video.start();
+                playBtn.setType(IconView.PAUSE);
+                if (zoomed) applyZoom();
+                scheduleHide();
+            }
+            public void onCompletion() { onEnded(); }
+            public void onError(String why) {
+                if (!trailerMode && recover()) return;
+                centerMsg.setText(trailerMode ? "Bande-annonce indisponible (il faut internet)."
+                        : "Impossible de lire cette vidéo (" + why + ").\nLe fichier est peut-être abîmé : essaie de le recopier depuis le PC.");
+                centerMsg.setVisibility(View.VISIBLE);
+                showControls(true);
+            }
+            public void onSubtitle(String t) { subText.setText(t == null ? "" : t.trim()); }
+        });
 
         setContentView(root);
         hideSystemUi();
@@ -600,13 +592,6 @@ public class PlayerActivity extends Activity {
         nextBtn.setVisibility(nextEp != null ? View.VISIBLE : View.GONE);
         epBtn.setVisibility(isFilm ? View.GONE : View.VISIBLE);
 
-        String ac = entry.optString("ac", "").split(",")[0].trim();
-        if (!ac.isEmpty() && !ac.matches("aac|mp3|opus|vorbis|flac|mp2") && !Store.baseUrl(this).isEmpty()) {
-            // son pas lisible par le téléphone (E-AC3, AC3, DTS…) : le PC le répare tout de suite, puis on lit
-            h.removeCallbacks(tick);
-            h.post(tick);
-            if (tryFix()) return;
-        }
         File local = forceRemote ? null : Store.localMedia(this, entry);
         fromLocal = local != null;
         if (local != null) {
@@ -799,12 +784,8 @@ public class PlayerActivity extends Activity {
     }
 
     void applySpeed() {
-        if (mp == null || Build.VERSION.SDK_INT < 23) return;
-        try {
-            boolean playing = video.isPlaying();
-            mp.setPlaybackParams(mp.getPlaybackParams().setSpeed(speed));
-            if (!playing) mp.pause();
-        } catch (Exception ignored) { }
+        if (mp == null) return;
+        try { mp.setSpeed(speed); } catch (Exception ignored) { }
         if (speedText != null) speedText.setText("Vitesse (" + fmtSpeed(speed) + "x)");
     }
 
@@ -882,48 +863,35 @@ public class PlayerActivity extends Activity {
     void showTracks() {
         LinearLayout list = openPanel("Audio et sous-titres");
         if (mp == null) { list.addView(label("La vidéo n'est pas encore prête.", 14, false)); return; }
-        MediaPlayer.TrackInfo[] tracks;
-        try { tracks = mp.getTrackInfo(); } catch (Exception e) { tracks = new MediaPlayer.TrackInfo[0]; }
-        int selAudio = -1, selSub = -1;
-        try { selAudio = mp.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO); } catch (Exception ignored) { }
-        try { selSub = mp.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT); } catch (Exception ignored) { }
-        if (selSub < 0) try { selSub = mp.getSelectedTrack(MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE); } catch (Exception ignored) { }
-        List<Integer> audio = new ArrayList<>(), subs = new ArrayList<>();
-        for (int i = 0; i < tracks.length; i++) {
-            int t = tracks[i].getTrackType();
-            if (t == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_AUDIO) audio.add(i);
-            else if (t == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_TIMEDTEXT || t == MediaPlayer.TrackInfo.MEDIA_TRACK_TYPE_SUBTITLE) subs.add(i);
-        }
+        List<XVideo.Track> audio = mp.tracks(androidx.media3.common.C.TRACK_TYPE_AUDIO);
+        List<XVideo.Track> subs = mp.tracks(androidx.media3.common.C.TRACK_TYPE_TEXT);
         TextView ah = label("Audio", 14, true);
         ah.setTextColor(0xFF999999);
         list.addView(ah);
         if (audio.isEmpty()) choice(list, "Langue d'origine", true, null);
-        int n = 1;
-        for (final int i : audio) {
-            boolean sel = i == selAudio || (selAudio < 0 && n == 1);
-            choice(list, langName(tracks[i].getLanguage(), "Piste " + n), sel, new View.OnClickListener() {
-                public void onClick(View v) { try { mp.selectTrack(i); } catch (Exception ignored) { } closePanel(); }
+        for (final XVideo.Track t : audio) {
+            choice(list, t.label, t.selected, new View.OnClickListener() {
+                public void onClick(View v) { mp.select(androidx.media3.common.C.TRACK_TYPE_AUDIO, t); closePanel(); }
             });
-            n++;
         }
         TextView sh = label("Sous-titres", 14, true);
         sh.setTextColor(0xFF999999);
         sh.setPadding(0, dp(16), 0, 0);
         list.addView(sh);
-        final int curSub = selSub;
-        choice(list, "Désactivés", selSub < 0, new View.OnClickListener() {
+        boolean off = mp.subtitlesOff();
+        boolean anySel = false;
+        for (XVideo.Track t : subs) anySel |= t.selected;
+        choice(list, "Désactivés", off || !anySel, new View.OnClickListener() {
             public void onClick(View v) {
-                try { if (curSub >= 0) mp.deselectTrack(curSub); } catch (Exception ignored) { }
+                mp.select(androidx.media3.common.C.TRACK_TYPE_TEXT, null);
                 subText.setText("");
                 closePanel();
             }
         });
-        n = 1;
-        for (final int i : subs) {
-            choice(list, langName(tracks[i].getLanguage(), "Sous-titres " + n), i == selSub, new View.OnClickListener() {
-                public void onClick(View v) { try { mp.selectTrack(i); } catch (Exception ignored) { } closePanel(); }
+        for (final XVideo.Track t : subs) {
+            choice(list, t.label, !off && t.selected, new View.OnClickListener() {
+                public void onClick(View v) { mp.select(androidx.media3.common.C.TRACK_TYPE_TEXT, t); closePanel(); }
             });
-            n++;
         }
         if (subs.isEmpty()) {
             TextView none = label("Cette vidéo n'a pas de sous-titres intégrés.", 13, false);
