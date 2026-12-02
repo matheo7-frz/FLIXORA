@@ -329,6 +329,22 @@ body.noel header .name{text-shadow:0 0 14px #d4a01788}
 .ts-card{display:flex;align-items:center;gap:12px;width:calc(100% - 28px);margin:16px 14px 0;padding:12px 14px;border-radius:8px;text-align:left;background:#1f1f1f;border:1px solid #333}
 .ts-ic svg{width:28px;height:28px;fill:var(--red)}.ts-card b{display:block;font-size:15px}.ts-card small{color:var(--dim);font-size:12px}
 .ts-card>span:nth-child(2){flex:1}.ts-go{background:#fff;color:#000;font-weight:800;font-size:13px;padding:7px 12px;border-radius:4px}
+/* Reprendre façon Netflix */
+.ct{flex:0 0 31%;max-width:150px;scroll-snap-align:start;border-radius:4px;overflow:hidden;background:#1c1c1c}
+.ct-img{position:relative;display:block;width:100%;aspect-ratio:2/3;overflow:hidden;background:#222}
+.ct-img img{width:100%;height:100%;object-fit:cover}.ct-img .ph{position:absolute;inset:0}
+.ct-play{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:46px;height:46px;border-radius:50%;border:2px solid #fff;background:#0007;display:flex;align-items:center;justify-content:center}
+.ct-play svg{width:20px;height:20px;fill:#fff;margin-left:3px}
+.ct-img .pbar{height:3px;background:#5a5a5a}
+.ct-bar{display:flex;align-items:center;height:34px;padding:0 2px}
+.ct-bar span{flex:1;text-align:center;font-size:11px;color:#bbb;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ct-bar button{width:32px;height:32px;display:flex;align-items:center;justify-content:center}
+.ct-bar svg{width:18px;height:18px;fill:#ddd}
+.cm{padding:8px 0 20px!important}
+.cm-t{padding:14px 20px 10px;font-size:17px;font-weight:800;border-bottom:1px solid #2c2c2c;margin-bottom:6px}
+.cm-t small{display:block;color:var(--dim);font-size:12px;font-weight:400;margin-top:2px}
+.cm button{display:flex;align-items:center;gap:16px;width:100%;padding:13px 20px;font-size:15px;text-align:left}
+.cm button svg{width:22px;height:22px;fill:#fff}
 </style>
 </head>
 <body>
@@ -375,6 +391,7 @@ var IC = {
   pc:'<svg viewBox="0 0 24 24"><path d="M20 18a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2H0v2h24v-2zM4 6h16v10H4z"/></svg>',
   restart:'<svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>',
   eye:'<svg viewBox="0 0 24 24"><path d="M12 5C7 5 2.7 8.1 1 12.5 2.7 16.9 7 20 12 20s9.3-3.1 11-7.5C21.3 8.1 17 5 12 5zm0 12.5a5 5 0 1 1 0-10 5 5 0 0 1 0 10zm0-8a3 3 0 1 0 0 6 3 3 0 0 0 0-6z"/></svg>',
+  dots:'<svg viewBox="0 0 24 24"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg>',
   plus:'<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>',
   search:'<svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>',
   playc:'<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 14.5v-9l6 4.5z"/></svg>',
@@ -495,6 +512,37 @@ function tile(it, extra){
   }
   return h + '</button>';
 }
+function contList(){
+  var hidden = FUN.hiddenCont || {};
+  return S.items.map(function(it){ var r = resumeOf(it); return r && r.started && !r.done && !(hidden[it.id] && hidden[it.id] >= r.t) ? {it: it, r: r} : null; })
+    .filter(Boolean).sort(function(a, b){ return b.r.t - a.r.t; });
+}
+function contTile(c){
+  var it = c.it, r = c.r;
+  return '<div class="ct"><button class="ct-img" onclick="App.play(\'' + r.vid + '\')">' + art(it.id, it.title) +
+    '<span class="ct-play">' + IC.play + '</span><span class="pbar"><i style="width:' + Math.max(3, r.pct) + '%"></i></span></button>' +
+    '<div class="ct-bar"><button onclick="openDetail(\'' + it.id + '\')">' + IC.info + '</button>' +
+    '<span>' + (r.label || (it.type === 'film' ? 'Film' : '')) + '</span>' +
+    '<button onclick="contMenu(\'' + it.id + '\')">' + IC.dots + '</button></div></div>';
+}
+function contRow(){
+  var cont = contList();
+  if (!cont.length) return '';
+  return '<div class="row-title">Reprendre avec math_0235</div><div class="slider">' + cont.map(contTile).join('') + '</div>';
+}
+function contMenu(id){
+  var it = findItem(id); if (!it) return;
+  var r = resumeOf(it);
+  var c = document.createElement('div'); c.className = 'confirm';
+  c.innerHTML = '<div class="in cm"><div class="cm-t">' + esc(it.title) + (r.label ? '<small>' + r.label + '</small>' : '') + '</div>' +
+    '<button id="m1">' + IC.play + 'Lecture</button><button id="m2">' + IC.info + (it.type === 'serie' ? 'Épisodes et infos' : 'Infos') + '</button>' +
+    '<button id="m3">' + IC.close + 'Retirer de la rangée</button></div>';
+  document.body.appendChild(c);
+  c.onclick = function(e){ if (e.target === c) c.remove(); };
+  $('m1').onclick = function(){ c.remove(); App.play(r.vid); };
+  $('m2').onclick = function(){ c.remove(); openDetail(id); };
+  $('m3').onclick = function(){ c.remove(); FUN.hiddenCont = FUN.hiddenCont || {}; FUN.hiddenCont[id] = r.t || Date.now(); saveFun(); toast('Retiré de la rangée'); render(); };
+}
 function row(title, items, extra){
   if (!items.length) return '';
   return '<div class="row-title">' + esc(title) + '</div><div class="slider">' +
@@ -568,10 +616,7 @@ function homeRows(){
     h += '<button class="adv-banner" onclick="openAdvent()"><span class="ab-ic">🎄</span><span><b>Calendrier de l\'Avent</b><small>' +
       (todo ? 'La case du ' + ad + ' décembre t\'attend !' : 'Case du jour ouverte · reviens demain') + '</small></span>' + (todo ? '<span class="ab-dot"></span>' : '') + '</button>';
   }
-  var cont = S.items.map(function(it){ var r = resumeOf(it); return r && r.started && !r.done ? {it: it, r: r} : null; })
-    .filter(Boolean).sort(function(a, b){ return b.r.t - a.r.t; });
-  if (cont.length) h += '<div class="row-title">Reprendre</div><div class="slider">' +
-    cont.map(function(c){ return tile(c.it, {resume: c.r, wide: true}); }).join('') + '</div>';
+  h += contRow();
   h += row('Ma liste', myList.map(findItem).filter(Boolean));
   // Top 10 : ce que tu regardes le plus, puis les derniers ajouts
   var score = function(it){ var n = 0; it.videos.forEach(function(v){ if (prog(v.id)) n++; }); return n * 1e10 + (it.added || 0); };
@@ -721,9 +766,7 @@ function mePage(){
     '<button onclick="openSettings()"><span class="mi">' + IC.gear + '</span><span>Réglages<small>' + esc(S.pcName || '') + '</small></span>' + IC.chev + '</button>' +
     (!S.remote ? '<button onclick="App.openTailscale()"><span class="mi">' + IC.pc + '</span><span>Regarder hors de chez moi<small>' + (App.hasTailscale && App.hasTailscale() ? 'Ouvrir Tailscale' : 'Installer Tailscale') + '</small></span>' + IC.chev + '</button>' : '') +
     '<button onclick="checkUpd(true)"><span class="mi">' + IC.restart + '</span><span>Rechercher une mise à jour</span>' + IC.chev + '</button></div>';
-  var cont = S.items.map(function(it){ var r = resumeOf(it); return r && r.started && !r.done ? {it: it, r: r} : null; }).filter(Boolean)
-    .sort(function(a, b){ return b.r.t - a.r.t; });
-  if (cont.length) h += '<div class="row-title">Tu regardes</div><div class="slider">' + cont.map(function(c){ return tile(c.it, {resume: c.r, wide: true}); }).join('') + '</div>';
+  h += contRow();
   h += row('Ma liste', myList.map(findItem).filter(Boolean));
   return h + '<div class="foot">fait par math_0235</div><div style="height:20px"></div>';
 }
