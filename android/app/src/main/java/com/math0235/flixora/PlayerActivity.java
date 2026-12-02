@@ -411,6 +411,16 @@ public class PlayerActivity extends Activity {
                 playBtn.setType(IconView.PAUSE);
                 if (zoomed) applyZoom();
                 scheduleHide();
+                // le son ne passe pas sur ce téléphone : le PC le répare tout de suite (si on est relié)
+                h.postDelayed(new Runnable() { public void run() {
+                    if (trailerMode || mp == null || mp.audioState() >= 0) return;
+                    if (!tryFix()) {
+                        centerMsg.setText("Pas de son : ce téléphone ne sait pas lire le son de cette vidéo (" + mp.audioInfo() + ").\n"
+                                + "Ouvre FLIXORA PC sur le même Wi-Fi : il le répare et la vidéo se recopie avec le son.");
+                        centerMsg.setVisibility(View.VISIBLE);
+                        h.postDelayed(new Runnable() { public void run() { centerMsg.setVisibility(View.GONE); } }, 9000);
+                    }
+                } }, 1500);
             }
             public void onCompletion() { onEnded(); }
             public void onError(String why) {
@@ -896,12 +906,16 @@ public class PlayerActivity extends Activity {
                 public void onClick(View v) { mp.select(androidx.media3.common.C.TRACK_TYPE_TEXT, t); closePanel(); }
             });
         }
+        TextView dbg = label("Son : " + mp.audioInfo(), 11, false);
+        dbg.setTextColor(0xFF777777);
+        dbg.setPadding(0, dp(18), 0, 0);
         if (subs.isEmpty()) {
             TextView none = label("Cette vidéo n'a pas de sous-titres intégrés.", 13, false);
             none.setTextColor(0xFF999999);
             none.setPadding(0, dp(6), 0, 0);
             list.addView(none);
         }
+        list.addView(dbg);
     }
 
     static String langName(String code, String fallback) {

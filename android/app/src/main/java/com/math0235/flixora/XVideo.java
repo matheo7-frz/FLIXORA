@@ -263,6 +263,44 @@ public class XVideo extends FrameLayout {
                 .build());
     }
 
+    /** décodeur FFmpeg chargé ? */
+    public static String ffmpegInfo() {
+        try {
+            Class<?> k = Class.forName("androidx.media3.decoder.ffmpeg.FfmpegLibrary");
+            boolean ok = (Boolean) k.getMethod("isAvailable").invoke(null);
+            String v = ok ? String.valueOf(k.getMethod("getVersion").invoke(null)) : "";
+            return ok ? "FFmpeg " + v : "FFmpeg pas chargé";
+        } catch (Throwable t) { return "FFmpeg absent (" + t.getClass().getSimpleName() + ")"; }
+    }
+
+    /** 0 = pas de piste son, 1 = son lisible, -1 = son présent mais illisible par ce téléphone */
+    public int audioState() {
+        if (legacy != null || player == null) return 1;
+        boolean any = false;
+        for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_AUDIO) continue;
+            for (int i = 0; i < g.length; i++) {
+                any = true;
+                if (g.isTrackSupported(i)) return 1;
+            }
+        }
+        return any ? -1 : 0;
+    }
+
+    /** codecs des pistes son, pour comprendre un problème */
+    public String audioInfo() {
+        StringBuilder sb = new StringBuilder();
+        if (player != null) for (Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_AUDIO) continue;
+            for (int i = 0; i < g.length; i++) {
+                Format f = g.getTrackFormat(i);
+                if (sb.length() > 0) sb.append(", ");
+                sb.append(f.sampleMimeType).append(g.isTrackSupported(i) ? " ✓" : " ✗");
+            }
+        }
+        return (sb.length() == 0 ? "aucune piste son" : sb.toString()) + " · " + ffmpegInfo();
+    }
+
     public boolean subtitlesOff() {
         return player == null || player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);
     }
