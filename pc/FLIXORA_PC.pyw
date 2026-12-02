@@ -3068,7 +3068,7 @@ def run_gui():
                 upd_info.update({"build": r[0], "code": r[1], "sig": r[2]})
                 update_queue.put(r[0])
         threading.Thread(target=run, daemon=True).start()
-        root.after(30 * 60 * 1000, look_for_update)      # toutes les 30 min
+        root.after(5 * 60 * 1000, look_for_update)      # toutes les 5 min
 
     update_queue = queue.Queue()
 
