@@ -1303,6 +1303,15 @@ class Library:
                 if it["type"] != "film":
                     continue
                 k = re.sub(r"\s+(?:1|i|one|partie 1|part 1)$", "", norm(it["title"]))   # « Deadpool 1 » = « Deadpool »
+                # faute de frappe (« deadoopl 2 » = « deadpool 2 ») : même film si presque pareil et mêmes chiffres
+                if k not in best:
+                    import difflib
+                    digits = re.findall(r"\d+", k)
+                    for other in list(best.keys()):
+                        if isinstance(other, str) and re.findall(r"\d+", other) == digits and len(k) >= 5 \
+                                and difflib.SequenceMatcher(None, k, other).ratio() >= 0.8:
+                            k = other
+                            break
                 cur = best.get(k)
                 if cur is None:
                     best[k] = it
