@@ -372,6 +372,7 @@ body.noel header .name{text-shadow:0 0 14px #d4a01788}
 .wp-row{display:flex;align-items:center;gap:10px;margin-top:10px}
 .wp-title{flex:1;text-align:center;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 10px}
 .wp-vol{display:flex;align-items:center}
+.wp-qb{font-weight:900;font-size:15px;border:2px solid #fff;border-radius:5px;width:auto!important;height:30px!important;padding:0 7px;margin:0 8px;letter-spacing:.5px}
 .wp-vol input{width:0;opacity:0;transition:width .2s,opacity .2s;accent-color:var(--red)}
 .wp-vol:hover input{width:90px;opacity:1}
 .wp-msg{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:18px;white-space:pre-line;padding:0 60px;display:none}
@@ -395,7 +396,7 @@ body.noel header .name{text-shadow:0 0 14px #d4a01788}
 
 /* ================= FLIXORA sur grand écran ================= */
 html.desktop body{padding-bottom:0;user-select:auto}
-html.desktop #nav{top:0;bottom:auto;left:250px;right:180px;background:none;border:0;padding:0;height:68px;justify-content:flex-start;gap:6px;z-index:31}
+html.desktop #nav{top:0;bottom:auto;left:calc(4% + 240px);right:180px;background:none;border:0;padding:0;height:68px;justify-content:flex-start;gap:6px;z-index:31}
 html.desktop #nav button{flex:0 0 auto;flex-direction:row;font-size:15px;gap:8px;padding:0 14px;color:#e5e5e5}
 html.desktop #nav button svg,html.desktop #nav .navme{display:none}
 html.desktop #nav button.on{font-weight:800;color:#fff}
@@ -428,6 +429,20 @@ html.desktop .sheet{left:50%;width:880px;max-width:96vw;transform:translateX(-50
 html.desktop .d-hero{aspect-ratio:16/8}
 html.desktop .d-body{padding:4px 40px 40px}
 .fs-btn{display:none}
+/* ---- image plus belle partout */
+img{image-rendering:auto}
+.hero .bgblur{display:none}
+.trail,.hero video,#wp.trailer video{filter:url(#sharp) contrast(1.05) saturate(1.12)}
+html.desktop .hero .bgblur{display:block;position:absolute;inset:-60px;width:calc(100% + 120px);height:calc(100% + 120px);object-fit:cover;filter:blur(38px) brightness(.55) saturate(1.3);transform:scale(1.05)}
+html.desktop .hero .bgimg{position:absolute;inset:auto;right:7%;top:10%;height:76%;width:auto;aspect-ratio:2/3;object-fit:cover;border-radius:10px;
+  box-shadow:0 30px 80px #000c,0 0 0 1px #ffffff14;animation:heroin .9s ease, kb 18s ease-in-out infinite alternate;z-index:1}
+@keyframes heroin{from{opacity:0;transform:translateX(30px) scale(.97)}}
+@keyframes kb{to{transform:scale(1.035) translateY(-6px)}}
+html.desktop .hero video.trail{z-index:2}
+html.desktop .hero .info{z-index:3}
+.hero .bgimg{animation:heroin .7s ease}
+.hero .info h1{letter-spacing:.3px}
+
 /* pas de barre de défilement visible (on peut toujours défiler) */
 html,body,*{scrollbar-width:none;-ms-overflow-style:none}
 ::-webkit-scrollbar{display:none;width:0;height:0}
@@ -503,6 +518,7 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 <body>
 
 <div id="splash"><img src="logo.png" alt=""><b>FLIXORA</b><em id="splashX"></em></div>
+<svg width="0" height="0" style="position:absolute"><filter id="sharp"><feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -0.35 0 -0.35 2.4 -0.35 0 -0.35 0"/></filter></svg>
 <header id="hdr">
   <img class="logo" src="logo.png" alt="">
   <span class="name">FLIXORA</span>
@@ -618,10 +634,10 @@ if (window.DESKTOP && !window.App) (function(){
 
 /* ---------- lecteur Netflix pour ordinateur ---------- */
 var WebPlayer = (function(){
-  var live = false, off = 0, ldur = 0;
+  var live = false, off = 0, ldur = 0, qsel = 0, forced = false, srcH = 0;
   function D(){ return live ? ldur : v.duration; }
   function T(){ return live ? off + v.currentTime : v.currentTime; }
-  function liveUrl(t){ return '/live/' + cur + '?c=' + encodeURIComponent(window.DESKTOP ? DESKTOP.code : '') + '&t=' + t.toFixed(1); }
+  function liveUrl(t){ return '/live/' + cur + '?c=' + encodeURIComponent(window.DESKTOP ? DESKTOP.code : '') + '&t=' + t.toFixed(1) + (qsel ? '&q=' + qsel : ''); }
   function setT(x){ x = Math.max(0, Math.min((D() || 0) - 0.5, x)); if (live) { off = x; v.src = liveUrl(x); v.play().catch(function(){}); } else v.currentTime = x; }
   var el, v, cur = null, item = null, nextEp = null, trailerMode = false, hideT = null, saveT = 0, nextShown = false, credits = false;
   var SVG = function(p){ return '<svg viewBox="0 0 24 24">' + p + '</svg>'; };
@@ -651,14 +667,14 @@ var WebPlayer = (function(){
       '<span class="wp-vol"><button id="wpVol">' + I.vol + '</button><input type="range" id="wpVr" min="0" max="1" step="0.05" value="1"></span>' +
       '<div class="wp-title" id="wpTitle"></div>' +
       '<button id="wpNext">' + I.next + '</button><button id="wpEps">' + I.eps + '</button><button id="wpSubs">' + I.subs + '</button>' +
-      '<button id="wpSpeed">' + I.speed + '</button><button id="wpFull">' + I.full + '</button></div></div></div>' +
+      '<button id="wpQ" class="wp-qb">HD</button><button id="wpSpeed">' + I.speed + '</button><button id="wpFull">' + I.full + '</button></div></div></div>' +
       '<div class="wp-next" id="wpNx"><button class="wp-cred" id="wpCred">Regarder le générique</button><button class="wp-nbtn" id="wpNb"><i id="wpNfill"></i><span>' + I.play.replace('#fff', '#000') + 'Épisode suivant</span></button></div>' +
       '<div class="wp-panel" id="wpP"></div>';
     document.body.appendChild(el);
     v = $('wpv');
     $('wpBack').onclick = close; $('wpPlay').onclick = toggle; $('wpB').onclick = function(){ seek(-10); }; $('wpF').onclick = function(){ seek(10); };
     $('wpVol').onclick = function(){ v.muted = !v.muted; volIcon(); }; $('wpVr').oninput = function(){ v.volume = this.value; v.muted = false; volIcon(); };
-    $('wpNext').onclick = playNext; $('wpEps').onclick = episodes; $('wpSubs').onclick = subs; $('wpSpeed').onclick = speed; $('wpFull').onclick = full;
+    $('wpNext').onclick = playNext; $('wpEps').onclick = episodes; $('wpSubs').onclick = subs; $('wpSpeed').onclick = speed; $('wpQ').onclick = quality; applyBright(); $('wpFull').onclick = full;
     $('wpCred').onclick = function(){ credits = true; hideNext(); }; $('wpNb').onclick = playNext;
     (function(){
       var bar = $('wps'), dragging = false;
@@ -683,11 +699,39 @@ var WebPlayer = (function(){
     el.addEventListener('mousemove', function(){ showUi(); });
     document.addEventListener('keydown', key);
   }
+  function probeDur(){
+    try { var x = new XMLHttpRequest(); x.open('GET', '/api/probe/' + cur + '?c=' + encodeURIComponent(DESKTOP.code), false); x.send(); if (x.status === 200) return JSON.parse(x.responseText); } catch(e) {}
+    return null;
+  }
+  function setQ(q){
+    panel();
+    var t = T(); qsel = q;
+    if (!q && !forced) {
+      live = false; v.src = '/media/' + cur + '?c=' + encodeURIComponent(DESKTOP.code);
+      v.onloadedmetadata = function(){ v.currentTime = t; v.play().catch(function(){}); v.onloadedmetadata = null; };
+    } else {
+      if (!ldur) { var r = probeDur(); ldur = r && r.dur ? r.dur : (v.duration || 0); }
+      live = true; off = t; v.onloadedmetadata = null; v.src = liveUrl(t); v.play().catch(function(){});
+    }
+    $('wpQ').textContent = q ? (q >= 2000 ? '4K' : q + 'p') : (srcH >= 2000 ? '4K' : 'HD');
+    msg('Changement de qualité…');
+    hint(q ? q + 'p' : 'Qualité maximale');
+  }
+  function qualName(h){ return h >= 2000 ? '4K' : h >= 1400 ? '1440p' : h ? h + 'p' : 'Originale'; }
+  function quality(){
+    var h = srcH, opts = [0].concat([2160, 1440, 1080, 720, 480].filter(function(q){ return !h || q < h - 40; }));
+    var r = '';
+    opts.forEach(function(q){ r += '<button class="' + (qsel === q ? 'on' : '') + '" onclick="WebPlayer.q(' + q + ')">' + (q ? qualName(q) + (q >= 2000 ? ' Ultra HD' : q >= 1000 ? ' Full HD' : q >= 700 ? ' HD' : '') : 'Maximale (' + qualName(h) + ')') + '</button>'; });
+    var b = false; try { b = localStorage.flxBright === '1'; } catch(e) {}
+    r += '<div class="wp-ps">Image</div><button class="' + (b ? 'on' : '') + '" onclick="WebPlayer.bright()">Plus lumineuse (scènes sombres)</button>';
+    panel('Qualité', r);
+  }
+  function applyBright(){ var b = false; try { b = localStorage.flxBright === '1'; } catch(e) {} v.style.filter = b ? 'brightness(1.12) contrast(1.06) saturate(1.15)' : ''; }
   function goLive(){
     var r = null;
     try { var x = new XMLHttpRequest(); x.open('GET', '/api/probe/' + cur + '?c=' + encodeURIComponent(DESKTOP.code), false); x.send(); if (x.status === 200) r = JSON.parse(x.responseText); } catch(e) {}
     if (!r || !r.dur) { live = true; v.dispatchEvent(new Event('error')); return; }
-    live = true; ldur = r.dur; v.onloadedmetadata = null;
+    forced = true; live = true; ldur = r.dur; v.onloadedmetadata = null;
     var p = (window.__desktopProgress ? __desktopProgress() : S.progress)[cur];
     off = p && !p.w && p.p / 1000 > 5 && p.p / 1000 < ldur - 20 ? p.p / 1000 : 0;
     msg('Préparation de la vidéo…');
@@ -729,7 +773,7 @@ var WebPlayer = (function(){
     if (!el) build();
     var f = findVideo(id); if (!f) { toast('Vidéo introuvable'); return; }
     if (cur) save();
-    trailerMode = false; live = false; off = 0; ldur = 0; credits = false; hideNext(); cur = id; item = f.it; nextEp = nextOf(f);
+    el.classList.remove('trailer'); trailerMode = false; live = false; off = 0; ldur = 0; qsel = 0; forced = false; credits = false; srcH = (f.e.q || 0); if ($('wpQ')) $('wpQ').textContent = srcH >= 2000 ? '4K' : 'HD'; hideNext(); cur = id; item = f.it; nextEp = nextOf(f);
     var multi = (f.it.seasons || []).length > 1;
     $('wpTitle').innerHTML = '<b>' + esc(f.it.title) + '</b>' + (f.s ? '&nbsp; ' + (multi ? 'S' + f.s.n + ':' : '') + 'É' + f.e.n + '&nbsp; ' + esc(f.e.title) : '');
     $('wpNext').style.display = nextEp ? '' : 'none'; $('wpEps').style.display = f.s ? '' : 'none';
@@ -741,7 +785,7 @@ var WebPlayer = (function(){
   }
   function trailer(url, title){
     if (!el) build();
-    trailerMode = true; live = false; cur = null; nextEp = null; hideNext();
+    trailerMode = true; live = false; cur = null; el.classList.add('trailer'); nextEp = null; hideNext();
     $('wpTitle').innerHTML = '<b>' + esc(title) + '</b>&nbsp; Bande-annonce';
     $('wpNext').style.display = 'none'; $('wpEps').style.display = 'none';
     el.classList.add('on'); stopHero(); v.src = url; v.play().catch(function(){}); msg('Chargement…'); showUi();
@@ -787,7 +831,7 @@ var WebPlayer = (function(){
     showUi();
   }
   return {open: open, trailer: trailer, close: close, isOpen: function(){ return el && el.classList.contains('on'); },
-    go: function(id){ panel(); open(id); }, rate: function(s){ v.playbackRate = s; panel(); hint('Vitesse ' + String(s).replace('.', ',') + '×'); },
+    go: function(id){ panel(); open(id); }, q: setQ, bright: function(){ try { localStorage.flxBright = localStorage.flxBright === '1' ? '0' : '1'; } catch(e) {} applyBright(); quality(); }, rate: function(s){ v.playbackRate = s; panel(); hint('Vitesse ' + String(s).replace('.', ',') + '×'); },
     sub: function(i){ var tt = v.textTracks || []; for (var j = 0; j < tt.length; j++) tt[j].mode = j === i ? 'showing' : 'hidden'; panel(); }};
 })();
 
@@ -1058,7 +1102,7 @@ function heroShow(i){
   if (!hero.list.length) return;
   hero.i = ((i % hero.list.length) + hero.list.length) % hero.list.length;
   var it = hero.list[hero.i];
-  var h = (S.imgs[it.id] ? '<img class="bgimg" src="' + esc(S.imgs[it.id]) + '">' : '<div class="ph" style="' + phColor(it.id) + '"></div>');
+  var h = (S.imgs[it.id] ? '<img class="bgblur" src="' + esc(S.imgs[it.id]) + '" alt=""><img class="bgimg" src="' + esc(S.imgs[it.id]) + '">' : '<div class="ph" style="' + phColor(it.id) + '"></div>');
   var playVid = it.trailer && canAutoplay();
   if (playVid) h += '<video class="trail" src="' + esc(it.trailer) + '" autoplay playsinline preload="auto"' + (hero.muted ? ' muted' : '') + '></video>' +
     '<button class="mute" onclick="event.stopPropagation();heroMute(this)">' + (hero.muted ? IC.mute : IC.sound) + '</button>';

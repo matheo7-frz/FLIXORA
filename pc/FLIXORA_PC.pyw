@@ -560,6 +560,8 @@ class OnlinePosters:
                 self._ask(("trailer", kind, title, year))
             if "info" not in e:
                 self._ask(("info", kind, title, year))
+            if not e.get("hd"):
+                self._ask(("hd", kind, title, year))
             p = os.path.join(self._dir(), e["file"])
             if os.path.isfile(p):
                 return p
@@ -607,6 +609,8 @@ class OnlinePosters:
                     self._fill_trailer(*job[1:])
                 elif job[0] == "info":
                     self._fill_info(*job[1:])
+                elif job[0] == "hd":
+                    self._upgrade_hd(*job[1:])
                 else:
                     self._download(job[1], job[2])
             except Exception:
@@ -679,7 +683,7 @@ class OnlinePosters:
                 found = None
             if found and found[0]:
                 break
-        entry = {"t": time.time(), "file": ""}
+        entry = {"t": time.time(), "file": "", "hd": 1}
         if found and found[0]:
             fname = hashlib.sha1(k.encode()).hexdigest()[:16] + ".jpg"
             try:
@@ -716,6 +720,34 @@ class OnlinePosters:
                 self.on_log("Affiche introuvable pour « %s ». Vérifie le nom (ex : « Inception (2010) ») "
                             "ou mets ton image affiche.jpg." % title)
 
+    def _upgrade_hd(self, kind, title, year):
+        """les anciennes affiches (petites) sont retéléchargées en grand, une seule fois"""
+        k = self.key(kind, title, year)
+        with self.lock:
+            e = self._load().get(k)
+        if not e or not e.get("file") or e.get("hd"):
+            return
+        searches = [self._tvmaze, self._itunes_tv] if kind == "serie" else [self._itunes_movie, self._itunes_movie_us]
+        url = None
+        for fn in searches:
+            try:
+                f = fn(title, year, kind)
+            except Exception:
+                f = None
+            if f and f[0]:
+                url = f[0]
+                break
+        if url:
+            try:
+                self._download(url, os.path.join(self._dir(), e["file"]))
+            except Exception:
+                return
+        with self.lock:
+            self._load()[k]["hd"] = 1
+            self._save()
+        if url and self.on_found:
+            self.on_found(title)
+
     def forget_misses(self):
         """« Relire » : on réessaie tout de suite les titres pas trouvés"""
         with self.lock:
@@ -727,7 +759,7 @@ class OnlinePosters:
     # ---- sources
     @staticmethod
     def _big_artwork(url):
-        return re.sub(r"/\d+x\d+bb\.(jpg|png)$", "/600x900bb.jpg", url or "")
+        return re.sub(r"/\d+x\d+bb\.(jpg|png)$", "/2000x3000bb.jpg", url or "")
 
     def _itunes_movie(self, title, year, kind, country="FR", lang="fr_fr"):
         best = self._itunes_movie_best(title, year, country, lang)
@@ -1032,6 +1064,8 @@ class Library:
         q = up.quality_of(rel) if up else None
         if q:
             e["q"], e["fps"] = q[0], q[1]
+            if len(q) > 2 and q[2]:
+                e["ac"] = q[2]
         return vid, e
 
     def _film(self, path, folder_img=None, title_from=None):
@@ -1445,13 +1479,20 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             pass
         up = self.app.upscaler
-        if codec == "h264":
+        try:
+            q = int((query.get("q") or ["0"])[0])
+        except ValueError:
+            q = 0
+        vf = []
+        if q in (2160, 1440, 1080, 720, 480, 360):
+            vf = ["-vf", "scale=-2:%d:flags=lanczos,format=yuv420p" % q]
+        if codec == "h264" and not vf:
             venc = ["-c:v", "copy"]
         elif up and up.hw and up.hw != "h264_qsv":
             venc = ["-c:v", up.hw] + (["-preset", "p4", "-cq", "22"] if up.hw == "h264_nvenc" else [])
         else:
             venc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p"]
-        cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-ss", "%.2f" % t, "-i", p, "-map", "0:v:0", "-map", "0:a:0?"] + venc + [
+        cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-ss", "%.2f" % t, "-i", p, "-map", "0:v:0", "-map", "0:a:0?"] + vf + venc + [
             "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "pipe:1"]
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
@@ -1640,8 +1681,15 @@ class Upscaler:
             br = int(st.get("bit_rate") or fmt.get("bit_rate") or 0)
         except ValueError:
             br = 0
+        ac = ""
+        try:
+            ao = subprocess.run([ffprobe, "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name",
+                                 "-of", "csv=p=0", path], capture_output=True, text=True, timeout=30, creationflags=NO_WINDOW).stdout
+            ac = (ao or "").strip().splitlines()[0].strip() if (ao or "").strip() else ""
+        except Exception:
+            pass
         return {"h": int(st.get("height") or 0), "w": int(st.get("width") or 0), "fps": round(fps, 2),
-                "dur": float(fmt.get("duration") or 0), "codec": st.get("codec_name") or "", "br": br}
+                "dur": float(fmt.get("duration") or 0), "codec": st.get("codec_name") or "", "br": br, "ac": ac}
 
     def _auto_install(self):
         """installe ffmpeg tout seul (winget, sans fenêtre)"""
@@ -1804,7 +1852,11 @@ class Upscaler:
         while True:
             try:
                 if self.enabled:
+                    self.did = 0
                     self._one_pass()
+                    if self.did:
+                        time.sleep(3)
+                        continue       # on enchaîne tout de suite (ex : son réparé, puis amélioration)
             except Exception as e:
                 self.server.event("Amélioration : erreur (%s)" % str(e)[:100])
             self.wake.wait(120)
@@ -1818,16 +1870,20 @@ class Upscaler:
         if info.get("mine") and not up and not (self.want60 and 0 < fps < 47):
             return None
         interp = self.want60 and 0 < fps < 47 and h <= 1100 and getattr(self, "has_mi", True)
-        remux = ext not in (".mp4", ".m4v")
+        badaudio = info.get("ac", "") not in ("", "aac", "mp3")
+        remux = ext not in (".mp4", ".m4v") or badaudio
+        if remux:
+            # d'abord la réparation rapide (MP4 + son AAC, quelques minutes) ; l'amélioration suit au tour suivant
+            return {"up": False, "interp": False, "remux": True}
         if up or interp:
             ai = bool(up and self.ai and h < 1000 and (vid in anim or self.ai_all))
-            return {"up": up, "interp": interp, "ai": ai}
+            return {"up": up, "interp": interp, "ai": ai, "anim": vid in anim}
         if remux:
             return {"up": False, "interp": False, "remux": True}
         return None
 
     def settings_key(self):
-        return "v2|%d|%d|%d" % (self.target, 1 if self.want60 else 0, 1 if (self.ai and self.use_ai) else 0)
+        return "v3|%d|%d|%d" % (self.target, 1 if self.want60 else 0, 1 if (self.ai and self.use_ai) else 0)
 
     def _one_pass(self):
         ffmpeg, ffprobe = find_tool("ffmpeg"), find_tool("ffprobe")
@@ -1859,9 +1915,10 @@ class Upscaler:
                 continue
             if isinstance(d, dict) and d.get("fail") == self.settings_key():
                 continue
-            if time.time() - st.st_mtime < 120 or path in self.server.sending:
+            mine = isinstance(d, dict) and d.get("mine")
+            if (time.time() - st.st_mtime < 120 and not mine) or path in self.server.sending:
                 continue
-            if isinstance(d, dict) and "h" in d:
+            if isinstance(d, dict) and "h" in d and "ac" in d:
                 info = d
             else:
                 try:
@@ -1870,10 +1927,12 @@ class Upscaler:
                     done[key] = "illisible"
                     changed = True
                     continue
-                done[key] = {"h": info["h"], "fps": info["fps"], "dur": info["dur"], "codec": info["codec"]}
+                done[key] = {"h": info["h"], "fps": info["fps"], "dur": info["dur"], "codec": info["codec"],
+                             "ac": info.get("ac", ""), "br": info.get("br", 0), "w": info.get("w", 0),
+                             "mine": isinstance(d, dict) and d.get("mine", False)}
                 changed = True
-            if self.heights.get(rel) != [info["h"], info["fps"]]:
-                self.heights[rel] = [info["h"], info["fps"]]
+            if self.heights.get(rel) != [info["h"], info["fps"], info.get("ac", "")]:
+                self.heights[rel] = [info["h"], info["fps"], info.get("ac", "")]
                 changed = True
             need = self._needs(info, os.path.splitext(path)[1].lower(), vid, anim)
             if need:
@@ -1889,8 +1948,9 @@ class Upscaler:
             self.total = self.finished = 0
             return
         # petites vidéos d'abord : tu vois le résultat plus vite
-        todo.sort(key=lambda t: (t[2].get("dur") or 0) * (2 if t[3].get("interp") else 1))
+        todo.sort(key=lambda t: (0 if t[3].get("remux") else 1, (t[2].get("dur") or 0) * (2 if t[3].get("interp") else 1)))
         self.total, self.finished = len(todo), 0
+        self.did = len(todo)
         workers = 1
         if self.turbo:
             cores = os.cpu_count() or 4
@@ -1934,8 +1994,8 @@ class Upscaler:
                     nst = os.stat(ok)
                     nh = self.target if need.get("up") else info["h"]
                     nf = 60.0 if need.get("interp") else info["fps"]
-                    done["%s|%d|%d" % (lib.rel(ok), nst.st_size, int(nst.st_mtime))] = {"h": nh, "fps": nf, "dur": info["dur"], "codec": "h264", "mine": True}
-                    self.heights[lib.rel(ok).replace("\\", "/")] = [nh, nf]
+                    done["%s|%d|%d" % (lib.rel(ok), nst.st_size, int(nst.st_mtime))] = {"h": nh, "fps": nf, "dur": info["dur"], "codec": "h264", "mine": True, "ac": "aac"}
+                    self.heights[lib.rel(ok).replace("\\", "/")] = [nh, nf, "aac"]
                     self._save_json("hauteurs.json", self.heights)
                 except OSError:
                     pass
@@ -2019,6 +2079,16 @@ class Upscaler:
             self.procs.remove(p)
         return rc == 0 and os.path.isfile(cmd[-1]) and os.path.getsize(cmd[-1]) > 1024
 
+    @property
+    def bright(self):
+        return self.server.cfg.get("visibilite", True)
+
+    def _grade(self, anim=False):
+        """image plus visible : ombres éclaircies, couleurs plus vives (pas pour les dessins animés)"""
+        if not self.bright or anim:
+            return []
+        return ["curves=all='0/0 0.12/0.155 0.35/0.40 0.7/0.74 1/1'", "eq=saturation=1.12:contrast=1.04"]
+
     def _prefilters(self, info, need):
         """nettoyage avant agrandissement : bruit, blocs de compression"""
         h = info["h"]
@@ -2047,7 +2117,7 @@ class Upscaler:
         if need.get("interp"):
             pre.append("minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1:scd=fdiff:scd_threshold=8")
         amt = 0.35
-        post = "scale=-2:%d:flags=lanczos+accurate_rnd+full_chroma_int,%s,%s" % (
+        post = ",".join(self._grade(need.get("anim")) + [""]) + "scale=-2:%d:flags=lanczos+accurate_rnd+full_chroma_int,%s,%s" % (
             self.target, ("cas=%.2f" % amt) if self.has_cas else "unsharp=5:5:0.4:5:5:0.0",
             "format=nv12" if (self.turbo and self.hw == "h264_qsv") else "format=yuv420p")
         chunk = 8.0
@@ -2116,7 +2186,7 @@ class Upscaler:
     def _video_args(self, info, need):
         h = info["h"]
         if not need.get("up") and not need.get("interp"):
-            return ["-c:v", "copy"] + (["-tag:v", "hvc1"] if info.get("codec") in ("hevc", "h265") else []), "Conversion MP4"
+            return ["-c:v", "copy"] + (["-tag:v", "hvc1"] if info.get("codec") in ("hevc", "h265") else []), "Réparation : MP4 + son AAC"
         f = []
         if need.get("up"):
             # nettoyage adapté à la source : blocs de compression + bruit
@@ -2124,6 +2194,7 @@ class Upscaler:
         if need.get("interp"):
             # 60 images/s : calcul des images intermédiaires (à la taille d'origine, c'est bien plus rapide)
             f.append("minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1:scd=fdiff:scd_threshold=8")
+        f += self._grade(need.get("anim"))
         if need.get("up"):
             f.append("scale=-2:%d:flags=lanczos+accurate_rnd+full_chroma_int" % self.target)
             amt = 0.7 if h <= 480 else 0.55 if h <= 720 else 0.4
@@ -2677,6 +2748,7 @@ def run_gui():
     q4k_var = tk.BooleanVar(value=server.cfg.get("upscale_target", 2160) == 2160)
     ia_var = tk.BooleanVar(value=server.cfg.get("ia", True))
     iaall_var = tk.BooleanVar(value=server.cfg.get("ia_all", False))
+    vis_var = tk.BooleanVar(value=server.cfg.get("visibilite", True))
     fps_var = tk.BooleanVar(value=server.cfg.get("fps60", True))
     turbo_var = tk.BooleanVar(value=server.cfg.get("turbo", True))
 
@@ -2687,6 +2759,7 @@ def run_gui():
         server.cfg["turbo"] = turbo_var.get()
         server.cfg["ia"] = ia_var.get()
         server.cfg["ia_all"] = iaall_var.get()
+        server.cfg["visibilite"] = vis_var.get()
         save_config(server.cfg)
         if server.upscaler:
             if not up_var.get():
@@ -2701,6 +2774,7 @@ def run_gui():
     chk("4K sur le PC (le téléphone reçoit une version 1080p plus légère)", q4k_var)
     chk("IA : redessine les dessins animés en haute définition (Real-ESRGAN)", ia_var)
     chk("IA aussi pour les films et séries filmés (plus lent, image plus lisse)", iaall_var)
+    chk("Image plus visible : scènes sombres éclaircies, couleurs plus vives", vis_var)
     chk("60 images par seconde (mouvements très fluides — calcul long)", fps_var)
     chk("TURBO : carte graphique + plusieurs vidéos en même temps", turbo_var)
     up_status = tk.StringVar(value="")

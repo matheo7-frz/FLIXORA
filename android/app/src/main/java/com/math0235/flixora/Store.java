@@ -108,6 +108,18 @@ public class Store {
         return new File(mediaDir(c), id + "." + ext + ".part");
     }
 
+    /** supprime l'ancienne copie d'une vidéo dont le format a changé sur le PC ; true s'il y en avait une */
+    static boolean dropOldVersions(Context c, String id) {
+        boolean any = false;
+        File[] fs = mediaDir(c).listFiles();
+        if (fs == null) return false;
+        for (File f : fs) {
+            String n = f.getName();
+            if (n.startsWith(id + ".") && !n.endsWith(".part")) { any |= f.delete(); }
+        }
+        return any;
+    }
+
     static File localMedia(Context c, JSONObject entry) {
         File f = mediaFile(c, entry.optString("id"), entry.optString("ext", "mp4"));
         return f.exists() ? f : null;
