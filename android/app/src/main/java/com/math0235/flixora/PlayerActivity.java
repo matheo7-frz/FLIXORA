@@ -409,6 +409,7 @@ public class PlayerActivity extends Activity {
                 });
             } catch (Exception ignored) { }
             long pos = trailerMode ? 0 : Store.savedPosition(PlayerActivity.this, id);
+            if (resumeAt > 0) { pos = resumeAt; resumeAt = -1; }
             int dur = video.getDuration();
             if (pos > 5000 && (dur <= 0 || pos < dur - 20000)) video.seekTo((int) pos);
             video.start();
@@ -418,6 +419,7 @@ public class PlayerActivity extends Activity {
         } });
         video.setOnCompletionListener(new MediaPlayer.OnCompletionListener() { public void onCompletion(MediaPlayer m) { onEnded(); } });
         video.setOnErrorListener(new MediaPlayer.OnErrorListener() { public boolean onError(MediaPlayer m, int what, int extra) {
+            if (!trailerMode && recover()) return true;
             centerMsg.setText(trailerMode ? "Bande-annonce indisponible (il faut internet)."
                     : "Impossible de lire cette vidéo.\nLe format n'est peut-être pas pris en charge par ce téléphone "
                     + "(conseil : MP4 en H.264 avec son AAC).");
@@ -430,6 +432,60 @@ public class PlayerActivity extends Activity {
         hideSystemUi();
     }
 
+    // ------------------------------------------------------------------ reprise après une coupure
+    int lastPos = 0, retries = 0;
+    boolean fromLocal = false, forceRemote = false;
+
+    /** la lecture a planté (coupure réseau, fichier remplacé sur le PC, copie abîmée…) :
+     *  on recharge et on reprend au même endroit, au besoin depuis le PC */
+    boolean recover() {
+        if (id == null || id.isEmpty() || retries >= 3) return false;
+        final String base = Store.baseUrl(this);
+        if (fromLocal) {
+            if (base.isEmpty()) return false;
+            forceRemote = true;                 // la copie du téléphone ne passe pas : on lit depuis le PC
+        } else if (base.isEmpty()) return false;
+        retries++;
+        final int at = Math.max(lastPos, prepared ? video.getCurrentPosition() : 0);
+        centerMsg.setText("Reprise de la lecture…");
+        centerMsg.setVisibility(View.VISIBLE);
+        new Thread(new Runnable() { public void run() {
+            int code = 0;
+            try {
+                java.net.HttpURLConnection con = (java.net.HttpURLConnection) new java.net.URL(base + "/api/catalog?fast=1&c="
+                        + Uri.encode(Store.code(PlayerActivity.this))).openConnection();
+                con.setConnectTimeout(5000);
+                con.setReadTimeout(8000);
+                code = con.getResponseCode();
+                con.disconnect();
+            } catch (Exception ignored) { }
+            final int c = code;
+            h.postDelayed(new Runnable() { public void run() {
+                if (isFinishing()) return;
+                if (c == 403) {
+                    centerMsg.setText("Ton téléphone n'est plus relié au PC (le code a changé).\nVa dans Ma FLIXORA → Réglages → Relier.");
+                    centerMsg.setVisibility(View.VISIBLE);
+                    showControls(true);
+                    return;
+                }
+                if (c == 0) {
+                    centerMsg.setText("Ton PC ne répond pas.\nVérifie que FLIXORA PC est ouvert (et Tailscale si tu n'es pas chez toi).");
+                    centerMsg.setVisibility(View.VISIBLE);
+                    showControls(true);
+                    return;
+                }
+                prepared = false;
+                Map<String, String> headers = new HashMap<>();
+                headers.put("X-Code", Store.code(PlayerActivity.this));
+                fromLocal = false;
+                resumeAt = at;
+                video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(PlayerActivity.this))), headers);
+            } }, 800);
+        } }).start();
+        return true;
+    }
+    int resumeAt = -1;
+
     // ------------------------------------------------------------------ chargement
     void setTitleLine(String bold, String rest) {
         SpannableStringBuilder sb = new SpannableStringBuilder(bold);
@@ -440,6 +496,7 @@ public class PlayerActivity extends Activity {
 
     void load(String newId) {
         prepared = false;
+        retries = 0; lastPos = 0; forceRemote = false; resumeAt = -1;
         ended = false;
         trailerMode = false;
         creditsChosen = false;
@@ -467,7 +524,8 @@ public class PlayerActivity extends Activity {
         nextBtn.setVisibility(nextEp != null ? View.VISIBLE : View.GONE);
         epBtn.setVisibility(isFilm ? View.GONE : View.VISIBLE);
 
-        File local = Store.localMedia(this, entry);
+        File local = forceRemote ? null : Store.localMedia(this, entry);
+        fromLocal = local != null;
         if (local != null) {
             video.setVideoURI(Uri.fromFile(local));
         } else {
@@ -512,6 +570,7 @@ public class PlayerActivity extends Activity {
         public void run() {
             if (prepared && !dragging) {
                 int pos = video.getCurrentPosition();
+                if (pos > 0) lastPos = pos;
                 int dur = video.getDuration();
                 if (dur > 0) {
                     seek.setProgress((int) ((long) pos * 1000 / dur));
