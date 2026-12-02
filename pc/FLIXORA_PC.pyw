@@ -1288,9 +1288,23 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json({"error": "code"}, 403)
             if path.startswith("/api/store/"):
                 return self._send_json(self.app.store_get(path[len("/api/store/"):]))
+            local = client in ("127.0.0.1", "::1")
+            up = self.app.upscaler
             if path == "/api/catalog" and query.get("fast"):
                 cat = self.app.library.catalog if self.app.library.catalog.get("items") else self.app.library.scan()
-                return self._send_json(cat)
+                return self._send_json(cat if local or not up else up.phone_catalog(cat))
+            if path.startswith("/api/probe/"):
+                p = self.app.library.media.get(path[len("/api/probe/"):])
+                fp = find_tool("ffprobe")
+                if not p or not fp:
+                    return self._send_json({"error": "ffmpeg"}, 404)
+                try:
+                    info = up.probe(fp, p) if up else {}
+                except Exception:
+                    info = {}
+                return self._send_json({"dur": info.get("dur", 0), "h": info.get("h", 0)})
+            if path.startswith("/live/"):
+                return self._send_live(path[len("/live/"):], query)
             if path == "/api/catalog":
                 lib = self.app.library
                 # laisse quelques secondes pour trouver les nouvelles affiches sur internet
@@ -1305,7 +1319,7 @@ class Handler(BaseHTTPRequestHandler):
                         break
                 self.app.event("Catalogue envoyé au téléphone (%s)" % client)
                 self.app.refresh_stats()
-                return self._send_json(cat)
+                return self._send_json(cat if local or not up else up.phone_catalog(cat))
             if path.startswith("/media/"):
                 vid = path[len("/media/"):]
                 p = self.app.library.media.get(vid)
@@ -1314,6 +1328,8 @@ class Handler(BaseHTTPRequestHandler):
                     p = self.app.library.media.get(vid)
                 if not p or not os.path.isfile(p):
                     return self._send_json({"error": "introuvable"}, 404)
+                if not local and up and up.phone_file(vid):
+                    p = up.phone_file(vid)      # version 1080p plus légère pour le téléphone
                 return self._send_file(p, "video/" + ("x-matroska" if p.lower().endswith(".mkv") else "mp4"),
                                        os.path.basename(p))
             if path.startswith("/img/"):
@@ -1412,6 +1428,59 @@ class Handler(BaseHTTPRequestHandler):
         vid = next((k for k, v in lib.media.items() if os.path.abspath(v) == os.path.abspath(dest)), "")
         return self._send_json({"ok": True, "id": vid, "path": os.path.relpath(dest, root)})
 
+    def _send_live(self, vid, query):
+        """lecture immédiate d'un format que le navigateur ne lit pas (mkv, avi, HEVC…) :
+        ffmpeg convertit pendant que tu regardes."""
+        p = self.app.library.media.get(vid)
+        ffmpeg, ffprobe = find_tool("ffmpeg"), find_tool("ffprobe")
+        if not p or not ffmpeg:
+            return self._send_json({"error": "ffmpeg"}, 404)
+        try:
+            t = max(0.0, float((query.get("t") or ["0"])[0]))
+        except ValueError:
+            t = 0.0
+        codec = ""
+        try:
+            codec = self.app.upscaler.probe(ffprobe, p).get("codec", "") if self.app.upscaler else ""
+        except Exception:
+            pass
+        up = self.app.upscaler
+        if codec == "h264":
+            venc = ["-c:v", "copy"]
+        elif up and up.hw and up.hw != "h264_qsv":
+            venc = ["-c:v", up.hw] + (["-preset", "p4", "-cq", "22"] if up.hw == "h264_nvenc" else [])
+        else:
+            venc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p"]
+        cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-ss", "%.2f" % t, "-i", p, "-map", "0:v:0", "-map", "0:a:0?"] + venc + [
+            "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "pipe:1"]
+        try:
+            proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
+        except Exception:
+            return self._send_json({"error": "ffmpeg"}, 500)
+        self.send_response(200)
+        self.send_header("Content-Type", "video/mp4")
+        self.send_header("Cache-Control", "no-store")
+        self.send_header("Connection", "close")
+        self.end_headers()
+        self.close_connection = True
+        self.app.sending[p] = self.app.sending.get(p, 0) + 1
+        try:
+            while True:
+                b = proc.stdout.read(256 * 1024)
+                if not b:
+                    break
+                self.wfile.write(b)
+        except Exception:
+            pass
+        finally:
+            try:
+                proc.kill()
+            except Exception:
+                pass
+            self.app.sending[p] -= 1
+            if self.app.sending[p] <= 0:
+                del self.app.sending[p]
+
     def _send_file(self, path, ctype, label):
         size = os.path.getsize(path)
         start, end, status = 0, size - 1, 200
@@ -1491,6 +1560,10 @@ class Upscaler:
         self.total = 0
         self.finished = 0
         self.heights = self._load_json("hauteurs.json")
+        self.phone = self._load_json("telephone.json")     # vid -> {"path", "size"} (copie 1080p pour le téléphone)
+        self.ai = None            # chemin du moteur IA (Real-ESRGAN), "" s'il ne marche pas
+        self.ai_lock = threading.Semaphore(1)
+        self.ai_tried = False
         threading.Thread(target=self._loop, daemon=True).start()
 
     # ---------------------------------------------------------- réglages
@@ -1500,7 +1573,7 @@ class Upscaler:
 
     @property
     def target(self):
-        return 2160 if self.server.cfg.get("upscale_target") == 2160 else 1080
+        return 1080 if self.server.cfg.get("upscale_target", 2160) == 1080 else 2160
 
     @property
     def want60(self):
@@ -1509,6 +1582,14 @@ class Upscaler:
     @property
     def turbo(self):
         return self.server.cfg.get("turbo", True)
+
+    @property
+    def use_ai(self):
+        return self.server.cfg.get("ia", True)
+
+    @property
+    def ai_all(self):
+        return self.server.cfg.get("ia_all", False)
 
     # ---------------------------------------------------------- fichiers de suivi
     def _load_json(self, name):
@@ -1542,7 +1623,7 @@ class Upscaler:
     # ---------------------------------------------------------- outils
     def probe(self, ffprobe, path):
         out = subprocess.run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries",
-                              "stream=height,codec_name,avg_frame_rate,r_frame_rate:format=duration", "-of", "json", path],
+                              "stream=width,height,codec_name,avg_frame_rate,r_frame_rate,bit_rate:format=duration,bit_rate", "-of", "json", path],
                              capture_output=True, text=True, timeout=60, creationflags=NO_WINDOW).stdout
         d = json.loads(out or "{}")
         st = (d.get("streams") or [{}])[0]
@@ -1554,8 +1635,13 @@ class Upscaler:
             except Exception:
                 return 0.0
         fps = rate(st.get("avg_frame_rate")) or rate(st.get("r_frame_rate"))
-        return {"h": int(st.get("height") or 0), "fps": round(fps, 2),
-                "dur": float((d.get("format") or {}).get("duration") or 0), "codec": st.get("codec_name") or ""}
+        fmt = d.get("format") or {}
+        try:
+            br = int(st.get("bit_rate") or fmt.get("bit_rate") or 0)
+        except ValueError:
+            br = 0
+        return {"h": int(st.get("height") or 0), "w": int(st.get("width") or 0), "fps": round(fps, 2),
+                "dur": float(fmt.get("duration") or 0), "codec": st.get("codec_name") or "", "br": br}
 
     def _auto_install(self):
         """installe ffmpeg tout seul (winget, sans fenêtre)"""
@@ -1573,6 +1659,118 @@ class Upscaler:
         if find_tool("ffmpeg"):
             self.server.event("✓ ffmpeg installé : l'amélioration démarre.")
 
+    AI_URL = "https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesrgan-ncnn-vulkan-20220424-windows.zip"
+    AI_SHA = "abc02804e17982a3be33675e4d471e91ea374e65b70167abc09e31acb412802d"
+
+    def ai_dir(self):
+        return os.path.join(os.path.dirname(os.path.abspath(self.server.cfg["folder"])), "FLIXORA moteur IA")
+
+    def _ensure_ai(self, ffmpeg):
+        """installe et teste le moteur IA Real-ESRGAN (gratuit, utilise la carte graphique)"""
+        if self.ai is not None or not IS_WIN or not self.use_ai:
+            return
+        d = self.ai_dir()
+        exe = os.path.join(d, "realesrgan-ncnn-vulkan.exe")
+        if not os.path.isfile(exe):
+            if self.ai_tried:
+                return
+            self.ai_tried = True
+            self.server.event("IA : téléchargement du moteur d'amélioration (45 Mo, une seule fois)…")
+            self.status = "Téléchargement du moteur IA…"
+            try:
+                import zipfile, io
+                req = urllib.request.Request(self.AI_URL, headers={"User-Agent": "FLIXORA"})
+                with urllib.request.urlopen(req, timeout=180) as r:
+                    data = r.read()
+                if hashlib.sha256(data).hexdigest() != self.AI_SHA:
+                    self.server.event("IA : fichier téléchargé incorrect, ignoré par sécurité.")
+                    self.ai = ""
+                    return
+                os.makedirs(os.path.join(d, "models"), exist_ok=True)
+                with zipfile.ZipFile(io.BytesIO(data)) as z:
+                    for n in z.namelist():
+                        base = os.path.basename(n)
+                        if not base:
+                            continue
+                        if base in ("realesrgan-ncnn-vulkan.exe", "vcomp140.dll") or base.startswith("realesr-animevideov3"):
+                            dest = os.path.join(d, "models", base) if "/models/" in "/" + n else os.path.join(d, base)
+                            with open(dest, "wb") as f:
+                                f.write(z.read(n))
+            except Exception as e:
+                self.server.event("IA : téléchargement impossible (%s). Amélioration classique utilisée." % str(e)[:60])
+                self.ai = ""
+                return
+        # petit test : une image 64x64
+        t = os.path.join(d, "test")
+        os.makedirs(t, exist_ok=True)
+        try:
+            subprocess.run([ffmpeg, "-y", "-loglevel", "error", "-f", "lavfi", "-i", "testsrc2=s=64x64:d=0.04",
+                            "-frames:v", "1", os.path.join(t, "a.png")], capture_output=True, timeout=30, creationflags=NO_WINDOW)
+            r = subprocess.run([exe, "-i", os.path.join(t, "a.png"), "-o", os.path.join(t, "b.png"),
+                                "-n", "realesr-animevideov3", "-s", "2", "-m", os.path.join(d, "models")],
+                               capture_output=True, timeout=120, creationflags=NO_WINDOW, cwd=d)
+            ok = r.returncode == 0 and os.path.isfile(os.path.join(t, "b.png"))
+        except OSError as e:
+            ok = False
+            if getattr(e, "winerror", 0) in (4551, 4556, 1260, 5):
+                self.server.event("IA : Windows (Contrôle intelligent des applications) bloque le moteur IA. "
+                                  "Amélioration classique utilisée.")
+        except Exception:
+            ok = False
+        shutil.rmtree(t, ignore_errors=True)
+        if ok:
+            self.ai = exe
+            self.server.event("✓ IA prête : les dessins animés seront redessinés en haute définition.")
+        else:
+            self.ai = ""
+            self.server.event("IA : le moteur ne démarre pas sur ce PC (carte graphique sans Vulkan ?). Amélioration classique utilisée.")
+
+    def _anim_ids(self):
+        out = set()
+        try:
+            for it in self.server.library.catalog.get("items", []):
+                g = " ".join(it.get("genres") or []).lower() + " " + (it.get("title") or "").lower()
+                if any(k in g for k in ("anim", "dessin", "cartoon", "manga", "anime", "kids", "enfant", "jeunesse")):
+                    vids = [it["id"]] + [e["id"] for s_ in it.get("seasons") or [] for e in s_.get("episodes") or []]
+                    out.update(vids)
+        except Exception:
+            pass
+        return out
+
+    def _original_for(self, path):
+        """l'original rangé dans « FLIXORA originaux » (pour repartir de la meilleure source)"""
+        rel = self.server.library.rel(path).replace("\\", "/")
+        stem = os.path.splitext(os.path.join(self.originals_dir(), rel))[0]
+        folder = os.path.dirname(stem)
+        if not os.path.isdir(folder):
+            return None
+        b = os.path.basename(stem)
+        for n in os.listdir(folder):
+            if os.path.splitext(n)[0] == b and n.lower().endswith(VIDEO_EXT):
+                return os.path.join(folder, n)
+        return None
+
+    def phone_catalog(self, cat):
+        """le téléphone reçoit la version 1080p (plus légère) des vidéos passées en 4K"""
+        if not self.phone:
+            return cat
+        cat = json.loads(json.dumps(cat))
+
+        def fix(e):
+            ph = self.phone.get(e.get("id"))
+            if ph and os.path.isfile(ph["path"]):
+                e["size"], e["ext"], e["q"] = ph["size"], "mp4", 1080
+        for it in cat.get("items", []):
+            fix(it)
+            for s_ in it.get("seasons") or []:
+                for e in s_.get("episodes") or []:
+                    fix(e)
+        return cat
+
+    def phone_file(self, vid):
+        ph = self.phone.get(vid)
+        return ph["path"] if ph and os.path.isfile(ph["path"]) else None
+
     def _detect(self, ffmpeg):
         """cherche l'encodeur de la carte graphique le plus rapide qui marche vraiment"""
         if self.hw is not None:
@@ -1582,8 +1780,9 @@ class Upscaler:
                                   timeout=30, creationflags=NO_WINDOW).stdout
             self.has_cas = " cas " in filt
             self.has_mi = " minterpolate " in filt
+            self.has_deblock = " deblock " in filt
         except Exception:
-            self.has_cas, self.has_mi = False, True
+            self.has_cas, self.has_mi, self.has_deblock = False, True, False
         self.hw = ""
         for enc, name in (("h264_nvenc", "NVIDIA"), ("h264_qsv", "Intel"), ("h264_amf", "AMD")):
             try:
@@ -1611,21 +1810,24 @@ class Upscaler:
             self.wake.wait(120)
             self.wake.clear()
 
-    def _needs(self, info, ext):
+    def _needs(self, info, ext, vid=None, anim=()):
         h, fps = info.get("h", 0), info.get("fps", 0)
         if h == 0:
             return None
         up = h < self.target - 40
+        if info.get("mine") and not up and not (self.want60 and 0 < fps < 47):
+            return None
         interp = self.want60 and 0 < fps < 47 and h <= 1100 and getattr(self, "has_mi", True)
         remux = ext not in (".mp4", ".m4v")
         if up or interp:
-            return {"up": up, "interp": interp}
+            ai = bool(up and self.ai and h < 1000 and (vid in anim or self.ai_all))
+            return {"up": up, "interp": interp, "ai": ai}
         if remux:
             return {"up": False, "interp": False, "remux": True}
         return None
 
     def settings_key(self):
-        return "%d|%d" % (self.target, 1 if self.want60 else 0)
+        return "v2|%d|%d|%d" % (self.target, 1 if self.want60 else 0, 1 if (self.ai and self.use_ai) else 0)
 
     def _one_pass(self):
         ffmpeg, ffprobe = find_tool("ffmpeg"), find_tool("ffprobe")
@@ -1639,6 +1841,8 @@ class Upscaler:
             self.status = "ffmpeg manquant"
             return
         self._detect(ffmpeg)
+        self._ensure_ai(ffmpeg)
+        anim = self._anim_ids()
         lib = self.server.library
         done = self._load_done()
         todo = []
@@ -1671,9 +1875,11 @@ class Upscaler:
             if self.heights.get(rel) != [info["h"], info["fps"]]:
                 self.heights[rel] = [info["h"], info["fps"]]
                 changed = True
-            need = self._needs(info, os.path.splitext(path)[1].lower())
+            need = self._needs(info, os.path.splitext(path)[1].lower(), vid, anim)
             if need:
                 todo.append((vid, path, info, need, key))
+            elif info.get("mine") and info.get("h", 0) > 1100 and not self.phone_file(vid):
+                todo.append((vid, path, info, {"phone": True}, key))
         if changed:
             with self.lock:
                 self._save_done(done)
@@ -1714,7 +1920,12 @@ class Upscaler:
         self.server.event("✓ Amélioration terminée : %d vidéo(s)." % self.finished)
 
     def _do(self, ffmpeg, vid, path, info, need, key):
+        if need.get("phone"):
+            self._make_phone(ffmpeg, vid, path)
+            return
         ok = self._encode(ffmpeg, path, vid, info, need)
+        if ok and (self.target if need.get("up") else info["h"]) > 1100:
+            self._make_phone(ffmpeg, vid, ok)
         lib = self.server.library
         with self.lock:
             done = self._load_done()
@@ -1723,7 +1934,7 @@ class Upscaler:
                     nst = os.stat(ok)
                     nh = self.target if need.get("up") else info["h"]
                     nf = 60.0 if need.get("interp") else info["fps"]
-                    done["%s|%d|%d" % (lib.rel(ok), nst.st_size, int(nst.st_mtime))] = {"h": nh, "fps": nf, "dur": info["dur"], "codec": "h264"}
+                    done["%s|%d|%d" % (lib.rel(ok), nst.st_size, int(nst.st_mtime))] = {"h": nh, "fps": nf, "dur": info["dur"], "codec": "h264", "mine": True}
                     self.heights[lib.rel(ok).replace("\\", "/")] = [nh, nf]
                     self._save_json("hauteurs.json", self.heights)
                 except OSError:
@@ -1736,6 +1947,171 @@ class Upscaler:
             lib.scan()
             self.server.refresh_stats()
 
+    def _hw_args(self, crf=19):
+        hw = self.hw if self.turbo else ""
+        if hw == "h264_nvenc":
+            return ["-c:v", "h264_nvenc", "-preset", "p6", "-tune", "hq", "-rc", "vbr", "-cq", str(crf), "-b:v", "0", "-bf", "3"]
+        if hw == "h264_qsv":
+            return ["-c:v", "h264_qsv", "-preset", "slow", "-global_quality", str(crf + 1)]
+        if hw == "h264_amf":
+            return ["-c:v", "h264_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", str(crf - 1), "-qp_p", str(crf + 1)]
+        return ["-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-tune", "film"]
+
+    def _make_phone(self, ffmpeg, vid, path):
+        """copie 1080p (H.264, lue par tous les téléphones) d'une vidéo 4K"""
+        d = os.path.join(self.server.library.cache_dir, "telephone")
+        os.makedirs(d, exist_ok=True)
+        out = os.path.join(d, vid + ".mp4")
+        tmp = out + ".tmp"
+        name = os.path.basename(path)
+        self.jobs[name + " (téléphone)"] = 0
+        fmt = "format=nv12" if (self.turbo and self.hw == "h264_qsv") else "format=yuv420p"
+        cmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a?",
+               "-vf", "scale=-2:1080:flags=lanczos," + fmt] + self._hw_args(20) + [
+               "-c:a", "copy", "-movflags", "+faststart", "-f", "mp4", tmp]
+        ok = self._run(cmd, self.probe_dur(path), name + " (téléphone)")
+        if not ok:
+            cmd = cmd[:cmd.index("-vf") + 2] + self._soft() + ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-f", "mp4", tmp]
+            ok = self._run(cmd, self.probe_dur(path), name + " (téléphone)")
+        self.jobs.pop(name + " (téléphone)", None)
+        if ok:
+            os.replace(tmp, out)
+            with self.lock:
+                self.phone[vid] = {"path": out, "size": os.path.getsize(out)}
+                self._save_json("telephone.json", self.phone)
+            self.server.event("✓ Version téléphone (1080p) prête : %s" % name)
+        else:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+
+    def _soft(self):
+        return ["-c:v", "libx264", "-preset", "medium", "-crf", "19", "-tune", "film"]
+
+    def probe_dur(self, path):
+        try:
+            return self.probe(find_tool("ffprobe"), path)["dur"]
+        except Exception:
+            return 0
+
+    def _run(self, cmd, duration, job, offset=0.0, span=1.0):
+        """lance ffmpeg et suit l'avancement ; True si tout s'est bien passé"""
+        low = 0x00004000 if IS_WIN else 0
+        flags = NO_WINDOW | (0 if self.turbo else low)
+        try:
+            p = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True, creationflags=flags)
+        except Exception:
+            return False
+        self.procs.append(p)
+        for line in p.stdout:
+            if line.startswith("out_time_ms=") and duration > 0:
+                try:
+                    f = int(line.split("=")[1]) / 1e6 / duration
+                except ValueError:
+                    continue
+                self.jobs[job] = min(99, int((offset + f * span) * 100))
+                self._update_status()
+            if not self.enabled:
+                p.kill()
+        rc = p.wait()
+        if p in self.procs:
+            self.procs.remove(p)
+        return rc == 0 and os.path.isfile(cmd[-1]) and os.path.getsize(cmd[-1]) > 1024
+
+    def _prefilters(self, info, need):
+        """nettoyage avant agrandissement : bruit, blocs de compression"""
+        h = info["h"]
+        f = []
+        px = max(1, info.get("w", h * 16 // 9) * h * max(1.0, info.get("fps") or 24))
+        bpp = (info.get("br") or 0) / px
+        if getattr(self, "has_deblock", False) and info.get("br") and bpp < 0.06:
+            f.append("deblock=filter=strong:block=8" if bpp < 0.035 else "deblock=filter=weak:block=8")
+        f.append("hqdn3d=2:1.6:6:6" if h <= 480 else "hqdn3d=1.4:1.2:5:5" if h <= 720 else "hqdn3d=1:1:4:4")
+        return f
+
+    def _encode_ai(self, ffmpeg, src, info, need, tmp, label):
+        """IA : la vidéo est découpée en petits morceaux, chaque image est redessinée en haute
+        définition par Real-ESRGAN (carte graphique), puis tout est recollé avec le son."""
+        name = os.path.basename(src)
+        work = os.path.join(self.server.library.cache_dir, "ia_travail", hashlib.sha1(src.encode("utf-8")).hexdigest()[:10])
+        shutil.rmtree(work, ignore_errors=True)
+        os.makedirs(work, exist_ok=True)
+        dur = info.get("dur") or 0
+        if dur <= 0:
+            return False
+        h = info["h"]
+        scale = 2 if h * 2 >= self.target else 3 if h * 3 >= self.target else 4
+        fr = 60 if need.get("interp") else (info.get("fps") or 24)
+        pre = self._prefilters(info, need)
+        if need.get("interp"):
+            pre.append("minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1:scd=fdiff:scd_threshold=8")
+        amt = 0.35
+        post = "scale=-2:%d:flags=lanczos+accurate_rnd+full_chroma_int,%s,%s" % (
+            self.target, ("cas=%.2f" % amt) if self.has_cas else "unsharp=5:5:0.4:5:5:0.0",
+            "format=nv12" if (self.turbo and self.hw == "h264_qsv") else "format=yuv420p")
+        chunk = 8.0
+        segs = []
+        t, k = 0.0, 0
+        self.jobs[name] = 0
+        with self.ai_lock:
+            while t < dur - 0.05:
+                if not self.enabled:
+                    shutil.rmtree(work, ignore_errors=True)
+                    return False
+                a, b = os.path.join(work, "a"), os.path.join(work, "b")
+                shutil.rmtree(a, ignore_errors=True)
+                shutil.rmtree(b, ignore_errors=True)
+                os.makedirs(a)
+                os.makedirs(b)
+                ln = min(chunk, dur - t)
+                r = subprocess.run([ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-ss", "%.3f" % t, "-t", "%.3f" % ln,
+                                    "-i", src, "-map", "0:v:0", "-vf", ",".join(pre + ["fps=%g" % fr]),
+                                    os.path.join(a, "%06d.png")], capture_output=True, creationflags=NO_WINDOW)
+                if r.returncode != 0 or not os.listdir(a):
+                    if t > 0 and not os.listdir(a):
+                        break
+                    shutil.rmtree(work, ignore_errors=True)
+                    return False
+                r = subprocess.run([self.ai, "-i", a, "-o", b, "-n", "realesr-animevideov3", "-s", str(scale),
+                                    "-m", os.path.join(self.ai_dir(), "models"), "-f", "png"],
+                                   capture_output=True, creationflags=NO_WINDOW, cwd=self.ai_dir())
+                if r.returncode != 0 or len(os.listdir(b)) < len(os.listdir(a)):
+                    shutil.rmtree(work, ignore_errors=True)
+                    return False
+                seg = os.path.join(work, "seg%05d.mp4" % k)
+                ok = subprocess.run([ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-framerate", "%g" % fr,
+                                     "-i", os.path.join(b, "%06d.png"), "-vf", post] + self._hw_args(18) + ["-an", seg],
+                                    capture_output=True, creationflags=NO_WINDOW).returncode == 0
+                if not ok:
+                    ok = subprocess.run([ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-framerate", "%g" % fr,
+                                         "-i", os.path.join(b, "%06d.png"), "-vf", post.replace("format=nv12", "format=yuv420p")]
+                                        + self._soft() + ["-an", seg], capture_output=True, creationflags=NO_WINDOW).returncode == 0
+                if not ok:
+                    shutil.rmtree(work, ignore_errors=True)
+                    return False
+                segs.append(seg)
+                t += chunk
+                k += 1
+                self.jobs[name] = min(97, int(t / dur * 100))
+                self._update_status()
+                if k % 15 == 0:
+                    self.server.event("IA : %s — %d %%" % (name, self.jobs[name]))
+        shutil.rmtree(os.path.join(work, "a"), ignore_errors=True)
+        shutil.rmtree(os.path.join(work, "b"), ignore_errors=True)
+        lst = os.path.join(work, "liste.txt")
+        with open(lst, "w", encoding="utf-8") as f:
+            for sg in segs:
+                f.write("file '%s'\n" % sg.replace("\\", "/").replace("'", "'\\''"))
+        base = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-i", src,
+                "-map", "0:v:0", "-map", "1:a?"]
+        tail = ["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart", "-shortest", "-f", "mp4"]
+        ok = subprocess.run(base + ["-map", "1:s?"] + tail + ["-c:s", "mov_text", tmp], capture_output=True, creationflags=NO_WINDOW).returncode == 0
+        if not ok:
+            ok = subprocess.run(base + tail + ["-sn", tmp], capture_output=True, creationflags=NO_WINDOW).returncode == 0
+        shutil.rmtree(work, ignore_errors=True)
+        return ok and os.path.isfile(tmp) and os.path.getsize(tmp) > 1024
+
     # ---------------------------------------------------------- encodage
     def _video_args(self, info, need):
         h = info["h"]
@@ -1743,8 +2119,8 @@ class Upscaler:
             return ["-c:v", "copy"] + (["-tag:v", "hvc1"] if info.get("codec") in ("hevc", "h265") else []), "Conversion MP4"
         f = []
         if need.get("up"):
-            # nettoyage du bruit adapté à la source (plus fort pour les vieilles vidéos)
-            f.append("hqdn3d=2:1.6:6:6" if h <= 480 else "hqdn3d=1.4:1.2:5:5" if h <= 720 else "hqdn3d=1:1:4:4")
+            # nettoyage adapté à la source : blocs de compression + bruit
+            f += self._prefilters(info, need)
         if need.get("interp"):
             # 60 images/s : calcul des images intermédiaires (à la taille d'origine, c'est bien plus rapide)
             f.append("minterpolate=fps=60:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1:scd=fdiff:scd_threshold=8")
@@ -1770,7 +2146,7 @@ class Upscaler:
             enc += ["-tag:v", "hvc1"]
         what = []
         if need.get("up"):
-            what.append("%dp → %s" % (h, "4K" if self.target == 2160 else "1080p"))
+            what.append("%s%dp → %s" % ("IA " if need.get("ai") else "", h, "4K" if self.target == 2160 else "1080p"))
         if need.get("interp"):
             what.append("%g → 60 images/s" % info["fps"])
         return ["-vf", vf] + enc, ", ".join(what)
@@ -1780,10 +2156,30 @@ class Upscaler:
         stem = os.path.splitext(path)[0]
         final = stem + ".mp4"
         tmp = stem + ".flixora-hq.tmp"
+        # on repart toujours de l'original s'il est rangé (meilleure qualité possible)
+        src = self._original_for(path) if info.get("mine") or True else None
+        if src and os.path.abspath(src) != os.path.abspath(path):
+            try:
+                sinfo = self.probe(find_tool("ffprobe"), src)
+                n2 = self._needs(sinfo, os.path.splitext(src)[1].lower(), vid, self._anim_ids())
+                if n2:
+                    info, need = sinfo, n2
+            except Exception:
+                src = None
+        else:
+            src = None
+        source = src or path
         duration = info.get("dur") or 0
         video, label = self._video_args(info, need)
+        if need.get("ai"):
+            self.server.event("Amélioration IA : %s (%s)…" % (name, label))
+            if self._encode_ai(ffmpeg, source, info, need, tmp, label):
+                return self._install(path, source, tmp, final, stem, vid, name, label)
+            self.server.event("IA impossible pour %s : amélioration classique à la place." % name)
+            need = dict(need, ai=False)
+            video, label = self._video_args(info, need)
         self.server.event("Amélioration : %s (%s)…" % (name, label))
-        base = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a?"]
+        base = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", source, "-map", "0:v:0", "-map", "0:a?"]
         tail = ["-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart",
                 "-progress", "pipe:1", "-nostats", "-f", "mp4"]
         attempts = [base + ["-map", "0:s?"] + video + tail + ["-c:s", "mov_text", tmp], base + video + tail + ["-sn", tmp]]
@@ -1836,6 +2232,9 @@ class Upscaler:
             if self.enabled:
                 self.server.event("Amélioration impossible pour %s (vidéo gardée telle quelle)" % name)
             return None
+        return self._install(path, source, tmp, final, stem, vid, name, label)
+
+    def _install(self, path, source, tmp, final, stem, vid, name, label):
         while path in self.server.sending:
             time.sleep(5)
         lib = self.server.library
@@ -1843,7 +2242,12 @@ class Upscaler:
         dest_orig = os.path.join(self.originals_dir(), old_rel)
         with self.lock:
             os.makedirs(os.path.dirname(dest_orig), exist_ok=True)
-            if not os.path.exists(dest_orig):
+            if os.path.abspath(source) != os.path.abspath(path):
+                try:
+                    os.remove(path)     # ancienne version améliorée : l'original est déjà rangé
+                except OSError:
+                    pass
+            elif not os.path.exists(dest_orig):
                 try:
                     shutil.move(path, dest_orig)
                 except Exception as e:
@@ -2270,7 +2674,9 @@ def run_gui():
 
     c5 = card("QUALITÉ — AMÉLIORATION AUTOMATIQUE")
     up_var = tk.BooleanVar(value=server.cfg.get("upscale", True))
-    q4k_var = tk.BooleanVar(value=server.cfg.get("upscale_target") == 2160)
+    q4k_var = tk.BooleanVar(value=server.cfg.get("upscale_target", 2160) == 2160)
+    ia_var = tk.BooleanVar(value=server.cfg.get("ia", True))
+    iaall_var = tk.BooleanVar(value=server.cfg.get("ia_all", False))
     fps_var = tk.BooleanVar(value=server.cfg.get("fps60", True))
     turbo_var = tk.BooleanVar(value=server.cfg.get("turbo", True))
 
@@ -2279,6 +2685,8 @@ def run_gui():
         server.cfg["upscale_target"] = 2160 if q4k_var.get() else 1080
         server.cfg["fps60"] = fps_var.get()
         server.cfg["turbo"] = turbo_var.get()
+        server.cfg["ia"] = ia_var.get()
+        server.cfg["ia_all"] = iaall_var.get()
         save_config(server.cfg)
         if server.upscaler:
             if not up_var.get():
@@ -2289,8 +2697,10 @@ def run_gui():
         tk.Checkbutton(c5, text=text, variable=var, command=save_q, bg=PANEL, fg=TXT, selectcolor=BG,
                        activebackground=PANEL, activeforeground=TXT, font=("Segoe UI", 10),
                        anchor="w", justify="left").pack(anchor="w", padx=10, pady=(3, 0))
-    chk("Améliorer toutes les vidéos en 1080p (MP4, lu par tous les téléphones)", up_var)
-    chk("Viser la 4K au lieu du 1080p (fichiers 3 à 4 fois plus gros)", q4k_var)
+    chk("Améliorer toutes les vidéos (HD, MP4 lu partout)", up_var)
+    chk("4K sur le PC (le téléphone reçoit une version 1080p plus légère)", q4k_var)
+    chk("IA : redessine les dessins animés en haute définition (Real-ESRGAN)", ia_var)
+    chk("IA aussi pour les films et séries filmés (plus lent, image plus lisse)", iaall_var)
     chk("60 images par seconde (mouvements très fluides — calcul long)", fps_var)
     chk("TURBO : carte graphique + plusieurs vidéos en même temps", turbo_var)
     up_status = tk.StringVar(value="")
@@ -2336,6 +2746,7 @@ def run_gui():
             moteur = ""
             if u and u.hw is not None:
                 moteur = "  •  moteur : " + ({"h264_nvenc": "carte NVIDIA", "h264_qsv": "Intel", "h264_amf": "carte AMD"}.get(u.hw, "processeur"))
+                moteur += "  •  IA : " + ("prête" if u.ai else "indisponible" if u.ai == "" else "…")
             up_status.set("✓ Tout est à jour. Les nouvelles vidéos seront améliorées toutes seules." + moteur)
         root.after(2000, refresh_up)
     root.after(1500, refresh_up)
