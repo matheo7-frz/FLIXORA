@@ -431,6 +431,30 @@ html.desktop .sheet{left:50%;width:880px;max-width:96vw;transform:translateX(-50
 html.desktop .d-hero{aspect-ratio:16/8}
 html.desktop .d-body{padding:4px 40px 40px}
 .fs-btn{display:none}
+/* photo de profil + cadres */
+.pp{position:relative;display:inline-block;border-radius:50%;flex:0 0 auto}
+.pp img{width:100%;height:100%;border-radius:50%;object-fit:cover;display:block;position:relative;z-index:1}
+.pp-big{width:96px;height:96px;margin:0 auto 12px;display:block}
+.pp-mini{width:36px;height:36px}
+.pp.navme{width:26px;height:26px;opacity:.75;border-radius:50%}
+nav button.on .pp.navme{opacity:1;box-shadow:none}
+.pp:before{content:'';position:absolute;inset:-4px;border-radius:50%;z-index:0}
+.pp.navme:before{inset:-2px}
+.fr-neon:before{box-shadow:0 0 0 3px #e50914,0 0 14px 2px #e50914cc}
+.fr-glace:before{background:conic-gradient(#e0f7ff,#5cc8ff,#1e6bff,#bde9ff,#e0f7ff);box-shadow:0 0 12px #5cc8ff88}
+.fr-or:before{background:conic-gradient(#fff1a8,#d4a017,#7a5a00,#ffe066,#d4a017,#fff1a8);box-shadow:0 0 12px #d4a01788}
+.fr-feu:before{background:conic-gradient(#ff2a00,#ff9900,#ffe066,#ff5e00,#ff2a00);animation:spin 2.2s linear infinite;box-shadow:0 0 16px #ff5e00aa}
+.fr-arc:before{background:conic-gradient(red,orange,yellow,lime,cyan,blue,magenta,red);animation:spin 3s linear infinite}
+.fr-glitch:before{background:conic-gradient(#00fff0,#ff00e1,#00fff0);animation:glitch .9s steps(2) infinite}
+.fr-galaxie:before{background:conic-gradient(#120038,#6a00ff,#ff4fd8,#1a0a5c,#00c3ff,#120038);animation:spin 6s linear infinite;box-shadow:0 0 18px #6a00ffaa}
+.fr-couronne:before{background:conic-gradient(#fff1a8,#d4a017,#fff1a8,#d4a017,#fff1a8);box-shadow:0 0 14px #d4a017aa}
+.fr-couronne:after{content:'👑';position:absolute;left:50%;top:-34%;transform:translateX(-50%) rotate(-12deg);font-size:calc(var(--s,96px) * .38);z-index:2}
+.pp-big.fr-couronne:after{font-size:38px}.pp-mini.fr-couronne:after{font-size:15px}.navme.fr-couronne:after{font-size:11px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes glitch{0%{transform:translate(1px,-1px)}50%{transform:translate(-1px,1px) rotate(3deg)}100%{transform:translate(0,0)}}
+.shop-prev{padding:26px 0 8px}
+.shop-i .btn.white{background:#fff;color:#000}
+.dc-btn .mi svg{width:24px;height:24px}
 .enh h2{font-size:26px;margin:6px 0 6px}.enh-sub{color:#aaa;font-size:14px;margin-bottom:18px;line-height:1.45}
 .enh-drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:46px 20px;border:2px dashed #555;border-radius:12px;
   background:#1b1b1b;cursor:pointer;transition:all .2s;text-align:center;color:#bbb}
@@ -1241,12 +1265,16 @@ function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(
 /* ---------- ma flixora */
 function mePage(){
   var st = {}; try { st = JSON.parse(App.storage()); } catch(e) {}
-  var h = '<div class="me"><img src="logo.png" class="me-av" alt=""><b>math_0235</b><small>FLIXORA ' + esc(App.appVersion ? App.appVersion() : '') + '</small></div>';
+  var h = '<div class="me">' + ppHtml('pp-big') + '<b>' + esc(ppName()) + '</b><small>FLIXORA ' + esc(App.appVersion ? App.appVersion() : '') + '</small>' +
+    '<div class="tkbox" style="margin:12px auto 0" onclick="openShop()">' + TICKET + '<span class="tk-n">' + FUN.tickets + '</span> tickets</div></div>';
   h += '<div class="menu">' +
+    (DISCORD ? '' : '<button class="dc-btn" onclick="App.discordLogin()"><span class="mi">' + DISCORD_IC + '</span><span>Se connecter avec Discord<small>Ton pseudo et ta photo Discord dans FLIXORA</small></span>' + IC.chev + '</button>') +
+    '<button onclick="openShop()"><span class="mi">' + TICKET + '</span><span>Boutique de PP<small>Des cadres pour ta photo, avec tes tickets</small></span>' + IC.chev + '</button>' +
     (window.DESKTOP ? '' : '<button onclick="prevTab=\'me\';setTab(\'dl\')"><span class="mi">' + IC.dl + '</span><span>Téléchargements<small>' + (st.used != null ? size(st.used) + ' sur le téléphone' : '') + '</small></span>' + IC.chev + '</button>') +
     (window.DESKTOP ? '' : '<button onclick="openSettings()"><span class="mi">' + IC.gear + '</span><span>Réglages<small>' + esc(S.pcName || 'Relier mon PC') + '</small></span>' + IC.chev + '</button>') +
     (!S.remote && !(App.hasTailscale && App.hasTailscale()) ? '<button onclick="App.openTailscale()"><span class="mi">' + IC.pc + '</span><span>Regarder hors de chez moi<small>Installer Tailscale</small></span>' + IC.chev + '</button>' : '') +
-    '<button onclick="checkUpd(true)"><span class="mi">' + IC.restart + '</span><span>Rechercher une mise à jour</span>' + IC.chev + '</button></div>';
+    '<button onclick="checkUpd(true)"><span class="mi">' + IC.restart + '</span><span>Rechercher une mise à jour</span>' + IC.chev + '</button>' +
+    (DISCORD ? '<button onclick="discordLogout()"><span class="mi">' + DISCORD_IC + '</span><span>Se déconnecter de Discord<small>' + esc(DISCORD.name) + '</small></span>' + IC.chev + '</button>' : '') + '</div>';
   h += contRow();
   h += row('Ma liste', myList.map(findItem).filter(Boolean));
   return h + '<div class="foot">fait par math_0235</div><div style="height:20px"></div>';
@@ -1557,7 +1585,10 @@ var ADVENT = [null,
   {th: 'noel', t: 250, a: 'sapin', big: true}];
 // ordre des cases dans la grille, mélangé comme un vrai calendrier
 var ADVENT_ORDER = [7, 15, 2, 22, 11, 19, 4, 13, 24, 9, 1, 17, 20, 6, 14, 3, 10, 23, 18, 5, 12, 21, 8, 16];
-var SHOP = [
+var FRAMES = {
+  neon: {n: 'Néon rouge', p: 50}, glace: {n: 'Glace', p: 80}, or: {n: 'Or', p: 120}, feu: {n: 'Feu', p: 150},
+  arc: {n: 'Arc-en-ciel', p: 200}, glitch: {n: 'Glitch', p: 250}, galaxie: {n: 'Galaxie', p: 300}, couronne: {n: 'Couronne', p: 400}};
+var SHOP_OLD = [
   {id: 'th:or', n: 'Thème Doré', p: 150}, {id: 'th:glace', n: 'Thème Bleu glace', p: 150}, {id: 'th:sapin', n: 'Thème Vert sapin', p: 150},
   {id: 'th:violet', n: 'Thème Violet néon', p: 150}, {id: 'e:neige', n: 'Neige sur l\'accueil', p: 100}, {id: 'e:guirlande', n: 'Guirlande lumineuse', p: 120},
   {id: 'e:bonnet', n: 'Bonnet de Noël sur le logo', p: 80}, {id: 'e:intro', n: 'Intro de Noël', p: 120},
@@ -1569,7 +1600,7 @@ try { var _f = JSON.parse(App.getData ? App.getData() : '{}'); for (var k in _f)
 function saveFun(){ if (App.setData) App.setData(JSON.stringify(FUN)); }
 function owns(id){ return FUN.owned.indexOf(id) >= 0; }
 function give(id){ if (!owns(id)) FUN.owned.push(id); }
-function addTickets(n, why){ FUN.tickets += n; saveFun(); }
+function addTickets(n, why){ FUN.tickets += n; saveFun(); if (why) toast('+' + n + ' tickets · ' + why); updTickets(); }
 function updTickets(){ [].forEach.call(document.querySelectorAll('.tk-n'), function(e){ e.textContent = FUN.tickets; }); }
 var TICKET = '<svg class="tk" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5z" fill="currentColor"/><path d="M14 6v12" stroke="#0008" stroke-width="1.4" stroke-dasharray="1.6 1.6"/></svg>';
 
@@ -1595,8 +1626,22 @@ function applyLook(){
   document.body.classList.toggle('fx-bonnet', !!on('bonnet'));
   document.body.classList.toggle('fx-guirlande', !!on('guirlande'));
   snow(!!on('neige') || FUN.theme === 'noel');
-  [].forEach.call(document.querySelectorAll('.navme'), function(el){ el.outerHTML = avatarHtml('navme'); });
+  [].forEach.call(document.querySelectorAll('.navme'), function(el){ el.outerHTML = ppHtml('navme'); });
 }
+var DISCORD_IC = '<svg viewBox="0 0 24 24" style="fill:#5865F2"><path d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18 18 0 0 0-5.6 0L8.6 3a19.5 19.5 0 0 0-4.9 1.4A20 20 0 0 0 .2 17.9a19.7 19.7 0 0 0 6 3l1.3-2a12.7 12.7 0 0 1-2-1l.5-.4a14 14 0 0 0 12 0l.5.4c-.6.4-1.3.7-2 1l1.3 2a19.6 19.6 0 0 0 6-3A20 20 0 0 0 20.3 4.4zM8 15.3c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4zm8 0c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4z"/></svg>';
+var DISCORD = null;
+try { DISCORD = JSON.parse(App.discordInfo ? App.discordInfo() || 'null' : 'null'); } catch(e) {}
+function ppSrc(){ return DISCORD && DISCORD.avatar ? DISCORD.avatar : 'logo.png'; }
+function ppName(){ return DISCORD ? (DISCORD.name || 'math_0235') : 'math_0235'; }
+/* photo de profil (Discord ou logo) avec son cadre */
+function ppHtml(cls){ return '<span class="pp ' + cls + (FUN.frame ? ' fr-' + FUN.frame : '') + '"><img src="' + esc(ppSrc()) + '" alt=""></span>'; }
+window.onDiscord = function(json, err){
+  if (err) { toast(err); return; }
+  try { DISCORD = JSON.parse(json); } catch(e) { DISCORD = null; }
+  if (DISCORD) toast('Connecté avec Discord : ' + DISCORD.name);
+  applyLook(); render(); refreshSheet();
+};
+function discordLogout(){ if (App.discordLogout) App.discordLogout(); DISCORD = null; applyLook(); render(); }
 function avatarHtml(cls){
   var a = AVATARS[FUN.avatar];
   return a ? '<span class="' + cls + ' av">' + a + '</span>' : '<img src="logo.png" class="' + cls + '" alt="">';
@@ -1683,26 +1728,25 @@ function reveal(icon, title, text, hint){
 /* boutique */
 function openShop(){ pushSheet({type: 'shop'}); }
 function shopHtml(){
-  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="form"><div style="font-size:26px;font-weight:900">Boutique</div>' +
-    '<div class="tkbox" style="margin-top:10px">' + TICKET + '<span class="tk-n">' + FUN.tickets + '</span> tickets</div>' +
-    '<p style="color:var(--dim);font-size:13px;margin-top:8px;line-height:1.4">Gagne des tickets en regardant tes films et épisodes (+5 chacun), chaque jour (+2) et avec le calendrier de l\'Avent.</p><div class="shop">';
-  SHOP.forEach(function(it){
-    var have = owns(it.id), kind = it.id.split(':')[0], key = it.id.split(':')[1];
-    var ic = kind === 'a' ? AVATARS[key] : kind === 'th' ? '<i class="sw" style="background:' + THEMES[key].c + '"></i>' : ({neige: '❄️', guirlande: '✨', bonnet: '🎅', intro: '🎬'})[key];
-    h += '<div class="shop-i"><span class="shop-ic">' + ic + '</span><span class="shop-n">' + esc(it.n) + '</span>' +
-      (have ? '<span class="shop-own">Débloqué</span>' : '<button class="btn ' + (FUN.tickets >= it.p ? 'red' : 'grey') + '" onclick="buy(\'' + it.id + '\',' + it.p + ')">' + TICKET + it.p + '</button>') + '</div>';
-  });
-  return h + '</div><button class="btn white wide" style="margin-top:18px" onclick="goBack();openLook()">Personnaliser</button></div>';
+  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="form"><div style="font-size:26px;font-weight:900">Boutique de PP</div>' +
+    '<div class="shop-prev">' + ppHtml('pp-big') + '</div>' +
+    '<div style="text-align:center"><div class="tkbox">' + TICKET + '<span class="tk-n">' + FUN.tickets + '</span> tickets</div></div>' +
+    '<p style="color:var(--dim);font-size:13px;margin:10px 0 6px;line-height:1.4;text-align:center">+5 tickets par film ou épisode regardé jusqu\'au bout, +2 chaque jour.</p>';
+  h += '<div class="shop-i" onclick="FUN.frame=\'\';saveFun();applyLook();refreshSheet()"><span class="shop-ic"><span class="pp pp-mini"><img src="' + esc(ppSrc()) + '" alt=""></span></span><span class="shop-n">Sans cadre</span>' +
+    '<span class="shop-own">' + (!FUN.frame ? 'Équipé' : 'Équiper') + '</span></div>';
+  for (var k in FRAMES) {
+    var f = FRAMES[k], have = owns('f:' + k);
+    h += '<div class="shop-i"><span class="shop-ic"><span class="pp pp-mini fr-' + k + '"><img src="' + esc(ppSrc()) + '" alt=""></span></span><span class="shop-n">' + esc(f.n) + '</span>' +
+      (have ? '<button class="btn ' + (FUN.frame === k ? 'grey' : 'white') + '" onclick="FUN.frame=\'' + k + '\';saveFun();applyLook();refreshSheet()">' + (FUN.frame === k ? 'Équipé' : 'Équiper') + '</button>'
+            : '<button class="btn ' + (FUN.tickets >= f.p ? 'red' : 'grey') + '" onclick="buyFrame(\'' + k + '\')">' + TICKET + f.p + '</button>') + '</div>';
+  }
+  return h + '</div>';
 }
-function buy(id, price){
-  if (owns(id)) return;
-  if (FUN.tickets < price) { toast('Il te manque ' + (price - FUN.tickets) + ' tickets'); return; }
-  FUN.tickets -= price; give(id);
-  var kind = id.split(':')[0], key = id.split(':')[1];
-  if (kind === 'e') FUN.fx[key] = true;
-  if (kind === 'th') FUN.theme = key;
-  if (kind === 'a') FUN.avatar = key;
-  saveFun(); applyLook(); refreshSheet(); toast('Débloqué !');
+function buyFrame(k){
+  var f = FRAMES[k]; if (!f || owns('f:' + k)) return;
+  if (FUN.tickets < f.p) { toast('Il te manque ' + (f.p - FUN.tickets) + ' tickets'); return; }
+  FUN.tickets -= f.p; give('f:' + k); FUN.frame = k;
+  saveFun(); applyLook(); refreshSheet(); toast('Cadre « ' + f.n + ' » débloqué !');
 }
 
 /* personnalisation */

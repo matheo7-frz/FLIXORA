@@ -188,6 +188,23 @@ public class MainActivity extends Activity {
 
     /** Fonctions appelées par l'interface (index.html) */
     class Bridge {
+        @JavascriptInterface
+        public String discordInfo() { return Discord.info(MainActivity.this); }
+
+        @JavascriptInterface
+        public void discordLogout() { Discord.logout(MainActivity.this); }
+
+        @JavascriptInterface
+        public void discordLogin() {
+            ui.post(new Runnable() { public void run() {
+                Discord.login(MainActivity.this, new Discord.Done() {
+                    public void done(String json, String err) {
+                        js("window.onDiscord && onDiscord(" + JSONObject.quote(json == null ? "null" : json) + "," + JSONObject.quote(err == null ? "" : err) + ")");
+                    }
+                });
+            } });
+        }
+
 
         @JavascriptInterface
         public String getState() {
