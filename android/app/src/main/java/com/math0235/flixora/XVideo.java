@@ -60,7 +60,7 @@ public class XVideo extends FrameLayout {
         super(c);
         setBackgroundColor(0xFF000000);
         surface = new SurfaceView(c);
-        addView(surface, new FrameLayout.LayoutParams(-1, -1));
+        addView(surface, new FrameLayout.LayoutParams(-1, -1, android.view.Gravity.CENTER));
         create();
     }
 
@@ -102,7 +102,7 @@ public class XVideo extends FrameLayout {
                     vw = s.width;
                     vh = s.height;
                     pixelRatio = s.pixelWidthHeightRatio > 0 ? s.pixelWidthHeightRatio : 1f;
-                    requestLayout();
+                    fit();
                 }
             }
 
@@ -267,27 +267,23 @@ public class XVideo extends FrameLayout {
         return player == null || player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);
     }
 
-    // ---- l'image garde ses proportions (bandes noires), comme VideoView
-    @Override
-    protected void onMeasure(int wSpec, int hSpec) {
-        super.onMeasure(wSpec, hSpec);
-        int W = getMeasuredWidth(), H = getMeasuredHeight();
+    // ---- l'image garde ses proportions (bandes noires) et prend toute la place possible
+    void fit() {
+        int W = getWidth(), H = getHeight();
+        if (W <= 0 || H <= 0) return;
         float ar = getVideoWidth() / (float) Math.max(1, getVideoHeight());
         int w = W, h = Math.round(W / ar);
         if (h > H) { h = H; w = Math.round(H * ar); }
-        surface.measure(MeasureSpec.makeMeasureSpec(w, MeasureSpec.EXACTLY), MeasureSpec.makeMeasureSpec(h, MeasureSpec.EXACTLY));
-        if (legacy != null) legacy.measure(MeasureSpec.makeMeasureSpec(W, MeasureSpec.AT_MOST), MeasureSpec.makeMeasureSpec(H, MeasureSpec.AT_MOST));
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) surface.getLayoutParams();
+        if (lp.width != w || lp.height != h || lp.gravity != android.view.Gravity.CENTER) {
+            surface.setLayoutParams(new FrameLayout.LayoutParams(w, h, android.view.Gravity.CENTER));
+        }
     }
 
     @Override
-    protected void onLayout(boolean changed, int l, int t, int r, int b) {
-        if (legacy != null) {
-            int W0 = r - l, H0 = b - t, lw = legacy.getMeasuredWidth(), lh = legacy.getMeasuredHeight();
-            legacy.layout((W0 - lw) / 2, (H0 - lh) / 2, (W0 - lw) / 2 + lw, (H0 - lh) / 2 + lh);
-        }
-        int W = r - l, H = b - t, w = surface.getMeasuredWidth(), h = surface.getMeasuredHeight();
-        int x = (W - w) / 2, y = (H - h) / 2;
-        surface.layout(x, y, x + w, y + h);
+    protected void onSizeChanged(int w, int h, int ow, int oh) {
+        super.onSizeChanged(w, h, ow, oh);
+        post(new Runnable() { public void run() { fit(); } });
     }
 
     @Override
