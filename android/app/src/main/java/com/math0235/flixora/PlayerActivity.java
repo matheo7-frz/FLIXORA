@@ -112,6 +112,60 @@ public class PlayerActivity extends Activity {
         return true;
     }
 
+    boolean fixTried = false;
+
+    /** le son du fichier ne passe pas sur téléphone : le PC le répare tout de suite (≈ 1 min), puis on lit */
+    boolean tryFix() {
+        if (trailerMode || fixTried || id == null || id.isEmpty()) return false;
+        final String base = Store.baseUrl(this);
+        if (base.isEmpty()) return false;
+        fixTried = true;
+        final String myId = id;
+        centerMsg.setText("Ton PC répare le son de cet épisode…");
+        centerMsg.setVisibility(View.VISIBLE);
+        showControls(true);
+        new Thread(new Runnable() { public void run() {
+            long end = System.currentTimeMillis() + 20 * 60 * 1000L;
+            String state = "error";
+            boolean worked = false;
+            while (System.currentTimeMillis() < end && !isFinishing() && myId.equals(id)) {
+                try {
+                    JSONObject o = Net.getJson(base + "/api/fix/" + myId + "?c=" + Uri.encode(Store.code(PlayerActivity.this)), Store.code(PlayerActivity.this), 10000);
+                    state = o.optString("state", "error");
+                    final int pct = o.optInt("pct", 0);
+                    if (!"working".equals(state)) break;
+                    worked = true;
+                    h.post(new Runnable() { public void run() {
+                        if (myId.equals(id)) centerMsg.setText("Ton PC répare le son de cet épisode… " + pct + " %\n(une seule fois, ensuite c'est instantané)");
+                    } });
+                } catch (Exception e) {
+                    state = "error";
+                    break;
+                }
+                try { Thread.sleep(2000); } catch (InterruptedException ignored) { }
+            }
+            final String fs = state;
+            final boolean fw = worked;
+            h.post(new Runnable() { public void run() {
+                if (!myId.equals(id) || isFinishing()) return;
+                if ("ok".equals(fs)) playFromPc(base, fw);
+                else showUnplayable();
+            } });
+        } }).start();
+        return true;
+    }
+
+    void playFromPc(String base, boolean repaired) {
+        // l'ancienne copie du téléphone avait le mauvais son : on l'enlève (la bonne se recopiera)
+        if (repaired) Store.dropOldVersions(this, id);
+        prepared = false;
+        Map<String, String> headers = new HashMap<>();
+        headers.put("X-Code", Store.code(this));
+        centerMsg.setText("Son réparé ! Lecture depuis ton PC…");
+        centerMsg.setVisibility(View.VISIBLE);
+        video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(this))), headers);
+    }
+
     void showUnplayable() {
         centerMsg.setText("Impossible de lire cette vidéo sur ce téléphone pour l'instant.\n"
                 + "Allume FLIXORA PC : il la convertit tout seul (image et son), puis elle se recopiera.");
@@ -468,7 +522,7 @@ public class PlayerActivity extends Activity {
         } });
         video.setOnCompletionListener(new MediaPlayer.OnCompletionListener() { public void onCompletion(MediaPlayer m) { onEnded(); } });
         video.setOnErrorListener(new MediaPlayer.OnErrorListener() { public boolean onError(MediaPlayer m, int what, int extra) {
-            if (tryLive()) return true;
+            if (tryFix()) return true;
             if (trailerMode) {
                 centerMsg.setText("Bande-annonce indisponible (il faut internet).");
                 centerMsg.setVisibility(View.VISIBLE);
@@ -491,7 +545,7 @@ public class PlayerActivity extends Activity {
 
     void load(String newId) {
         prepared = false;
-        live = false; liveTried = false; liveOff = 0; liveDur = 0;
+        live = false; liveTried = false; liveOff = 0; liveDur = 0; fixTried = false;
         ended = false;
         trailerMode = false;
         creditsChosen = false;
@@ -520,13 +574,13 @@ public class PlayerActivity extends Activity {
         epBtn.setVisibility(isFilm ? View.GONE : View.VISIBLE);
 
         File local = Store.localMedia(this, entry);
-        String ac = entry.optString("ac", "");
+        String ac = entry.optString("ac", "").split(",")[0].trim();
         boolean badAudio = !ac.isEmpty() && !ac.matches("aac|mp3|opus|vorbis|flac|mp2");
         if (badAudio && !Store.baseUrl(this).isEmpty()) {
             // son pas lisible par les téléphones (AC3, DTS…) : le PC le convertit pendant la lecture
             h.removeCallbacks(tick);
             h.post(tick);
-            if (tryLive()) return;
+            if (tryFix()) return;
         }
         if (local != null) {
             video.setVideoURI(Uri.fromFile(local));

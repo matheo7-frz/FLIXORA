@@ -1098,7 +1098,7 @@ class Library:
         if q:
             e["q"], e["fps"] = q[0], q[1]
             if len(q) > 2 and q[2]:
-                e["ac"] = q[2]
+                e["ac"] = str(q[2]).split(",")[0]
         return vid, e
 
     def _film(self, path, folder_img=None, title_from=None):
@@ -1370,6 +1370,10 @@ class Handler(BaseHTTPRequestHandler):
                 except Exception:
                     info = {}
                 return self._send_json({"dur": info.get("dur", 0), "h": info.get("h", 0), "ac": info.get("ac", "")})
+            if path.startswith("/api/fix/"):
+                if not up:
+                    return self._send_json({"state": "error"})
+                return self._send_json(up.fix_now(path[len("/api/fix/"):]))
             if path.startswith("/live/"):
                 return self._send_live(path[len("/live/"):], query)
             if path == "/api/catalog":
@@ -1643,6 +1647,8 @@ class Upscaler:
         self.ai_lock = threading.Semaphore(1)
         self.ai_tried = False
         self.prio = set()          # vidéos que tu viens d'ouvrir : réparées en premier
+        self.busy = set()          # fichiers en cours de traitement
+        self.fixing = {}           # réparations immédiates demandées par le téléphone
         threading.Thread(target=self._loop, daemon=True).start()
 
     # ---------------------------------------------------------- réglages
@@ -1723,7 +1729,7 @@ class Upscaler:
         try:
             ao = subprocess.run([ffprobe, "-v", "error", "-select_streams", "a:0", "-show_entries", "stream=codec_name",
                                  "-of", "csv=p=0", path], capture_output=True, text=True, timeout=30, creationflags=NO_WINDOW).stdout
-            ac = (ao or "").strip().splitlines()[0].strip() if (ao or "").strip() else ""
+            ac = (ao or "").strip().splitlines()[0].split(",")[0].strip() if (ao or "").strip() else ""
         except Exception:
             pass
         return {"h": int(st.get("height") or 0), "w": int(st.get("width") or 0), "fps": round(fps, 2),
@@ -1956,7 +1962,7 @@ class Upscaler:
             mine = isinstance(d, dict) and d.get("mine")
             if (time.time() - st.st_mtime < 120 and not mine) or path in self.server.sending:
                 continue
-            if isinstance(d, dict) and "h" in d and "ac" in d:
+            if isinstance(d, dict) and "h" in d and "ac" in d and "," not in str(d.get("ac")):
                 info = d
             else:
                 try:
@@ -2019,6 +2025,62 @@ class Upscaler:
         self.server.event("✓ Amélioration terminée : %d vidéo(s)." % self.finished)
 
     def _do(self, ffmpeg, vid, path, info, need, key):
+        with self.lock:
+            if path in self.busy:
+                return
+            self.busy.add(path)
+        try:
+            self._do2(ffmpeg, vid, path, info, need, key)
+        finally:
+            self.busy.discard(path)
+
+    def fix_now(self, vid):
+        """réparation immédiate du son d'une vidéo (le téléphone attend) : {state, pct}"""
+        st = self.fixing.get(vid)
+        if st and st["state"] == "working":
+            return st
+        lib = self.server.library
+        path = lib.media.get(vid)
+        ffmpeg, ffprobe = find_tool("ffmpeg"), find_tool("ffprobe")
+        if not path or not ffmpeg or not ffprobe:
+            return {"state": "error", "msg": "ffmpeg manquant" if path else "vidéo introuvable"}
+        try:
+            info = self.probe(ffprobe, path)
+        except Exception:
+            return {"state": "error", "msg": "vidéo illisible"}
+        need = self._needs(dict(info, mine=False), os.path.splitext(path)[1].lower())
+        if not need or not need.get("remux"):
+            self.fixing.pop(vid, None)
+            return {"state": "ok"}
+        if path in self.busy:
+            n = os.path.basename(path)
+            return {"state": "working", "pct": self.jobs.get(n, 0)}
+        st = {"state": "working", "pct": 0}
+        self.fixing[vid] = st
+        self._detect(ffmpeg)
+
+        def run():
+            name = os.path.basename(path)
+            try:
+                self._do(ffmpeg, vid, path, info, need, "")
+                np_ = lib.media.get(vid)
+                ac = self.probe(ffprobe, np_).get("ac", "") if np_ and os.path.isfile(np_) else ""
+                st["state"] = "ok" if ac in ("aac", "mp3", "") else "error"
+            except Exception as e:
+                st["state"] = "error"
+                st["msg"] = str(e)[:80]
+
+        def watch():
+            name = os.path.basename(path)
+            while st["state"] == "working":
+                st["pct"] = self.jobs.get(name, st["pct"])
+                time.sleep(1)
+        threading.Thread(target=run, daemon=True).start()
+        threading.Thread(target=watch, daemon=True).start()
+        self.server.event("Réparation immédiate du son demandée par le téléphone : %s" % os.path.basename(path))
+        return st
+
+    def _do2(self, ffmpeg, vid, path, info, need, key):
         if need.get("phone"):
             self._make_phone(ffmpeg, vid, path)
             return
@@ -2322,7 +2384,7 @@ class Upscaler:
                         if pct >= last + 10:
                             last = pct - pct % 10
                             self.server.event("Amélioration : %s — %d %%" % (name, last))
-                    if not self.enabled:
+                    if not self.enabled and not need.get("remux"):
                         p.kill()
                 rc = p.wait()
                 self.procs.remove(p)
@@ -2334,7 +2396,7 @@ class Upscaler:
                 os.remove(tmp)
             except OSError:
                 pass
-            if not self.enabled:
+            if not self.enabled and not need.get("remux"):
                 break
         self.jobs.pop(name, None)
         self._update_status()

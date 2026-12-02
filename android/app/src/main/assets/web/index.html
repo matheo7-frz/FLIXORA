@@ -780,7 +780,7 @@ var WebPlayer = (function(){
     $('wpTitle').innerHTML = '<b>' + esc(f.it.title) + '</b>' + (f.s ? '&nbsp; ' + (multi ? 'S' + f.s.n + ':' : '') + 'É' + f.e.n + '&nbsp; ' + esc(f.e.title) : '');
     $('wpNext').style.display = nextEp ? '' : 'none'; $('wpEps').style.display = f.s ? '' : 'none';
     el.classList.add('on'); stopHero();
-    if (f.e.ac && !/^(aac|mp3|opus|vorbis|flac)$/.test(f.e.ac) && window.DESKTOP) {
+    if (f.e.ac && !/^(aac|mp3|opus|vorbis|flac)$/.test(String(f.e.ac).split(',')[0]) && window.DESKTOP) {
       // son pas lisible par le navigateur (E-AC3, AC3, DTS…) : FLIXORA PC le convertit pendant la lecture
       msg('Préparation du son…'); showUi(); goLive(); return;
     }
