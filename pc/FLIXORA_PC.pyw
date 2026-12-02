@@ -1389,6 +1389,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(cat if local or not up else up.phone_catalog(cat))
             if path.startswith("/media/"):
                 vid = path[len("/media/"):]
+                if up:
+                    up.prio.add(vid)
                 p = self.app.library.media.get(vid)
                 if not p:
                     self.app.library.scan()
@@ -1496,6 +1498,8 @@ class Handler(BaseHTTPRequestHandler):
         return self._send_json({"ok": True, "id": vid, "path": os.path.relpath(dest, root)})
 
     def _send_live(self, vid, query):
+        if self.app.upscaler:
+            self.app.upscaler.prio.add(vid)
         """lecture immédiate d'un format que le navigateur ne lit pas (mkv, avi, HEVC…) :
         ffmpeg convertit pendant que tu regardes."""
         p = self.app.library.media.get(vid)
@@ -1638,6 +1642,7 @@ class Upscaler:
         self.ai = None            # chemin du moteur IA (Real-ESRGAN), "" s'il ne marche pas
         self.ai_lock = threading.Semaphore(1)
         self.ai_tried = False
+        self.prio = set()          # vidéos que tu viens d'ouvrir : réparées en premier
         threading.Thread(target=self._loop, daemon=True).start()
 
     # ---------------------------------------------------------- réglages
@@ -1999,7 +2004,8 @@ class Upscaler:
                 with qlock:
                     if not queue_:
                         return
-                    job = queue_.pop(0)
+                    k = next((i for i, j in enumerate(queue_) if j[0] in self.prio), 0)
+                    job = queue_.pop(k)
                 self._do(ffmpeg, *job)
                 with qlock:
                     self.finished += 1
@@ -2377,6 +2383,40 @@ class Upscaler:
             return
         parts = ["%s %d %%" % (n if len(n) < 34 else n[:31] + "…", p) for n, p in list(self.jobs.items())]
         self.status = "%d/%d — %s" % (min(self.total, self.finished + 1), self.total, "  •  ".join(parts))
+
+    def diagnose(self):
+        """écrit dans le journal l'état de chaque vidéo : image, son, ce que FLIXORA va faire"""
+        ffmpeg, ffprobe = find_tool("ffmpeg"), find_tool("ffprobe")
+        ev = self.server.event
+        if not ffmpeg or not ffprobe:
+            ev("DIAGNOSTIC : ffmpeg n'est PAS installé → le son ne peut pas être réparé. Clique sur « Installer ffmpeg ».")
+            return
+        ev("DIAGNOSTIC : ffmpeg trouvé (%s)" % ffmpeg)
+        lib = self.server.library
+        bad = 0
+        n = 0
+        for vid, path in sorted(lib.media.items(), key=lambda kv: kv[1]):
+            n += 1
+            try:
+                i = self.probe(ffprobe, path)
+            except Exception as e:
+                ev("  ✗ %s : illisible (%s)" % (os.path.basename(path), str(e)[:60]))
+                bad += 1
+                continue
+            try:
+                ch = subprocess.run([ffprobe, "-v", "error", "-select_streams", "a", "-show_entries",
+                                     "stream=codec_name,channels:stream_tags=language", "-of", "csv=p=0", path],
+                                    capture_output=True, text=True, timeout=30, creationflags=NO_WINDOW).stdout.strip().replace("\n", " | ")
+            except Exception:
+                ch = "?"
+            ok = i.get("ac") in ("aac", "mp3") and path.lower().endswith((".mp4", ".m4v"))
+            if not ok:
+                bad += 1
+            ev("  %s %s : image %s %dp %gi/s • son : %s%s" % (
+                "✓" if ok else "✗", os.path.basename(path), i.get("codec", "?"), i.get("h", 0), i.get("fps", 0),
+                ch or "AUCUN SON DANS LE FICHIER", "" if ok else "  → à réparer"))
+        ev("DIAGNOSTIC : %d vidéo(s), %d à réparer (son ou format). La réparation passe en premier." % (n, bad))
+        self.wake.set()
 
     def stop_all(self):
         for p in list(self.procs):
@@ -2839,6 +2879,7 @@ def run_gui():
 
     mkbtn(qb, "⚡ Tout améliorer maintenant", improve_now, True)
     mkbtn(qb, "Installer ffmpeg", install_ffmpeg)
+    mkbtn(qb, "Diagnostic du son", lambda: threading.Thread(target=server.upscaler.diagnose, daemon=True).start() if server.upscaler else None)
     mkbtn(qb, "Voir les originaux", open_originals)
 
     def refresh_up():
