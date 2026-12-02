@@ -417,7 +417,12 @@ def tidy(text):
     return text
 
 
+# étiquettes ajoutées par les copies améliorées : « (1080p 60 ips) », « (HD) »…
+COPY_TAG = re.compile(r"\s*\((?:HD|FLIXORA|MP4|\d{3,4}p(?:\s*60\s*ips)?|60\s*ips)\)\s*$", re.I)
+
+
 def clean_title(stem):
+    stem = COPY_TAG.sub("", stem) or stem
     t = stem.replace("_", " ").replace(".", " ")
     year = ""
     m = YEAR.search(" " + t + " ")
@@ -1266,6 +1271,23 @@ class Library:
             for show, files in loose_series.items():
                 seasons = self._episodes_from_files(files, 1)
                 items.append(self._serie(show, seasons, None, "loose/" + show.lower()))
+
+            # le même film en plusieurs exemplaires (copie améliorée, doublon…) : un seul dans l'appli
+            best = {}
+            for it in items:
+                if it["type"] != "film":
+                    continue
+                k = (norm(it["title"]), it.get("year", ""))
+                cur = best.get(k)
+                if cur is None:
+                    best[k] = it
+                    continue
+                def score(x):
+                    p = self.media.get(x["id"], "")
+                    return (1 if COPY_TAG.search(os.path.splitext(os.path.basename(p))[0]) else 0, x.get("size", 0))
+                best[k] = it if score(it) > score(cur) else cur
+            keep = set(id(v) for v in best.values())
+            items = [it for it in items if it["type"] != "film" or id(it) in keep]
 
             items.sort(key=lambda it: it.get("added", 0), reverse=True)
             if not getattr(self, "_wake", None):
