@@ -101,22 +101,33 @@ public class Discord {
             String data = "";
             if (!av.isEmpty() && !"null".equals(av)) {
                 // la photo est gardée dans le téléphone : elle s'affiche aussi sans réseau
-                byte[] img = get("https://cdn.discordapp.com/avatars/" + id + "/" + av + ".png?size=256", null);
-                data = "data:image/png;base64," + Base64.encodeToString(img, Base64.NO_WRAP);
+                boolean anim = av.startsWith("a_");          // photo animée (GIF)
+                byte[] img = get("https://cdn.discordapp.com/avatars/" + id + "/" + av + (anim ? ".gif" : ".png") + "?size=256", null);
+                data = "data:image/" + (anim ? "gif" : "png") + ";base64," + Base64.encodeToString(img, Base64.NO_WRAP);
             }
             // l'image de fond du profil (bannière) et sa couleur
             String banner = "";
             String bh = u.optString("banner", "");
             if (!bh.isEmpty() && !"null".equals(bh)) {
                 try {
-                    byte[] img = get("https://cdn.discordapp.com/banners/" + id + "/" + bh + ".png?size=600", null);
-                    banner = "data:image/png;base64," + Base64.encodeToString(img, Base64.NO_WRAP);
+                    boolean anim = bh.startsWith("a_");
+                    byte[] img = get("https://cdn.discordapp.com/banners/" + id + "/" + bh + (anim ? ".gif" : ".png") + "?size=600", null);
+                    banner = "data:image/" + (anim ? "gif" : "png") + ";base64," + Base64.encodeToString(img, Base64.NO_WRAP);
+                } catch (Exception ignored) { }
+            }
+            // décoration d'avatar Discord (le contour autour de la photo), animée
+            String deco = "";
+            JSONObject dd = u.optJSONObject("avatar_decoration_data");
+            if (dd != null && !dd.optString("asset").isEmpty()) {
+                try {
+                    byte[] img = get("https://cdn.discordapp.com/avatar-decoration-presets/" + dd.optString("asset") + ".png?size=240&passthrough=true", null);
+                    deco = "data:image/png;base64," + Base64.encodeToString(img, Base64.NO_WRAP);
                 } catch (Exception ignored) { }
             }
             int accent = u.optInt("accent_color", u.optInt("banner_color", -1));
             String color = accent >= 0 ? String.format("#%06x", accent & 0xFFFFFF) : "";
             JSONObject o = new JSONObject().put("id", id).put("name", name).put("avatar", data)
-                    .put("banner", banner).put("color", color).put("user", u.optString("username"));
+                    .put("banner", banner).put("color", color).put("deco", deco).put("user", u.optString("username"));
             Store.prefs(c).edit().putString("discord", o.toString()).apply();
             cb.done(o.toString(), null);
         } catch (Exception e) {
