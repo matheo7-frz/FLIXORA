@@ -68,110 +68,6 @@ public class PlayerActivity extends Activity {
     JSONObject entry, item, nextEp;
     JSONObject[] found;
     boolean prepared = false, dragging = false, controlsShown = true, ended = false;
-    // lecture « en direct » depuis le PC quand le téléphone ne sait pas lire le fichier (son AC3/DTS, mkv…)
-    boolean live = false, liveTried = false;
-    int liveOff = 0, liveDur = 0;
-    int curPos() { return live ? liveOff + video.getCurrentPosition() : video.getCurrentPosition(); }
-    int curDur() { return live ? liveDur : video.getDuration(); }
-    void seekAbs(int ms) { if (live) startLive(ms); else video.seekTo(ms); }
-
-    void startLive(int ms) {
-        String base = Store.baseUrl(this);
-        live = true;
-        liveOff = Math.max(0, ms);
-        prepared = false;
-        Map<String, String> headers = new HashMap<>();
-        headers.put("X-Code", Store.code(this));
-        centerMsg.setText("Ton PC adapte la vidéo et le son pour ce téléphone…");
-        centerMsg.setVisibility(View.VISIBLE);
-        video.setVideoURI(Uri.parse(base + "/live/" + id + "?c=" + Uri.encode(Store.code(this)) + "&q=1080&t=" + (liveOff / 1000)), headers);
-    }
-
-    /** le fichier ne passe pas : on demande au PC de le convertir pendant la lecture */
-    boolean tryLive() {
-        if (trailerMode || live || liveTried || id == null || id.isEmpty()) return false;
-        final String base = Store.baseUrl(this);
-        if (base.isEmpty()) return false;
-        liveTried = true;
-        final int from = prepared ? video.getCurrentPosition() : (int) Store.savedPosition(this, id);
-        centerMsg.setText("Ton PC adapte la vidéo et le son pour ce téléphone…");
-        centerMsg.setVisibility(View.VISIBLE);
-        new Thread(new Runnable() { public void run() {
-            int d = 0;
-            try {
-                JSONObject o = Net.getJson(base + "/api/probe/" + id + "?c=" + Uri.encode(Store.code(PlayerActivity.this)), Store.code(PlayerActivity.this), 8000);
-                d = (int) (o.optDouble("dur", 0) * 1000);
-            } catch (Exception ignored) { }
-            final int dd = d;
-            h.post(new Runnable() { public void run() {
-                if (dd <= 0) { showUnplayable(); return; }
-                liveDur = dd;
-                startLive(from > 5000 && from < dd - 20000 ? from : 0);
-            } });
-        } }).start();
-        return true;
-    }
-
-    boolean fixTried = false;
-
-    /** le son du fichier ne passe pas sur téléphone : le PC le répare tout de suite (≈ 1 min), puis on lit */
-    boolean tryFix() {
-        if (trailerMode || fixTried || id == null || id.isEmpty()) return false;
-        final String base = Store.baseUrl(this);
-        if (base.isEmpty()) return false;
-        fixTried = true;
-        final String myId = id;
-        centerMsg.setText("Ton PC répare le son de cet épisode…");
-        centerMsg.setVisibility(View.VISIBLE);
-        showControls(true);
-        new Thread(new Runnable() { public void run() {
-            long end = System.currentTimeMillis() + 20 * 60 * 1000L;
-            String state = "error";
-            boolean worked = false;
-            while (System.currentTimeMillis() < end && !isFinishing() && myId.equals(id)) {
-                try {
-                    JSONObject o = Net.getJson(base + "/api/fix/" + myId + "?c=" + Uri.encode(Store.code(PlayerActivity.this)), Store.code(PlayerActivity.this), 10000);
-                    state = o.optString("state", "error");
-                    final int pct = o.optInt("pct", 0);
-                    if (!"working".equals(state)) break;
-                    worked = true;
-                    h.post(new Runnable() { public void run() {
-                        if (myId.equals(id)) centerMsg.setText("Ton PC répare le son de cet épisode… " + pct + " %\n(une seule fois, ensuite c'est instantané)");
-                    } });
-                } catch (Exception e) {
-                    state = "error";
-                    break;
-                }
-                try { Thread.sleep(2000); } catch (InterruptedException ignored) { }
-            }
-            final String fs = state;
-            final boolean fw = worked;
-            h.post(new Runnable() { public void run() {
-                if (!myId.equals(id) || isFinishing()) return;
-                if ("ok".equals(fs)) playFromPc(base, fw);
-                else showUnplayable();
-            } });
-        } }).start();
-        return true;
-    }
-
-    void playFromPc(String base, boolean repaired) {
-        // l'ancienne copie du téléphone avait le mauvais son : on l'enlève (la bonne se recopiera)
-        if (repaired) Store.dropOldVersions(this, id);
-        prepared = false;
-        Map<String, String> headers = new HashMap<>();
-        headers.put("X-Code", Store.code(this));
-        centerMsg.setText("Son réparé ! Lecture depuis ton PC…");
-        centerMsg.setVisibility(View.VISIBLE);
-        video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(this))), headers);
-    }
-
-    void showUnplayable() {
-        centerMsg.setText("Impossible de lire cette vidéo sur ce téléphone pour l'instant.\n"
-                + "Allume FLIXORA PC : il la convertit tout seul (image et son), puis elle se recopiera.");
-        centerMsg.setVisibility(View.VISIBLE);
-        showControls(true);
-    }
     boolean trailerMode = false, zoomed = false;
     float speed = 1f;
     long lastSave = 0;
@@ -455,12 +351,12 @@ public class PlayerActivity extends Activity {
 
         seek.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             public void onProgressChanged(SeekBar s, int p, boolean fromUser) {
-                if (fromUser && prepared) remainView.setText(fmt((long) curDur() * (1000 - p) / 1000));
+                if (fromUser && prepared) remainView.setText(fmt((long) video.getDuration() * (1000 - p) / 1000));
             }
             public void onStartTrackingTouch(SeekBar s) { dragging = true; h.removeCallbacks(hideControls); }
             public void onStopTrackingTouch(SeekBar s) {
                 dragging = false;
-                if (prepared) seekAbs((int) ((long) curDur() * s.getProgress() / 1000));
+                if (prepared) video.seekTo((int) ((long) video.getDuration() * s.getProgress() / 1000));
                 scheduleHide();
             }
         });
@@ -512,7 +408,7 @@ public class PlayerActivity extends Activity {
                     }
                 });
             } catch (Exception ignored) { }
-            long pos = trailerMode || live ? 0 : Store.savedPosition(PlayerActivity.this, id);
+            long pos = trailerMode ? 0 : Store.savedPosition(PlayerActivity.this, id);
             int dur = video.getDuration();
             if (pos > 5000 && (dur <= 0 || pos < dur - 20000)) video.seekTo((int) pos);
             video.start();
@@ -522,12 +418,11 @@ public class PlayerActivity extends Activity {
         } });
         video.setOnCompletionListener(new MediaPlayer.OnCompletionListener() { public void onCompletion(MediaPlayer m) { onEnded(); } });
         video.setOnErrorListener(new MediaPlayer.OnErrorListener() { public boolean onError(MediaPlayer m, int what, int extra) {
-            if (tryFix()) return true;
-            if (trailerMode) {
-                centerMsg.setText("Bande-annonce indisponible (il faut internet).");
-                centerMsg.setVisibility(View.VISIBLE);
-                showControls(true);
-            } else showUnplayable();
+            centerMsg.setText(trailerMode ? "Bande-annonce indisponible (il faut internet)."
+                    : "Impossible de lire cette vidéo.\nLe format n'est peut-être pas pris en charge par ce téléphone "
+                    + "(conseil : MP4 en H.264 avec son AAC).");
+            centerMsg.setVisibility(View.VISIBLE);
+            showControls(true);
             return true;
         } });
 
@@ -545,7 +440,6 @@ public class PlayerActivity extends Activity {
 
     void load(String newId) {
         prepared = false;
-        live = false; liveTried = false; liveOff = 0; liveDur = 0; fixTried = false;
         ended = false;
         trailerMode = false;
         creditsChosen = false;
@@ -574,14 +468,6 @@ public class PlayerActivity extends Activity {
         epBtn.setVisibility(isFilm ? View.GONE : View.VISIBLE);
 
         File local = Store.localMedia(this, entry);
-        String ac = entry.optString("ac", "").split(",")[0].trim();
-        boolean badAudio = !ac.isEmpty() && !ac.matches("aac|mp3|opus|vorbis|flac|mp2");
-        if (badAudio && !Store.baseUrl(this).isEmpty()) {
-            // son pas lisible par les téléphones (AC3, DTS…) : le PC le convertit pendant la lecture
-            h.removeCallbacks(tick);
-            h.post(tick);
-            if (tryFix()) return;
-        }
         if (local != null) {
             video.setVideoURI(Uri.fromFile(local));
         } else {
@@ -625,8 +511,8 @@ public class PlayerActivity extends Activity {
     final Runnable tick = new Runnable() {
         public void run() {
             if (prepared && !dragging) {
-                int pos = curPos();
-                int dur = curDur();
+                int pos = video.getCurrentPosition();
+                int dur = video.getDuration();
                 if (dur > 0) {
                     seek.setProgress((int) ((long) pos * 1000 / dur));
                     remainView.setText(fmt(dur - pos));
@@ -678,9 +564,9 @@ public class PlayerActivity extends Activity {
 
     void seekBy(int ms) {
         if (!prepared) return;
-        int dur = curDur();
-        int pos = Math.max(0, Math.min(dur > 0 ? dur - 500 : Integer.MAX_VALUE, curPos() + ms));
-        seekAbs(pos);
+        int dur = video.getDuration();
+        int pos = Math.max(0, Math.min(dur > 0 ? dur - 500 : Integer.MAX_VALUE, video.getCurrentPosition() + ms));
+        video.seekTo(pos);
         seekHint.setText(ms > 0 ? "+10 s" : "-10 s");
         seekHint.setVisibility(View.VISIBLE);
         h.removeCallbacks(hideHint);
@@ -989,7 +875,7 @@ public class PlayerActivity extends Activity {
         h.removeCallbacks(sleepTick);
         try {
             if (video.isPlaying()) video.pause();
-            if (!trailerMode) Store.saveProgress(this, id, itemId, curPos(), curDur());
+            if (!trailerMode) Store.saveProgress(this, id, itemId, video.getCurrentPosition(), video.getDuration());
         } catch (Exception ignored) { }
         h.removeCallbacks(countdownTick);
         if (countdown != null) countdown.setVisibility(View.GONE);
@@ -1043,7 +929,7 @@ public class PlayerActivity extends Activity {
     void onEnded() {
         ended = true;
         if (trailerMode) { finish(); return; }
-        int dur = curDur();
+        int dur = video.getDuration();
         Store.saveProgress(this, id, itemId, dur, dur);
         playBtn.setType(IconView.PLAY);
         showControls(true);
@@ -1066,8 +952,8 @@ public class PlayerActivity extends Activity {
 
     void playNext() {
         if (nextEp == null) return;
-        if (prepared && curDur() > 0 && curDur() - curPos() < 60000)
-            Store.saveProgress(this, id, itemId, curDur(), curDur());
+        if (prepared && video.getDuration() > 0 && video.getDuration() - video.getCurrentPosition() < 60000)
+            Store.saveProgress(this, id, itemId, video.getDuration(), video.getDuration());
         else save();
         ended = true;
         video.stopPlayback();
@@ -1076,7 +962,7 @@ public class PlayerActivity extends Activity {
 
     void save() {
         if (prepared && !ended && !trailerMode) {
-            Store.saveProgress(this, id, itemId, curPos(), curDur());
+            Store.saveProgress(this, id, itemId, video.getCurrentPosition(), video.getDuration());
         }
     }
 

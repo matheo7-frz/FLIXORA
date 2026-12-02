@@ -1654,7 +1654,7 @@ class Upscaler:
     # ---------------------------------------------------------- réglages
     @property
     def enabled(self):
-        return self.server.cfg.get("upscale", True)
+        return self.server.cfg.get("upscale", False)
 
     @property
     def target(self):
@@ -1708,7 +1708,7 @@ class Upscaler:
     # ---------------------------------------------------------- outils
     def probe(self, ffprobe, path):
         out = subprocess.run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries",
-                              "stream=width,height,codec_name,avg_frame_rate,r_frame_rate,bit_rate:format=duration,bit_rate", "-of", "json", path],
+                              "stream=width,height,codec_name,pix_fmt,profile,avg_frame_rate,r_frame_rate,bit_rate:format=duration,bit_rate", "-of", "json", path],
                              capture_output=True, text=True, timeout=60, creationflags=NO_WINDOW).stdout
         d = json.loads(out or "{}")
         st = (d.get("streams") or [{}])[0]
@@ -1733,7 +1733,8 @@ class Upscaler:
         except Exception:
             pass
         return {"h": int(st.get("height") or 0), "w": int(st.get("width") or 0), "fps": round(fps, 2),
-                "dur": float(fmt.get("duration") or 0), "codec": st.get("codec_name") or "", "br": br, "ac": ac}
+                "dur": float(fmt.get("duration") or 0), "codec": st.get("codec_name") or "", "br": br, "ac": ac,
+                "pix": st.get("pix_fmt") or ""}
 
     def _auto_install(self):
         """installe ffmpeg tout seul (winget, sans fenêtre)"""
@@ -2050,8 +2051,11 @@ class Upscaler:
             return {"state": "error", "msg": "vidéo illisible"}
         need = self._needs(dict(info, mine=False), os.path.splitext(path)[1].lower())
         if not need or not need.get("remux"):
-            self.fixing.pop(vid, None)
-            return {"state": "ok"}
+            if self.phone_ok(info) or self.phone_file(vid):
+                self.fixing.pop(vid, None)
+                return {"state": "ok"}
+            # image trop lourde pour un téléphone (4K, HEVC, 10 bits…) : version téléphone tout de suite
+            need = {"phone": True}
         if path in self.busy:
             n = os.path.basename(path)
             return {"state": "working", "pct": self.jobs.get(n, 0)}
@@ -2062,6 +2066,17 @@ class Upscaler:
         def run():
             name = os.path.basename(path)
             try:
+                if need.get("phone"):
+                    with self.lock:
+                        self.busy.add(path)
+                    try:
+                        self._make_phone(ffmpeg, vid, path, fast=True)
+                    finally:
+                        self.busy.discard(path)
+                    st["state"] = "ok" if self.phone_file(vid) else "error"
+                    if st["state"] == "error":
+                        st["msg"] = "conversion pour téléphone impossible"
+                    return
                 self._do(ffmpeg, vid, path, info, need, "")
                 np_ = lib.media.get(vid)
                 ac = self.probe(ffprobe, np_).get("ac", "") if np_ and os.path.isfile(np_) else ""
@@ -2073,7 +2088,7 @@ class Upscaler:
         def watch():
             name = os.path.basename(path)
             while st["state"] == "working":
-                st["pct"] = self.jobs.get(name, st["pct"])
+                st["pct"] = self.jobs.get(name, self.jobs.get(name + " (téléphone)", st["pct"]))
                 time.sleep(1)
         threading.Thread(target=run, daemon=True).start()
         threading.Thread(target=watch, daemon=True).start()
@@ -2118,7 +2133,12 @@ class Upscaler:
             return ["-c:v", "h264_amf", "-quality", "quality", "-rc", "cqp", "-qp_i", str(crf - 1), "-qp_p", str(crf + 1)]
         return ["-c:v", "libx264", "-preset", "medium", "-crf", str(crf), "-tune", "film"]
 
-    def _make_phone(self, ffmpeg, vid, path):
+    def phone_ok(self, info):
+        """True si un téléphone sait lire cette vidéo telle quelle"""
+        return (info.get("codec") == "h264" and info.get("h", 0) <= 1100 and info.get("fps", 0) <= 61
+                and info.get("pix", "yuv420p") in ("yuv420p", "yuvj420p", "") and info.get("ac", "") in ("aac", "mp3", ""))
+
+    def _make_phone(self, ffmpeg, vid, path, fast=False):
         """copie 1080p (H.264, lue par tous les téléphones) d'une vidéo 4K"""
         d = os.path.join(self.server.library.cache_dir, "telephone")
         os.makedirs(d, exist_ok=True)
@@ -2127,13 +2147,18 @@ class Upscaler:
         name = os.path.basename(path)
         self.jobs[name + " (téléphone)"] = 0
         fmt = "format=nv12" if (self.turbo and self.hw == "h264_qsv") else "format=yuv420p"
-        cmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a?",
-               "-vf", "scale=-2:1080:flags=lanczos," + fmt] + self._hw_args(20) + [
-               "-c:a", "copy", "-movflags", "+faststart", "-f", "mp4", tmp]
-        ok = self._run(cmd, self.probe_dur(path), name + " (téléphone)")
+        vf = "scale=-2:'min(1080,ih)':flags=lanczos," + fmt
+        tail = ["-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", "-f", "mp4", tmp]
+        head = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf]
+        soft = ["-c:v", "libx264", "-preset", "veryfast" if fast else "medium", "-crf", "20", "-profile:v", "high", "-level", "4.2"]
+        dur = self.probe_dur(path)
+        ok = False
+        if self.turbo and self.hw:
+            ok = self._run(head + self._hw_args(20) + tail, dur, name + " (téléphone)", force=True)
         if not ok:
-            cmd = cmd[:cmd.index("-vf") + 2] + self._soft() + ["-c:a", "aac", "-b:a", "192k", "-movflags", "+faststart", "-f", "mp4", tmp]
-            ok = self._run(cmd, self.probe_dur(path), name + " (téléphone)")
+            if "nv12" in vf:
+                head[head.index("-vf") + 1] = vf.replace("nv12", "yuv420p")
+            ok = self._run(head + soft + tail, dur, name + " (téléphone)", force=True)
         self.jobs.pop(name + " (téléphone)", None)
         if ok:
             os.replace(tmp, out)
@@ -2156,7 +2181,7 @@ class Upscaler:
         except Exception:
             return 0
 
-    def _run(self, cmd, duration, job, offset=0.0, span=1.0):
+    def _run(self, cmd, duration, job, offset=0.0, span=1.0, force=False):
         """lance ffmpeg et suit l'avancement ; True si tout s'est bien passé"""
         low = 0x00004000 if IS_WIN else 0
         flags = NO_WINDOW | (0 if self.turbo else low)
@@ -2173,7 +2198,7 @@ class Upscaler:
                     continue
                 self.jobs[job] = min(99, int((offset + f * span) * 100))
                 self._update_status()
-            if not self.enabled:
+            if not self.enabled and not force:
                 p.kill()
         rc = p.wait()
         if p in self.procs:
@@ -2576,9 +2601,66 @@ class FlixoraServer:
         threading.Thread(target=self._discovery, daemon=True).start()
         # à chaque démarrage, on réessaie les affiches qui n'avaient pas été trouvées
         self.library.online.forget_misses()
+        if not self.cfg.get("restaure_originaux"):
+            self.restore_originals()
         self.library.scan()
         self.upscaler = Upscaler(self)
         self.refresh_stats()
+
+    def restore_originals(self):
+        """remet les films et séries exactement comme tu les avais mis (une seule fois) :
+        les originaux rangés dans « FLIXORA originaux » reprennent leur place, les copies modifiées sont supprimées."""
+        self.cfg["upscale"] = False
+        self.cfg["restaure_originaux"] = True
+        save_config(self.cfg)
+        folder = os.path.abspath(self.cfg["folder"])
+        odir = os.path.join(os.path.dirname(folder), "FLIXORA originaux")
+        n = 0
+        # fichiers temporaires d'une conversion interrompue
+        for r, _d, fs in os.walk(folder):
+            for f in fs:
+                if f.endswith((".flixora-hq.tmp", ".flixora-1080p.tmp")):
+                    try:
+                        os.remove(os.path.join(r, f))
+                    except OSError:
+                        pass
+        if os.path.isdir(odir):
+            for r, _d, fs in os.walk(odir):
+                for f in fs:
+                    if not is_video(f):
+                        continue
+                    src = os.path.join(r, f)
+                    rel = os.path.relpath(src, odir)
+                    dest = os.path.join(folder, rel)
+                    stem = os.path.splitext(dest)[0]
+                    try:
+                        os.makedirs(os.path.dirname(dest), exist_ok=True)
+                        for cand in (stem + ".mp4", stem + " (HD).mp4", stem + " (1080p).mp4"):
+                            if os.path.isfile(cand) and os.path.abspath(cand) != os.path.abspath(dest):
+                                os.remove(cand)
+                        if os.path.exists(dest):
+                            os.remove(dest)
+                        shutil.move(src, dest)
+                        n += 1
+                    except Exception as e:
+                        self.event("Impossible de remettre %s (%s)" % (f, e))
+            # on enlève les dossiers vides
+            for r, ds, fs in sorted(os.walk(odir), key=lambda t: -len(t[0])):
+                try:
+                    if not os.listdir(r):
+                        os.rmdir(r)
+                except OSError:
+                    pass
+        cache = self.library.cache_dir
+        for name in ("ameliorees.json", "hauteurs.json", "telephone.json"):
+            try:
+                os.remove(os.path.join(cache, name))
+            except OSError:
+                pass
+        for d in ("telephone", "ia_travail"):
+            shutil.rmtree(os.path.join(cache, d), ignore_errors=True)
+        if n:
+            self.event("✓ %d vidéo(s) remise(s) exactement comme tu les avais mises." % n)
 
     def _discovery(self):
         """répond au téléphone qui cherche le PC sur le Wi-Fi"""
@@ -2879,7 +2961,7 @@ def run_gui():
     mkbtn(btns, "Nouveau code", new_code)
 
     c5 = card("QUALITÉ — AMÉLIORATION AUTOMATIQUE")
-    up_var = tk.BooleanVar(value=server.cfg.get("upscale", True))
+    up_var = tk.BooleanVar(value=server.cfg.get("upscale", False))
     q4k_var = tk.BooleanVar(value=server.cfg.get("upscale_target", 2160) == 2160)
     ia_var = tk.BooleanVar(value=server.cfg.get("ia", True))
     iaall_var = tk.BooleanVar(value=server.cfg.get("ia_all", False))

@@ -206,17 +206,9 @@ public class SyncService extends Service {
             for (JSONObject[] v : Store.allVideos(merged)) {
                 String id = v[0].optString("id");
                 if (!freshIds.contains(id)) continue; // plus sur le PC
-                File lf = Store.localMedia(c, v[0]);
-                boolean replaced = false;
-                if (lf == null) replaced = Store.dropOldVersions(c, id);       // ex : .mkv devenu .mp4 sur le PC
-                else {
-                    long sz = v[0].optLong("size");
-                    if (sz <= 0 || lf.length() == sz) continue;
-                    lf.delete();                                            // le PC a une version améliorée
-                    replaced = true;
-                }
+                if (Store.localMedia(c, v[0]) != null) continue;
                 boolean want;
-                synchronized (wanted) { want = replaced || wanted.contains(id) || wanted.contains(v[1].optString("id")); }
+                synchronized (wanted) { want = wanted.contains(id) || wanted.contains(v[1].optString("id")); }
                 if (want || (auto && !ignored.contains(id) && !ignored.contains(v[1].optString("id")))) todo.add(v);
             }
             phase = "videos";
