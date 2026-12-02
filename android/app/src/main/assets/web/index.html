@@ -428,6 +428,9 @@ html.desktop .sheet{left:50%;width:880px;max-width:96vw;transform:translateX(-50
 html.desktop .d-hero{aspect-ratio:16/8}
 html.desktop .d-body{padding:4px 40px 40px}
 .fs-btn{display:none}
+/* pas de barre de défilement visible (on peut toujours défiler) */
+html,body,*{scrollbar-width:none;-ms-overflow-style:none}
+::-webkit-scrollbar{display:none;width:0;height:0}
 .surp{display:flex;align-items:center;gap:14px;width:calc(100% - 28px);margin:18px 14px 0;padding:14px 16px;border-radius:10px;text-align:left;
   background:linear-gradient(120deg,#2b0306,#141414 55%,#1f1f1f);border:1px solid #e5091455;color:#fff}
 .surp b{display:block;font-size:15px}.surp small{color:#bbb;font-size:12.5px}
