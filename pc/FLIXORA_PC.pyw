@@ -73,7 +73,7 @@ def open_app_window():
     for c in cands:
         if os.path.isfile(c):
             try:
-                subprocess.Popen([c, "--app=" + app_url(), "--window-size=1440,880", "--start-maximized"])
+                subprocess.Popen([c, "--app=" + app_url(), "--start-maximized"])
                 return
             except Exception:
                 pass

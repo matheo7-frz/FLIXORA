@@ -55,7 +55,8 @@ public class PlayerActivity extends Activity {
     TextView titleView, remainView, centerMsg, seekHint, countdown, subText;
     IconView playBtn;
     View speedBtn, nextBtn, epBtn, subsBtn, lockOverlay, nextCard, nextFill;
-    TextView speedText;
+    TextView speedText, sleepText;
+    long sleepAt = 0; boolean sleepEndEp = false;
     boolean locked = false, nextShown = false, creditsChosen = false;
     long nextStart = 0;
     android.view.ScaleGestureDetector pinch;
@@ -124,6 +125,7 @@ public class PlayerActivity extends Activity {
         t.setPadding(dp(7), 0, 0, 0);
         b.addView(t);
         if (type == IconView.SPEED) speedText = t;
+        if (type == IconView.TIMER) sleepText = t;
         b.setOnClickListener(l);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(44));
         lp.setMargins(dp(4), 0, dp(4), 0);
@@ -287,9 +289,7 @@ public class PlayerActivity extends Activity {
         bar.setGravity(Gravity.CENTER_VERTICAL);
         seek = new SeekBar(this);
         seek.setMax(1000);
-        seek.getProgressDrawable().setColorFilter(RED, android.graphics.PorterDuff.Mode.SRC_IN);
-        seek.getThumb().setColorFilter(RED, android.graphics.PorterDuff.Mode.SRC_IN);
-        seek.setPadding(dp(8), dp(6), dp(8), dp(6));
+        styleSeek(seek);
         remainView = label("0:00", 13, false);
         bar.addView(seek, new LinearLayout.LayoutParams(0, -2, 1));
         bar.addView(remainView);
@@ -297,6 +297,10 @@ public class PlayerActivity extends Activity {
 
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER);
+        android.widget.HorizontalScrollView rowScroll = new android.widget.HorizontalScrollView(this);
+        rowScroll.setHorizontalScrollBarEnabled(false);
+        rowScroll.setFillViewport(true);
+        rowScroll.addView(row, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         speedBtn = textButton(IconView.SPEED, "Vitesse (1x)", new View.OnClickListener() { public void onClick(View v) { showSpeed(); } });
         row.addView(speedBtn);
         row.addView(textButton(IconView.LOCK, "Verrouiller", new View.OnClickListener() { public void onClick(View v) { setLocked(true); } }));
@@ -306,7 +310,8 @@ public class PlayerActivity extends Activity {
         row.addView(subsBtn);
         nextBtn = textButton(IconView.NEXT, "Ép. suivant", new View.OnClickListener() { public void onClick(View v) { playNext(); } });
         row.addView(nextBtn);
-        bottom.addView(row);
+        row.addView(textButton(IconView.TIMER, "Minuterie", new View.OnClickListener() { public void onClick(View v) { showSleep(); } }));
+        bottom.addView(rowScroll);
         ctl.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
 
         root.addView(ctl, new FrameLayout.LayoutParams(-1, -1));
@@ -795,6 +800,120 @@ public class PlayerActivity extends Activity {
         return code;
     }
 
+    // ------------------------------------------------------------------ barre stylée avec le logo
+    void styleSeek(SeekBar sb) {
+        float r = dp(4);
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(0x33FFFFFF); bg.setCornerRadius(r);
+        GradientDrawable buf = new GradientDrawable();
+        buf.setColor(0x55FFFFFF); buf.setCornerRadius(r);
+        GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                new int[]{0xFF5C0006, 0xFFB20710, 0xFFE50914, 0xFFFF4B55});
+        fill.setCornerRadius(r);
+        android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
+                bg, new android.graphics.drawable.ClipDrawable(buf, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL),
+                new android.graphics.drawable.ClipDrawable(fill, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL)});
+        ld.setId(0, android.R.id.background); ld.setId(1, android.R.id.secondaryProgress); ld.setId(2, android.R.id.progress);
+        sb.setProgressDrawable(ld);
+        if (Build.VERSION.SDK_INT >= 29) { sb.setMinHeight(dp(5)); sb.setMaxHeight(dp(5)); }
+        if (Build.VERSION.SDK_INT >= 21) sb.setSplitTrack(false);
+        android.graphics.drawable.Drawable th = logoThumb(dp(26));
+        if (th != null) { sb.setThumb(th); sb.setThumbOffset(dp(13)); }
+        else sb.getThumb().setColorFilter(RED, android.graphics.PorterDuff.Mode.SRC_IN);
+        sb.setPadding(dp(16), dp(10), dp(16), dp(10));
+    }
+
+    android.graphics.drawable.Drawable logoThumb(int size) {
+        try {
+            java.io.InputStream in = getAssets().open("web/logo.png");
+            android.graphics.Bitmap logo = android.graphics.BitmapFactory.decodeStream(in);
+            in.close();
+            if (logo == null) return null;
+            int pad = dp(4), S = size + pad * 2;
+            android.graphics.Bitmap out = android.graphics.Bitmap.createBitmap(S, S, android.graphics.Bitmap.Config.ARGB_8888);
+            android.graphics.Canvas c = new android.graphics.Canvas(out);
+            float cx = S / 2f, rad = size / 2f;
+            android.graphics.Paint glow = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            glow.setColor(0x66E50914);
+            c.drawCircle(cx, cx, rad + pad * 0.9f, glow);
+            android.graphics.Paint black = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            black.setColor(0xFF000000);
+            c.drawCircle(cx, cx, rad, black);
+            android.graphics.Paint pic = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG | android.graphics.Paint.FILTER_BITMAP_FLAG);
+            android.graphics.BitmapShader sh = new android.graphics.BitmapShader(logo, android.graphics.Shader.TileMode.CLAMP, android.graphics.Shader.TileMode.CLAMP);
+            android.graphics.Matrix mx = new android.graphics.Matrix();
+            float sc = size / (float) Math.min(logo.getWidth(), logo.getHeight());
+            mx.setScale(sc, sc);
+            mx.postTranslate(cx - logo.getWidth() * sc / 2f, cx - logo.getHeight() * sc / 2f);
+            sh.setLocalMatrix(mx);
+            pic.setShader(sh);
+            c.drawCircle(cx, cx, rad, pic);
+            android.graphics.Paint ring = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
+            ring.setStyle(android.graphics.Paint.Style.STROKE);
+            ring.setStrokeWidth(dp(2));
+            ring.setColor(RED);
+            c.drawCircle(cx, cx, rad - dp(1), ring);
+            return new android.graphics.drawable.BitmapDrawable(getResources(), out);
+        } catch (Exception e) {
+            return null;
+        }
+    }
+
+    // ------------------------------------------------------------------ minuterie de veille
+    final Runnable sleepTick = new Runnable() {
+        public void run() {
+            if (sleepAt <= 0) return;
+            long left = sleepAt - System.currentTimeMillis();
+            if (left <= 0) { sleepNow(); return; }
+            if (sleepText != null) sleepText.setText("Minuterie (" + ((left + 59999) / 60000) + " min)");
+            h.postDelayed(this, 15000);
+        }
+    };
+
+    void sleepNow() {
+        sleepAt = 0; sleepEndEp = false;
+        h.removeCallbacks(sleepTick);
+        try {
+            if (video.isPlaying()) video.pause();
+            if (!trailerMode) Store.saveProgress(this, id, itemId, video.getCurrentPosition(), video.getDuration());
+        } catch (Exception ignored) { }
+        h.removeCallbacks(countdownTick);
+        if (countdown != null) countdown.setVisibility(View.GONE);
+        playBtn.setType(IconView.PLAY);
+        if (sleepText != null) sleepText.setText("Minuterie");
+        centerMsg.setText("Minuterie terminée : lecture en pause.\nBonne nuit !");
+        centerMsg.setVisibility(View.VISIBLE);
+        showControls(true);
+    }
+
+    void setSleep(long minutes, boolean endEp) {
+        h.removeCallbacks(sleepTick);
+        sleepEndEp = endEp;
+        sleepAt = minutes > 0 ? System.currentTimeMillis() + minutes * 60000 : 0;
+        if (sleepText != null) sleepText.setText(endEp ? "Minuterie (fin de l'épisode)" : minutes > 0 ? "Minuterie (" + minutes + " min)" : "Minuterie");
+        if (sleepAt > 0) h.postDelayed(sleepTick, 15000);
+        toastHint(endEp ? "Pause à la fin de l'épisode" : minutes > 0 ? "Pause dans " + minutes + " min" : "Minuterie désactivée");
+    }
+
+    void showSleep() {
+        LinearLayout list = openPanel("Minuterie de veille");
+        boolean off = sleepAt <= 0 && !sleepEndEp;
+        choice(list, "Désactivée", off, new View.OnClickListener() { public void onClick(View v) { setSleep(0, false); closePanel(); } });
+        long[] mins = {15, 30, 45, 60, 90};
+        for (final long m : mins) {
+            choice(list, m < 60 ? m + " minutes" : m == 60 ? "1 heure" : "1 h 30", false, new View.OnClickListener() {
+                public void onClick(View v) { setSleep(m, false); closePanel(); }
+            });
+        }
+        choice(list, "Fin de l'épisode", sleepEndEp, new View.OnClickListener() { public void onClick(View v) { setSleep(0, true); closePanel(); } });
+        if (sleepAt > 0) {
+            TextView t = label("Pause dans " + Math.max(1, (sleepAt - System.currentTimeMillis() + 59999) / 60000) + " min", 13, false);
+            t.setTextColor(0xFF999999);
+            t.setPadding(0, dp(10), 0, 0);
+            list.addView(t);
+        }
+    }
+
     void showSpeed() {
         LinearLayout list = openPanel("Vitesse de lecture");
         if (Build.VERSION.SDK_INT < 23) { list.addView(label("Pas disponible sur ce téléphone.", 14, false)); return; }
@@ -814,6 +933,7 @@ public class PlayerActivity extends Activity {
         Store.saveProgress(this, id, itemId, dur, dur);
         playBtn.setType(IconView.PLAY);
         showControls(true);
+        if (sleepEndEp) { sleepNow(); return; }
         if (nextEp != null) {
             countdownLeft = 6;
             countdown.setVisibility(View.VISIBLE);

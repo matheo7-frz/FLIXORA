@@ -358,11 +358,17 @@ body.noel header .name{text-shadow:0 0 14px #d4a01788}
 .wp-back{position:absolute;top:22px;left:26px}
 .wp-bottom{position:absolute;left:26px;right:26px;bottom:14px}
 .wp-seekrow{display:flex;align-items:center;gap:14px;font-size:14px}
-.wp-seek{flex:1;height:4px;background:#ffffff4d;position:relative;cursor:pointer;transition:height .15s}
-.wp-seek:hover{height:7px}
-.wp-buf{position:absolute;left:0;top:0;bottom:0;background:#ffffff66}
-.wp-fill{position:absolute;left:0;top:0;bottom:0;background:var(--red)}
-.wp-fill i{position:absolute;right:-8px;top:50%;width:16px;height:16px;margin-top:-8px;border-radius:50%;background:var(--red)}
+.wp-seek{flex:1;height:5px;background:#ffffff2e;position:relative;cursor:pointer;transition:height .15s;border-radius:6px}
+.wp-seek:before{content:'';position:absolute;inset:-12px 0}
+.wp-seek:hover,.wp-seek.drag{height:9px}
+.wp-buf{position:absolute;left:0;top:0;bottom:0;background:#ffffff40;border-radius:6px}
+.wp-fill{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:linear-gradient(90deg,#5c0006,#b20710 40%,#e50914 80%,#ff4b55);box-shadow:0 0 12px #e50914aa,0 0 3px #ff4b55}
+.wp-fill:after{content:'';position:absolute;inset:0;border-radius:6px;background:linear-gradient(90deg,#fff0 0%,#ffffff55 50%,#fff0 100%);background-size:220px 100%;animation:shine 2.4s linear infinite;mix-blend-mode:overlay}
+@keyframes shine{0%{background-position:-220px 0}100%{background-position:calc(100% + 220px) 0}}
+.wp-fill i{position:absolute;right:-14px;top:50%;width:28px;height:28px;margin-top:-14px;border-radius:50%;background:#000 url(logo.png) center/cover;border:2px solid #e50914;box-shadow:0 0 0 3px #e5091433,0 0 16px #e50914;transition:transform .15s}
+.wp-seek:hover .wp-fill i,.wp-seek.drag .wp-fill i{transform:scale(1.25)}
+.wp-tip{position:absolute;bottom:22px;transform:translateX(-50%);background:#000d;border:1px solid #e5091488;border-radius:4px;padding:4px 9px;font-size:13px;font-weight:700;pointer-events:none;opacity:0;transition:opacity .15s;white-space:nowrap}
+.wp-seek:hover .wp-tip,.wp-seek.drag .wp-tip{opacity:1}
 .wp-row{display:flex;align-items:center;gap:10px;margin-top:10px}
 .wp-title{flex:1;text-align:center;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 10px}
 .wp-vol{display:flex;align-items:center}
@@ -421,6 +427,41 @@ html.desktop .adv-banner,html.desktop .ts-card{width:auto;margin:20px 4% 0}
 html.desktop .sheet{left:50%;width:880px;max-width:96vw;transform:translateX(-50%);top:30px;bottom:30px;border-radius:8px;box-shadow:0 0 0 100vmax #000b}
 html.desktop .d-hero{aspect-ratio:16/8}
 html.desktop .d-body{padding:4px 40px 40px}
+.fs-btn{display:none}
+.surp{display:flex;align-items:center;gap:14px;width:calc(100% - 28px);margin:18px 14px 0;padding:14px 16px;border-radius:10px;text-align:left;
+  background:linear-gradient(120deg,#2b0306,#141414 55%,#1f1f1f);border:1px solid #e5091455;color:#fff}
+.surp b{display:block;font-size:15px}.surp small{color:#bbb;font-size:12.5px}
+.surp>span:nth-child(2){flex:1}
+.sp-dice svg{width:34px;height:34px;fill:#e50914;filter:drop-shadow(0 0 6px #e50914aa);animation:wob 2.6s infinite}
+@keyframes wob{0%,80%,100%{transform:rotate(0)}85%{transform:rotate(-14deg)}90%{transform:rotate(12deg)}95%{transform:rotate(-6deg)}}
+html.desktop .surp{width:auto;margin:20px 4% 0;cursor:pointer}
+.surp-ov{position:fixed;inset:0;z-index:80;background:#000e;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;animation:fadein .2s}
+.surp-ov p{font-size:18px;font-weight:800;color:#ddd;text-align:center;padding:0 30px}
+.surp-card{width:46vw;max-width:240px;aspect-ratio:2/3;border-radius:8px;overflow:hidden;background:#222;box-shadow:0 10px 40px #000}
+.surp-card img,.surp-card .ph{width:100%;height:100%;object-fit:cover;display:flex;align-items:center;justify-content:center;text-align:center;font-weight:800}
+.surp-ov.won .surp-card{animation:pop .5s cubic-bezier(.2,1.4,.4,1);box-shadow:0 0 0 3px #e50914,0 0 50px #e50914aa}
+.surp-ov.won p{color:#fff;font-size:22px}
+.ptr{position:fixed;top:64px;left:50%;z-index:40;width:42px;height:42px;border-radius:50%;background:#141414;border:2px solid #333;box-shadow:0 4px 16px #000;pointer-events:none;opacity:0;display:flex;align-items:center;justify-content:center}
+.ptr img{width:30px;height:30px;border-radius:50%}
+.ptr.ready{border-color:#e50914;box-shadow:0 0 16px #e50914aa}
+.ptr.spin{transition:opacity .3s;animation:ptrs .8s linear infinite}
+@keyframes ptrs{to{rotate:360deg}}
+html.desktop .fs-btn{display:flex}
+/* grands écrans / télé : tout grandit avec l'écran */
+@media (min-width:1700px){
+  html.desktop{font-size:18px}
+  html.desktop .tile,html.desktop .ct{flex-basis:calc(92%/8)}
+  html.desktop .top{width:calc(92%/5)}
+  html.desktop .row-title{font-size:25px}
+  html.desktop .hero h1{font-size:76px}html.desktop .hero .info{max-width:720px}
+  html.desktop .hero .genres{font-size:19px}html.desktop .hero .btns .btn{font-size:21px;padding:14px 36px}
+  html.desktop #nav button{font-size:17px}
+  html.desktop .sheet{width:1100px}
+  html.desktop .grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+}
+@media (min-width:2500px){
+  html.desktop{zoom:1.45}
+}
 html.desktop .d-body h2{font-size:38px}
 html.desktop .d-btns{flex-direction:row}html.desktop .d-btns .btn{flex:1}
 html.desktop .sheet .grid{grid-template-columns:repeat(4,1fr);padding:12px 0}
@@ -465,6 +506,7 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
   <span class="sp"></span>
   <button class="icon-btn" id="syncBtn" onclick="doSync()" aria-label="Synchroniser"><svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 0 1 5.65 8.03l1.46 1.46A7.95 7.95 0 0 0 20 12a8 8 0 0 0-8-8zm0 14a6 6 0 0 1-5.65-8.03L4.89 8.51A7.95 7.95 0 0 0 4 12a8 8 0 0 0 8 8v3l4-4-4-4v3z"/></svg></button>
   <button class="icon-btn" onclick="setTab('search')" aria-label="Rechercher"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
+  <button class="icon-btn fs-btn" id="fsBtn" onclick="toggleFull()" aria-label="Plein écran" title="Plein écran (F)"></button>
 </header>
 <div class="chips" id="chips"><button data-t="series" onclick="setTab(tab==='series'?'home':'series')">Séries</button><button data-t="films" onclick="setTab(tab==='films'?'home':'films')">Films</button><button data-t="genre" onclick="openCats()">Catégories ▾</button></div>
 
@@ -596,7 +638,7 @@ var WebPlayer = (function(){
     el = document.createElement('div'); el.id = 'wp';
     el.innerHTML = '<video id="wpv" playsinline></video><div class="wp-msg" id="wpm"></div><div class="wp-hint" id="wph"></div>' +
       '<div class="wp-ui" id="wpu"><button class="wp-back" id="wpBack">' + I.back + '</button>' +
-      '<div class="wp-bottom"><div class="wp-seekrow"><div class="wp-seek" id="wps"><div class="wp-buf" id="wpbuf"></div><div class="wp-fill" id="wpf"><i></i></div></div><span id="wpt">0:00</span></div>' +
+      '<div class="wp-bottom"><div class="wp-seekrow"><div class="wp-seek" id="wps"><div class="wp-buf" id="wpbuf"></div><div class="wp-fill" id="wpf"><i></i></div><span class="wp-tip" id="wptip">0:00</span></div><span id="wpt">0:00</span></div>' +
       '<div class="wp-row"><button id="wpPlay">' + I.pause + '</button><button id="wpB">' + I.b10 + '</button><button id="wpF">' + I.f10 + '</button>' +
       '<span class="wp-vol"><button id="wpVol">' + I.vol + '</button><input type="range" id="wpVr" min="0" max="1" step="0.05" value="1"></span>' +
       '<div class="wp-title" id="wpTitle"></div>' +
@@ -610,7 +652,15 @@ var WebPlayer = (function(){
     $('wpVol').onclick = function(){ v.muted = !v.muted; volIcon(); }; $('wpVr').oninput = function(){ v.volume = this.value; v.muted = false; volIcon(); };
     $('wpNext').onclick = playNext; $('wpEps').onclick = episodes; $('wpSubs').onclick = subs; $('wpSpeed').onclick = speed; $('wpFull').onclick = full;
     $('wpCred').onclick = function(){ credits = true; hideNext(); }; $('wpNb').onclick = playNext;
-    $('wps').onclick = function(e){ var r = this.getBoundingClientRect(); if (v.duration) v.currentTime = (e.clientX - r.left) / r.width * v.duration; };
+    (function(){
+      var bar = $('wps'), dragging = false;
+      function at(e){ var r = bar.getBoundingClientRect(); return Math.max(0, Math.min(1, (e.clientX - r.left) / r.width)); }
+      function tip(e){ var f = at(e); $('wptip').style.left = (f * 100) + '%'; if (v.duration) $('wptip').textContent = fmt(f * v.duration); }
+      bar.onmousemove = tip;
+      bar.onmousedown = function(e){ dragging = true; bar.classList.add('drag'); tip(e); if (v.duration) { v.currentTime = at(e) * v.duration; $('wpf').style.width = (at(e) * 100) + '%'; } e.preventDefault(); };
+      document.addEventListener('mousemove', function(e){ if (!dragging) return; tip(e); showUi(); if (v.duration) { $('wpf').style.width = (at(e) * 100) + '%'; v.currentTime = at(e) * v.duration; } });
+      document.addEventListener('mouseup', function(){ if (dragging) { dragging = false; bar.classList.remove('drag'); } });
+    })();
     v.onclick = toggle; v.ondblclick = full;
     v.addEventListener('timeupdate', tick); v.addEventListener('play', function(){ $('wpPlay').innerHTML = I.pause; showUi(); });
     v.addEventListener('pause', function(){ $('wpPlay').innerHTML = I.play; showUi(true); save(); });
@@ -676,7 +726,7 @@ var WebPlayer = (function(){
     el.classList.add('on'); stopHero(); v.src = url; v.play().catch(function(){}); msg('Chargement…'); showUi();
   }
   function playNext(){ if (!nextEp) return; var n = nextEp; if (cur && v.duration && v.duration - v.currentTime < 60) App.saveProgress(cur, item.id, v.duration * 1000, v.duration * 1000); else save(); cur = null; open(n.id); }
-  function close(){ if (!el) return; save(); v.pause(); v.removeAttribute('src'); v.load(); el.classList.remove('on'); panel(); if (document.fullscreenElement) document.exitFullscreen(); cur = null; refreshAll(); }
+  function close(){ if (!el) return; save(); v.pause(); v.removeAttribute('src'); v.load(); el.classList.remove('on'); panel(); if (document.fullscreenElement === el) document.exitFullscreen(); cur = null; refreshAll(); }
   function panel(title, rows){
     var p = $('wpP');
     if (!title) { p.classList.remove('on'); return; }
@@ -948,6 +998,7 @@ function homeRows(){
       (todo ? 'La case du ' + ad + ' décembre t\'attend !' : 'Case du jour ouverte · reviens demain') + '</small></span>' + (todo ? '<span class="ab-dot"></span>' : '') + '</button>';
   }
   h += contRow();
+  if (S.items.length >= 2) h += '<button class="surp" onclick="surprise()"><span class="sp-dice">' + DICE + '</span><span><b>Je sais pas quoi regarder</b><small>Laisse FLIXORA choisir pour toi</small></span><span class="ts-go">Surprends-moi</span></button>';
   h += row('Ma liste', myList.map(findItem).filter(Boolean));
   // Top 10 : ce que tu regardes le plus, puis les derniers ajouts
   var score = function(it){ var n = 0; it.videos.forEach(function(v){ if (prog(v.id)) n++; }); return n * 1e10 + (it.added || 0); };
@@ -1572,6 +1623,100 @@ function lookHtml(){
   return h + '<p style="color:var(--dim);font-size:13px;margin-top:18px">Débloque d\'autres couleurs, avatars et effets dans la boutique et le calendrier de l\'Avent.</p></div>';
 }
 
+
+/* ---------- Surprends-moi ---------- */
+var DICE = '<svg viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM7.5 18a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm0-9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm4.5 4.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm4.5 4.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm0-9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>';
+function surprise(){
+  var pool = S.items.filter(function(it){ var r = resumeOf(it); return !(r.started && r.pct >= 95); });
+  if (!pool.length) pool = S.items.slice();
+  var pick = pool[Math.floor(Math.random() * pool.length)];
+  var c = document.createElement('div'); c.className = 'surp-ov';
+  c.innerHTML = '<div class="surp-card" id="surpCard"></div><p>On choisit pour toi…</p>';
+  document.body.appendChild(c);
+  var n = 0, steps = 14;
+  (function spin(){
+    var it = n < steps - 1 ? S.items[Math.floor(Math.random() * S.items.length)] : pick;
+    var img = S.imgs[it.id];
+    $('surpCard').innerHTML = img ? '<img src="' + esc(img) + '">' : '<div class="ph" style="' + phColor(it.id) + '">' + esc(it.title) + '</div>';
+    n++;
+    if (n < steps) setTimeout(spin, 50 + n * n * 1.6);
+    else { c.classList.add('won'); c.querySelector('p').textContent = it.title; setTimeout(function(){ c.remove(); openDetail(it.id); }, 1000); }
+  })();
+}
+
+/* ---------- téléphone : tirer pour actualiser, glisser une fiche pour la fermer ---------- */
+(function(){
+  if (window.DESKTOP) return;
+  var y0 = null, dy = 0, ptr = null;
+  document.addEventListener('touchstart', function(e){
+    if (sheetStack.length || document.querySelector('.confirm,.surp-ov') || window.scrollY > 0 || (tab !== 'home' && tab !== 'series' && tab !== 'films')) { y0 = null; return; }
+    y0 = e.touches[0].clientY; dy = 0;
+  }, {passive: true});
+  document.addEventListener('touchmove', function(e){
+    if (y0 == null) return;
+    dy = e.touches[0].clientY - y0;
+    if (dy <= 0 || window.scrollY > 0) { if (ptr) ptr.style.opacity = 0; return; }
+    if (!ptr) { ptr = document.createElement('div'); ptr.className = 'ptr'; ptr.innerHTML = '<img src="logo.png">'; document.body.appendChild(ptr); }
+    var d = Math.min(dy, 140);
+    ptr.style.opacity = Math.min(1, d / 90);
+    ptr.style.transform = 'translate(-50%,' + (d * .7) + 'px) rotate(' + (d * 3) + 'deg)';
+    ptr.classList.toggle('ready', dy > 95);
+  }, {passive: true});
+  document.addEventListener('touchend', function(){
+    if (y0 == null) return; y0 = null;
+    if (!ptr) return;
+    var p = ptr; ptr = null;
+    if (dy > 95) { p.classList.add('spin'); doSync(); setTimeout(function(){ p.remove(); }, 1600); }
+    else p.remove();
+  });
+  var sy = null, sd = 0, sh = null;
+  document.addEventListener('touchstart', function(e){
+    sh = e.target.closest && e.target.closest('#sheet .sheet');
+    if (!sh || sh.scrollTop > 0 || e.target.closest('input,.slider,.pick-row,.box')) { sy = null; return; }
+    sy = e.touches[0].clientY; sd = 0;
+  }, {passive: true});
+  document.addEventListener('touchmove', function(e){
+    if (sy == null || !sh) return;
+    sd = e.touches[0].clientY - sy;
+    if (sd > 0 && sh.scrollTop <= 0) { sh.style.transition = 'none'; sh.style.transform = 'translateY(' + sd * .8 + 'px)'; sh.style.opacity = Math.max(.4, 1 - sd / 600); }
+  }, {passive: true});
+  document.addEventListener('touchend', function(){
+    if (sy == null || !sh) return; sy = null;
+    var el = sh;
+    el.style.transition = 'transform .2s, opacity .2s';
+    if (sd > 140) { el.style.transform = 'translateY(100%)'; el.style.opacity = 0; setTimeout(function(){ goBack(); }, 180); }
+    else { el.style.transform = ''; el.style.opacity = ''; }
+  });
+})();
+
+/* ---------- PC : plein écran ---------- */
+var FS_ON = '<svg viewBox="0 0 24 24"><path d="M5 5h5V3H3v7h2zm5 14H5v-5H3v7h7zm9-5v5h-5v2h7v-7zM14 3v2h5v5h2V3z"/></svg>';
+var FS_OFF = '<svg viewBox="0 0 24 24"><path d="M8 8H3v2h7V3H8zm-5 8h5v5h2v-7H3zm13 5v-5h5v-2h-7v7zm0-13V3h-2v7h7V8z"/></svg>';
+function isFull(){ return !!document.fullscreenElement || (window.innerHeight >= screen.height - 2 && window.innerWidth >= screen.width - 2); }
+function fsIcon(){ var b = $('fsBtn'); if (b) { b.innerHTML = isFull() ? FS_OFF : FS_ON; b.title = isFull() ? 'Quitter le plein écran (F)' : 'Plein écran (F)'; } }
+function toggleFull(){
+  if (document.fullscreenElement) { document.exitFullscreen(); try { localStorage.flxFull = '0'; } catch(e) {} }
+  else { document.documentElement.requestFullscreen().catch(function(){}); try { localStorage.flxFull = '1'; } catch(e) {} }
+}
+(function(){
+  if (!window.DESKTOP) return;
+  setTimeout(fsIcon, 0);
+  document.addEventListener('fullscreenchange', fsIcon);
+  window.addEventListener('resize', fsIcon);
+  // plein écran tout seul au premier clic si tu l'avais laissé en plein écran
+  var first = function(){
+    document.removeEventListener('pointerdown', first, true);
+    var want = true; try { want = localStorage.flxFull !== '0'; } catch(e) {}
+    if (want && !isFull()) document.documentElement.requestFullscreen().catch(function(){});
+  };
+  document.addEventListener('pointerdown', first, true);
+  document.addEventListener('keydown', function(e){
+    if ($('wp') && $('wp').classList.contains('on')) return;
+    if (/INPUT|TEXTAREA/.test((e.target || {}).tagName || '')) return;
+    if (e.key === 'f' || e.key === 'F') { e.preventDefault(); toggleFull(); }
+    if (e.key === 'F11') { e.preventDefault(); toggleFull(); }
+  });
+})();
 
 /* ---------- PC : aperçu au survol façon Netflix ---------- */
 (function(){
