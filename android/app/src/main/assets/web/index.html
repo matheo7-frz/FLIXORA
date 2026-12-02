@@ -464,6 +464,51 @@ html.desktop .d-body{padding:4px 40px 40px}
 .bfx-braises i:nth-child(1){left:10%}.bfx-braises i:nth-child(2){left:30%;animation-delay:.6s}.bfx-braises i:nth-child(3){left:50%;animation-delay:1.2s}
 .bfx-braises i:nth-child(4){left:70%;animation-delay:1.8s}.bfx-braises i:nth-child(5){left:85%;animation-delay:2.4s}.bfx-braises i:nth-child(6){left:95%;animation-delay:3s}
 @keyframes ember{0%{transform:translateY(0);opacity:1}100%{transform:translateY(-140px) translateX(20px);opacity:0}}
+.bfx i:nth-child(1){--x:6%;--d:0s}.bfx i:nth-child(2){--x:20%;--d:.8s}.bfx i:nth-child(3){--x:34%;--d:1.6s}.bfx i:nth-child(4){--x:48%;--d:.4s}
+.bfx i:nth-child(5){--x:62%;--d:1.2s}.bfx i:nth-child(6){--x:76%;--d:2s}.bfx i:nth-child(7){--x:88%;--d:.6s}.bfx i:nth-child(8){--x:96%;--d:1.4s}
+/* billets */
+.bfx-argent i{left:var(--x);top:-20px;width:22px;height:11px;background:linear-gradient(90deg,#1f8a3a,#4fd27a,#1f8a3a);border:1px solid #0d5a22;border-radius:2px;animation:bill 3.2s linear infinite;animation-delay:var(--d)}
+.bfx-argent i:after{content:'$';position:absolute;inset:0;font:900 8px/11px sans-serif;color:#0d5a22;text-align:center}
+@keyframes bill{0%{transform:translateY(0) rotate(0)}50%{transform:translateY(70px) rotate(160deg) translateX(10px)}100%{transform:translateY(150px) rotate(320deg);opacity:.2}}
+/* shurikens */
+.bfx-shuriken i{left:-20px;top:calc(var(--x) * .9);width:16px;height:16px;background:#ccd;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation:shur 2.4s linear infinite;animation-delay:var(--d);filter:drop-shadow(0 0 3px #fff)}
+@keyframes shur{0%{transform:translateX(0) rotate(0)}100%{transform:translateX(450px) rotate(1080deg)}}
+/* océan */
+.bfx-vagues:before,.bfx-vagues:after{content:'';position:absolute;left:-50%;width:200%;height:60%;bottom:-25%;border-radius:45%;background:#1e90ff55;animation:wave 6s linear infinite}
+.bfx-vagues:after{background:#00c3ff44;bottom:-32%;animation-duration:9s}
+.bfx-vagues i{display:none}
+@keyframes wave{to{transform:rotate(360deg)}}
+/* cerisier */
+.bfx-sakura i{left:var(--x);top:-12px;width:10px;height:8px;background:#ffb7d5;border-radius:80% 0 80% 0;animation:petal 4s linear infinite;animation-delay:var(--d);box-shadow:0 0 4px #ff8fc0}
+@keyframes petal{0%{transform:translate(0,0) rotate(0)}100%{transform:translate(-60px,150px) rotate(540deg);opacity:0}}
+/* coups de sabre */
+.bfx-slash i{left:var(--x);top:20%;width:120px;height:3px;background:linear-gradient(90deg,#fff0,#fff,#ff2a2a,#fff0);box-shadow:0 0 12px #ff2a2a;transform:rotate(-35deg) scaleX(0);animation:slash 2.6s ease-out infinite;animation-delay:var(--d)}
+@keyframes slash{0%{transform:rotate(-35deg) scaleX(0);opacity:1}12%{transform:rotate(-35deg) scaleX(1);opacity:1}30%,100%{transform:rotate(-35deg) scaleX(1);opacity:0}}
+/* synthwave */
+.bfx-synthwave:before{content:'';position:absolute;left:-50%;right:-50%;bottom:0;height:60%;background:linear-gradient(#ff2bd6 1px,transparent 1px) 0 0/100% 14px,linear-gradient(90deg,#ff2bd6 1px,transparent 1px) 0 0/22px 100%;transform:perspective(120px) rotateX(55deg);transform-origin:bottom;animation:grid 1.2s linear infinite;opacity:.75}
+.bfx-synthwave:after{content:'';position:absolute;left:50%;top:12%;width:70px;height:70px;margin-left:-35px;border-radius:50%;background:linear-gradient(#ffd319,#ff2975);box-shadow:0 0 30px #ff2975}
+.bfx-synthwave i{display:none}
+@keyframes grid{to{background-position:0 14px,0 0}}
+/* neige */
+.bfx-neige i{left:var(--x);top:-8px;width:5px;height:5px;border-radius:50%;background:#fff;box-shadow:0 0 4px #fff;animation:snow 4.5s linear infinite;animation-delay:var(--d)}
+@keyframes snow{to{transform:translate(20px,150px)}}
+/* hexagones néon */
+.bfx-hexa i{left:var(--x);top:calc(var(--x) * .6);width:26px;height:30px;background:#00ffe1;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);opacity:0;animation:hexa 3s ease-in-out infinite;animation-delay:var(--d);filter:drop-shadow(0 0 6px #00ffe1)}
+@keyframes hexa{0%,100%{opacity:0;transform:scale(.6)}50%{opacity:.7;transform:scale(1)}}
+/* mur de feu */
+.bfx-feu:before{content:'';position:absolute;left:0;right:0;bottom:-10px;height:70%;background:radial-gradient(ellipse at 20% 100%,#ff5e00cc,transparent 60%),radial-gradient(ellipse at 60% 100%,#ff2a00cc,transparent 55%),radial-gradient(ellipse at 90% 100%,#ffb347cc,transparent 60%);animation:flame .8s ease-in-out infinite alternate;filter:blur(2px)}
+.bfx-feu i{left:var(--x);bottom:-6px;width:4px;height:4px;border-radius:50%;background:#ffd27a;animation:ember 2.4s linear infinite;animation-delay:var(--d)}
+@keyframes flame{to{transform:scaleY(1.15) translateY(-4px)}}
+/* nouveaux cadres */
+.fr-sakura:before{background:conic-gradient(#ffd1e6,#ff8fc0,#fff,#ff8fc0,#ffd1e6);box-shadow:0 0 14px #ff8fc0aa}
+.fr-ocean:before{background:conic-gradient(#00c3ff,#0047ab,#00ffe1,#0047ab,#00c3ff);animation:spin 5s linear infinite}
+.fr-toxique:before{background:conic-gradient(#39ff14,#0a3d00,#b6ff00,#0a3d00,#39ff14);box-shadow:0 0 16px #39ff14aa;animation:spin 3s linear infinite}
+.fr-billets:before{background:repeating-conic-gradient(#1f8a3a 0 15deg,#4fd27a 15deg 30deg);box-shadow:0 0 12px #4fd27a88}
+.fr-synthwave:before{background:conic-gradient(#ff2bd6,#7a00ff,#00e5ff,#ff2975,#ff2bd6);box-shadow:0 0 18px #ff2bd6aa;animation:spin 4s linear infinite}
+.fr-eclair:before{box-shadow:0 0 0 3px #8ecbff,0 0 18px 4px #8ecbff;animation:zap 1.6s infinite}
+@keyframes zap{0%,40%,100%{box-shadow:0 0 0 3px #8ecbff,0 0 18px 4px #8ecbff}45%,55%{box-shadow:0 0 0 4px #fff,0 0 30px 10px #cfe8ff}}
+.fr-ombre:before{background:conic-gradient(#000,#3a3a3a,#000,#5a0000,#000);box-shadow:0 0 22px 6px #000,0 0 30px #5a0000;animation:spin 7s linear infinite}
+.fr-diamant:before{background:conic-gradient(#fff,#b9f2ff,#fff,#d6c2ff,#fff,#b9f2ff,#fff);box-shadow:0 0 20px #b9f2ffcc;animation:spin 2.5s linear infinite}
 .bfx-mini{position:relative;display:block;width:56px;height:34px;border-radius:6px;background-size:cover;overflow:hidden}
 .shop-ic{width:auto;min-width:38px}
 /* photo de profil + cadres */
@@ -1623,10 +1668,15 @@ var ADVENT = [null,
 var ADVENT_ORDER = [7, 15, 2, 22, 11, 19, 4, 13, 24, 9, 1, 17, 20, 6, 14, 3, 10, 23, 18, 5, 12, 21, 8, 16];
 var FRAMES = {
   neon: {n: 'Néon rouge', p: 50}, glace: {n: 'Glace', p: 80}, or: {n: 'Or', p: 120}, feu: {n: 'Feu', p: 150},
-  arc: {n: 'Arc-en-ciel', p: 200}, glitch: {n: 'Glitch', p: 250}, galaxie: {n: 'Galaxie', p: 300}, couronne: {n: 'Couronne', p: 400}};
+  arc: {n: 'Arc-en-ciel', p: 200}, glitch: {n: 'Glitch', p: 250}, galaxie: {n: 'Galaxie', p: 300}, couronne: {n: 'Couronne', p: 400},
+  sakura: {n: 'Cerisier', p: 140}, ocean: {n: 'Océan', p: 140}, toxique: {n: 'Toxique', p: 160}, billets: {n: 'Billets', p: 180},
+  synthwave: {n: 'Synthwave', p: 220}, eclair: {n: 'Électrique', p: 240}, ombre: {n: 'Ombre', p: 260}, diamant: {n: 'Diamant', p: 500}};
 var BFX = {
   code: {n: 'Code (pluie de code)', p: 150}, etoiles: {n: 'Étoiles filantes', p: 120}, eclairs: {n: 'Éclairs', p: 200},
-  aurore: {n: 'Aurore boréale', p: 250}, braises: {n: 'Braises', p: 180}};
+  aurore: {n: 'Aurore boréale', p: 250}, braises: {n: 'Braises', p: 180},
+  argent: {n: 'Pluie de billets', p: 220}, shuriken: {n: 'Shurikens', p: 200}, vagues: {n: 'Océan', p: 160},
+  sakura: {n: 'Pétales de cerisier', p: 180}, slash: {n: 'Coups de sabre', p: 230}, synthwave: {n: 'Synthwave', p: 260},
+  neige: {n: 'Neige', p: 100}, hexa: {n: 'Hexagones néon', p: 210}, feu: {n: 'Mur de feu', p: 240}};
 var SHOP_OLD = [
   {id: 'th:or', n: 'Thème Doré', p: 150}, {id: 'th:glace', n: 'Thème Bleu glace', p: 150}, {id: 'th:sapin', n: 'Thème Vert sapin', p: 150},
   {id: 'th:violet', n: 'Thème Violet néon', p: 150}, {id: 'e:neige', n: 'Neige sur l\'accueil', p: 100}, {id: 'e:guirlande', n: 'Guirlande lumineuse', p: 120},
@@ -1686,12 +1736,13 @@ window.onDiscord = function(json, err){
 function discordLogout(){ if (App.discordLogout) App.discordLogout(); DISCORD = null; applyLook(); render(); }
 /* carte de profil façon Discord : bannière + photo + cadre + effet */
 function bannerStyle(){
+  if (FUN.bimg && S.imgs[FUN.bimg]) return 'background-image:url(' + S.imgs[FUN.bimg] + ');background-position:center 30%';
   if (DISCORD && DISCORD.banner) return 'background-image:url(' + DISCORD.banner + ')';
   var c = DISCORD && DISCORD.color ? DISCORD.color : '#e50914';
   return 'background:linear-gradient(135deg,' + c + ',' + c + '55 60%,#141414)';
 }
 function profileCard(){
-  return '<div class="pcard"><div class="pc-ban" style="' + bannerStyle() + '">' + (FUN.bfx ? '<div class="bfx bfx-' + FUN.bfx + '">' + (FUN.bfx === 'code' ? '<canvas class="codecv"></canvas>' : '<i></i><i></i><i></i><i></i><i></i><i></i>') + '</div>' : '') + '</div>' +
+  return '<div class="pcard"><div class="pc-ban" style="' + bannerStyle() + '">' + (FUN.bfx ? '<div class="bfx bfx-' + FUN.bfx + '">' + (FUN.bfx === 'code' ? '<canvas class="codecv"></canvas>' : '<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>') + '</div>' : '') + '</div>' +
     '<div class="pc-body">' + ppHtml('pp-big') + '<div class="pc-name">' + esc(ppName()) + (DISCORD ? '<span class="pc-dc">' + DISCORD_IC + '</span>' : '') + '</div>' +
     (DISCORD && DISCORD.user ? '<div class="pc-user">@' + esc(DISCORD.user) + '</div>' : '') +
     '<div class="pc-row"><div class="tkbox" onclick="openShop()">' + TICKET + '<span class="tk-n">' + FUN.tickets + '</span> tickets</div>' +
@@ -1833,12 +1884,31 @@ function shopHtml(){
     '<button class="btn ' + (!FUN.bfx ? 'grey' : 'white') + '" onclick="FUN.bfx=\'\';saveFun();refreshSheet()">' + (!FUN.bfx ? 'Équipé' : 'Équiper') + '</button></div>';
   for (var b in BFX) {
     var e = BFX[b], got = owns('b:' + b);
-    h += '<div class="shop-i"><span class="shop-ic"><span class="bfx-mini bfx bfx-' + b + '" style="' + bannerStyle() + '">' + (b === 'code' ? '<canvas class="codecv"></canvas>' : '<i></i><i></i><i></i>') + '</span></span><span class="shop-n">' + esc(e.n) + '</span>' +
+    h += '<div class="shop-i"><span class="shop-ic"><span class="bfx-mini bfx bfx-' + b + '" style="' + bannerStyle() + '">' + (b === 'code' ? '<canvas class="codecv"></canvas>' : '<i></i><i></i><i></i><i></i><i></i>') + '</span></span><span class="shop-n">' + esc(e.n) + '</span>' +
       (got ? '<button class="btn ' + (FUN.bfx === b ? 'grey' : 'white') + '" onclick="FUN.bfx=\'' + b + '\';saveFun();refreshSheet()">' + (FUN.bfx === b ? 'Équipé' : 'Équiper') + '</button>'
            : '<button class="btn ' + (FUN.tickets >= e.p ? 'red' : 'grey') + '" onclick="buyBfx(\'' + b + '\')">' + TICKET + e.p + '</button>') + '</div>';
   }
+  // bannières tirées des affiches de tes films et séries
+  var col = S.items.filter(function(it){ return S.imgs[it.id]; });
+  if (col.length) {
+    h += '<h3 style="margin-top:22px">Bannières de ta collection</h3><p style="color:var(--dim);font-size:12px;margin:-4px 0 6px">L\'affiche d\'un de tes films ou séries en image de fond.</p>';
+    h += '<div class="shop-i"><span class="shop-ic"><span class="bfx-mini" style="' + (DISCORD && DISCORD.banner ? 'background-image:url(' + DISCORD.banner + ')' : 'background:linear-gradient(135deg,#e50914,#141414)') + '"></span></span><span class="shop-n">' + (DISCORD && DISCORD.banner ? 'Ma bannière Discord' : 'Couleur de base') + '</span>' +
+      '<button class="btn ' + (!FUN.bimg ? 'grey' : 'white') + '" onclick="FUN.bimg=\'\';saveFun();refreshSheet()">' + (!FUN.bimg ? 'Équipé' : 'Équiper') + '</button></div>';
+    col.forEach(function(it){
+      var got = owns('i:' + it.id);
+      h += '<div class="shop-i"><span class="shop-ic"><span class="bfx-mini" style="background-image:url(' + esc(S.imgs[it.id]) + ');background-position:center 30%"></span></span><span class="shop-n">' + esc(it.title) + '</span>' +
+        (got ? '<button class="btn ' + (FUN.bimg === it.id ? 'grey' : 'white') + '" onclick="FUN.bimg=\'' + it.id + '\';saveFun();refreshSheet()">' + (FUN.bimg === it.id ? 'Équipé' : 'Équiper') + '</button>'
+             : '<button class="btn ' + (FUN.tickets >= 80 ? 'red' : 'grey') + '" onclick="buyBimg(\'' + it.id + '\')">' + TICKET + '80</button>') + '</div>';
+    });
+  }
   setTimeout(runCode, 50);
   return h + '</div>';
+}
+function buyBimg(id){
+  if (owns('i:' + id)) return;
+  if (FUN.tickets < 80) { toast('Il te manque ' + (80 - FUN.tickets) + ' tickets'); return; }
+  FUN.tickets -= 80; give('i:' + id); FUN.bimg = id;
+  saveFun(); refreshSheet(); toast('Nouvelle bannière !');
 }
 function buyBfx(b){
   var e = BFX[b]; if (!e || owns('b:' + b)) return;
