@@ -511,6 +511,14 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public String getData() { return Store.prefs(MainActivity.this).getString("fun", "{}"); }
 
+        /** true une seule fois après que FLIXORA PC a changé le nombre de tickets */
+        @JavascriptInterface
+        public boolean ticketsChanged() {
+            boolean b = Store.prefs(MainActivity.this).getBoolean("tickets_new", false);
+            if (b) Store.prefs(MainActivity.this).edit().putBoolean("tickets_new", false).apply();
+            return b;
+        }
+
         @JavascriptInterface
         public void setData(String json) { Store.prefs(MainActivity.this).edit().putString("fun", json).apply(); }
 

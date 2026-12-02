@@ -1353,6 +1353,7 @@ class Library:
                 self._wake = wake_info()
             self.catalog = {"app": APP_NAME, "name": socket.gethostname(), "hosts": all_hosts(),
                             "wake": self._wake, "relay": self.server.cfg.get("relay", ""),
+                            "tickets": self.server.cfg.get("tickets_cmd"),
                             "time": int(time.time()), "items": items}
             return self.catalog
 
@@ -3329,6 +3330,27 @@ def run_gui():
     mkbtn(btns, "Changer", change_folder)
     mkbtn(btns, "Relire", rescan)
     mkbtn(btns, "Nouveau code", new_code)
+
+    # tickets du compte (envoyés au téléphone à la prochaine synchro)
+    c6 = card("TICKETS DE TON COMPTE")
+    trow = tk.Frame(c6, bg=PANEL)
+    trow.pack(fill="x", padx=14, pady=(6, 12))
+    tk.Label(trow, text="Nombre de tickets :", fg=TXT, bg=PANEL, font=("Segoe UI", 10)).pack(side="left")
+    tick_var = tk.StringVar(value=str((server.cfg.get("tickets_cmd") or {}).get("value", "")))
+    tk.Entry(trow, textvariable=tick_var, width=8, bg="#2a2a2a", fg=TXT, insertbackground=TXT, relief="flat",
+             font=("Segoe UI", 12, "bold"), justify="center").pack(side="left", padx=10, ipady=4)
+
+    def set_tickets():
+        try:
+            n = max(0, min(10 ** 7, int(tick_var.get().strip())))
+        except ValueError:
+            server.event("Tickets : écris un nombre (ex : 500)")
+            return
+        server.cfg["tickets_cmd"] = {"id": int(time.time() * 1000), "value": n}
+        save_config(server.cfg)
+        server.library.catalog["tickets"] = server.cfg["tickets_cmd"]
+        server.event("✓ Tickets réglés sur %d : le téléphone les reçoit à sa prochaine synchro (appuie sur ↻)." % n)
+    mkbtn(trow, "Mettre", set_tickets, True)
 
     # (carte « Qualité » retirée : tes vidéos restent comme tu les as mises ;
     #  seul le son illisible par le téléphone est réparé, sans toucher à l'image)

@@ -2232,6 +2232,10 @@ function pollSync(){
         if (linkErr !== sync.message) { linkErr = sync.message; if (tab === 'home') render(); }
       }
       if ((sync.phase === 'fini' || sync.phase === 'videos') && linkErr) { linkErr = ''; if (tab === 'home') render(); }
+      if (App.ticketsChanged && App.ticketsChanged()) {
+        try { FUN.tickets = JSON.parse(App.getData()).tickets || 0; } catch(e) {}
+        updTickets(); toast('Tickets mis à jour par FLIXORA PC : ' + FUN.tickets); if (tab === 'me') render(); refreshSheet();
+      }
       if (!sync.running && sync.phase === 'fini' && sync.message && was === 'videos') toast(sync.message);
     }
   }

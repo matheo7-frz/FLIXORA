@@ -184,6 +184,16 @@ public class SyncService extends Service {
             JSONObject merged = Store.merge(c, Store.catalog(c), fresh);
             merged.put("pcName", fresh.optString("name"));
             Store.saveCatalog(c, merged);
+            // tickets choisis dans FLIXORA PC
+            JSONObject tk = fresh.optJSONObject("tickets");
+            if (tk != null && tk.optLong("id") != Store.prefs(c).getLong("tickets_cmd", 0)) {
+                try {
+                    JSONObject fun = new JSONObject(Store.prefs(c).getString("fun", "{}"));
+                    fun.put("tickets", Math.max(0, tk.optInt("value")));
+                    Store.prefs(c).edit().putString("fun", fun.toString()).putLong("tickets_cmd", tk.optLong("id"))
+                            .putBoolean("tickets_new", true).apply();
+                } catch (Exception ignored) { }
+            }
             lastSync = System.currentTimeMillis();
             Store.prefs(c).edit().putLong("lastSync", lastSync).apply();
 
