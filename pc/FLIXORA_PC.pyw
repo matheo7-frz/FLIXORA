@@ -421,6 +421,31 @@ def tidy(text):
 COPY_TAG = re.compile(r"\s*\((?:HD|FLIXORA|MP4|\d{3,4}p(?:\s*60\s*ips)?|60\s*ips)\)\s*$", re.I)
 
 
+def send_to_trash(path):
+    """met un fichier dans la Corbeille de Windows (on peut le restaurer)"""
+    if not IS_WIN:
+        try:
+            os.remove(path)
+            return True
+        except OSError:
+            return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class SHFILEOPSTRUCTW(ctypes.Structure):
+            _fields_ = [("hwnd", wintypes.HWND), ("wFunc", ctypes.c_uint), ("pFrom", wintypes.LPCWSTR),
+                        ("pTo", wintypes.LPCWSTR), ("fFlags", ctypes.c_ushort), ("fAnyOperationsAborted", wintypes.BOOL),
+                        ("hNameMappings", ctypes.c_void_p), ("lpszProgressTitle", wintypes.LPCWSTR)]
+        op = SHFILEOPSTRUCTW()
+        op.wFunc = 3                                     # FO_DELETE
+        op.pFrom = os.path.abspath(path) + "\0"
+        op.fFlags = 0x0040 | 0x0010 | 0x0400 | 0x0004    # Corbeille, sans question, sans erreur, sans fenêtre
+        return ctypes.windll.shell32.SHFileOperationW(ctypes.byref(op)) == 0 and not os.path.exists(path)
+    except Exception:
+        return False
+
+
 def clean_title(stem):
     stem = COPY_TAG.sub("", stem) or stem
     t = stem.replace("_", " ").replace(".", " ")
@@ -1277,17 +1302,24 @@ class Library:
             for it in items:
                 if it["type"] != "film":
                     continue
-                k = (norm(it["title"]), it.get("year", ""))
+                k = norm(it["title"])
                 cur = best.get(k)
                 if cur is None:
                     best[k] = it
+                    continue
+                if it.get("year") and cur.get("year") and it["year"] != cur["year"]:
+                    # même titre mais années différentes (ex : un remake) : deux films distincts
+                    best[(k, it["year"])] = best.get((k, it["year"]), it)
                     continue
                 def score(x):
                     p = self.media.get(x["id"], "")
                     return (1 if COPY_TAG.search(os.path.splitext(os.path.basename(p))[0]) else 0, x.get("size", 0))
                 best[k] = it if score(it) > score(cur) else cur
             keep = set(id(v) for v in best.values())
+            dups = [self.media.get(it["id"]) for it in items if it["type"] == "film" and id(it) not in keep]
             items = [it for it in items if it["type"] != "film" or id(it) in keep]
+            if dups:
+                threading.Thread(target=self._trash_dups, args=([d for d in dups if d],), daemon=True).start()
 
             items.sort(key=lambda it: it.get("added", 0), reverse=True)
             if not getattr(self, "_wake", None):
@@ -1296,6 +1328,20 @@ class Library:
                             "wake": self._wake, "relay": self.server.cfg.get("relay", ""),
                             "time": int(time.time()), "items": items}
             return self.catalog
+
+    def _trash_dups(self, paths):
+        """les exemplaires en trop vont dans la Corbeille (récupérables si besoin)"""
+        time.sleep(3)
+        done = 0
+        for p in paths:
+            if not os.path.isfile(p) or p in self.server.sending:
+                continue
+            if send_to_trash(p):
+                done += 1
+                self.server.event("Doublon mis à la Corbeille : %s" % os.path.basename(p))
+        if done:
+            self.scan()
+            self.server.refresh_stats()
 
     def stats(self):
         films = sum(1 for i in self.catalog["items"] if i["type"] == "film")
