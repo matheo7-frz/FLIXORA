@@ -259,16 +259,82 @@ nav button.on .navme{opacity:1;box-shadow:0 0 0 2px #fff}
 .d-btns .btn{border-radius:4px;padding:11px 0}
 .season-sel b{font-size:16px}
 .tile{border-radius:4px}
+
+/* ================= Noël, tickets, boutique ================= */
+#snow{position:fixed;inset:0;pointer-events:none;z-index:28}
+#splash em{color:#fff;font-style:normal;font-size:18px;letter-spacing:6px;margin-top:10px;opacity:0;animation:splt 1.5s .3s ease both}
+#splash.xmas{background:radial-gradient(circle at 50% 40%,#3a0a0e,#000 70%)}
+.tk{width:18px;height:18px;color:#f5c542;vertical-align:-3px}
+.tkbox{display:inline-flex;align-items:center;gap:6px;background:#2a2a2a;border-radius:20px;padding:6px 14px;font-weight:700;font-size:14px}
+.btn .tk{width:18px;height:18px}
+.adv-banner{display:flex;align-items:center;gap:12px;width:calc(100% - 28px);margin:16px 14px 0;padding:12px 14px;border-radius:8px;text-align:left;
+  background:linear-gradient(110deg,#7a0d14,#b3121d 55%,#14532d);box-shadow:0 6px 20px #0008;position:relative;overflow:hidden}
+.adv-banner:after{content:"";position:absolute;inset:0;background:radial-gradient(circle at 15% 20%,#fff3 1px,transparent 2px) 0 0/22px 22px}
+.ab-ic{font-size:30px}.adv-banner b{display:block;font-size:16px}.adv-banner small{color:#ffe;font-size:12px}
+.ab-dot{position:absolute;right:14px;top:50%;width:12px;height:12px;margin-top:-6px;border-radius:50%;background:#f5c542;box-shadow:0 0 0 0 #f5c542aa;animation:pulse 1.6s infinite}
+@keyframes pulse{70%{box-shadow:0 0 0 12px #f5c54200}100%{box-shadow:0 0 0 0 #f5c54200}}
+.adv{padding:60px 14px 40px;min-height:100%;background:radial-gradient(circle at 50% 0,#4a0c12,#141414 60%)}
+.adv-head{text-align:center;margin-bottom:16px}
+.adv-t{font-size:28px;font-weight:900;color:#fff;text-shadow:0 2px 12px #e5091488}
+.adv-s{color:#ddd;font-size:13px;margin:4px 0 12px}
+.adv-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.adv-c{position:relative;aspect-ratio:1;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;
+  background:linear-gradient(145deg,#a4111b,#5e0a10);border:1px solid #ffffff22;box-shadow:inset 0 0 0 3px #ffffff0d;transition:transform .5s;transform-style:preserve-3d;overflow:hidden}
+.adv-c:nth-child(3n){background:linear-gradient(145deg,#166534,#0b3b1f)}
+.adv-c:nth-child(5n){background:linear-gradient(145deg,#b8860b,#6b4a00)}
+.adv-c.big{box-shadow:inset 0 0 0 2px #f5c542,0 0 14px #f5c54255}
+.adv-n{font-size:30px;font-weight:900;color:#ffeeb0;text-shadow:0 2px 6px #000a;font-family:Georgia,serif}
+.adv-tap{font-size:10px;font-weight:700;color:#fff;margin-top:2px}
+.adv-c.ready{animation:wob 2.2s infinite;box-shadow:0 0 0 2px #f5c542,0 0 18px #f5c54288}
+@keyframes wob{0%,80%,100%{transform:rotate(0)}85%{transform:rotate(-4deg)}90%{transform:rotate(4deg)}95%{transform:rotate(-2deg)}}
+.adv-c.locked{opacity:.75}.adv-c.locked .adv-n{opacity:.7}
+.adv-c.open{background:#232323;border-color:#ffffff14}
+.adv-c.opening{transform:rotateY(180deg) scale(1.1)}
+.adv-ic{font-size:26px}.adv-g{font-size:9px;color:#bbb;text-align:center;padding:2px 4px;line-height:1.2}
+.adv-note{color:var(--dim);text-align:center;margin-top:12px;font-size:13px}
+.reveal{position:fixed;inset:0;z-index:120;background:#000c;display:flex;align-items:center;justify-content:center;padding:24px}
+.rv{position:relative;background:linear-gradient(160deg,#2a0a0e,#1a1a1a);border:1px solid #f5c54255;border-radius:14px;padding:26px 22px 20px;text-align:center;width:100%;max-width:340px;animation:pop .45s cubic-bezier(.2,1.4,.4,1)}
+@keyframes pop{from{transform:scale(.5);opacity:0}}
+.rv-ic{font-size:64px;margin-bottom:8px}.rv b{font-size:14px;color:#f5c542;letter-spacing:1px;text-transform:uppercase}
+.rv p{font-size:19px;font-weight:800;margin:8px 0 6px}.rv small{display:block;color:var(--dim);font-size:12px;margin-bottom:14px}
+.rv .btn{margin-top:10px}
+.conf{position:fixed;inset:0;pointer-events:none;overflow:hidden}
+.conf i{position:absolute;top:-12px;width:8px;height:14px;border-radius:2px;animation:fall 2.4s ease-in forwards}
+@keyframes fall{to{transform:translateY(110vh) rotate(720deg);opacity:.7}}
+.shop{margin-top:14px;background:#1a1a1a;border-radius:8px;overflow:hidden}
+.shop-i{display:flex;align-items:center;gap:12px;padding:12px;border-bottom:1px solid #262626}
+.shop-ic{width:38px;height:38px;display:flex;align-items:center;justify-content:center;font-size:24px}
+.shop-n{flex:1;font-size:14px;font-weight:600}
+.shop-own{color:#46d369;font-size:12px;font-weight:700}
+.shop-i .btn{padding:7px 12px;font-size:13px;gap:5px}
+.sw{display:inline-block;width:22px;height:22px;border-radius:50%;box-shadow:0 0 0 2px #ffffff30}
+.pick-row{display:flex;flex-wrap:wrap;gap:8px}
+.pk{display:flex;align-items:center;gap:8px;background:#262626;border-radius:20px;padding:8px 14px;font-size:13px;font-weight:600}
+.pk.on{box-shadow:0 0 0 2px #fff}
+.av-pk{font-size:26px;padding:6px 10px}.av-pk img{width:30px;height:30px;border-radius:50%}
+.badge2{background:#2a2a2a;border-radius:16px;padding:6px 12px;font-size:13px}
+.av{display:inline-flex;align-items:center;justify-content:center;background:#2a2a2a}
+.me-av{width:86px;height:86px;border-radius:8px;margin:0 auto 10px;display:block}
+span.me-av{display:flex;font-size:52px}
+span.navme{width:24px;height:24px;border-radius:4px;font-size:16px}
+.mi.xmas{font-size:20px;background:#5e0a10}
+body.fx-bonnet header .logo{position:relative}
+body.fx-bonnet header:before{content:"";position:absolute;left:12px;top:2px;width:30px;height:22px;z-index:2;transform:rotate(-18deg);
+  background:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 30 22'%3E%3Cpath d='M3 17 Q10 0 24 5 Q20 9 22 17Z' fill='%23d61f2c'/%3E%3Crect x='1' y='15' width='24' height='6' rx='3' fill='%23fff'/%3E%3Ccircle cx='25' cy='5' r='3.5' fill='%23fff'/%3E%3C/svg%3E") no-repeat center/contain}
+body.fx-guirlande header:after{content:"";position:absolute;left:0;right:0;bottom:-6px;height:8px;
+  background:radial-gradient(circle,#ff3b3b 2.4px,transparent 3px) 0 0/26px 8px,radial-gradient(circle,#ffd23b 2.4px,transparent 3px) 13px 0/26px 8px;animation:blink 1.2s steps(2) infinite}
+@keyframes blink{50%{filter:hue-rotate(120deg) brightness(1.3)}}
+body.noel .hero{box-shadow:0 14px 50px #000c,0 0 0 2px #d4a01766}
+body.noel header .name{text-shadow:0 0 14px #d4a01788}
 </style>
 </head>
 <body>
 
-<div id="splash"><img src="logo.png" alt=""><b>FLIXORA</b></div>
+<div id="splash"><img src="logo.png" alt=""><b>FLIXORA</b><em id="splashX"></em></div>
 <header id="hdr">
   <img class="logo" src="logo.png" alt="">
   <span class="name">FLIXORA</span>
   <span class="sp"></span>
-  <button class="icon-btn" onclick="openSend()" aria-label="Envoyer vers le PC"><svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg></button>
   <button class="icon-btn" id="syncBtn" onclick="doSync()" aria-label="Synchroniser"><svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 0 1 5.65 8.03l1.46 1.46A7.95 7.95 0 0 0 20 12a8 8 0 0 0-8-8zm0 14a6 6 0 0 1-5.65-8.03L4.89 8.51A7.95 7.95 0 0 0 4 12a8 8 0 0 0 8 8v3l4-4-4-4v3z"/></svg></button>
   <button class="icon-btn" onclick="setTab('search')" aria-label="Rechercher"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
 </header>
@@ -332,7 +398,7 @@ if (!window.App) {
     pair:function(h){ setTimeout(function(){ onPair('wait','Clique sur « Accepter » sur ton PC…'); },300); },
     connect:function(h,c){ setTimeout(function(){ onConnect(true,'Relié à PC-MATHEO'); },500); },
     storage:function(){ return '{"used":5368709120,"free":42949672960}'; }, deleteAll:function(){},
-    toast:function(m){ toast(m); }
+    toast:function(m){ toast(m); }, getData:function(){ return window.__fun || '{}'; }, setData:function(j){ window.__fun = j; }
   };
 }
 
@@ -486,6 +552,12 @@ function render(){
 
 function homeRows(){
   var h = '';
+  var ad = adventDay();
+  if (ad && ad <= 24) {
+    var todo = FUN.opened.indexOf(ad) < 0;
+    h += '<button class="adv-banner" onclick="openAdvent()"><span class="ab-ic">🎄</span><span><b>Calendrier de l\'Avent</b><small>' +
+      (todo ? 'La case du ' + ad + ' décembre t\'attend !' : 'Case du jour ouverte · reviens demain') + '</small></span>' + (todo ? '<span class="ab-dot"></span>' : '') + '</button>';
+  }
   var cont = S.items.map(function(it){ var r = resumeOf(it); return r && r.started && !r.done ? {it: it, r: r} : null; })
     .filter(Boolean).sort(function(a, b){ return b.r.t - a.r.t; });
   if (cont.length) h += '<div class="row-title">Reprendre</div><div class="slider">' +
@@ -629,10 +701,13 @@ function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(
 /* ---------- ma flixora */
 function mePage(){
   var st = {}; try { st = JSON.parse(App.storage()); } catch(e) {}
-  var h = '<div class="me"><img src="logo.png"><b>math_0235</b><small>FLIXORA ' + esc(App.appVersion ? App.appVersion() : '') + '</small></div>';
+  var h = '<div class="me">' + avatarHtml('me-av') + '<b>math_0235</b><small>FLIXORA ' + esc(App.appVersion ? App.appVersion() : '') + '</small>' +
+    '<div class="tkbox" style="margin:10px auto 0" onclick="openShop()">' + TICKET + '<span class="tk-n">' + FUN.tickets + '</span> tickets</div></div>';
   h += '<div class="menu">' +
+    (adventDay() ? '<button onclick="openAdvent()"><span class="mi xmas">🎄</span><span>Calendrier de l\'Avent<small>' + (adventDay() <= 24 && FUN.opened.indexOf(adventDay()) < 0 ? 'La case du jour t\'attend !' : 'Reviens demain') + '</small></span>' + IC.chev + '</button>' : '') +
+    '<button onclick="openShop()"><span class="mi">' + TICKET + '</span><span>Boutique<small>Thèmes, avatars, effets</small></span>' + IC.chev + '</button>' +
+    '<button onclick="openLook()"><span class="mi">🎨</span><span>Personnaliser<small>Couleur, avatar, effets</small></span>' + IC.chev + '</button>' +
     '<button onclick="prevTab=\'me\';setTab(\'dl\')"><span class="mi">' + IC.dl + '</span><span>Téléchargements<small>' + (st.used != null ? size(st.used) + ' sur le téléphone' : '') + '</small></span>' + IC.chev + '</button>' +
-    '<button onclick="openSend()"><span class="mi">' + IC.up + '</span><span>Envoyer une vidéo sur mon PC</span>' + IC.chev + '</button>' +
     '<button onclick="openSettings()"><span class="mi">' + IC.gear + '</span><span>Réglages<small>' + esc(S.pcName || '') + '</small></span>' + IC.chev + '</button>' +
     '<button onclick="checkUpd(true)"><span class="mi">' + IC.restart + '</span><span>Rechercher une mise à jour</span>' + IC.chev + '</button></div>';
   var cont = S.items.map(function(it){ var r = resumeOf(it); return r && r.started && !r.done ? {it: it, r: r} : null; }).filter(Boolean)
@@ -832,7 +907,8 @@ function askDeleteAll(){
 
 /* ---------- envoyer des vidéos vers le PC */
 var send = {files: [], kind: 'film', serie: '', newSerie: '', season: 1};
-function openSend(){
+function openSend(){ return; }
+function openSendOld(){
   if (!S.host) { toast('Relie d\'abord ton PC'); openSettings(); return; }
   send = {files: [], kind: 'film', serie: '', newSerie: '', season: 1};
   pushSheet({type: 'send'});
@@ -923,6 +999,185 @@ function doUpdate(){
   }, 500);
 }
 
+/* ---------- tickets, calendrier de l'Avent, boutique, personnalisation */
+var THEMES = {rouge: {n: 'Rouge FLIXORA', c: '#e50914'}, or: {n: 'Doré', c: '#d4a017'}, glace: {n: 'Bleu glace', c: '#2f9bff'},
+  sapin: {n: 'Vert sapin', c: '#1fa65a'}, violet: {n: 'Violet néon', c: '#a855f7'}, noel: {n: 'Noël', c: '#c8102e'}};
+var AVATARS = {logo: '', perenoel: '🎅', renne: '🦌', bonhomme: '⛄', cadeau: '🎁', etoile: '⭐', sapin: '🎄', lutin: '🧝'};
+var EFFECTS = {neige: 'Neige sur l\'accueil', guirlande: 'Guirlande lumineuse', bonnet: 'Bonnet de Noël sur le logo', intro: 'Intro de Noël'};
+// le cadeau de chaque case (1 à 24)
+var ADVENT = [null,
+  {t: 20}, {e: 'neige'}, {t: 30}, {a: 'perenoel'}, {th: 'or'}, {t: 40}, {b: 'Binge-watcher'}, {e: 'bonnet'},
+  {t: 50}, {a: 'renne'}, {th: 'glace'}, {t: 60}, {e: 'intro'}, {t: 70}, {a: 'bonhomme'}, {th: 'sapin'},
+  {t: 80}, {e: 'guirlande'}, {t: 90}, {a: 'cadeau'}, {th: 'violet'}, {t: 100}, {a: 'etoile'},
+  {th: 'noel', t: 250, a: 'sapin', big: true}];
+// ordre des cases dans la grille, mélangé comme un vrai calendrier
+var ADVENT_ORDER = [7, 15, 2, 22, 11, 19, 4, 13, 24, 9, 1, 17, 20, 6, 14, 3, 10, 23, 18, 5, 12, 21, 8, 16];
+var SHOP = [
+  {id: 'th:or', n: 'Thème Doré', p: 150}, {id: 'th:glace', n: 'Thème Bleu glace', p: 150}, {id: 'th:sapin', n: 'Thème Vert sapin', p: 150},
+  {id: 'th:violet', n: 'Thème Violet néon', p: 150}, {id: 'e:neige', n: 'Neige sur l\'accueil', p: 100}, {id: 'e:guirlande', n: 'Guirlande lumineuse', p: 120},
+  {id: 'e:bonnet', n: 'Bonnet de Noël sur le logo', p: 80}, {id: 'e:intro', n: 'Intro de Noël', p: 120},
+  {id: 'a:perenoel', n: 'Avatar Père Noël', p: 60}, {id: 'a:renne', n: 'Avatar Renne', p: 60}, {id: 'a:bonhomme', n: 'Avatar Bonhomme de neige', p: 60},
+  {id: 'a:lutin', n: 'Avatar Lutin', p: 60}, {id: 'a:cadeau', n: 'Avatar Cadeau', p: 60}, {id: 'a:etoile', n: 'Avatar Étoile', p: 60}];
+
+var FUN = {tickets: 0, opened: [], owned: ['th:rouge', 'a:logo'], theme: 'rouge', avatar: 'logo', fx: {}, badges: [], awarded: [], daily: ''};
+try { var _f = JSON.parse(App.getData ? App.getData() : '{}'); for (var k in _f) FUN[k] = _f[k]; } catch(e) {}
+function saveFun(){ if (App.setData) App.setData(JSON.stringify(FUN)); }
+function owns(id){ return FUN.owned.indexOf(id) >= 0; }
+function give(id){ if (!owns(id)) FUN.owned.push(id); }
+function addTickets(n, why){ FUN.tickets += n; saveFun(); if (why) toast('+' + n + ' tickets · ' + why); updTickets(); }
+function updTickets(){ [].forEach.call(document.querySelectorAll('.tk-n'), function(e){ e.textContent = FUN.tickets; }); }
+var TICKET = '<svg class="tk" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v2.5a2.5 2.5 0 0 0 0 5V17a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-2.5a2.5 2.5 0 0 0 0-5z" fill="currentColor"/><path d="M14 6v12" stroke="#0008" stroke-width="1.4" stroke-dasharray="1.6 1.6"/></svg>';
+
+/** tickets gagnés en regardant : +5 par épisode ou film terminé, +2 par jour */
+function earnTickets(){
+  var got = 0;
+  for (var id in S.progress) {
+    var p = S.progress[id];
+    if (p && p.w && FUN.awarded.indexOf(id) < 0) { FUN.awarded.push(id); got += 5; }
+  }
+  var today = new Date().toDateString();
+  if (FUN.daily !== today) { FUN.daily = today; got += 2; }
+  if (FUN.awarded.length > 3000) FUN.awarded = FUN.awarded.slice(-3000);
+  if (got) addTickets(got, 'merci de regarder FLIXORA'); else saveFun();
+}
+
+function applyLook(){
+  var th = THEMES[FUN.theme] || THEMES.rouge;
+  document.documentElement.style.setProperty('--red', th.c);
+  document.body.classList.toggle('noel', FUN.theme === 'noel');
+  var on = function(k){ return FUN.fx[k] && owns('e:' + k); };
+  document.body.classList.toggle('fx-bonnet', !!on('bonnet'));
+  document.body.classList.toggle('fx-guirlande', !!on('guirlande'));
+  snow(!!on('neige') || FUN.theme === 'noel');
+  [].forEach.call(document.querySelectorAll('.navme'), function(el){ el.outerHTML = avatarHtml('navme'); });
+}
+function avatarHtml(cls){
+  var a = AVATARS[FUN.avatar];
+  return a ? '<span class="' + cls + ' av">' + a + '</span>' : '<img src="logo.png" class="' + cls + '" alt="">';
+}
+
+/* neige */
+var snowCv = null, snowRaf = null;
+function snow(on){
+  if (!on) { if (snowCv) { cancelAnimationFrame(snowRaf); snowCv.remove(); snowCv = null; } return; }
+  if (snowCv) return;
+  snowCv = document.createElement('canvas'); snowCv.id = 'snow'; document.body.appendChild(snowCv);
+  var ctx = snowCv.getContext('2d'), flakes = [], W, H;
+  function size(){ W = snowCv.width = innerWidth; H = snowCv.height = innerHeight; }
+  size(); addEventListener('resize', size);
+  for (var i = 0; i < 70; i++) flakes.push({x: Math.random() * W, y: Math.random() * H, r: 1 + Math.random() * 2.6, s: .4 + Math.random() * 1.2, d: Math.random() * 6});
+  (function draw(){
+    ctx.clearRect(0, 0, W, H); ctx.fillStyle = 'rgba(255,255,255,.85)';
+    var t = Date.now() / 1000;
+    flakes.forEach(function(f){
+      f.y += f.s; f.x += Math.sin(t + f.d) * .4;
+      if (f.y > H) { f.y = -5; f.x = Math.random() * W; }
+      ctx.beginPath(); ctx.arc(f.x, f.y, f.r, 0, 6.3); ctx.fill();
+    });
+    snowRaf = requestAnimationFrame(draw);
+  })();
+}
+
+/* calendrier */
+function adventDay(){ var d = new Date(); return d.getMonth() === 11 ? d.getDate() : 0; }
+function giftText(g){
+  var parts = [];
+  if (g.th) parts.push('Thème ' + THEMES[g.th].n);
+  if (g.a) parts.push('Avatar ' + AVATARS[g.a]);
+  if (g.e) parts.push(EFFECTS[g.e]);
+  if (g.b) parts.push('Badge « ' + g.b + ' »');
+  if (g.t) parts.push(g.t + ' tickets');
+  return parts.join(' + ');
+}
+function giftIcon(g){ return g.big ? '🎄' : g.t && !g.th && !g.a ? '🎟️' : g.a ? AVATARS[g.a] : g.th ? '🎨' : g.e === 'neige' ? '❄️' : g.e === 'bonnet' ? '🎅' : g.e === 'guirlande' ? '✨' : g.b ? '🏅' : '🎁'; }
+function openAdvent(){ pushSheet({type: 'advent'}); }
+function adventHtml(){
+  var today = adventDay();
+  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="adv">' +
+    '<div class="adv-head"><div class="adv-t">Calendrier de l\'Avent</div><div class="adv-s">Une case par jour jusqu\'au 24 décembre</div>' +
+    '<div class="tkbox">' + TICKET + '<span class="tk-n">' + FUN.tickets + '</span> tickets</div></div><div class="adv-grid">';
+  ADVENT_ORDER.forEach(function(d){
+    var g = ADVENT[d], opened = FUN.opened.indexOf(d) >= 0, can = today >= d && !opened;
+    h += '<button class="adv-c' + (opened ? ' open' : can ? ' ready' : ' locked') + (g.big ? ' big' : '') + '" onclick="openBox(' + d + ',this)">' +
+      (opened ? '<span class="adv-ic">' + giftIcon(g) + '</span><span class="adv-g">' + esc(giftText(g)) + '</span>'
+              : '<span class="adv-n">' + d + '</span>' + (can ? '<span class="adv-tap">Ouvre-moi</span>' : '')) + '</button>';
+  });
+  h += '</div>';
+  if (!today) h += '<p class="adv-note">Le calendrier s\'ouvre en décembre.</p>';
+  return h + '<button class="btn grey wide" style="margin-top:16px" onclick="goBack();openShop()">' + TICKET + 'Boutique</button></div>';
+}
+function openBox(d, el){
+  var today = adventDay();
+  if (FUN.opened.indexOf(d) >= 0) return;
+  if (!today || d > today) { toast(today ? 'Patience ! Cette case s\'ouvre le ' + d + ' décembre' : 'Le calendrier s\'ouvre en décembre'); return; }
+  var g = ADVENT[d];
+  FUN.opened.push(d);
+  if (g.th) give('th:' + g.th);
+  if (g.a) give('a:' + g.a);
+  if (g.e) { give('e:' + g.e); FUN.fx[g.e] = true; }
+  if (g.b && FUN.badges.indexOf(g.b) < 0) FUN.badges.push(g.b);
+  if (g.t) FUN.tickets += g.t;
+  if (g.big) { FUN.theme = 'noel'; FUN.fx.neige = true; give('e:neige'); FUN.fx.guirlande = true; give('e:guirlande'); }
+  saveFun();
+  el.classList.add('opening');
+  setTimeout(function(){
+    applyLook(); refreshSheet();
+    reveal(giftIcon(g), 'Case du ' + d + ' décembre', giftText(g), g.th && !g.big ? 'Va dans Ma FLIXORA → Personnaliser pour l\'utiliser.' : '');
+  }, 550);
+}
+function reveal(icon, title, text, hint){
+  var c = document.createElement('div'); c.className = 'reveal';
+  var conf = ''; for (var i = 0; i < 40; i++) conf += '<i style="left:' + (Math.random() * 100) + '%;animation-delay:' + (Math.random() * .6) + 's;background:hsl(' + (Math.random() * 360) + ' 90% 60%)"></i>';
+  c.innerHTML = '<div class="conf">' + conf + '</div><div class="rv"><div class="rv-ic">' + icon + '</div><b>' + esc(title) + '</b><p>' + esc(text) + '</p>' +
+    (hint ? '<small>' + esc(hint) + '</small>' : '') + '<button class="btn white wide">Super !</button></div>';
+  document.body.appendChild(c);
+  c.querySelector('button').onclick = function(){ c.remove(); };
+}
+
+/* boutique */
+function openShop(){ pushSheet({type: 'shop'}); }
+function shopHtml(){
+  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="form"><div style="font-size:26px;font-weight:900">Boutique</div>' +
+    '<div class="tkbox" style="margin-top:10px">' + TICKET + '<span class="tk-n">' + FUN.tickets + '</span> tickets</div>' +
+    '<p style="color:var(--dim);font-size:13px;margin-top:8px;line-height:1.4">Gagne des tickets en regardant tes films et épisodes (+5 chacun), chaque jour (+2) et avec le calendrier de l\'Avent.</p><div class="shop">';
+  SHOP.forEach(function(it){
+    var have = owns(it.id), kind = it.id.split(':')[0], key = it.id.split(':')[1];
+    var ic = kind === 'a' ? AVATARS[key] : kind === 'th' ? '<i class="sw" style="background:' + THEMES[key].c + '"></i>' : ({neige: '❄️', guirlande: '✨', bonnet: '🎅', intro: '🎬'})[key];
+    h += '<div class="shop-i"><span class="shop-ic">' + ic + '</span><span class="shop-n">' + esc(it.n) + '</span>' +
+      (have ? '<span class="shop-own">Débloqué</span>' : '<button class="btn ' + (FUN.tickets >= it.p ? 'red' : 'grey') + '" onclick="buy(\'' + it.id + '\',' + it.p + ')">' + TICKET + it.p + '</button>') + '</div>';
+  });
+  return h + '</div><button class="btn white wide" style="margin-top:18px" onclick="goBack();openLook()">Personnaliser</button></div>';
+}
+function buy(id, price){
+  if (owns(id)) return;
+  if (FUN.tickets < price) { toast('Il te manque ' + (price - FUN.tickets) + ' tickets'); return; }
+  FUN.tickets -= price; give(id);
+  var kind = id.split(':')[0], key = id.split(':')[1];
+  if (kind === 'e') FUN.fx[key] = true;
+  if (kind === 'th') FUN.theme = key;
+  if (kind === 'a') FUN.avatar = key;
+  saveFun(); applyLook(); refreshSheet(); toast('Débloqué !');
+}
+
+/* personnalisation */
+function openLook(){ pushSheet({type: 'look'}); }
+function lookHtml(){
+  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="form"><div style="font-size:26px;font-weight:900">Personnaliser</div>';
+  h += '<h3>Couleur</h3><div class="pick-row">';
+  for (var k in THEMES) if (owns('th:' + k)) h += '<button class="pk' + (FUN.theme === k ? ' on' : '') + '" onclick="FUN.theme=\'' + k + '\';saveFun();applyLook();refreshSheet()"><i class="sw" style="background:' + THEMES[k].c + '"></i>' + esc(THEMES[k].n) + '</button>';
+  h += '</div><h3>Avatar</h3><div class="pick-row">';
+  for (var a in AVATARS) if (owns('a:' + a)) h += '<button class="pk av-pk' + (FUN.avatar === a ? ' on' : '') + '" onclick="FUN.avatar=\'' + a + '\';saveFun();applyLook();refreshSheet()">' + (AVATARS[a] || '<img src="logo.png">') + '</button>';
+  h += '</div>';
+  var fx = Object.keys(EFFECTS).filter(function(k){ return owns('e:' + k); });
+  if (fx.length) {
+    h += '<h3>Effets</h3><div class="box">';
+    fx.forEach(function(k){ h += '<div class="switch" style="padding:6px 0"><p>' + esc(EFFECTS[k]) + '</p><button class="tog' + (FUN.fx[k] ? ' on' : '') + '" onclick="FUN.fx[\'' + k + '\']=!FUN.fx[\'' + k + '\'];saveFun();applyLook();refreshSheet()"></button></div>'; });
+    h += '</div>';
+  }
+  if (FUN.badges.length) h += '<h3>Badges</h3><div class="pick-row">' + FUN.badges.map(function(b){ return '<span class="badge2">🏅 ' + esc(b) + '</span>'; }).join('') + '</div>';
+  return h + '<p style="color:var(--dim);font-size:13px;margin-top:18px">Débloque d\'autres couleurs, avatars et effets dans la boutique et le calendrier de l\'Avent.</p></div>';
+}
+
 /* ---------- pile des fiches */
 function pushSheet(s){
   [].forEach.call(document.querySelectorAll('#main video'), function(v){ v.pause(); });
@@ -934,7 +1189,7 @@ function drawSheet(){
   if (!sheetStack.length) { box.innerHTML = ''; return; }
   var s = sheetStack[sheetStack.length - 1];
   var scroll = box.firstChild ? box.firstChild.scrollTop : 0;
-  box.innerHTML = '<div class="sheet">' + (s.type === 'detail' ? detailHtml(s.id) : s.type === 'send' ? sendHtml() : settingsHtml()) + '</div>';
+  box.innerHTML = '<div class="sheet">' + (s.type === 'detail' ? detailHtml(s.id) : s.type === 'send' ? sendHtml() : s.type === 'advent' ? adventHtml() : s.type === 'shop' ? shopHtml() : s.type === 'look' ? lookHtml() : settingsHtml()) + '</div>';
   if (s._drawn) box.firstChild.scrollTop = scroll; else box.firstChild.style.animation = '';
   s._drawn = true;
 }
@@ -949,6 +1204,7 @@ function closeAllSheets(){ sheetStack = []; drawSheet(); }
 window.goBack = function(){
   if (document.querySelector('.confirm')) { document.querySelector('.confirm').remove(); return true; }
   if (sheetStack.length) { sheetStack.pop(); drawSheet(); render(); return true; }
+  if (document.querySelector('.reveal')) { document.querySelector('.reveal').remove(); return true; }
   if (document.querySelector('.cats')) { document.querySelector('.cats').remove(); return true; }
   if (tab === 'dl' && prevTab === 'me') { setTab('me'); return true; }
   if (tab !== 'home') { setTab('home'); return true; }
@@ -976,7 +1232,7 @@ function refreshAll(){
   if (!focused) { render(); refreshSheet(); }
   else if (tab === 'search') doSearch();
 }
-window.onAppResume = refreshAll;
+window.onAppResume = function(){ refreshAll(); earnTickets(); };
 
 /* ---------- synchro */
 function doSync(){
@@ -1018,7 +1274,9 @@ function pollSync(){
   }
 }
 
-load(); render(); pollSync();
+load(); earnTickets(); applyLook();
+if (FUN.fx.intro && owns('e:intro')) { $('splashX').textContent = 'Joyeux Noël'; $('splash').classList.add('xmas'); snow(true); setTimeout(function(){ applyLook(); }, 2300); }
+render(); pollSync();
 setTimeout(function(){ var sp = $('splash'); sp.style.opacity = 0; setTimeout(function(){ sp.remove(); }, 600); }, 1700);
 document.querySelector('#syncBar button').onclick = function(){ App.stopSync(); };
 setTimeout(function(){ checkUpd(false); }, 1500);

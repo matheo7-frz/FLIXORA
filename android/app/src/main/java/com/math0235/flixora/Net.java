@@ -58,7 +58,13 @@ public class Net {
 
     /** télécharge dans part puis renomme en dest ; reprend là où ça s'était arrêté */
     static boolean download(String url, String code, File part, File dest, Progress cb) throws Exception {
+        return download(url, code, part, dest, cb, -1);
+    }
+
+    /** expected : taille annoncée par le PC ; si le fichier a changé sur le PC, on recommence à zéro */
+    static boolean download(String url, String code, File part, File dest, Progress cb, long expected) throws Exception {
         long have = part.exists() ? part.length() : 0;
+        if (expected > 0 && have > expected) { part.delete(); have = 0; }
         HttpURLConnection con = open(url, code, 6000);
         if (have > 0) con.setRequestProperty("Range", "bytes=" + have + "-");
         int status = con.getResponseCode();
@@ -71,6 +77,12 @@ public class Net {
         if (status == 206) {
             String cr = con.getHeaderField("Content-Range");
             total = cr != null && cr.contains("/") ? Long.parseLong(cr.substring(cr.indexOf('/') + 1).trim()) : have + con.getContentLength();
+            if (expected > 0 && total != expected) {
+                // la vidéo a été remplacée sur le PC (ex : améliorée en 1080p) : on repart de zéro
+                con.disconnect();
+                part.delete();
+                return download(url, code, part, dest, cb, -1);
+            }
         } else {
             have = 0;
             total = con.getContentLength();

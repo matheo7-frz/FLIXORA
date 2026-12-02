@@ -448,6 +448,13 @@ public class MainActivity extends Activity {
             } catch (Exception e) { return "{}"; }
         }
 
+        // ------------------------------------------------ tickets, calendrier, boutique
+        @JavascriptInterface
+        public String getData() { return Store.prefs(MainActivity.this).getString("fun", "{}"); }
+
+        @JavascriptInterface
+        public void setData(String json) { Store.prefs(MainActivity.this).edit().putString("fun", json).apply(); }
+
         // ------------------------------------------------ ma liste
         @JavascriptInterface
         public String getMyList() { return Store.prefs(MainActivity.this).getString("myList", "[]"); }

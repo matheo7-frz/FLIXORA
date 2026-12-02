@@ -176,6 +176,29 @@ def local_ip():
         return "127.0.0.1"
 
 
+# ----------------------------------------------------------------- ffmpeg
+def find_tool(name):
+    p = shutil.which(name)
+    if p:
+        return p
+    cands = []
+    la = os.environ.get("LOCALAPPDATA", "")
+    if la:
+        cands.append(os.path.join(la, "Microsoft", "WinGet", "Links", name + ".exe"))
+        pk = os.path.join(la, "Microsoft", "WinGet", "Packages")
+        if os.path.isdir(pk):
+            for d in os.listdir(pk):
+                if "ffmpeg" in d.lower():
+                    for r, _ds, fs in os.walk(os.path.join(pk, d)):
+                        if name + ".exe" in fs:
+                            cands.append(os.path.join(r, name + ".exe"))
+    cands += [r"C:\ffmpeg\bin\%s.exe" % name, os.path.join(BASE, name + ".exe")]
+    for c in cands:
+        if os.path.isfile(c):
+            return c
+    return None
+
+
 # ----------------------------------------------------------------- noms
 JUNK = re.compile(
     r"[\s\-\[\(]*\b(2160p|1080p|720p|480p|4k|uhd|x264|x265|h\.?264|h\.?265|hevc|web-?dl|webrip|"
@@ -764,7 +787,7 @@ class Library:
         self.online = OnlinePosters(lambda: self.cache_dir,
                                     on_found=lambda t: server.event("Affiche trouvée sur internet : " + t),
                                     on_log=server.event)
-        self.ffmpeg = shutil.which("ffmpeg")
+        self.ffmpeg = find_tool("ffmpeg")
         if self.ffmpeg:
             threading.Thread(target=self._thumb_worker, daemon=True).start()
 
@@ -835,7 +858,8 @@ class Library:
 
     def _video_entry(self, prefix, path):
         st = os.stat(path)
-        vid = make_id(prefix, self.rel(path))
+        rel = self.rel(path).replace("\\", "/")
+        vid = self.server.aliases.get(rel) or make_id(prefix, rel)
         self.media[vid] = path
         return vid, {"size": st.st_size, "ext": os.path.splitext(path)[1].lower().lstrip("."),
                      "added": int(st.st_mtime)}
@@ -1105,7 +1129,8 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
     def do_POST(self):
-        """le téléphone envoie une vidéo dans le dossier des films"""
+        """envoi depuis le téléphone : désactivé, seul le PC choisit les films et séries"""
+        return self._send_json({"error": "désactivé"}, 403)
         url = urllib.parse.urlparse(self.path)
         query = urllib.parse.parse_qs(url.query)
         if urllib.parse.unquote(url.path) != "/api/upload":
@@ -1188,6 +1213,15 @@ class Handler(BaseHTTPRequestHandler):
         if status == 206:
             self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
         self.end_headers()
+        self.app.sending[path] = self.app.sending.get(path, 0) + 1
+        try:
+            return self._send_file_body(path, start, length, label)
+        finally:
+            self.app.sending[path] -= 1
+            if self.app.sending[path] <= 0:
+                del self.app.sending[path]
+
+    def _send_file_body(self, path, start, length, label):
         if label and start == 0:
             self.app.event("Envoi au téléphone : " + label)
         with open(path, "rb") as f:
@@ -1199,6 +1233,183 @@ class Handler(BaseHTTPRequestHandler):
                     break
                 self.wfile.write(chunk)
                 left -= len(chunk)
+
+
+class Upscaler:
+    """
+    Améliore les vidéos en dessous de 1080p : réencodage en 1080p (lanczos), léger nettoyage
+    du bruit et renforcement de la netteté, en MP4 H.264 + AAC (lu par tous les téléphones).
+    Une vidéo à la fois, en arrière-plan, priorité basse pour ne pas ralentir le PC.
+    L'original est rangé dans « FLIXORA originaux » (à côté du dossier des films).
+    """
+
+    def __init__(self, server):
+        self.server = server
+        self.status = ""
+        self.current = None
+        self.proc = None
+        self.wake = threading.Event()
+        self.warned = False
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    @property
+    def enabled(self):
+        return self.server.cfg.get("upscale", True)
+
+    def _done_path(self):
+        return os.path.join(self.server.library.cache_dir, "ameliorees.json")
+
+    def _load_done(self):
+        try:
+            with open(self._done_path(), "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {}
+
+    def _save_done(self, d):
+        try:
+            with open(self._done_path(), "w", encoding="utf-8") as f:
+                json.dump(d, f)
+        except Exception:
+            pass
+
+    def originals_dir(self):
+        return os.path.join(os.path.dirname(os.path.abspath(self.server.cfg["folder"])), "FLIXORA originaux")
+
+    def probe(self, ffprobe, path):
+        out = subprocess.run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries",
+                              "stream=height,codec_name:format=duration", "-of", "json", path],
+                             capture_output=True, text=True, timeout=60, creationflags=NO_WINDOW).stdout
+        d = json.loads(out or "{}")
+        st = (d.get("streams") or [{}])[0]
+        return int(st.get("height") or 0), float((d.get("format") or {}).get("duration") or 0)
+
+    def _loop(self):
+        time.sleep(20)
+        while True:
+            try:
+                if self.enabled:
+                    self._one_pass()
+            except Exception as e:
+                self.server.event("Amélioration : erreur (%s)" % str(e)[:100])
+            self.wake.wait(120)
+            self.wake.clear()
+
+    def _one_pass(self):
+        ffmpeg, ffprobe = find_tool("ffmpeg"), find_tool("ffprobe")
+        if not ffmpeg or not ffprobe:
+            if not self.warned:
+                self.warned = True
+                self.server.event("Amélioration 1080p : installe ffmpeg (bouton « Installer ffmpeg ») pour l'activer.")
+            self.status = "ffmpeg manquant"
+            return
+        lib = self.server.library
+        done = self._load_done()
+        for vid, path in list(lib.media.items()):
+            if not self.enabled:
+                return
+            try:
+                st = os.stat(path)
+            except OSError:
+                continue
+            key = "%s|%d|%d" % (lib.rel(path), st.st_size, int(st.st_mtime))
+            if key in done:
+                continue
+            if time.time() - st.st_mtime < 120 or path in self.server.sending:
+                continue  # encore en copie, ou en cours d'envoi au téléphone
+            try:
+                height, duration = self.probe(ffprobe, path)
+            except Exception:
+                done[key] = "illisible"
+                self._save_done(done)
+                continue
+            if height == 0 or height >= 1080:
+                done[key] = "ok"
+                self._save_done(done)
+                continue
+            ok = self._encode(ffmpeg, path, vid, height, duration)
+            done = self._load_done()
+            if ok:
+                try:
+                    nst = os.stat(ok)
+                    done["%s|%d|%d" % (lib.rel(ok), nst.st_size, int(nst.st_mtime))] = "1080p"
+                except OSError:
+                    pass
+            else:
+                done[key] = "echec"
+            self._save_done(done)
+            lib.scan()
+            self.server.refresh_stats()
+        self.status = ""
+
+    def _encode(self, ffmpeg, path, vid, height, duration):
+        name = os.path.basename(path)
+        stem = os.path.splitext(path)[0]
+        final = stem + ".mp4"
+        tmp = stem + ".flixora-1080p.tmp"
+        self.current = name
+        self.server.event("Amélioration 1080p : %s (%dp → 1080p)…" % (name, height))
+        vf = "hqdn3d=1.2:1.2:5:5,scale=-2:1080:flags=lanczos,unsharp=5:5:0.55:5:5:0.0,format=yuv420p"
+        base = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a?",
+                "-vf", vf, "-c:v", "libx264", "-preset", "veryfast", "-crf", "20",
+                "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart",
+                "-progress", "pipe:1", "-nostats", "-f", "mp4"]
+        attempts = [base[:11] + ["-map", "0:s?"] + base[11:] + ["-c:s", "mov_text", tmp], base + ["-sn", tmp]]
+        flags = NO_WINDOW | (0x00004000 if IS_WIN else 0)   # priorité basse
+        for cmd in attempts:
+            try:
+                self.proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                             text=True, creationflags=flags)
+                last = -10
+                for line in self.proc.stdout:
+                    if line.startswith("out_time_ms=") and duration > 0:
+                        try:
+                            pct = int(int(line.split("=")[1]) / 1e6 / duration * 100)
+                        except ValueError:
+                            continue
+                        self.status = "%s : %d %%" % (name, pct)
+                        if pct >= last + 10:
+                            last = pct - pct % 10
+                            self.server.event("Amélioration 1080p : %s — %d %%" % (name, last))
+                    if not self.enabled:
+                        self.proc.kill()
+                rc = self.proc.wait()
+            except Exception:
+                rc = 1
+            self.proc = None
+            if rc == 0 and os.path.isfile(tmp) and os.path.getsize(tmp) > 1024:
+                break
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+        else:
+            self.server.event("Amélioration impossible pour %s (vidéo gardée telle quelle)" % name)
+            self.current = None
+            return None
+        # on attend que le téléphone ait fini de la télécharger
+        while path in self.server.sending:
+            time.sleep(5)
+        lib = self.server.library
+        old_rel = lib.rel(path).replace("\\", "/")
+        dest_orig = os.path.join(self.originals_dir(), old_rel)
+        os.makedirs(os.path.dirname(dest_orig), exist_ok=True)
+        try:
+            shutil.move(path, dest_orig)
+        except Exception as e:
+            self.server.event("Impossible de ranger l'original de %s (%s)" % (name, e))
+            os.remove(tmp)
+            self.current = None
+            return None
+        if os.path.exists(final):
+            final = stem + " (1080p).mp4"
+        os.replace(tmp, final)
+        # le nouveau fichier garde le même identifiant : le téléphone ne voit pas de « nouveau » film
+        self.server.aliases[lib.rel(final).replace("\\", "/")] = vid
+        self.server.save_aliases()
+        self.server.event("✓ %s est maintenant en 1080p (original dans « FLIXORA originaux »)" % os.path.basename(final))
+        self.current = None
+        return final
 
 
 class FlixoraServer:
@@ -1213,7 +1424,22 @@ class FlixoraServer:
         Handler.app = self
         self.httpd = None
         self.pairs = {}          # demande -> {name, ip, state: wait/ok/no}
+        self.sending = {}        # fichiers en cours d'envoi au téléphone
+        self.aliases = {}
+        try:
+            with open(os.path.join(self.library.cache_dir, "alias.json"), "r", encoding="utf-8") as f:
+                self.aliases = json.load(f)
+        except Exception:
+            pass
+        self.upscaler = None
         self.on_pair = None      # appelé avec (req, name, ip) pour afficher « Accepter ? »
+
+    def save_aliases(self):
+        try:
+            with open(os.path.join(self.library.cache_dir, "alias.json"), "w", encoding="utf-8") as f:
+                json.dump(self.aliases, f)
+        except Exception:
+            pass
 
     def new_pair_request(self, name, ip):
         req = "%08x" % random.getrandbits(32)
@@ -1249,6 +1475,7 @@ class FlixoraServer:
         # à chaque démarrage, on réessaie les affiches qui n'avaient pas été trouvées
         self.library.online.forget_misses()
         self.library.scan()
+        self.upscaler = Upscaler(self)
         self.refresh_stats()
 
     def _discovery(self):
@@ -1355,7 +1582,7 @@ def run_gui():
     root = tk.Tk()
     root.title("FLIXORA — PC")
     root.configure(bg=BG)
-    root.geometry("580x760")
+    root.geometry("600x860")
     root.minsize(480, 520)
     logo_path = os.path.join(BASE, "logo.png")
     if os.path.isfile(logo_path):
@@ -1527,6 +1754,53 @@ def run_gui():
     mkbtn(btns, "Changer", change_folder)
     mkbtn(btns, "Relire", rescan)
     mkbtn(btns, "Nouveau code", new_code)
+
+    c5 = card("QUALITÉ")
+    up_var = tk.BooleanVar(value=server.cfg.get("upscale", True))
+
+    def toggle_up():
+        server.cfg["upscale"] = up_var.get()
+        save_config(server.cfg)
+        if server.upscaler:
+            server.upscaler.wake.set()
+    tk.Checkbutton(c5, text="Améliorer automatiquement les vidéos en 1080p (MP4, lu par tous les téléphones)",
+                   variable=up_var, command=toggle_up, bg=PANEL, fg=TXT, selectcolor=BG,
+                   activebackground=PANEL, activeforeground=TXT, font=("Segoe UI", 10)).pack(anchor="w", padx=10, pady=(4, 0))
+    up_status = tk.StringVar(value="")
+    tk.Label(c5, textvariable=up_status, fg=DIM, bg=PANEL, font=("Segoe UI", 9)).pack(anchor="w", padx=14)
+    qb = tk.Frame(c5, bg=PANEL)
+    qb.pack(fill="x", padx=14, pady=(6, 10))
+
+    def install_ffmpeg():
+        try:
+            subprocess.Popen(["cmd", "/c", "start", "Installation de ffmpeg", "cmd", "/k",
+                              "winget install --id Gyan.FFmpeg -e --accept-source-agreements --accept-package-agreements"
+                              " && echo. && echo ffmpeg est installe, tu peux fermer cette fenetre."])
+        except Exception as e:
+            server.event("Installation de ffmpeg impossible : %s" % e)
+
+    def open_originals():
+        d = server.upscaler.originals_dir() if server.upscaler else ""
+        if d:
+            os.makedirs(d, exist_ok=True)
+            if IS_WIN:
+                os.startfile(d)
+
+    mkbtn(qb, "Installer ffmpeg", install_ffmpeg)
+    mkbtn(qb, "Voir les originaux", open_originals)
+
+    def refresh_up():
+        u = server.upscaler
+        if not up_var.get():
+            up_status.set("Désactivé")
+        elif not find_tool("ffmpeg"):
+            up_status.set("Il faut ffmpeg : clique sur « Installer ffmpeg » (une seule fois).")
+        elif u and u.status:
+            up_status.set("En cours : " + u.status)
+        else:
+            up_status.set("Prêt : les nouvelles vidéos en dessous de 1080p seront améliorées toutes seules.")
+        root.after(2000, refresh_up)
+    root.after(1500, refresh_up)
 
     if IS_WIN:
         c3 = tk.Frame(root, bg=BG)

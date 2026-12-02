@@ -234,7 +234,7 @@ public class SyncService extends Service {
                                         }
                                         return !stopAsked;
                                     }
-                                });
+                                }, size);
                     } catch (Exception e) {
                         try { Thread.sleep(2000); } catch (InterruptedException ignored2) { }
                     }

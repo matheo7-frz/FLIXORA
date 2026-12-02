@@ -12,7 +12,7 @@ import android.view.View;
 public class IconView extends View {
 
     static final int PLAY = 1, PAUSE = 2, BACK10 = 3, FWD10 = 4, VOLUME = 5, MUTE = 6, NEXT = 7,
-            EPISODES = 8, SUBS = 9, SPEED = 10, FULL = 11, FULL_EXIT = 12, BACK = 13;
+            EPISODES = 8, SUBS = 9, SPEED = 10, FULL = 11, FULL_EXIT = 12, BACK = 13, LOCK = 14, UNLOCK = 15;
 
     int type;
     final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -37,6 +37,10 @@ public class IconView extends View {
 
     void setType(int t) { type = t; invalidate(); }
 
+    void setColor(int c) { stroke.setColor(c); fill.setColor(c); text.setColor(c); invalidate(); }
+
+    boolean shadow = true;
+
     @Override
     protected void onDraw(Canvas c) {
         float w = getWidth(), h = getHeight();
@@ -45,8 +49,13 @@ public class IconView extends View {
         c.save();
         c.translate((w - s) / 2f, (h - s) / 2f);
         stroke.setStrokeWidth(2f * u);
-        stroke.setShadowLayer(3 * u, 0, 0, 0x88000000);
-        fill.setShadowLayer(3 * u, 0, 0, 0x88000000);
+        if (shadow) {
+            stroke.setShadowLayer(3 * u, 0, 0, 0x88000000);
+            fill.setShadowLayer(3 * u, 0, 0, 0x88000000);
+        } else {
+            stroke.clearShadowLayer();
+            fill.clearShadowLayer();
+        }
         Path p = new Path();
         switch (type) {
             case PLAY:
@@ -124,6 +133,22 @@ public class IconView extends View {
                     c.drawLine(a, f, b, f, stroke); c.drawLine(b, f, b, e, stroke);
                     c.drawLine(f, e, f, f, stroke); c.drawLine(f, f, e, f, stroke);
                 }
+                break;
+            }
+            case LOCK:
+            case UNLOCK: {
+                c.drawRoundRect(new RectF(5 * u, 11 * u, 19 * u, 21 * u), 2 * u, 2 * u, stroke);
+                RectF arc = new RectF(8 * u, 4 * u, 16 * u, 13 * u);
+                if (type == LOCK) {
+                    c.drawArc(arc, 180, 180, false, stroke);
+                    c.drawLine(8 * u, 8.5f * u, 8 * u, 11 * u, stroke);
+                    c.drawLine(16 * u, 8.5f * u, 16 * u, 11 * u, stroke);
+                } else {
+                    c.drawArc(new RectF(12 * u, 3 * u, 20 * u, 12 * u), 180, 180, false, stroke);
+                    c.drawLine(20 * u, 7.5f * u, 20 * u, 9 * u, stroke);
+                    c.drawLine(12 * u, 7.5f * u, 12 * u, 11 * u, stroke);
+                }
+                c.drawCircle(12 * u, 16 * u, 1.4f * u, fill);
                 break;
             }
             case BACK:
