@@ -21,13 +21,15 @@
     try {
       if (on) {
         if (P.ScreenOrientation) P.ScreenOrientation.lock({orientation: 'landscape'}).catch(function(){});
-        if (P.StatusBar) P.StatusBar.hide().catch(function(){});
+        if (P.MiseAJour && P.MiseAJour.ecran) P.MiseAJour.ecran({plein: true}).catch(function(){});
+        else if (P.StatusBar) P.StatusBar.hide().catch(function(){});
         if (el && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen({navigationUI: 'hide'}).then(function(){
           if (!P.ScreenOrientation && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function(){});
         }).catch(function(){});
       } else {
         if (P.ScreenOrientation) P.ScreenOrientation.lock({orientation: 'portrait'}).catch(function(){});
-        if (P.StatusBar) P.StatusBar.show().catch(function(){});
+        if (P.MiseAJour && P.MiseAJour.ecran) P.MiseAJour.ecran({plein: false}).catch(function(){});
+        else if (P.StatusBar) P.StatusBar.show().catch(function(){});
         if (!P.ScreenOrientation && screen.orientation && screen.orientation.unlock) try { screen.orientation.unlock(); } catch(e) {}
         if (document.fullscreenElement) document.exitFullscreen().catch(function(){});
       }

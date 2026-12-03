@@ -28,6 +28,13 @@ public class MiseAJourPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** film : plein écran total (barres du téléphone cachées), comme Netflix */
+    @PluginMethod
+    public void ecran(PluginCall call) {
+        MainActivity.pleinEcran(Boolean.TRUE.equals(call.getBoolean("plein", false)));
+        call.resolve();
+    }
+
     @PluginMethod
     public void installer(PluginCall call) {
         final String lien = call.getString("url");
