@@ -50,7 +50,8 @@ def chercher_config_flixora():
     if CFG.get("flixora_pc") and os.path.isfile(CFG["flixora_pc"]):
         return CFG["flixora_pc"]
     maison = os.path.expanduser("~")
-    departs = [ICI, os.path.dirname(ICI), os.path.join(maison, "OneDrive", "Bureau"), os.path.join(maison, "OneDrive", "Desktop"),
+    la = os.environ.get("LOCALAPPDATA", ""); ad = os.environ.get("APPDATA", "")
+    departs = [ICI, os.path.dirname(ICI), os.path.join(la, "FLIXORA"), os.path.join(ad, "FLIXORA"), os.path.join(la, "Programs"), os.path.join(maison, "OneDrive", "Bureau"), os.path.join(maison, "OneDrive", "Desktop"),
                os.path.join(maison, "Desktop"), os.path.join(maison, "Bureau"), os.path.join(maison, "Downloads"),
                os.path.join(maison, "Téléchargements"), os.path.join(maison, "Documents"), maison]
     vus = set()
@@ -80,7 +81,7 @@ def code_flixora():
             with open(p, encoding="utf-8") as f:
                 cache_code["code"] = str(json.load(f).get("code", ""))
         except Exception:
-            cache_code["code"] = ""
+            cache_code["code"] = str(CFG.get("code_flixora", ""))
         cache_code["t"] = time.time()
     return cache_code["code"]
 
@@ -296,8 +297,22 @@ def main():
     cfg_fx = chercher_config_flixora()
     if cfg_fx:
         log("FLIXORA PC trouvé :", os.path.dirname(cfg_fx))
-    else:
-        log("⚠ FLIXORA PC introuvable : mets FLIXORA_PC.pyw dans ce dossier et lance DEMARRER-FLIXORA.bat.")
+    elif not CFG.get("code_flixora"):
+        print()
+        code = input("  Tape le CODE affiché dans la fenêtre FLIXORA PC (en rouge, ex : 6739) puis Entrée : ").strip()
+        CFG["code_flixora"] = re.sub(r"\D", "", code)
+        with open(CONFIG, "w", encoding="utf-8") as f:
+            json.dump(CFG, f, indent=2, ensure_ascii=False)
+    # vérifier que le code marche
+    try:
+        req = urllib.request.Request(f"http://127.0.0.1:{PORT_FLIXORA}/api/ping?c={code_flixora()}")
+        with urllib.request.urlopen(req, timeout=3) as r:
+            if json.loads(r.read()).get("ok"):
+                log("Code FLIXORA PC correct ✔")
+            else:
+                log("⚠ Code FLIXORA PC faux : supprime pont_config.json et relance pour le retaper.")
+    except Exception:
+        pass
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{PORT_FLIXORA}/api/ping", timeout=2):
             log("FLIXORA PC est ouvert ✔")
