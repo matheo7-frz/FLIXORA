@@ -2508,7 +2508,7 @@ setInterval(pollSync, 1000);
         if (!a || !(build > parseInt(info.build, 10))) return;
         montre = true;
         var b = document.createElement('div');
-        b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:99999;background:#181818;border:1px solid #e50914;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:12px;font:600 14px system-ui,sans-serif;color:#fff;box-shadow:0 10px 30px #000';
+        b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:100001;background:#181818;border:1px solid #e50914;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:12px;font:600 14px system-ui,sans-serif;color:#fff;box-shadow:0 10px 30px #000';
         b.innerHTML = '<span style="flex:1">Nouvelle version de FLIXORA</span><button style="background:#e50914;color:#fff;border:0;border-radius:6px;padding:9px 14px;font:700 14px system-ui">Mettre à jour</button>';
         b.querySelector('button').onclick = function(){ location.href = a.browser_download_url; };
         document.body.appendChild(b);
