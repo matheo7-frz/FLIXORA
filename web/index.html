@@ -767,6 +767,15 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 /* version téléphone, comme l'appli Netflix sur mobile : en haut seulement téléchargements, recherche, notifications */
 html:not(.desktop) .fx-avatar,html:not(.desktop) #syncBtn,html:not(.desktop) #fsBtn,html:not(.desktop) .fx-infos{display:none!important}
 </style>
+<script>
+document.addEventListener('DOMContentLoaded', function(){
+  var VIDE = 'data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+  new MutationObserver(function(){
+    [].forEach.call(document.querySelectorAll('video:not([poster])'), function(v){ v.setAttribute('poster', VIDE); });
+  }).observe(document.body, {childList: true, subtree: true});
+});
+</script>
+<style>video{background:#000}</style>
 </head>
 <body>
 
@@ -1023,7 +1032,7 @@ var WebPlayer = (function(){
     return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
   function build(){
     el = document.createElement('div'); el.id = 'wp';
-    el.innerHTML = '<video id="wpv" playsinline></video><div class="wp-msg" id="wpm"></div><div class="wp-hint" id="wph"></div>' +
+    el.innerHTML = '<video id="wpv" playsinline poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7"></video><div class="wp-msg" id="wpm"></div><div class="wp-hint" id="wph"></div>' +
       '<div class="wp-ui" id="wpu"><button class="wp-back" id="wpBack">' + I.back + '</button>' +
       '<div class="wp-bottom"><div class="wp-seekrow"><div class="wp-seek" id="wps"><div class="wp-buf" id="wpbuf"></div><div class="wp-fill" id="wpf"><i></i></div><span class="wp-tip" id="wptip">0:00</span></div><span id="wpt">0:00</span></div>' +
       '<div class="wp-row"><button id="wpPlay">' + I.pause + '</button><button id="wpB">' + I.b10 + '</button><button id="wpF">' + I.f10 + '</button>' +
@@ -1355,7 +1364,7 @@ function resumeOf(it){
 function canAutoplay(){ return navigator.onLine !== false && !(App.isMetered && App.isMetered()); }
 function trailerBg(it){
   if (!it.trailer || !canAutoplay()) return '';
-  return '<video class="trail" src="' + esc(it.trailer) + '" autoplay muted loop playsinline preload="auto" onplaying="this.classList.add(\'on\')" onerror="if(this.nextSibling)this.nextSibling.remove();this.remove()"></video>' +
+  return '<video class="trail" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" src="' + esc(it.trailer) + '" autoplay muted loop playsinline preload="auto" onplaying="this.classList.add(\'on\')" onerror="if(this.nextSibling)this.nextSibling.remove();this.remove()"></video>' +
     '<button class="mute" onclick="event.stopPropagation();toggleMute(this)">' + IC.mute + '</button>';
 }
 function toggleMute(b){
@@ -1655,7 +1664,7 @@ function heroShow(i){
   var it = hero.list[hero.i];
   var h = (S.imgs[it.id] ? '<img class="bgblur" src="' + esc(S.imgs[it.id]) + '" alt=""><img class="bgimg" src="' + esc(S.imgs[it.id]) + '">' : '<div class="ph" style="' + phColor(it.id) + '"></div>');
   var playVid = it.trailer && canAutoplay();
-  if (playVid) h += '<video class="trail" src="' + esc(it.trailer) + '" autoplay playsinline preload="auto"' + (hero.muted ? ' muted' : '') + '></video>' +
+  if (playVid) h += '<video class="trail" poster="data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7" src="' + esc(it.trailer) + '" autoplay playsinline preload="auto"' + (hero.muted ? ' muted' : '') + '></video>' +
     '<button class="mute" onclick="event.stopPropagation();heroMute(this)">' + (hero.muted ? IC.mute : IC.sound) + '</button>';
   if (hero.list.length > 1 && hero.list.length <= 20)
     h += '<div class="dots">' + hero.list.map(function(_, k){ return '<i><b style="width:' + (k < hero.i ? 100 : 0) + '%"></b></i>'; }).join('') + '</div>';
