@@ -665,7 +665,7 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
   <button class="icon-btn" onclick="setTab('search')" aria-label="Rechercher"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
   <button class="icon-btn fs-btn" id="fsBtn" onclick="toggleFull()" aria-label="Plein écran" title="Plein écran (F)"></button>
 </header>
-<div class="chips" id="chips"><button data-t="series" onclick="setTab(tab==='series'?'home':'series')">Séries</button><button data-t="films" onclick="setTab(tab==='films'?'home':'films')">Films</button><button data-t="genre" onclick="openCats()">Catégories ▾</button></div>
+<div class="chips" id="chips"><button data-t="series" onclick="setTab(tab==='series'?'home':'series')">Séries</button><button data-t="films" onclick="setTab(tab==='films'?'home':'films')">Films</button><button data-t="videos" onclick="setTab(tab==='videos'?'home':'videos')">Vidéos</button><button data-t="genre" onclick="openCats()">Catégories ▾</button></div>
 
 <div id="updBar" class="hidden"><span id="updTxt"></span><button class="btn red" id="updBtn" onclick="doUpdate()">Mettre à jour</button></div>
 <main id="main"></main>
@@ -1107,7 +1107,7 @@ function contTile(c){
   return '<div class="ct"><button class="ct-img" onclick="App.play(\'' + r.vid + '\')">' + art(it.id, it.title) +
     '<span class="ct-play">' + IC.play + '</span><span class="pbar"><i style="width:' + Math.max(3, r.pct) + '%"></i></span></button>' +
     '<div class="ct-bar"><button onclick="openDetail(\'' + it.id + '\')">' + IC.info + '</button>' +
-    '<span>' + (r.label || (it.type === 'film' ? 'Film' : '')) + '</span>' +
+    '<span>' + (r.label || (it.kind === 'music' ? 'Musique' : it.kind === 'video' ? 'Vidéo' : it.type === 'film' ? 'Film' : '')) + '</span>' +
     '<button onclick="contMenu(\'' + it.id + '\')">' + IC.dots + '</button></div></div>';
 }
 function contRow(){
@@ -1166,7 +1166,7 @@ function render(){
     searching = false; findPc(); return;
   }
   $('nav').classList.remove('hidden'); $('hdr').classList.remove('hidden');
-  $('chips').classList.toggle('hidden', ['home', 'series', 'films', 'genre'].indexOf(tab) < 0);
+  $('chips').classList.toggle('hidden', ['home', 'series', 'films', 'videos', 'genre'].indexOf(tab) < 0);
   [].forEach.call(document.querySelectorAll('#chips button'), function(b){ b.classList.toggle('on', b.dataset.t === tab); });
   if (tab === 'home') {
     if (!S.items.length) { stopHero(); m.innerHTML = '<div class="page-top"></div><div class="empty"><b>Rien pour l\'instant.</b><br><br>Mets des films et séries dans le dossier <b>« Mettez vos films et séries »</b> sur ton PC, puis appuie sur <span style="color:var(--red)">⟳</span> en haut.</div>'; return; }
@@ -1176,7 +1176,8 @@ function render(){
   } else {
     stopHero();
     if (tab === 'series') m.innerHTML = gridPage('Séries', S.items.filter(function(i){ return i.type === 'serie'; }));
-    else if (tab === 'films') m.innerHTML = gridPage('Films', S.items.filter(function(i){ return i.type === 'film'; }));
+    else if (tab === 'films') m.innerHTML = gridPage('Films', S.items.filter(isMovie));
+    else if (tab === 'videos') m.innerHTML = gridPage('Vidéos et musique', S.items.filter(isClip));
     else if (tab === 'genre') m.innerHTML = gridPage(genreFilter, S.items.filter(function(i){ return genresOf(i).indexOf(genreFilter) >= 0; }));
     else if (tab === 'new') m.innerHTML = newPage();
     else if (tab === 'search') { m.innerHTML = searchPage(); doSearch(); }
@@ -1221,6 +1222,9 @@ window.onWake = function(state, text){
   if (box) box.classList.toggle('done', state === 'ok' || state === 'fail');
   if (state === 'ok') { pcDown = false; toast('Ton PC est allumé !'); setTimeout(function(){ if (box) box.remove(); refreshAll(); }, 1500); }
 };
+/* « Vidéos » et « Musique » : tes vidéos perso et ta musique, lues comme des vidéos */
+function isClip(i){ return i.kind === 'video' || i.kind === 'music'; }
+function isMovie(i){ return i.type === 'film' && !isClip(i); }
 function homeRows(){
   var h = linkCard();
   h += contRow();
@@ -1234,7 +1238,9 @@ function homeRows(){
   }
   h += row('Nouveautés', S.items.slice().sort(function(a, b){ return (b.added||0) - (a.added||0); }).slice(0, 15));
   h += row('Séries', S.items.filter(function(i){ return i.type === 'serie'; }));
-  h += row('Films', S.items.filter(function(i){ return i.type === 'film'; }));
+  h += row('Films', S.items.filter(isMovie));
+  h += row('Vidéos', S.items.filter(function(i){ return i.kind === 'video'; }));
+  h += row('Musique', S.items.filter(function(i){ return i.kind === 'music'; }));
   allGenres().slice(0, 6).forEach(function(g){
     var list = S.items.filter(function(i){ return genresOf(i).indexOf(g) >= 0; });
     if (list.length >= 2) h += row(g, list);
@@ -2222,7 +2228,7 @@ window.goBack = function(){
 function setTab(t){
   if (t === 'home' || t === 'new' || t === 'search' || t === 'me') prevTab = t === 'home' ? 'home' : prevTab;
   tab = t;
-  var navTab = ({series: 'home', films: 'home', genre: 'home', dl: 'me'})[t] || t;
+  var navTab = ({series: 'home', films: 'home', videos: 'home', genre: 'home', dl: 'me'})[t] || t;
   [].forEach.call(document.querySelectorAll('nav button'), function(b){ b.classList.toggle('on', b.dataset.tab === navTab); });
   render(); window.scrollTo(0, 0);
   if (t === 'search') setTimeout(function(){ var q = $('q'); if (q && !query) q.focus(); }, 100);

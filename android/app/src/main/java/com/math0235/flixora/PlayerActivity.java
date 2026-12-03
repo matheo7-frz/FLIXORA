@@ -65,6 +65,7 @@ public class PlayerActivity extends Activity {
     JSONObject catalog;
     String id, itemId;
     JSONObject entry, item, nextEp;
+    android.widget.ImageView cover;
     JSONObject[] found;
     boolean prepared = false, dragging = false, controlsShown = true, ended = false;
     boolean trailerMode = false, zoomed = false;
@@ -242,6 +243,11 @@ public class PlayerActivity extends Activity {
 
         video = new XVideo(this);
         root.addView(video, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
+        // musique : la pochette s'affiche à la place de l'image
+        cover = new android.widget.ImageView(this);
+        cover.setScaleType(android.widget.ImageView.ScaleType.FIT_CENTER);
+        cover.setVisibility(View.GONE);
+        root.addView(cover, new FrameLayout.LayoutParams(-1, -1, Gravity.CENTER));
 
         // sous-titres
         subText = label("", 18, false);
@@ -611,6 +617,11 @@ public class PlayerActivity extends Activity {
         item = found[1];
         itemId = item.optString("id");
         boolean isFilm = "film".equals(item.optString("type"));
+        if ("music".equals(item.optString("kind"))) {
+            File img = Store.imageFile(this, itemId, item.optString("img"));
+            if (img.isFile()) cover.setImageURI(Uri.fromFile(img)); else cover.setImageResource(R.mipmap.ic_launcher);
+            cover.setVisibility(View.VISIBLE);
+        } else cover.setVisibility(View.GONE);
         if (isFilm) setTitleLine(item.optString("title"), "");
         else {
             String ep = (found[2] != null && seasonsCount() > 1 ? "S" + found[2].optInt("n") + ":" : "") + "É" + entry.optInt("n");

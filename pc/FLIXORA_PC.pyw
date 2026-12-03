@@ -43,6 +43,10 @@ PUB_E = 65537
 PORT = 8787
 DISCOVERY_PORT = 8788
 VIDEO_EXT = {".mp4", ".mkv", ".m4v", ".webm", ".mov", ".avi", ".ts", ".3gp"}
+AUDIO_EXT = {".mp3", ".m4a", ".aac", ".flac", ".wav", ".ogg", ".opus"}
+# dossiers spéciaux : tes vidéos perso et ta musique (lue comme des vidéos dans l'appli)
+VIDEO_DIRS = ("vidéos", "videos", "vidéo", "video", "mes vidéos", "mes videos", "clips")
+MUSIC_DIRS = ("musique", "musiques", "music", "ma musique", "sons", "son")
 IMG_EXT = [".jpg", ".jpeg", ".png", ".webp"]
 POSTER_NAMES = ["affiche", "poster", "cover", "folder", "jaquette", "image"]
 
@@ -588,6 +592,10 @@ def make_id(prefix, rel):
 
 def is_video(name):
     return os.path.splitext(name)[1].lower() in VIDEO_EXT and not name.startswith(".")
+
+
+def is_audio(name):
+    return os.path.splitext(name)[1].lower() in AUDIO_EXT and not name.startswith(".")
 
 
 def find_image_for_file(path):
@@ -1183,9 +1191,10 @@ class Library:
         while True:
             item_id, video, thumb = self.thumb_queue.get()
             try:
-                for t in ("00:03:00", "00:00:20", "00:00:02"):
+                times = (None,) if is_audio(video) else ("00:03:00", "00:00:20", "00:00:02")
+                for t in times:
                     subprocess.call(
-                        [self.ffmpeg, "-y", "-loglevel", "error", "-ss", t, "-i", video,
+                        [self.ffmpeg, "-y", "-loglevel", "error"] + (["-ss", t] if t else []) + ["-i", video,
                          "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4", thumb],
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                         creationflags=NO_WINDOW, timeout=60,
@@ -1229,6 +1238,20 @@ class Library:
         item["trailer"] = self.online.trailer("film", title, year)
         self._add_info(item, "film", title, year)
         item["auto"] = not item["img"] or item["img"].startswith("auto")
+        return item
+
+    def _clip(self, path, kind):
+        """une vidéo perso ou une musique : pas de recherche sur internet, juste son nom et son image"""
+        vid, info = self._video_entry("v" if kind == "video" else "m", path)
+        stem = os.path.splitext(os.path.basename(path))[0]
+        title = tidy(stem.replace("_", " ")) or stem
+        if title == title.lower():
+            title = nice_case(title)
+        item = {"id": vid, "type": "film", "kind": kind, "title": title, "year": "",
+                "desc": "", "genres": [], "rating": "", "minutes": 0, "trailer": ""}
+        item.update(info)
+        item["img"] = self._img(vid, find_image_for_file(path), path)
+        item["auto"] = True
         return item
 
     def _episodes_from_files(self, files, default_season):
@@ -1295,7 +1318,7 @@ class Library:
                 loose_series.setdefault(show, []).append(path)
                 return True
 
-            FILM_DIRS = ("films", "film", "movies", "vidéos", "videos")
+            FILM_DIRS = ("films", "film", "movies")
             SERIE_DIRS = ("séries", "series", "série", "serie", "séries tv")
 
             def videos_in(d):
@@ -1343,8 +1366,21 @@ class Library:
                 if seasons:
                     items.append(self._serie(name, seasons, find_image_in_folder(p), self.rel(p)))
 
+            def clips_in(d, kind):
+                for r, ds, fs in os.walk(d):
+                    ds[:] = [x for x in ds if not x.startswith(".")]
+                    for f in sorted(fs, key=natural_key):
+                        if is_video(f) or is_audio(f):
+                            items.append(self._clip(os.path.join(r, f), "music" if is_audio(f) else kind))
+
             def handle(p, name, hint=None):
                 if name.startswith("."):
+                    return
+                if os.path.isdir(p) and hint is None and name.lower() in VIDEO_DIRS + MUSIC_DIRS:
+                    clips_in(p, "music" if name.lower() in MUSIC_DIRS else "video")
+                    return
+                if os.path.isfile(p) and is_audio(name):
+                    items.append(self._clip(p, "music"))     # une musique posée directement dans le dossier
                     return
                 if os.path.isfile(p):
                     if not is_video(name) or collect_loose(p):
@@ -1387,7 +1423,7 @@ class Library:
             # le même film en plusieurs exemplaires (copie améliorée, doublon…) : un seul dans l'appli
             best = {}
             for it in items:
-                if it["type"] != "film":
+                if it["type"] != "film" or it.get("kind"):
                     continue
                 k = re.sub(r"\s+(?:1|i|one|partie 1|part 1)$", "", norm(it["title"]))   # « Deadpool 1 » = « Deadpool »
                 # faute de frappe (« deadoopl 2 » = « deadpool 2 ») : même film si presque pareil et mêmes chiffres
@@ -1412,8 +1448,8 @@ class Library:
                     return (1 if COPY_TAG.search(os.path.splitext(os.path.basename(p))[0]) else 0, x.get("size", 0))
                 best[k] = it if score(it) > score(cur) else cur
             keep = set(id(v) for v in best.values())
-            dups = [self.media.get(it["id"]) for it in items if it["type"] == "film" and id(it) not in keep]
-            items = [it for it in items if it["type"] != "film" or id(it) in keep]
+            dups = [self.media.get(it["id"]) for it in items if it["type"] == "film" and not it.get("kind") and id(it) not in keep]
+            items = [it for it in items if it["type"] != "film" or it.get("kind") or id(it) in keep]
             if dups:
                 threading.Thread(target=self._trash_dups, args=([d for d in dups if d],), daemon=True).start()
 
@@ -1441,7 +1477,7 @@ class Library:
             self.server.refresh_stats()
 
     def stats(self):
-        films = sum(1 for i in self.catalog["items"] if i["type"] == "film")
+        films = sum(1 for i in self.catalog["items"] if i["type"] == "film" and not i.get("kind"))
         series = [i for i in self.catalog["items"] if i["type"] == "serie"]
         eps = sum(len(s["episodes"]) for i in series for s in i["seasons"])
         return films, len(series), eps
@@ -2164,6 +2200,8 @@ class Upscaler:
             self.wake.clear()
 
     def _needs(self, info, ext, vid=None, anim=()):
+        if ext in AUDIO_EXT:
+            return None          # la musique reste telle quelle
         h, fps = info.get("h", 0), info.get("fps", 0)
         if h == 0:
             return None
