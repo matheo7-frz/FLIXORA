@@ -26,7 +26,7 @@ def log(*a):
 
 
 def charger_config():
-    cfg = {"site": "https://flixora-math0235.vercel.app", "depot": "matheo7-frz/FLIXORA", "branche": "site-web",
+    cfg = {"site": "https://flixora-sigma.vercel.app", "depot": "matheo7-frz/FLIXORA", "branche": "site-web",
            "cle": secrets.token_urlsafe(24), "port": 8790, "flixora_pc": "", "mises_a_jour": True, "tunnel": True}
     if os.path.exists(CONFIG):
         with open(CONFIG, encoding="utf-8") as f:
