@@ -1,7 +1,7 @@
 // FLIXORA : le site s'ouvre même sans Wi-Fi (pour regarder les téléchargements)
-const SITE = "flixora-web-v1";
+const SITE = "flixora-web-v2";
 const IMAGES = "flixora-images";
-const COQUILLE = ["/", "/index.html", "/logo.png", "/icon-192.png", "/icon-512.png", "/manifest.webmanifest"];
+const COQUILLE = ["/", "/index.html", "/logo.png", "/icon-192.png", "/icon-512.png", "/manifest.webmanifest", "/compte.js", "/icons/discord.svg", "/icons/google.svg", "/icons/microsoft.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(SITE).then((c) => c.addAll(COQUILLE)).then(() => self.skipWaiting()));

@@ -846,6 +846,7 @@ if (window.DESKTOP && !window.App) (function(){
       var k = 'fx:' + url.slice(11);
       if (method === 'GET') { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch(e) { return null; } }
       try { localStorage.setItem(k, JSON.stringify(body)); } catch(e) {}
+      if (window.FXCOMPTE) FXCOMPTE.planifier();
       return {ok: true};
     }
     if (window.FX_OFF) return null;
@@ -891,7 +892,10 @@ if (window.DESKTOP && !window.App) (function(){
     installUpdate: function(){}, updateStatus: function(){ return '{}'; }, uploadStatus: function(){ return '{}'; },
     hasTailscale: function(){ return true; }, openTailscale: function(){},
     discover: function(){}, pair: function(){}, connect: function(){},
-    toast: function(m){ toast(m); }
+    toast: function(m){ toast(m); },
+    discordInfo: function(){ return localStorage.getItem('fx:compte') || 'null'; },
+    discordLogin: function(){ if (window.FXCOMPTE) FXCOMPTE.ecran(); },
+    discordLogout: function(){ if (window.FXCOMPTE) FXCOMPTE.deconnecter(); }
   };
   window.__desktopProgress = function(){ return progress; };
 
@@ -2531,5 +2535,7 @@ if (window.FX_OFF) (function(){
   }, 30000);
 })();
 </script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
+<script src="compte.js"></script>
 </body>
 </html>
