@@ -3604,6 +3604,51 @@ def run_gui():
         server.event("✓ Tickets de %s réglés sur %d : son téléphone les reçoit à sa prochaine synchro." % (who_var.get(), n))
     mkbtn(trow, "Mettre", set_tickets, True)
 
+    # ---- inviter un téléphone de loin (ex : tes parents à la mer)
+    def invite_code():
+        import base64
+        hosts = [h for h in all_hosts() if not h.startswith(local_ip())]
+        data = json.dumps({"h": hosts, "c": server.cfg["code"], "n": socket.gethostname()}, separators=(",", ":"))
+        return "FLIXORA-" + base64.urlsafe_b64encode(data.encode("utf-8")).decode().rstrip("=")
+
+    def open_invite():
+        w = tk.Toplevel(root)
+        w.title("Inviter un téléphone de loin")
+        w.configure(bg=BG)
+        w.geometry("560x470")
+        tk.Label(w, text="Inviter un téléphone de loin", fg=TXT, bg=BG, font=("Segoe UI", 15, "bold")).pack(anchor="w", padx=20, pady=(18, 6))
+        if not tailscale_ip():
+            tk.Label(w, text="⚠ Tailscale n'est pas connecté sur ce PC : ouvre Tailscale et connecte-toi d'abord.",
+                     fg="#ff6b6b", bg=BG, font=("Segoe UI", 10, "bold"), wraplength=510, justify="left").pack(anchor="w", padx=20, pady=4)
+        steps = ("1.  La personne installe Tailscale sur son téléphone (Play Store) et crée un compte gratuit.\n"
+                 "2.  Toi : clique « Partager mon PC dans Tailscale », choisis ce PC → « Share » → envoie le lien d'invitation. "
+                 "Elle l'ouvre et accepte : elle voit seulement ce PC, rien d'autre chez toi.\n"
+                 "3.  Envoie-lui le code ci-dessous (Discord, WhatsApp…).\n"
+                 "4.  Sur son téléphone : FLIXORA → se connecter avec Discord → « J'ai un code d'invitation » → coller.\n"
+                 "C'est tout : elle regarde de partout, tant que ton PC est allumé avec FLIXORA PC ouvert.")
+        tk.Label(w, text=steps, fg=TXT, bg=BG, font=("Segoe UI", 10), wraplength=515, justify="left").pack(anchor="w", padx=20, pady=6)
+        brow = tk.Frame(w, bg=BG)
+        brow.pack(anchor="w", padx=20, pady=6)
+        mkbtn(brow, "Partager mon PC dans Tailscale", lambda: __import__("webbrowser").open("https://login.tailscale.com/admin/machines"))
+        code = invite_code()
+        box = tk.Text(w, height=4, wrap="char", bg="#1e1e1e", fg="#46d369", relief="flat", font=("Consolas", 10))
+        box.insert("1.0", code)
+        box.configure(state="disabled")
+        box.pack(fill="x", padx=20, pady=(10, 6))
+
+        def copy():
+            root.clipboard_clear()
+            root.clipboard_append(code)
+            server.event("✓ Code d'invitation copié : colle-le dans un message pour la personne")
+        crow = tk.Frame(w, bg=BG)
+        crow.pack(anchor="w", padx=20, pady=6)
+        mkbtn(crow, "Copier le code", copy, True)
+        mkbtn(crow, "Fermer", w.destroy)
+    irow = tk.Frame(c6, bg=PANEL)
+    irow.pack(fill="x", padx=14, pady=(0, 12))
+    mkbtn(irow, "Inviter un téléphone de loin", open_invite, True)
+    tk.Label(irow, text="(ta famille, même à la mer)", fg=DIM, bg=PANEL, font=("Segoe UI", 9)).pack(side="left")
+
     # (carte « Qualité » retirée : tes vidéos restent comme tu les as mises ;
     #  seul le son illisible par le téléphone est réparé, sans toucher à l'image)
 

@@ -435,6 +435,46 @@ public class MainActivity extends Activity {
             } }).start();
         }
 
+        /** code d'invitation envoyé par FLIXORA PC (pour relier de loin, par Tailscale) → onConnect(ok, message) */
+        @JavascriptInterface
+        public void joinInvite(final String text) {
+            new Thread(new Runnable() { public void run() {
+                JSONObject inv;
+                try {
+                    String t = text.trim();
+                    int i = t.indexOf("FLIXORA-");
+                    if (i < 0) throw new Exception();
+                    String b = t.substring(i + 8).replaceAll("[^A-Za-z0-9_-].*$", "");
+                    inv = new JSONObject(new String(android.util.Base64.decode(b, android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP), "UTF-8"));
+                } catch (Exception e) {
+                    js("onConnect(false," + q("Ce n'est pas un code d'invitation FLIXORA. Copie tout le code (il commence par FLIXORA-).") + ")");
+                    return;
+                }
+                String code = inv.optString("c");
+                org.json.JSONArray hs = inv.optJSONArray("h");
+                if (hs == null || hs.length() == 0) {
+                    js("onConnect(false," + q("L'invitation n'a pas d'adresse : Tailscale doit être connecté sur le PC quand on crée le code.") + ")");
+                    return;
+                }
+                for (int k = 0; k < hs.length(); k++) {
+                    String h = hs.optString(k);
+                    try {
+                        JSONObject o = Net.getJson("http://" + h + "/api/ping", code, 7000);
+                        if (!o.optBoolean("ok")) continue;
+                        Store.setServer(MainActivity.this, h, code);
+                        Store.setHosts(MainActivity.this, o.optJSONArray("hosts"));
+                        Store.prefs(MainActivity.this).edit().putString("pcName", o.optString("name")).apply();
+                        js("onConnect(true," + q("Relié à " + o.optString("name") + " ! Les films arrivent…") + ")");
+                        sync();
+                        return;
+                    } catch (Exception ignored) { }
+                }
+                js("onConnect(false," + q(Store.vpnOn(MainActivity.this)
+                        ? "Le PC ne répond pas : vérifie que tu as accepté le partage Tailscale, et que le PC est allumé avec FLIXORA PC ouvert."
+                        : "Allume Tailscale sur ce téléphone (et accepte le partage du PC), puis réessaie.") + ")");
+            } }).start();
+        }
+
         /** teste et enregistre le PC, répond à onConnect(ok, message) */
         @JavascriptInterface
         public void connect(final String host, final String code) {

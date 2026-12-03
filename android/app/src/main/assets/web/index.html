@@ -650,6 +650,11 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 #dgate .dg-btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;border:0;border-radius:12px;padding:15px;background:#5865f2;color:#fff;font-size:16px;font-weight:700}
 #dgate .dg-btn svg{width:24px;height:24px;fill:#fff}
 #dgate small{display:block;margin-top:22px;color:#666;font-size:12px}
+
+.invite{margin-top:16px;padding:14px;border-radius:12px;background:#ffffff0a;border:1px solid #ffffff18}
+.invite b{display:block;font-size:14px}
+.invite small{display:block;color:var(--dim);font-size:12.5px;margin:4px 0 10px}
+.invite textarea{width:100%;box-sizing:border-box;background:#1b1b1d;border:1px solid #ffffff22;border-radius:10px;color:#fff;padding:10px;font:13px monospace;margin-bottom:10px;resize:none}
 </style>
 </head>
 <body>
@@ -1409,6 +1414,8 @@ function connectBox(){
     '<div id="pcList"><div class="msg">Recherche de ton PC sur le Wi-Fi…</div></div>' +
     '<button class="btn grey wide" style="margin-top:12px" onclick="findPc()">' + IC.restart + 'Chercher à nouveau</button>' +
     '<div id="connMsg" class="msg"></div>' +
+    (App.joinInvite ? '<div class="invite"><b>Tu n\'es pas chez la personne qui a le PC ?</b><small>Colle le code d\'invitation qu\'elle t\'a envoyé (il commence par FLIXORA-).</small>' +
+      '<textarea id="fInv" rows="2" placeholder="FLIXORA-…"></textarea><button class="btn red wide" onclick="doInvite()">J\'ai un code d\'invitation</button></div>' : '') +
     '<details style="margin-top:16px"><summary style="color:var(--dim);font-size:13px">Ça ne marche pas ? Relier à la main</summary><div style="height:10px"></div>' +
     '<div class="field"><label>Adresse (affichée dans FLIXORA PC)</label><input id="fHost" inputmode="decimal" placeholder="192.168.1.20" value="' + esc((S.host||'').replace(':8787','')) + '"></div>' +
     '<div class="field"><label>Code (affiché dans FLIXORA PC)</label><input id="fCode" inputmode="numeric" maxlength="4" placeholder="1234"></div>' +
@@ -1440,6 +1447,15 @@ function doConnect(){
   if (!h) { setMsg('Mets l\'adresse affichée sur le PC.', false); return; }
   if (!/^\d{4}$/.test(c)) { setMsg('Le code fait 4 chiffres.', false); return; }
   setMsg('Connexion…', null); App.connect(h, c);
+}
+function doInvite(){
+  var v = ($('fInv') && $('fInv').value || '').trim();
+  if (!v && navigator.clipboard && navigator.clipboard.readText) {
+    navigator.clipboard.readText().then(function(t){ if (/FLIXORA-/.test(t)) { $('fInv').value = t; doInvite(); } else setMsg('Colle le code d\'invitation.', false); }, function(){ setMsg('Colle le code d\'invitation.', false); });
+    return;
+  }
+  if (!/FLIXORA-/.test(v)) { setMsg('Le code commence par FLIXORA-', false); return; }
+  setMsg('Connexion au PC de loin…', null); App.joinInvite(v);
 }
 function setMsg(t, ok){ var m = $('connMsg'); if (!m) return; m.textContent = t; m.className = 'msg' + (ok === true ? ' ok' : ok === false ? ' err' : ''); }
 window.onConnect = function(ok, text){
