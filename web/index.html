@@ -720,6 +720,26 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 .fx-menu .moi img{width:34px;height:34px;border-radius:5px;object-fit:cover}
 .fx-menu button svg{width:20px;height:20px;fill:#bbb;flex:none}
 .fx-menu .sep{justify-content:center;border-top:1px solid #333}
+.fx-dl-page{padding:10px 4% 40px;max-width:900px;margin:0 auto}
+.fx-dl-page h2{font-size:22px;margin:10px 0 16px}
+.fx-dl{display:flex;align-items:center;gap:12px;padding:8px 0}
+.fx-dl.ep{padding-left:20px}
+.fx-dl .im{flex:0 0 140px;aspect-ratio:16/9;border-radius:4px;overflow:hidden;position:relative;border:0;padding:0;background:#222;cursor:pointer}
+.fx-dl.ep .im{flex-basis:112px}
+.fx-dl .im img,.fx-dl .im .ph{width:100%;height:100%;object-fit:cover}
+.fx-dl .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+.fx-dl .tx b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.fx-dl .tx small{color:#999;font-size:13px}
+.fx-dl .del{background:none;border:0;cursor:pointer;width:38px;height:38px;flex:none}
+.fx-dl .del svg{width:26px;height:26px;fill:#46d369}
+.fx-dl-cours{background:#1c1c1c;border-radius:6px;padding:10px 12px;margin-bottom:12px;font-size:14px;display:flex;align-items:center;gap:10px;justify-content:space-between}
+.fx-dl-cours button{background:#333;color:#fff;border:0;border-radius:4px;padding:6px 10px;cursor:pointer}
+.fx-dl-vide{text-align:center;color:#aaa;padding:60px 10px}
+.fx-dl-vide svg{width:70px;height:70px;fill:#555}
+.fx-dl-vide p{margin:14px 0 20px;line-height:1.5}
+.fx-dl-total{color:#888;font-size:13px;margin-top:16px}
+/* version téléphone, comme l'appli Netflix sur mobile : en haut seulement téléchargements, recherche, notifications */
+html:not(.desktop) .fx-avatar,html:not(.desktop) #syncBtn,html:not(.desktop) #fsBtn,html:not(.desktop) .fx-infos{display:none!important}
 </style>
 </head>
 <body>
@@ -851,6 +871,7 @@ var FXDL = (function(){
   return {
     get etat(){ return etat; },
     url: function(id){ return urls[id] || null; },
+    meta: function(){ return meta; },
     locaux: function(){ var o = {}; Object.keys(meta).forEach(function(id){ if (urls[id] || meta[id]) o[id] = 1; }); return o; },
     ajouter: function(id){
       if (!possible()) { toast('Ce navigateur ne peut pas télécharger. Prends Chrome ou Opera.'); return; }
@@ -1462,6 +1483,34 @@ function fxOuvrirProfil(e){
   document.body.appendChild(p);
 }
 function fxFermer(){ var p = $('fxPanel'); if (p) p.remove(); }
+/* page « Téléchargements », comme Netflix */
+function dlPage(){
+  var meta = window.FXDL ? FXDL.meta() : {}, total = 0;
+  var blocs = S.items.map(function(it){
+    var vids = it.videos.filter(function(v){ return isLocal(v.id); });
+    if (!vids.length) return '';
+    var taille = 0; vids.forEach(function(v){ taille += (meta[v.id] && meta[v.id].taille) || v.size || 0; }); total += taille;
+    var h = '<div class="fx-dl"><button class="im" onclick="' + (it.type === 'serie' ? 'openDetail(\'' + it.id + '\')' : 'App.play(\'' + vids[0].id + '\')') + '">' + art(it.id, it.title) +
+      (it.type !== 'serie' ? '<span class="ct-play">' + IC.play + '</span>' : '') + '</button>' +
+      '<div class="tx"><b>' + esc(it.title) + '</b><small>' + (it.type === 'serie' ? vids.length + ' épisode' + (vids.length > 1 ? 's' : '') + ' · ' : '') + size(taille) + '</small></div>' +
+      '<button class="del" onclick="askDelete(\'' + it.id + '\')" aria-label="Supprimer">' + IC.okc + '</button></div>';
+    if (it.type === 'serie') h += vids.map(function(v){
+      return '<div class="fx-dl ep"><button class="im" onclick="App.play(\'' + v.id + '\')">' + art(v.id, v.title, it.id) + '<span class="ct-play">' + IC.play + '</span></button>' +
+        '<div class="tx"><b>' + (v.n ? v.n + '. ' : '') + esc(v.title || '') + '</b><small>' + (v._season ? 'Saison ' + v._season + ' · ' : '') + size((meta[v.id] && meta[v.id].taille) || v.size || 0) + '</small></div>' +
+        '<button class="del" onclick="askDelete(\'' + v.id + '\')" aria-label="Supprimer">' + IC.okc + '</button></div>';
+    }).join('');
+    return h;
+  }).join('');
+  var enCours = window.FXDL && FXDL.etat.running ? '<div class="fx-dl-cours">Téléchargement : ' + esc(FXDL.etat.title || '') + ' · ' +
+    (FXDL.etat.total ? Math.round(FXDL.etat.done * 100 / FXDL.etat.total) : 0) + '% <button onclick="App.stopSync();refreshAll()">Arrêter</button></div>' : '';
+  return '<div class="page-top"></div><div class="fx-dl-page"><h2>Téléchargements</h2>' + enCours +
+    (blocs || '<div class="fx-dl-vide">' + IC.dl + '<p>Les films et séries que tu télécharges apparaissent ici.<br>Tu peux les regarder sans Wi-Fi.</p><button class="btn white" onclick="setTab(\'home\')">Trouver quoi télécharger</button></div>') +
+    (blocs ? '<p class="fx-dl-total">' + size(total) + ' utilisés sur cet appareil</p>' : '') + '</div>';
+}
+document.addEventListener('DOMContentLoaded', function(){
+  var u = document.getElementById('updNowBtn');
+  if (u && window.DESKTOP) { u.onclick = function(){ setTab('dl'); }; u.setAttribute('aria-label', 'Téléchargements'); u.title = 'Téléchargements'; }
+});
 document.addEventListener('click', function(e){ var p = $('fxPanel'); if (p && !p.contains(e.target)) p.remove(); });
 function isMovie(i){ return i.type === 'film' && !isClip(i); }
 function homeRows(){
@@ -1629,7 +1678,6 @@ function mePage(){
     (window.DESKTOP ? '' : '<button onclick="prevTab=\'me\';setTab(\'dl\')"><span class="mi">' + IC.dl + '</span><span>Téléchargements<small>' + (st.used != null ? size(st.used) + ' sur le téléphone' : '') + '</small></span>' + IC.chev + '</button>') +
     (window.DESKTOP ? '' : '<button onclick="openSettings()"><span class="mi">' + IC.gear + '</span><span>Réglages<small>' + esc(S.pcName || 'Relier mon PC') + '</small></span>' + IC.chev + '</button>') +
     (!S.remote && !(App.hasTailscale && App.hasTailscale()) ? '<button onclick="App.openTailscale()"><span class="mi">' + IC.pc + '</span><span>Regarder hors de chez moi<small>Installer Tailscale</small></span>' + IC.chev + '</button>' : '') +
-    '<button onclick="checkUpd(true)"><span class="mi">' + IC.restart + '</span><span>Rechercher une mise à jour</span>' + IC.chev + '</button>' +
     (DISCORD ? '<button onclick="discordLogout()"><span class="mi">' + (DISCORD.kind === 'email' ? IC.mail : DISCORD_IC) + '</span><span>Se déconnecter<small>' + esc(DISCORD.name) + (DISCORD.kind === 'email' ? ' · ' + esc(DISCORD.email || '') : '') + '</small></span>' + IC.chev + '</button>' : '') + '</div>';
   h += contRow();
   h += row('Ma liste', myList.map(findItem).filter(Boolean));
@@ -1839,7 +1887,7 @@ function settingsHtml(){
   h += '<h3>Stockage du téléphone</h3><div class="box"><div class="stor"><i style="width:' + usedPct + '%"></i></div>' +
     '<div style="font-size:13px;color:var(--dim)">FLIXORA : ' + size(st.used || 0) + ' • Libre : ' + size(st.free || 0) + '</div>' +
     '<div style="height:12px"></div><button class="btn grey wide" onclick="askDeleteAll()">' + IC.trash + 'Tout retirer du téléphone</button></div>';
-  h += '<div class="foot"><img src="logo.png" style="width:44px;height:44px;border-radius:50%;margin:0 auto 8px">FLIXORA ' + esc(App.appVersion ? App.appVersion() : '1.0') + '<br><br><button class="btn grey" onclick="checkUpd(true)">Rechercher une mise à jour</button></div></div>';
+  h += '<div class="foot"><img src="logo.png" style="width:44px;height:44px;border-radius:50%;margin:0 auto 8px">FLIXORA</div></div>';
   return h;
 }
 function toggleAuto(b){ S.auto = !S.auto; b.classList.toggle('on', S.auto); App.setAuto(S.auto); }
@@ -2630,12 +2678,7 @@ setInterval(pollSync, 1000);
         if (C.Plugins.MiseAJour) {
           var lancer = function(){
             if (window.WebPlayer && WebPlayer.isOpen && WebPlayer.isOpen()) { setTimeout(lancer, 60000); return; }
-            var t = document.createElement('div');
-            t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top,0px));z-index:100002;background:#181818;border:1px solid #e50914;border-radius:20px;padding:8px 16px;font:600 13px system-ui,sans-serif;color:#fff;box-shadow:0 6px 20px #000';
-            t.textContent = 'Mise à jour de FLIXORA…'; document.body.appendChild(t);
-            var suivi = setInterval(function(){ C.Plugins.MiseAJour.etat().then(function(e){ if (e.progression >= 0) t.textContent = 'Mise à jour de FLIXORA… ' + e.progression + '%'; }).catch(function(){}); }, 700);
-            C.Plugins.MiseAJour.installer({url: a.browser_download_url}).then(function(){ t.textContent = 'Installation…'; },
-              function(){ clearInterval(suivi); t.remove(); montre = false; });
+            C.Plugins.MiseAJour.installer({url: a.browser_download_url}).then(function(){}, function(){ montre = false; });
           };
           lancer();
           return;
