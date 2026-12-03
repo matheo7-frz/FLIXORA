@@ -102,11 +102,28 @@ public class MainActivity extends Activity {
         }
     }
 
-    static final int PICK_VIDEOS = 7;
+    static final int PICK_VIDEOS = 7, PICK_AVATAR = 8, PICK_BANNER = 9;
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_AVATAR || requestCode == PICK_BANNER) {
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+            final boolean banner = requestCode == PICK_BANNER;
+            final android.net.Uri u = data.getData();
+            new Thread(new Runnable() { public void run() {
+                try {
+                    String info = EmailAccount.setImage(MainActivity.this, banner ? "banner" : "avatar",
+                            EmailAccount.imageData(MainActivity.this, u, banner));
+                    js("window.onProfile && onProfile(" + JSONObject.quote(info) + ")");
+                } catch (Exception e) {
+                    runOnUiThread(new Runnable() { public void run() {
+                        Toast.makeText(MainActivity.this, "Image impossible à utiliser", Toast.LENGTH_SHORT).show();
+                    } });
+                }
+            } }).start();
+            return;
+        }
         if (requestCode != PICK_VIDEOS) return;
         JSONArray picked = new JSONArray();
         if (resultCode == RESULT_OK && data != null) {
@@ -213,6 +230,27 @@ public class MainActivity extends Activity {
     class Bridge {
         @JavascriptInterface
         public String discordInfo() { return Discord.info(MainActivity.this); }
+
+        @JavascriptInterface
+        public void emailLogin(final String email, final String name, final String password) {
+            try {
+                JSONObject o = EmailAccount.login(MainActivity.this, email, name, password);
+                js("onDiscord(" + JSONObject.quote(o.toString()) + ",'')");
+            } catch (Exception e) {
+                js("onDiscord(null," + JSONObject.quote(e.getMessage() == null ? "Connexion impossible" : e.getMessage()) + ")");
+            }
+        }
+
+        /** choisir sa photo de profil ou sa bannière dans la galerie */
+        @JavascriptInterface
+        public void pickProfile(final String which) {
+            ui.post(new Runnable() { public void run() {
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+                try { startActivityForResult(Intent.createChooser(i, "banner".equals(which) ? "Choisis ta bannière" : "Choisis ta photo"),
+                        "banner".equals(which) ? PICK_BANNER : PICK_AVATAR); }
+                catch (Exception e) { toast("Impossible d'ouvrir ta galerie"); }
+            } });
+        }
 
         @JavascriptInterface
         public void discordLogout() { Discord.logout(MainActivity.this); }

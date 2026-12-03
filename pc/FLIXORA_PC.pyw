@@ -1569,7 +1569,7 @@ class Handler(BaseHTTPRequestHandler):
             if not self._authorized(query):
                 return self._send_json({"error": "code"}, 403)
             acc = self._account()
-            if acc and self.app.account_blocked(acc):
+            if acc and (self.app.account_blocked(acc) or not self.app.account_key_ok(acc, self.headers.get("X-Account-Key") or "")):
                 return self._send_json({"error": "blocked"}, 423)
             if path.startswith("/api/store/"):
                 return self._send_json(self.app.store_get(path[len("/api/store/"):], acc))
@@ -1673,7 +1673,7 @@ class Handler(BaseHTTPRequestHandler):
             except ValueError:
                 return self._send_json({"error": "json"}, 400)
             acc = self._account()
-            if acc and self.app.account_blocked(acc):
+            if acc and (self.app.account_blocked(acc) or not self.app.account_key_ok(acc, self.headers.get("X-Account-Key") or "")):
                 return self._send_json({"error": "blocked"}, 423)
             self.app.store_set(path[len("/api/store/"):], data, acc)
             return self._send_json({"ok": True})
@@ -2879,6 +2879,19 @@ class FlixoraServer:
     def account_blocked(self, acc):
         return bool((self.accounts.get(acc) or {}).get("blocked"))
 
+    def account_key_ok(self, acc, key):
+        """comptes e-mail : le premier mot de passe utilisé devient celui du compte (le PC n'en garde que l'empreinte)"""
+        key = re.sub(r"[^0-9a-f]", "", key.lower())[:64]
+        if not key:
+            return True             # compte Discord : Discord a déjà vérifié la personne
+        a = self.accounts.setdefault(acc, {})
+        if not a.get("key"):
+            a["key"] = key
+            a["mail"] = True
+            self.save_accounts()
+            return True
+        return a["key"] == key
+
     def tickets_for(self, acc):
         if not acc or acc == self.cfg.get("owner_acc"):
             return self.cfg.get("tickets_cmd")
@@ -3566,7 +3579,7 @@ def run_gui():
             when = "à l'instant" if ago < 60 else "il y a %d min" % (ago // 60) if ago < 3600 else \
                 "il y a %d h" % (ago // 3600) if ago < 86400 else "il y a %d j" % (ago // 86400)
             blocked = a.get("blocked")
-            tk.Label(row, text=("⛔ " if blocked else "● ") + acc_label(acc), fg="#ff6b6b" if blocked else "#46d369",
+            tk.Label(row, text=("⛔ " if blocked else "● ") + acc_label(acc) + ("  ✉" if a.get("mail") else ""), fg="#ff6b6b" if blocked else "#46d369",
                      bg=PANEL, font=("Segoe UI", 10, "bold")).pack(side="left")
             tk.Label(row, text="   %s · %s · %s tickets" % (a.get("phone", "?"), when,
                                                          a.get("tickets") if a.get("tickets") is not None else "?"),
@@ -3578,6 +3591,13 @@ def run_gui():
                     server.event(("Compte bloqué : " if server.accounts[acc]["blocked"] else "Compte débloqué : ") + acc_label(acc))
                     refresh_accounts()
                 mkbtn(row, "Débloquer" if blocked else "Bloquer", toggle).pack(side="right")
+                if a.get("mail") and a.get("key"):
+                    def reset(acc=acc):
+                        server.accounts[acc].pop("key", None)
+                        server.save_accounts()
+                        server.event("Mot de passe oublié pour %s : le prochain mot de passe utilisé deviendra le nouveau" % acc_label(acc))
+                        refresh_accounts()
+                    mkbtn(row, "Mot de passe oublié", reset).pack(side="right", padx=4)
         # menu des tickets
         menu = who_menu["menu"]
         menu.delete(0, "end")

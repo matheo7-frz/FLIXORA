@@ -33,6 +33,11 @@ public class Store {
         return c == null ? "" : c.getSharedPreferences("flixora", Context.MODE_PRIVATE).getString("acc_id", "");
     }
 
+    static String accountKey() {
+        Context c = app;
+        return c == null ? "" : c.getSharedPreferences("flixora", Context.MODE_PRIVATE).getString("acc_key", "");
+    }
+
     static String accountName() {
         Context c = app;
         return c == null ? "" : c.getSharedPreferences("flixora", Context.MODE_PRIVATE).getString("acc_name", "");
@@ -53,7 +58,7 @@ public class Store {
     static void switchAccount(Context c, String id, String name) {
         SharedPreferences p = prefs(c);
         String old = p.getString("acc_id", "");
-        SharedPreferences.Editor e = p.edit().putString("acc_id", id).putString("acc_name", name);
+        SharedPreferences.Editor e = p.edit().putString("acc_id", id).putString("acc_name", name).remove("acc_key");
         if (!old.isEmpty() && !old.equals(id)) {
             progressPrefs(c).edit().clear().apply();
             e.putString("myList", "[]").putString("fun", "{}").remove("tickets_cmd");
