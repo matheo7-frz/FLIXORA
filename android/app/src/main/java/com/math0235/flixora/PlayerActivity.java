@@ -72,7 +72,8 @@ public class PlayerActivity extends Activity {
     long lastSave = 0;
     int countdownLeft = 0;
 
-    static volatile int open = 0;      // un film est à l'écran : jamais de mise à jour à ce moment-là
+    static volatile int open = 0;
+    static final java.util.HashSet<String> askedFix = new java.util.HashSet<>();      // un film est à l'écran : jamais de mise à jour à ce moment-là
 
     @Override
     protected void onCreate(Bundle b) {
@@ -399,8 +400,17 @@ public class PlayerActivity extends Activity {
         } });
 
         video.unseekable = new Runnable() { public void run() {
-            toastHint("Impossible d'avancer dans ce fichier pour l'instant : FLIXORA PC va le convertir");
-            tryFix();
+            toastHint("Ce fichier ne permet pas d'avancer : FLIXORA PC le convertit, il sera recopié à la maison");
+            // on demande juste au PC de le convertir (sans changer la lecture en cours)
+            final String base = Store.baseUrl(PlayerActivity.this);
+            final String vid = id;
+            if (!base.isEmpty() && vid != null && !askedFix.contains(vid)) {
+                askedFix.add(vid);
+                new Thread(new Runnable() { public void run() {
+                    try { Net.getJson(base + "/api/fix/" + vid + "?c=" + Uri.encode(Store.code(PlayerActivity.this)), Store.code(PlayerActivity.this), 10000); }
+                    catch (Exception ignored) { }
+                } }).start();
+            }
         } };
         video.setEvents(new XVideo.Events() {
             public void onPrepared() {

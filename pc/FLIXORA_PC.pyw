@@ -1893,9 +1893,18 @@ class Upscaler:
             ac = (ao or "").strip().splitlines()[0].split(",")[0].strip() if (ao or "").strip() else ""
         except Exception:
             pass
+        # MP4 « fragmenté » (souvent les fichiers WEB) : le téléphone ne peut pas avancer dedans
+        frag = False
+        if path.lower().endswith((".mp4", ".m4v")):
+            try:
+                with open(path, "rb") as f:
+                    head = f.read(4 * 1024 * 1024)
+                frag = b"mvex" in head or b"moof" in head
+            except Exception:
+                pass
         return {"h": int(st.get("height") or 0), "w": int(st.get("width") or 0), "fps": round(fps, 2),
                 "dur": float(fmt.get("duration") or 0), "codec": st.get("codec_name") or "", "br": br, "ac": ac,
-                "pix": st.get("pix_fmt") or ""}
+                "pix": st.get("pix_fmt") or "", "frag": frag}
 
     def _auto_install(self):
         """installe ffmpeg tout seul (winget, sans fenêtre)"""
@@ -2074,7 +2083,7 @@ class Upscaler:
             return None
         if not self.upscale_on:
             # seulement le son (et le format MP4) : l'image reste exactement la même
-            if info.get("ac", "") not in ("", "aac", "mp3") or ext not in (".mp4", ".m4v"):
+            if info.get("ac", "") not in ("", "aac", "mp3") or ext not in (".mp4", ".m4v") or info.get("frag"):
                 return {"up": False, "interp": False, "remux": True}
             return None
         up = h < self.target - 40
@@ -2130,7 +2139,7 @@ class Upscaler:
             mine = isinstance(d, dict) and d.get("mine")
             if (time.time() - st.st_mtime < 120 and not mine) or path in self.server.sending:
                 continue
-            if isinstance(d, dict) and "h" in d and "ac" in d and "," not in str(d.get("ac")):
+            if isinstance(d, dict) and "h" in d and "ac" in d and "frag" in d and "," not in str(d.get("ac")):
                 info = d
             else:
                 try:
@@ -2140,7 +2149,7 @@ class Upscaler:
                     changed = True
                     continue
                 done[key] = {"h": info["h"], "fps": info["fps"], "dur": info["dur"], "codec": info["codec"],
-                             "ac": info.get("ac", ""), "br": info.get("br", 0), "w": info.get("w", 0),
+                             "ac": info.get("ac", ""), "br": info.get("br", 0), "w": info.get("w", 0), "frag": info.get("frag", False),
                              "mine": isinstance(d, dict) and d.get("mine", False)}
                 changed = True
             if self.heights.get(rel) != [info["h"], info["fps"], info.get("ac", "")]:
@@ -2277,7 +2286,7 @@ class Upscaler:
                     nst = os.stat(ok)
                     nh = self.target if need.get("up") else info["h"]
                     nf = 60.0 if need.get("interp") else info["fps"]
-                    done["%s|%d|%d" % (lib.rel(ok), nst.st_size, int(nst.st_mtime))] = {"h": nh, "fps": nf, "dur": info["dur"], "codec": "h264", "mine": True, "ac": "aac"}
+                    done["%s|%d|%d" % (lib.rel(ok), nst.st_size, int(nst.st_mtime))] = {"h": nh, "fps": nf, "dur": info["dur"], "codec": "h264", "mine": True, "ac": "aac", "frag": False}
                     self.heights[lib.rel(ok).replace("\\", "/")] = [nh, nf, "aac"]
                     self._save_json("hauteurs.json", self.heights)
                 except OSError:
