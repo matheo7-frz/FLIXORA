@@ -722,6 +722,25 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 .fx-menu .moi img{width:34px;height:34px;border-radius:5px;object-fit:cover}
 .fx-menu button svg{width:20px;height:20px;fill:#bbb;flex:none}
 .fx-menu .sep{justify-content:center;border-top:1px solid #333}
+/* lecteur téléphone (Netflix mobile) */
+.tel .wp-row{display:none!important}
+.tel .wp-tt{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:64px;right:20px;text-align:center;font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px #000}
+.tel .wp-centre{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);display:flex;justify-content:center;align-items:center;gap:13vw;pointer-events:none}
+.tel .wp-centre button{pointer-events:auto;background:none;border:0;width:54px;height:54px;padding:0;cursor:pointer}
+.tel .wp-centre button.gros{width:72px;height:72px}
+.tel .wp-centre svg{width:100%;height:100%;filter:drop-shadow(0 1px 6px rgba(0,0,0,.6))}
+.tel .wp-bottom{padding-bottom:calc(10px + env(safe-area-inset-bottom,0px))}
+.wp-telrow{display:flex;justify-content:space-around;align-items:center;gap:6px;margin-top:10px}
+.wp-telrow button{display:flex;align-items:center;gap:7px;background:none;border:0;color:#fff;font:600 13px system-ui,sans-serif;cursor:pointer;padding:6px 4px;white-space:nowrap}
+.wp-telrow svg{width:22px;height:22px;flex:none}
+@media (max-width:700px){.wp-telrow span{display:none}}
+.wp-verrou{display:none;position:absolute;inset:0;z-index:5}
+.verrou .wp-verrou{display:block}
+.verrou .wp-ui{display:none!important}
+.wp-verrou button{position:absolute;left:50%;bottom:calc(40px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);display:none;flex-direction:column;align-items:center;gap:4px;background:rgba(0,0,0,.55);border:0;border-radius:12px;padding:12px 20px;color:#fff;font:700 14px system-ui,sans-serif}
+.wp-verrou.vu button{display:flex}
+.wp-verrou button svg{width:34px;height:34px}
+.wp-verrou small{font-weight:400;color:#ccc;font-size:12px}
 .fx-dl-page{padding:10px 4% 40px;max-width:900px;margin:0 auto}
 .fx-dl-page h2{font-size:22px;margin:10px 0 16px}
 .fx-dl{display:flex;align-items:center;gap:12px;padding:8px 0}
@@ -1026,6 +1045,7 @@ var WebPlayer = (function(){
       document.addEventListener('mouseup', function(){ if (dragging) { dragging = false; bar.classList.remove('drag'); if (live && D()) setT(lastF * D()); } });
     })();
     v.onclick = toggle; v.ondblclick = full;
+    if (window.FX_TEL) telephone();
     v.addEventListener('timeupdate', tick); v.addEventListener('play', function(){ $('wpPlay').innerHTML = I.pause; showUi(); });
     v.addEventListener('pause', function(){ $('wpPlay').innerHTML = I.play; showUi(true); save(); });
     v.addEventListener('ended', ended);
@@ -1081,6 +1101,71 @@ var WebPlayer = (function(){
   function volIcon(){ $('wpVol').innerHTML = v.muted || v.volume === 0 ? I.mute : I.vol; }
   function showUi(stay){ el.classList.add('ui'); clearTimeout(hideT); if (!stay && !v.paused) hideT = setTimeout(function(){ if (!$('wpP').classList.contains('on')) el.classList.remove('ui'); }, 3000); }
   function toggle(){ if (v.paused) v.play(); else v.pause(); }
+  /* ---------- lecteur téléphone, façon Netflix mobile ---------- */
+  function telephone(){
+    el.classList.add('tel');
+    var SV = function(p){ return '<svg viewBox="0 0 24 24">' + p + '</svg>'; };
+    var IL = {
+      lock: SV('<path d="M17 9h-1V7a4 4 0 0 0-8 0v2H7a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-9a2 2 0 0 0-2-2zm-7-2a2 2 0 0 1 4 0v2h-4V7zm2 11a2 2 0 1 1 0-4 2 2 0 0 1 0 4z" fill="#fff"/>'),
+      zoom: SV('<path d="M4 9V4h5v2H6v3H4zm11-5h5v5h-2V6h-3V4zM4 15h2v3h3v2H4v-5zm14 0h2v5h-5v-2h3v-3z" fill="#fff"/>')
+    };
+    var titre = document.createElement('div'); titre.className = 'wp-tt'; titre.id = 'wpTT';
+    $('wpu').insertBefore(titre, $('wpu').children[1]);
+    var centre = document.createElement('div'); centre.className = 'wp-centre';
+    centre.innerHTML = '<button id="wpcB">' + I.b10 + '</button><button id="wpcP" class="gros">' + I.pause + '</button><button id="wpcF">' + I.f10 + '</button>';
+    $('wpu').appendChild(centre);
+    var rangee = document.createElement('div'); rangee.className = 'wp-telrow';
+    rangee.innerHTML = '<button id="wptV">' + I.speed + '<span>Vitesse (1x)</span></button>' +
+      '<button id="wptL">' + IL.lock + '<span>Verrouiller</span></button>' +
+      '<button id="wptZ">' + IL.zoom + '<span>Zoom</span></button>' +
+      '<button id="wptE">' + I.eps + '<span>Épisodes</span></button>' +
+      '<button id="wptS">' + I.subs + '<span>Audio et sous-titres</span></button>' +
+      '<button id="wptN">' + I.next + '<span>Épisode suivant</span></button>';
+    el.querySelector('.wp-bottom').appendChild(rangee);
+    var verrou = document.createElement('div'); verrou.className = 'wp-verrou';
+    verrou.innerHTML = '<button id="wptU">' + IL.lock + '<span>Écran verrouillé</span><small>Touche le cadenas pour déverrouiller</small></button>';
+    el.appendChild(verrou);
+
+    $('wpcB').onclick = function(e){ e.stopPropagation(); seek(-10); };
+    $('wpcF').onclick = function(e){ e.stopPropagation(); seek(10); };
+    $('wpcP').onclick = function(e){ e.stopPropagation(); toggle(); };
+    v.addEventListener('play', function(){ $('wpcP').innerHTML = I.pause; });
+    v.addEventListener('pause', function(){ $('wpcP').innerHTML = I.play; });
+    var vitesses = [0.5, 0.75, 1, 1.25, 1.5];
+    $('wptV').onclick = function(){
+      var i = (vitesses.indexOf(v.playbackRate) + 1) % vitesses.length; if (i < 0) i = 2;
+      v.playbackRate = vitesses[i]; this.querySelector('span').textContent = 'Vitesse (' + String(vitesses[i]).replace('.', ',') + 'x)';
+      hint('Vitesse ' + String(vitesses[i]).replace('.', ',') + 'x'); showUi();
+    };
+    $('wptZ').onclick = function(){
+      var plein = v.style.objectFit !== 'cover'; v.style.objectFit = plein ? 'cover' : 'contain';
+      hint(plein ? 'Zoom : plein écran' : 'Zoom : image entière'); showUi();
+    };
+    $('wptE').onclick = function(){ episodes(); };
+    $('wptS').onclick = function(){ subs(); };
+    $('wptN').onclick = function(){ playNext(); };
+    $('wptL').onclick = function(){ el.classList.add('verrou'); el.classList.remove('ui'); verrou.classList.add('vu'); setTimeout(function(){ verrou.classList.remove('vu'); }, 2500); };
+    verrou.onclick = function(e){
+      if (e.target.closest('#wptU') && verrou.classList.contains('vu')) { el.classList.remove('verrou'); verrou.classList.remove('vu'); showUi(); return; }
+      verrou.classList.add('vu'); clearTimeout(verrou.t); verrou.t = setTimeout(function(){ verrou.classList.remove('vu'); }, 2500);
+    };
+    // toucher : afficher / cacher les commandes ; double-toucher à gauche / à droite : -10 s / +10 s
+    var dernier = 0, minuteur = null;
+    v.onclick = null; v.ondblclick = null;
+    v.addEventListener('click', function(e){
+      var t = Date.now(), r = v.getBoundingClientRect(), x = (e.clientX - r.left) / r.width;
+      if (t - dernier < 300) { clearTimeout(minuteur); dernier = 0; if (x < 0.4) seek(-10); else if (x > 0.6) seek(10); else toggle(); return; }
+      dernier = t;
+      minuteur = setTimeout(function(){ if (el.classList.contains('ui')) { el.classList.remove('ui'); clearTimeout(hideT); } else showUi(); }, 280);
+    });
+    // barre de progression au doigt
+    var bar = $('wps');
+    function pos(e){ var r = bar.getBoundingClientRect(), x = (e.touches ? e.touches[0] : e.changedTouches[0]).clientX; return Math.max(0, Math.min(1, (x - r.left) / r.width)); }
+    var dernierF = 0;
+    bar.addEventListener('touchstart', function(e){ dernierF = pos(e); bar.classList.add('drag'); $('wpf').style.width = (dernierF * 100) + '%'; showUi(true); e.preventDefault(); }, {passive: false});
+    bar.addEventListener('touchmove', function(e){ dernierF = pos(e); $('wpf').style.width = (dernierF * 100) + '%'; if (D()) { $('wptip').style.left = (dernierF * 100) + '%'; $('wptip').textContent = fmt(dernierF * D()); } e.preventDefault(); }, {passive: false});
+    bar.addEventListener('touchend', function(){ bar.classList.remove('drag'); if (D()) setT(dernierF * D()); showUi(); });
+  }
   function seek(d){ if (!D()) return; setT(T() + d); hint((d > 0 ? '+' : '') + d + ' s'); showUi(); }
   function full(){ if (document.fullscreenElement) document.exitFullscreen(); else el.requestFullscreen().catch(function(){}); }
   function tick(){
@@ -1115,6 +1200,8 @@ var WebPlayer = (function(){
     el.classList.remove('trailer'); trailerMode = false; live = false; off = 0; ldur = 0; qsel = 0; forced = false; credits = false; srcH = (f.e.q || 0); if ($('wpQ')) $('wpQ').textContent = srcH >= 2000 ? '4K' : 'HD'; hideNext(); cur = id; item = f.it; nextEp = nextOf(f);
     var multi = (f.it.seasons || []).length > 1;
     $('wpTitle').innerHTML = '<b>' + esc(f.it.title) + '</b>' + (f.s ? '&nbsp; ' + (multi ? 'S' + f.s.n + ':' : '') + 'É' + f.e.n + '&nbsp; ' + esc(f.e.title) : '');
+    if ($('wpTT')) $('wpTT').innerHTML = $('wpTitle').innerHTML;
+    if ($('wptE')) { $('wptE').style.display = f.s ? '' : 'none'; $('wptN').style.display = nextEp ? '' : 'none'; }
     $('wpNext').style.display = nextEp ? '' : 'none'; $('wpEps').style.display = f.s ? '' : 'none';
     el.classList.add('on'); stopHero(); fxPleinEcran(true, el);
     if (f.e.ac && !/^(aac|mp3|opus|vorbis|flac)$/.test(String(f.e.ac).split(',')[0]) && window.DESKTOP) {
