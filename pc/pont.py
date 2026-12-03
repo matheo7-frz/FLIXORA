@@ -29,16 +29,15 @@ def charger_config():
     cfg = {"site": "https://flixora-sigma.vercel.app", "depot": "matheo7-frz/FLIXORA", "branche": "site-web",
            "cle": secrets.token_urlsafe(24), "port": 8790, "flixora_pc": "", "mises_a_jour": True, "tunnel": True,
            # vitesse max envoyée par ton PC (en mégabits/s), pour ne pas faire laguer ton réseau
-           "debit_max_mbits": 12, "debit_telechargement_mbits": 8, "debit_jeu_mbits": 2, "reglages_v": 2,
+           "debit_max_mbits": 15, "debit_telechargement_mbits": 10, "debit_jeu_mbits": 5, "reglages_v": 3,
            "jeux": ["FortniteClient-Win64-Shipping.exe", "FortniteLauncher.exe", "VALORANT-Win64-Shipping.exe", "cs2.exe",
                     "RocketLeague.exe", "GTA5.exe", "GTA5_Enhanced.exe", "r5apex.exe", "cod.exe", "ModernWarfare.exe",
                     "javaw.exe", "Minecraft.Windows.exe", "RobloxPlayerBeta.exe", "League of Legends.exe", "EscapeFromTarkov.exe"]}
     if os.path.exists(CONFIG):
         with open(CONFIG, encoding="utf-8") as f:
             cfg.update(json.load(f))
-    if cfg.get("reglages_v", 1) < 2:          # téléchargements plus rapides (3 → 8 Mb/s)
-        cfg["debit_telechargement_mbits"] = 8
-        cfg["reglages_v"] = 2
+    if cfg.get("reglages_v", 1) < 3:          # réglé sur l'envoi de la connexion (≈ 23 Mb/s)
+        cfg.update({"debit_max_mbits": 15, "debit_telechargement_mbits": 10, "debit_jeu_mbits": 5, "reglages_v": 3})
     with open(CONFIG, "w", encoding="utf-8") as f:
         json.dump(cfg, f, indent=2, ensure_ascii=False)
     return cfg
@@ -120,8 +119,8 @@ class Limiteur:
             time.sleep(min(manque, 0.25))
 
 
-LIMITE_TOTALE = Limiteur(CFG.get("debit_max_mbits", 12))
-LIMITE_DL = Limiteur(CFG.get("debit_telechargement_mbits", 8))
+LIMITE_TOTALE = Limiteur(CFG.get("debit_max_mbits", 15))
+LIMITE_DL = Limiteur(CFG.get("debit_telechargement_mbits", 10))
 etat_jeu = {"actif": False}
 verrou_dl = threading.Semaphore(1)     # un seul téléchargement à la fois pour tout le monde
 
@@ -141,12 +140,12 @@ def surveiller_jeux():
         if actif != etat_jeu["actif"]:
             etat_jeu["actif"] = actif
             if actif:
-                LIMITE_TOTALE.regler(CFG.get("debit_jeu_mbits", 2))
-                LIMITE_DL.regler(min(1, CFG.get("debit_jeu_mbits", 2)))
+                LIMITE_TOTALE.regler(CFG.get("debit_jeu_mbits", 5))
+                LIMITE_DL.regler(min(2, CFG.get("debit_jeu_mbits", 5)))
                 log("🎮 Jeu détecté : FLIXORA ralentit pour que tu ne lagues pas.")
             else:
-                LIMITE_TOTALE.regler(CFG.get("debit_max_mbits", 12))
-                LIMITE_DL.regler(CFG.get("debit_telechargement_mbits", 8))
+                LIMITE_TOTALE.regler(CFG.get("debit_max_mbits", 15))
+                LIMITE_DL.regler(CFG.get("debit_telechargement_mbits", 10))
                 log("🎮 Jeu fermé : FLIXORA reprend sa vitesse normale.")
         time.sleep(15)
 
@@ -538,8 +537,8 @@ def main():
         threading.Thread(target=republier, daemon=True).start()
     threading.Thread(target=boucle_maj, daemon=True).start()
     threading.Thread(target=surveiller_jeux, daemon=True).start()
-    log(f"Vitesse max : {CFG.get('debit_max_mbits', 12)} Mb/s (téléchargements {CFG.get('debit_telechargement_mbits', 8)} Mb/s, "
-        f"en jeu {CFG.get('debit_jeu_mbits', 2)} Mb/s) — à changer dans pont_config.json")
+    log(f"Vitesse max : {CFG.get('debit_max_mbits', 15)} Mb/s (téléchargements {CFG.get('debit_telechargement_mbits', 10)} Mb/s, "
+        f"en jeu {CFG.get('debit_jeu_mbits', 5)} Mb/s) — à changer dans pont_config.json")
     log("Laisse cette fenêtre ouverte : c'est ton serveur. Ferme-la pour couper FLIXORA.")
     try:
         srv.serve_forever()
