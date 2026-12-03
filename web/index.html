@@ -757,7 +757,7 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 .fx-dl .tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
 .fx-dl .tx b{font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .fx-dl .tx small{color:#999;font-size:13px}
-.fx-dl .del{background:none;border:0;cursor:pointer;width:38px;height:38px;flex:none}
+.fx-dl .del{width:38px;height:38px;flex:none;display:grid;place-items:center}
 .fx-dl .del svg{width:26px;height:26px;fill:#46d369}
 .fx-dl-cours{background:#1c1c1c;border-radius:6px;padding:10px 12px;margin-bottom:12px;font-size:14px;display:flex;align-items:center;gap:10px;justify-content:space-between}
 .fx-dl-cours button{background:#333;color:#fff;border:0;border-radius:4px;padding:6px 10px;cursor:pointer}
@@ -983,7 +983,7 @@ if (window.DESKTOP && !window.App) (function(){
     },
     syncStatus: function(){ return JSON.stringify(FXDL.etat); },
     sync: function(){ setTimeout(function(){ refreshAll(); toast('Bibliothèque à jour'); }, 50); },
-    stopSync: function(){ FXDL.stop(); }, download: function(id){ FXDL.ajouter(id); }, deleteLocal: function(id){ FXDL.supprimer(id); }, deleteAll: function(){ FXDL.toutSupprimer(); },
+    stopSync: function(){ FXDL.stop(); }, download: function(id){ FXDL.ajouter(id); }, deleteLocal: function(){}, deleteAll: function(){},
     play: function(id){ WebPlayer.open(id); },
     playTrailer: function(url, title){ WebPlayer.trailer(url, title); },
     youtubeTrailer: function(t){ window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(t + ' bande annonce')); },
@@ -1604,11 +1604,11 @@ function dlPage(){
     var h = '<div class="fx-dl"><button class="im" onclick="' + (it.type === 'serie' ? 'openDetail(\'' + it.id + '\')' : 'App.play(\'' + vids[0].id + '\')') + '">' + art(it.id, it.title) +
       (it.type !== 'serie' ? '<span class="ct-play">' + IC.play + '</span>' : '') + '</button>' +
       '<div class="tx"><b>' + esc(it.title) + '</b><small>' + (it.type === 'serie' ? vids.length + ' épisode' + (vids.length > 1 ? 's' : '') + ' · ' : '') + size(taille) + '</small></div>' +
-      '<button class="del" onclick="askDelete(\'' + it.id + '\')" aria-label="Supprimer">' + IC.okc + '</button></div>';
+      '<span class="del">' + IC.okc + '</span></div>';
     if (it.type === 'serie') h += vids.map(function(v){
       return '<div class="fx-dl ep"><button class="im" onclick="App.play(\'' + v.id + '\')">' + art(v.id, v.title, it.id) + '<span class="ct-play">' + IC.play + '</span></button>' +
         '<div class="tx"><b>' + (v.n ? v.n + '. ' : '') + esc(v.title || '') + '</b><small>' + (v._season ? 'Saison ' + v._season + ' · ' : '') + size((meta[v.id] && meta[v.id].taille) || v.size || 0) + '</small></div>' +
-        '<button class="del" onclick="askDelete(\'' + v.id + '\')" aria-label="Supprimer">' + IC.okc + '</button></div>';
+        '<span class="del">' + IC.okc + '</span></div>';
     }).join('');
     return h;
   }).join('');
@@ -1974,6 +1974,7 @@ function dlItem(id, force){
 }
 function toggleWatched(id){ var p = prog(id); App.markWatched(id, !(p && p.w)); refreshAll(); }
 function askDelete(id){
+  if (window.DESKTOP) { toast('Téléchargé : reste sur ton téléphone'); return; }
   var it = findItem(id), name = it ? it.title : 'cet épisode';
   var c = document.createElement('div'); c.className = 'confirm';
   c.innerHTML = '<div class="in"><p>Retirer <b>' + esc(name) + '</b> du téléphone ?<br><small style="color:var(--dim)">Ça reste sur ton PC, tu pourras le recopier.</small></p>' +
@@ -2010,6 +2011,7 @@ function settingsHtml(){
 }
 function toggleAuto(b){ S.auto = !S.auto; b.classList.toggle('on', S.auto); App.setAuto(S.auto); }
 function askDeleteAll(){
+  if (window.DESKTOP) return;
   var c = document.createElement('div'); c.className = 'confirm';
   c.innerHTML = '<div class="in"><p>Retirer <b>tous</b> les films et séries du téléphone ?<br><small style="color:var(--dim)">Ils restent sur ton PC.</small></p><div class="btns"><button class="btn red wide" id="cYes">Tout retirer</button><button class="btn grey wide" id="cNo">Annuler</button></div></div>';
   document.body.appendChild(c);
