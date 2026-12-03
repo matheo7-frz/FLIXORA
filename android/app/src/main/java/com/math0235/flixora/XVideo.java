@@ -199,15 +199,17 @@ public class XVideo extends FrameLayout {
     }
 
     int pendingSeek = -1;
+    Runnable unseekable;
 
     public void seekTo(int ms) {
         ms = Math.max(0, ms);
         if (legacy != null) { legacy.seekTo(ms); return; }
         if (player == null) return;
-        if (!player.isCurrentMediaItemSeekable() && ms > 0 && lastUri != null && !legacyTried) {
-            // ce fichier ne se laisse pas parcourir par ExoPlayer : on passe au lecteur d'Android à cet endroit
-            pendingSeek = ms;
-            useLegacy();
+        if (!player.isCurrentMediaItemSeekable() && ms > 0) {
+            // ce fichier n'a pas d'index : on ne change PAS de lecteur (l'autre perd le son),
+            // on continue la lecture et on prévient
+            if (events != null) events.onSubtitle("");
+            if (unseekable != null) unseekable.run();
             return;
         }
         player.seekTo(ms);

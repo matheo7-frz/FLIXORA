@@ -398,6 +398,10 @@ public class PlayerActivity extends Activity {
             return gd.onTouchEvent(e);
         } });
 
+        video.unseekable = new Runnable() { public void run() {
+            toastHint("Impossible d'avancer dans ce fichier pour l'instant : FLIXORA PC va le convertir");
+            tryFix();
+        } };
         video.setEvents(new XVideo.Events() {
             public void onPrepared() {
                 mp = video;
