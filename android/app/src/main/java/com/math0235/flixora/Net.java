@@ -118,31 +118,6 @@ public class Net {
         return part.renameTo(dest);
     }
 
-    /** envoie du JSON et renvoie la réponse (texte) */
-    static String postForText(String url, String code, String body, int timeout) throws Exception {
-        HttpURLConnection con = open(url, code, 4000);
-        con.setReadTimeout(timeout);
-        con.setRequestMethod("POST");
-        con.setDoOutput(true);
-        con.setRequestProperty("Content-Type", "application/json");
-        byte[] b = body.getBytes("UTF-8");
-        con.setFixedLengthStreamingMode(b.length);
-        con.getOutputStream().write(b);
-        con.getOutputStream().close();
-        int st = con.getResponseCode();
-        InputStream in = st >= 400 ? con.getErrorStream() : con.getInputStream();
-        ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        byte[] buf = new byte[16384];
-        int n;
-        if (in != null) {
-            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
-            in.close();
-        }
-        con.disconnect();
-        if (st == 403) throw new Exception("CODE");
-        return bo.toString("UTF-8");
-    }
-
     static void postJson(String url, String code, String body, int timeout) throws Exception {
         HttpURLConnection con = open(url, code, timeout);
         con.setRequestMethod("POST");
