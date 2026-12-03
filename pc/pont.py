@@ -436,6 +436,12 @@ def main():
         try:
             with open(chercher_config_flixora() or "", encoding="utf-8") as f:
                 log("Dossier des vidéos :", json.load(f).get("folder", "?"))
+            ips = []
+            try:
+                so = socket.socket(socket.AF_INET, socket.SOCK_DGRAM); so.connect(("8.8.8.8", 80)); ips.append(so.getsockname()[0]); so.close()
+            except Exception:
+                pass
+            log(f"Appli FLIXORA (relier à la main) : adresse {ips[0] if ips else '?'}  ·  code {code_flixora()}")
             req = urllib.request.Request(f"http://127.0.0.1:{PORT_FLIXORA}/api/catalog?fast=1&c={code_flixora()}",
                                          headers={"X-Code": code_flixora()})
             with urllib.request.urlopen(req, timeout=30) as r:
