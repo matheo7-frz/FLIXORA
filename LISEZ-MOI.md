@@ -39,3 +39,15 @@ Change les numéros dans `web/version.json` :
 - `"site"` → le site et l'appli proposent « Mettre à jour » (Vercel republie tout seul)
 - `"pc"` → le programme du PC se met à jour et redémarre tout seul (il vérifie toutes les heures)
 - `"apk"` → GitHub fabrique une nouvelle FLIXORA.apk et l'appli propose de la télécharger
+
+## Les comptes (Discord, Gmail, Hotmail, e-mail)
+1. Sur **supabase.com** : New project → nom `flixora` → région Paris.
+2. **SQL Editor** → colle le contenu de `supabase/flixora.sql` → Run.
+3. **Project Settings → API Keys** : copie l'URL du projet et la clé **publishable** dans `web/config.js` (sur GitHub, bouton ✏️).
+4. **Authentication → URL Configuration** : Site URL = `https://flixora-math0235.vercel.app`, et ajoute la même adresse dans Redirect URLs.
+5. **Authentication → Sign In / Providers** :
+   - E-mail : déjà activé.
+   - **Discord** : crée une appli sur discord.com/developers → OAuth2 → Redirect = l'adresse « Callback URL » montrée par Supabase. Colle Client ID + Secret dans Supabase.
+   - **Google (Gmail)** : console.cloud.google.com → Identifiants → ID client OAuth (Application Web) → même Callback URL. Colle ID + secret.
+   - **Azure (Hotmail/Outlook)** : portal.azure.com → Inscriptions d'applications → « Comptes Microsoft personnels » → même Callback URL. Colle ID + secret.
+Tant que `web/config.js` est vide, le site marche sans connexion.

@@ -7,7 +7,10 @@
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const store = {
     get(k, d) { try { const v = localStorage.getItem("flixora:" + k); return v == null ? d : JSON.parse(v); } catch { return d; } },
-    set(k, v) { try { localStorage.setItem("flixora:" + k, JSON.stringify(v)); } catch {} },
+    set(k, v) {
+      try { localStorage.setItem("flixora:" + k, JSON.stringify(v)); } catch {}
+      if (/^(profils|prog:|liste:)/.test(k) && window.__flixoraCompte) window.__flixoraCompte.planifier();
+    },
   };
 
   const COULEURS = ["#e50914", "#2f80ed", "#27ae60", "#f2994a", "#9b51e0", "#eb5757", "#00b8a9", "#f2c94c"];
@@ -180,6 +183,129 @@
     },
   };
 
+  /* ---------- Comptes (Discord, Gmail, Hotmail, e-mail) via Supabase ---------- */
+  const Compte = {
+    sb: null, user: null, minuterie: null, modeCreation: false,
+    init() {
+      const c = window.FLIXORA_CONFIG || {};
+      if (!c.supabaseUrl || !c.supabaseKey || !window.supabase) return;
+      this.sb = window.supabase.createClient(c.supabaseUrl, c.supabaseKey, {
+        auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "pkce" },
+      });
+      window.__flixoraCompte = this;
+    },
+    actif() { return !!this.sb; },
+    async session() {
+      if (!this.sb) return null;
+      try { const { data } = await this.sb.auth.getSession(); this.user = data.session ? data.session.user : null; }
+      catch { this.user = null; }
+      return this.user;
+    },
+    nom() {
+      const u = this.user; if (!u) return "";
+      const m = u.user_metadata || {};
+      return m.full_name || m.name || m.user_name || u.email || "";
+    },
+    collecter() {
+      const d = { profils: store.get("profils", []), prog: {}, liste: {} };
+      d.profils.forEach(p => { d.prog[p.id] = store.get("prog:" + p.id, {}); d.liste[p.id] = store.get("liste:" + p.id, []); });
+      return d;
+    },
+    viderLocal() {
+      Object.keys(localStorage).filter(k => /^flixora:(profils|prog:|liste:|dernier-profil)/.test(k)).forEach(k => localStorage.removeItem(k));
+    },
+    appliquer(d) {
+      this.viderLocal();
+      const brut = (k, v) => { try { localStorage.setItem("flixora:" + k, JSON.stringify(v)); } catch {} };
+      brut("profils", d.profils || []);
+      Object.entries(d.prog || {}).forEach(([id, v]) => brut("prog:" + id, v));
+      Object.entries(d.liste || {}).forEach(([id, v]) => brut("liste:" + id, v));
+    },
+    async charger() {
+      if (!this.user) return;
+      const memeCompte = store.get("compte", null) === this.user.id;
+      try {
+        const { data, error } = await this.sb.from("flixora_comptes").select("donnees, maj").eq("user_id", this.user.id).maybeSingle();
+        if (error) throw error;
+        const majLocale = store.get("compte-maj", 0);
+        if (data && (!memeCompte || new Date(data.maj).getTime() >= majLocale)) this.appliquer(data.donnees || {});
+        else if (!data && !memeCompte) this.viderLocal();
+        localStorage.setItem("flixora:compte", JSON.stringify(this.user.id));
+        if (!data || (memeCompte && majLocale > new Date(data.maj).getTime())) await this.envoyer();
+      } catch {
+        if (!memeCompte) this.viderLocal();
+        localStorage.setItem("flixora:compte", JSON.stringify(this.user.id));
+      }
+    },
+    planifier() {
+      if (!this.user) return;
+      try { localStorage.setItem("flixora:compte-maj", JSON.stringify(Date.now())); } catch {}
+      clearTimeout(this.minuterie);
+      this.minuterie = setTimeout(() => this.envoyer(), 3000);
+    },
+    async envoyer() {
+      if (!this.user) return;
+      try {
+        await this.sb.from("flixora_comptes").upsert({ user_id: this.user.id, donnees: this.collecter(), maj: new Date().toISOString() });
+      } catch {}
+    },
+    async deconnecter() {
+      await this.envoyer();
+      try { await this.sb.auth.signOut(); } catch {}
+      this.user = null; profil = null; this.viderLocal(); localStorage.removeItem("flixora:compte");
+      this.ecran();
+    },
+    message(t) { $("#cx-message").textContent = t || ""; },
+    traduire(e) {
+      const m = String((e && e.message) || e);
+      if (/Invalid login/i.test(m)) return "E-mail ou mot de passe incorrect.";
+      if (/already registered/i.test(m)) return "Ce compte existe déjà : connecte-toi.";
+      if (/Email not confirmed/i.test(m)) return "Confirme d'abord ton e-mail (regarde ta boîte mail).";
+      if (/provider is not enabled|Unsupported provider/i.test(m)) return "Cette connexion n'est pas encore activée par math_0235.";
+      if (/Password should be/i.test(m)) return "Le mot de passe doit faire au moins 6 caractères.";
+      return "Erreur : " + m;
+    },
+    ecran() {
+      this.modeCreation = false; this.majTextes(); this.message("");
+      montrer("ecran-connexion");
+    },
+    majTextes() {
+      $("#cx-titre").textContent = this.modeCreation ? "Créer un compte" : "Se connecter";
+      $("#cx-envoyer").textContent = this.modeCreation ? "Créer mon compte" : "Se connecter";
+      $("#cx-question").textContent = this.modeCreation ? "Déjà un compte ?" : "Nouveau sur Flixora ?";
+      $("#cx-basculer").textContent = this.modeCreation ? "Se connecter" : "Créer un compte";
+      $("#cx-mdp").autocomplete = this.modeCreation ? "new-password" : "current-password";
+    },
+    brancher() {
+      $$("[data-fournisseur]").forEach(b => b.onclick = async () => {
+        this.message("Ouverture…");
+        const fournisseur = b.dataset.fournisseur;
+        const { error } = await this.sb.auth.signInWithOAuth({
+          provider: fournisseur,
+          options: { redirectTo: location.origin + "/", scopes: fournisseur === "azure" ? "email openid profile" : undefined },
+        });
+        if (error) this.message(this.traduire(error));
+      });
+      $("#cx-basculer").onclick = () => { this.modeCreation = !this.modeCreation; this.majTextes(); this.message(""); };
+      $("#cx-form").onsubmit = async (e) => {
+        e.preventDefault();
+        const email = $("#cx-email").value.trim(), password = $("#cx-mdp").value;
+        this.message(this.modeCreation ? "Création du compte…" : "Connexion…");
+        const r = this.modeCreation
+          ? await this.sb.auth.signUp({ email, password, options: { emailRedirectTo: location.origin + "/" } })
+          : await this.sb.auth.signInWithPassword({ email, password });
+        if (r.error) return this.message(this.traduire(r.error));
+        if (!r.data.session) return this.message("C'est presque fini : clique sur le lien reçu par e-mail pour confirmer ton compte.");
+        this.user = r.data.session.user;
+        this.message("");
+        await this.charger();
+        connecter();
+      };
+      $("#btn-deconnexion").onclick = () => this.deconnecter();
+    },
+  };
+  Compte.init();
+
   /* ---------- Écrans ---------- */
   function montrer(id) {
     $$(".ecran").forEach(e => e.classList.toggle("actif", e.id === id));
@@ -208,6 +334,17 @@
 
   async function connecter() {
     montrer("ecran-chargement");
+    if (Compte.actif()) {
+      const u = await Compte.session();
+      if (!u) {
+        // sans internet, on laisse quand même regarder les téléchargements
+        if (!navigator.onLine && DL.catalogueHorsLigne().length) { /* continue */ }
+        else return Compte.ecran();
+      } else if (store.get("compte", null) !== u.id || !connecter.dejaCharge) {
+        connecter.dejaCharge = true;
+        await Compte.charger();
+      }
+    }
     $("#chargement-texte").textContent = "Connexion au serveur…";
     const params = new URLSearchParams(location.search);
     const candidats = [];
@@ -277,6 +414,8 @@
       b.onclick = () => editerProfil(null);
       liste.appendChild(b);
     }
+    $("#compte-info").classList.toggle("cachee", !Compte.user);
+    if (Compte.user) $("#compte-info span").textContent = Compte.nom();
     $("#btn-gerer").textContent = gestion ? "Terminé" : "Gérer les profils";
     $("#btn-gerer").onclick = () => afficherProfils(!gestion);
     montrer("ecran-profils");
@@ -685,6 +824,7 @@
     MAJ.verifier(); setInterval(() => MAJ.verifier(), 5 * 60000);
   }
 
+  if (Compte.actif()) Compte.brancher();
   if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
     navigator.serviceWorker.register("/sw.js").catch(() => {});
   }

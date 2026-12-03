@@ -198,3 +198,22 @@ input{font:inherit}
 .bandeau-maj .btn{padding:7px 14px;font-size:14px}
 .fermer-bandeau{color:#aaa;font-size:16px;padding:4px}
 .bandeau-hors-ligne{position:fixed;top:0;left:0;right:0;z-index:30;background:var(--rouge);color:#000;font-weight:800;text-align:center;font-size:13px;padding:calc(4px + var(--haut)) 0 4px}
+
+/* Connexion */
+#ecran-connexion.actif{display:flex;align-items:center;justify-content:center;padding:24px;background:radial-gradient(circle at 50% 0,#3a0508,#0b0b0b 60%)}
+.connexion-boite{width:min(420px,100%);background:#000b;border-radius:10px;padding:34px 28px;display:flex;flex-direction:column;gap:12px;align-items:stretch;text-align:center}
+.connexion-boite .logo-mini{width:80px;margin:0 auto}
+.connexion-boite .marque{font-size:44px}
+.connexion-boite h1{font-size:24px;margin:6px 0}
+.btn-fournisseur{justify-content:center;color:#fff;padding:12px}
+.btn-fournisseur span{font-weight:900;width:20px}
+.btn-fournisseur.discord{background:#5865f2}.btn-fournisseur.google{background:#fff;color:#222}.btn-fournisseur.microsoft{background:#2f2f2f;border:1px solid #555}
+.separateur{display:flex;align-items:center;gap:10px;color:#888;font-size:13px;margin:6px 0}
+.separateur::before,.separateur::after{content:"";flex:1;height:1px;background:#333}
+#cx-form{display:flex;flex-direction:column;gap:10px}
+#cx-form input{background:#333;border:0;color:#fff;padding:14px;border-radius:4px;font-size:16px}
+.btn-rouge{background:var(--rouge);color:#fff;justify-content:center;padding:12px}
+.cx-bas{color:#888;font-size:14px}
+.lien-blanc{color:#fff;font-weight:700}.lien-blanc:hover{text-decoration:underline}
+.cx-message{color:#e87c03;font-size:14px;min-height:18px}
+.compte-info{color:#888;font-size:13px;margin-top:6px}

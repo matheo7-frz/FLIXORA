@@ -29,12 +29,33 @@
     <button class="btn btn-blanc" id="btn-reessayer">Réessayer</button>
   </section>
 
+  <!-- Connexion -->
+  <section id="ecran-connexion" class="ecran">
+    <div class="connexion-boite">
+      <img src="logo.png" alt="" class="logo-mini">
+      <div class="marque">FLIXORA</div>
+      <h1 id="cx-titre">Se connecter</h1>
+      <button class="btn btn-fournisseur discord" data-fournisseur="discord"><span>◆</span> Continuer avec Discord</button>
+      <button class="btn btn-fournisseur google" data-fournisseur="google"><span>G</span> Continuer avec Gmail (Google)</button>
+      <button class="btn btn-fournisseur microsoft" data-fournisseur="azure"><span>⊞</span> Continuer avec Hotmail / Outlook</button>
+      <div class="separateur"><span>ou avec ton e-mail</span></div>
+      <form id="cx-form">
+        <input id="cx-email" type="email" placeholder="Adresse e-mail" autocomplete="email" required>
+        <input id="cx-mdp" type="password" placeholder="Mot de passe (6 caractères minimum)" autocomplete="current-password" minlength="6" required>
+        <button class="btn btn-rouge" type="submit" id="cx-envoyer">Se connecter</button>
+      </form>
+      <p class="cx-bas"><span id="cx-question">Nouveau sur Flixora ?</span> <button id="cx-basculer" class="lien-blanc">Créer un compte</button></p>
+      <p id="cx-message" class="cx-message"></p>
+    </div>
+  </section>
+
   <!-- Qui regarde ? -->
   <section id="ecran-profils" class="ecran">
     <div class="marque grande">FLIXORA</div>
     <h1>Qui regarde ?</h1>
     <div id="liste-profils" class="profils"></div>
     <button class="btn btn-contour" id="btn-gerer">Gérer les profils</button>
+    <p id="compte-info" class="compte-info cachee"><span></span> · <button id="btn-deconnexion" class="lien-blanc">Se déconnecter</button></p>
   </section>
 
   <!-- Accueil -->
@@ -147,6 +168,8 @@
   <div id="bandeau-hors-ligne" class="bandeau-hors-ligne cachee">Hors-ligne — tu regardes tes téléchargements</div>
 
   <div id="toast" class="toast"></div>
+  <script src="config.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/dist/umd/supabase.min.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
