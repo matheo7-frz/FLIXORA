@@ -6,8 +6,13 @@
 const CLE_REDIS = "flixora:serveur";
 
 function redis() {
-  const url = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
-  const token = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
+  // accepte n'importe quel préfixe donné par Vercel (KV_, STORAGE_, UPSTASH_…)
+  const env = process.env;
+  const cle = (fin) => Object.keys(env).find((k) => k.endsWith(fin) && env[k]);
+  const nomUrl = cle("KV_REST_API_URL") || cle("REDIS_REST_URL") || cle("REST_API_URL");
+  const nomToken = cle("KV_REST_API_TOKEN") || cle("REDIS_REST_TOKEN") || Object.keys(env).find((k) => /REST_API_TOKEN$/.test(k) && !/READ_ONLY/.test(k) && env[k]);
+  const url = nomUrl && env[nomUrl];
+  const token = nomToken && env[nomToken];
   if (!url || !token) return null;
   return async (commande) => {
     const r = await fetch(url, {
