@@ -44,7 +44,8 @@ module.exports = async (req, res) => {
   try {
     if (req.method === "POST") {
       const { url, cle } = await lireCorps(req);
-      if (!process.env.FLIXORA_CLE || cle !== process.env.FLIXORA_CLE) {
+      const attendue = String(process.env.FLIXORA_CLE || "").replace(/^Valeur:\s*/i, "").trim();
+      if (!attendue || String(cle || "").trim() !== attendue) {
         return res.status(401).json({ erreur: "Mauvaise clé" });
       }
       if (typeof url !== "string" || !/^https:\/\/[a-z0-9.-]+(:\d+)?\/?$/i.test(url)) {
