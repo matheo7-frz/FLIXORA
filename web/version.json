@@ -1,0 +1,8 @@
+{
+  "site": "2.0.0",
+  "pc": "2.0.0",
+  "apk": "2.0.0",
+  "notes": "Nouveau FLIXORA : site + appli façon Netflix, logo rouge, téléchargements hors-ligne",
+  "depot": "matheo7-frz/FLIXORA",
+  "apk_url": "https://github.com/matheo7-frz/FLIXORA/releases/latest/download/FLIXORA.apk"
+}

@@ -1,0 +1,21 @@
+FLIXORA - comment ranger tes vidéos
+
+- Une vidéo posée ici = un FILM
+    Mon film.mp4
+    Mon film.jpg        (optionnel : l'affiche, même nom que la vidéo)
+    Mon film.txt        (optionnel : le résumé)
+
+- Un dossier ici = une SÉRIE
+    Stalk/
+      affiche.jpg       (optionnel)
+      description.txt   (optionnel)
+      Épisode 1.mp4
+      Épisode 2.mp4
+
+- Une série avec des saisons :
+    Ma série/
+      Saison 1/  Épisode 1.mp4 ...
+      Saison 2/  Épisode 1.mp4 ...
+
+Le mieux : des vidéos en .mp4 (ça marche sur tous les téléphones).
+Ce que tu ajoutes apparaît tout seul sur le site en moins d'une minute.
