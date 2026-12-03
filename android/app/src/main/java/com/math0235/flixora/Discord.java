@@ -128,6 +128,7 @@ public class Discord {
             String color = accent >= 0 ? String.format("#%06x", accent & 0xFFFFFF) : "";
             JSONObject o = new JSONObject().put("id", id).put("name", name).put("avatar", data)
                     .put("banner", banner).put("color", color).put("deco", deco).put("user", u.optString("username"));
+            Store.switchAccount(c, id, name);
             Store.prefs(c).edit().putString("discord", o.toString()).apply();
             cb.done(o.toString(), null);
         } catch (Exception e) {

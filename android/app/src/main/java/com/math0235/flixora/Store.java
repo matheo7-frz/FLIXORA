@@ -20,8 +20,45 @@ import java.util.Set;
 /** Tout ce qui est gardé sur le téléphone : réglages, catalogue, progression. */
 public class Store {
 
+    static volatile Context app;
+
     static SharedPreferences prefs(Context c) {
+        if (app == null && c != null) app = c.getApplicationContext();
         return c.getSharedPreferences("flixora", Context.MODE_PRIVATE);
+    }
+
+    /** identifiant Discord du compte connecté sur ce téléphone ("" si personne) */
+    static String account() {
+        Context c = app;
+        return c == null ? "" : c.getSharedPreferences("flixora", Context.MODE_PRIVATE).getString("acc_id", "");
+    }
+
+    static String accountName() {
+        Context c = app;
+        return c == null ? "" : c.getSharedPreferences("flixora", Context.MODE_PRIVATE).getString("acc_name", "");
+    }
+
+    /** un autre compte Discord se connecte sur ce téléphone : on repart de zéro pour lui
+     *  (sa progression, sa liste et ses tickets reviennent depuis le PC) */
+    /** les téléphones déjà connectés à Discord avant les comptes : on garde tout */
+    static void migrateAccount(Context c) {
+        SharedPreferences p = prefs(c);
+        if (!p.getString("acc_id", "").isEmpty()) return;
+        try {
+            JSONObject d = new JSONObject(p.getString("discord", "{}"));
+            if (!d.optString("id").isEmpty()) p.edit().putString("acc_id", d.optString("id")).putString("acc_name", d.optString("name")).apply();
+        } catch (Exception ignored) { }
+    }
+
+    static void switchAccount(Context c, String id, String name) {
+        SharedPreferences p = prefs(c);
+        String old = p.getString("acc_id", "");
+        SharedPreferences.Editor e = p.edit().putString("acc_id", id).putString("acc_name", name);
+        if (!old.isEmpty() && !old.equals(id)) {
+            progressPrefs(c).edit().clear().apply();
+            e.putString("myList", "[]").putString("fun", "{}").remove("tickets_cmd");
+        }
+        e.apply();
     }
 
     static SharedPreferences progressPrefs(Context c) {
@@ -396,6 +433,17 @@ public class Store {
             }
             ed.apply();
             Net.postJson(base + "/api/store/progress", code, mine.toString(), 6000);
+        } catch (Exception ignored) { }
+        try {
+            // tickets, achats de la boutique : sauvegardés sur le PC pour chaque compte
+            String fun = prefs(c).getString("fun", "{}");
+            if (fun.equals("{}") || fun.isEmpty()) {
+                Object remote = Net.getAny(base + "/api/store/fun", code, 4000);
+                if (remote instanceof JSONObject && ((JSONObject) remote).length() > 0)
+                    prefs(c).edit().putString("fun", remote.toString()).apply();
+            } else {
+                Net.postJson(base + "/api/store/fun", code, fun, 6000);
+            }
         } catch (Exception ignored) { }
         try {
             Object remote = Net.getAny(base + "/api/store/mylist", code, 4000);

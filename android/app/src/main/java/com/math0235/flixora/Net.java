@@ -36,6 +36,11 @@ public class Net {
         con.setConnectTimeout(timeout);
         con.setReadTimeout(Math.max(timeout, 15000));
         con.setRequestProperty("X-Code", code);
+        String acc = Store.account();
+        if (!acc.isEmpty()) {
+            con.setRequestProperty("X-Account", acc);
+            con.setRequestProperty("X-Account-Name", android.net.Uri.encode(Store.accountName()));
+        }
         // le nom du téléphone : FLIXORA PC affiche la liste de tes téléphones reliés
         con.setRequestProperty("X-Phone", (android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).trim().replaceAll("[^\\x20-\\x7e]", ""));
         return con;
@@ -54,6 +59,7 @@ public class Net {
         }
         con.disconnect();
         if (status == 403) throw new Exception("CODE");
+        if (status == 423) throw new Exception("Ce compte Discord n'a pas accès à ce PC (bloqué dans FLIXORA PC)");
         if (status >= 400) throw new Exception("HTTP " + status);
         return new JSONObject(bo.toString("UTF-8"));
     }

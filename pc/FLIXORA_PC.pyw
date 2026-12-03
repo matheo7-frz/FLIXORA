@@ -1468,6 +1468,11 @@ class Handler(BaseHTTPRequestHandler):
         code = self.headers.get("X-Code") or (query.get("c") or [""])[0]
         return code == self.app.cfg["code"]
 
+    def _account(self):
+        """compte Discord du téléphone (chaque personne de la famille a le sien)"""
+        acc = re.sub(r"[^0-9]", "", self.headers.get("X-Account") or "")[:24]
+        return acc
+
     def do_GET(self):
         url = urllib.parse.urlparse(self.path)
         path = urllib.parse.unquote(url.path)
@@ -1527,8 +1532,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(out)
             if not self._authorized(query):
                 return self._send_json({"error": "code"}, 403)
+            acc = self._account()
+            if acc and self.app.account_blocked(acc):
+                return self._send_json({"error": "blocked"}, 423)
             if path.startswith("/api/store/"):
-                return self._send_json(self.app.store_get(path[len("/api/store/"):]))
+                return self._send_json(self.app.store_get(path[len("/api/store/"):], acc))
             local = client in ("127.0.0.1", "::1")
             up = self.app.upscaler
             if path == "/api/catalog" and query.get("fast"):
@@ -1564,9 +1572,14 @@ class Handler(BaseHTTPRequestHandler):
                         break
                 self.app.event("Catalogue envoyé au téléphone (%s)" % client)
                 self.app.last_phone = (time.time(), client)
-                self.app.see_phone(self.headers.get("X-Phone") or "", client)
+                self.app.see_phone(self.headers.get("X-Phone") or "", client, acc,
+                                   urllib.parse.unquote(self.headers.get("X-Account-Name") or "")[:40])
                 self.app.refresh_stats()
-                return self._send_json(cat if local or not up else up.phone_catalog(cat))
+                out = cat if local or not up else up.phone_catalog(cat)
+                if acc:
+                    out = dict(out)
+                    out["tickets"] = self.app.tickets_for(acc)
+                return self._send_json(out)
             if path.startswith("/media/"):
                 vid = path[len("/media/"):]
                 if up:
@@ -1622,7 +1635,10 @@ class Handler(BaseHTTPRequestHandler):
                 data = json.loads(self.rfile.read(n).decode("utf-8") or "null")
             except ValueError:
                 return self._send_json({"error": "json"}, 400)
-            self.app.store_set(path[len("/api/store/"):], data)
+            acc = self._account()
+            if acc and self.app.account_blocked(acc):
+                return self._send_json({"error": "blocked"}, 423)
+            self.app.store_set(path[len("/api/store/"):], data, acc)
             return self._send_json({"ok": True})
         return self._upload()
 
@@ -2783,32 +2799,64 @@ class FlixoraServer:
         self.on_pick_folder = None
         self.last_phone = None
         self.phones = dict(self.cfg.get("phones") or {})   # nom → [dernier contact, adresse]
+        self.accounts = dict(self.cfg.get("accounts") or {})  # id Discord → nom, téléphone, dernier contact
 
     # ---- données de l'appli PC (progression, ma liste, tickets…)
     STORE_KEYS = ("progress", "mylist", "fun")
 
-    def _store_path(self, key):
+    def _store_path(self, key, acc=""):
+        # le premier compte (le tien) garde les anciens fichiers ; les autres ont les leurs
+        if acc and acc != self.cfg.get("owner_acc"):
+            return os.path.join(self.library.cache_dir, "appli_%s_%s.json" % (key, acc))
         return os.path.join(self.library.cache_dir, "appli_%s.json" % key)
 
-    def store_get(self, key):
+    def store_get(self, key, acc=""):
         if key not in self.STORE_KEYS:
             return {}
         try:
-            with open(self._store_path(key), "r", encoding="utf-8") as f:
+            with open(self._store_path(key, acc), "r", encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
             return {} if key != "mylist" else []
 
-    def store_set(self, key, data):
+    def store_set(self, key, data, acc=""):
         if key not in self.STORE_KEYS:
             return
         try:
-            tmp = self._store_path(key) + ".tmp"
+            path = self._store_path(key, acc)
+            tmp = path + ".tmp"
             with open(tmp, "w", encoding="utf-8") as f:
                 json.dump(data, f)
-            os.replace(tmp, self._store_path(key))
+            os.replace(tmp, path)
         except Exception:
             pass
+        if key == "fun" and acc and isinstance(data, dict):
+            a = self.accounts.get(acc)
+            if a is not None and a.get("tickets") != data.get("tickets"):
+                a["tickets"] = data.get("tickets")
+                self.save_accounts()
+
+    # ---- comptes (connexion Discord sur chaque téléphone)
+    def account_blocked(self, acc):
+        return bool((self.accounts.get(acc) or {}).get("blocked"))
+
+    def tickets_for(self, acc):
+        if not acc or acc == self.cfg.get("owner_acc"):
+            return self.cfg.get("tickets_cmd")
+        return (self.cfg.get("tickets_acc") or {}).get(acc)
+
+    def set_tickets(self, acc, n):
+        cmd = {"id": int(time.time() * 1000), "value": n}
+        if not acc or acc == self.cfg.get("owner_acc"):
+            self.cfg["tickets_cmd"] = cmd
+            self.library.catalog["tickets"] = cmd
+        else:
+            self.cfg.setdefault("tickets_acc", {})[acc] = cmd
+        save_config(self.cfg)
+
+    def save_accounts(self):
+        self.cfg["accounts"] = self.accounts
+        save_config(self.cfg)
 
     def save_aliases(self):
         try:
@@ -2827,9 +2875,20 @@ class FlixoraServer:
             self.pairs[req]["state"] = "no"
         return req
 
-    def see_phone(self, name, ip):
+    def see_phone(self, name, ip, acc="", acc_name=""):
         """plusieurs téléphones peuvent être reliés (le même code) : on retient chacun"""
         name = (name or "").strip()[:40] or ("Téléphone " + ip)
+        if acc:
+            if not self.cfg.get("owner_acc"):
+                self.cfg["owner_acc"] = acc          # le premier compte connecté = le tien
+            a = self.accounts.setdefault(acc, {})
+            if not a.get("name"):
+                fun = self.store_get("fun", acc)
+                a["tickets"] = fun.get("tickets") if isinstance(fun, dict) else None
+                self.event("Nouveau compte sur FLIXORA : " + (acc_name or acc))
+            a["phone"], a["last"] = name, time.time()
+            a["name"] = acc_name or a.get("name") or "Compte " + acc[-4:]
+            self.save_accounts()
         remote = ip.startswith("100.") and 64 <= int((ip.split(".") + ["0", "0"])[1] or 0) <= 127
         self.phones[name] = [time.time(), ip, remote]
         if len(self.phones) > 8:
@@ -3430,13 +3489,71 @@ def run_gui():
     mkbtn(btns, "Nouveau code", new_code)
 
     # tickets du compte (envoyés au téléphone à la prochaine synchro)
-    c6 = card("TICKETS DE TON COMPTE")
+    # ---- COMPTES : chaque personne de la famille se connecte avec Discord sur son téléphone
+    c6 = card("COMPTES  (chaque personne se connecte avec Discord)")
+    acc_box = tk.Frame(c6, bg=PANEL)
+    acc_box.pack(fill="x", padx=14, pady=(6, 4))
     trow = tk.Frame(c6, bg=PANEL)
-    trow.pack(fill="x", padx=14, pady=(6, 12))
-    tk.Label(trow, text="Nombre de tickets :", fg=TXT, bg=PANEL, font=("Segoe UI", 10)).pack(side="left")
+    trow.pack(fill="x", padx=14, pady=(4, 12))
+    tk.Label(trow, text="Tickets de", fg=TXT, bg=PANEL, font=("Segoe UI", 10)).pack(side="left")
+    who_var = tk.StringVar()
+    who_menu = tk.OptionMenu(trow, who_var, "")
+    who_menu.config(bg="#2a2a2a", fg=TXT, activebackground="#3a3a3a", activeforeground=TXT, relief="flat",
+                    highlightthickness=0, font=("Segoe UI", 10))
+    who_menu.pack(side="left", padx=8)
     tick_var = tk.StringVar(value=str((server.cfg.get("tickets_cmd") or {}).get("value", "")))
     tk.Entry(trow, textvariable=tick_var, width=8, bg="#2a2a2a", fg=TXT, insertbackground=TXT, relief="flat",
-             font=("Segoe UI", 12, "bold"), justify="center").pack(side="left", padx=10, ipady=4)
+             font=("Segoe UI", 12, "bold"), justify="center").pack(side="left", padx=6, ipady=4)
+    acc_ids = {}
+
+    def acc_label(acc):
+        a = server.accounts.get(acc) or {}
+        return (a.get("name") or "Compte " + acc[-4:]) + ("  (toi)" if acc == server.cfg.get("owner_acc") else "")
+
+    def refresh_accounts():
+        for w in acc_box.winfo_children():
+            w.destroy()
+        accs = sorted(server.accounts.items(), key=lambda kv: -(kv[1].get("last") or 0))
+        if not accs:
+            tk.Label(acc_box, text="Aucun compte pour l'instant : sur chaque téléphone, FLIXORA demande de se connecter avec Discord.",
+                     fg=DIM, bg=PANEL, font=("Segoe UI", 9), anchor="w", justify="left", wraplength=560).pack(fill="x")
+        for acc, a in accs:
+            row = tk.Frame(acc_box, bg=PANEL)
+            row.pack(fill="x", pady=2)
+            ago = int(time.time() - (a.get("last") or 0))
+            when = "à l'instant" if ago < 60 else "il y a %d min" % (ago // 60) if ago < 3600 else \
+                "il y a %d h" % (ago // 3600) if ago < 86400 else "il y a %d j" % (ago // 86400)
+            blocked = a.get("blocked")
+            tk.Label(row, text=("⛔ " if blocked else "● ") + acc_label(acc), fg="#ff6b6b" if blocked else "#46d369",
+                     bg=PANEL, font=("Segoe UI", 10, "bold")).pack(side="left")
+            tk.Label(row, text="   %s · %s · %s tickets" % (a.get("phone", "?"), when,
+                                                         a.get("tickets") if a.get("tickets") is not None else "?"),
+                     fg=DIM, bg=PANEL, font=("Segoe UI", 9)).pack(side="left")
+            if acc != server.cfg.get("owner_acc"):
+                def toggle(acc=acc):
+                    server.accounts[acc]["blocked"] = not server.accounts[acc].get("blocked")
+                    server.save_accounts()
+                    server.event(("Compte bloqué : " if server.accounts[acc]["blocked"] else "Compte débloqué : ") + acc_label(acc))
+                    refresh_accounts()
+                mkbtn(row, "Débloquer" if blocked else "Bloquer", toggle).pack(side="right")
+        # menu des tickets
+        menu = who_menu["menu"]
+        menu.delete(0, "end")
+        acc_ids.clear()
+        for acc, a in accs or [("", {})]:
+            lab = acc_label(acc) if acc else "ton compte"
+            acc_ids[lab] = acc
+            menu.add_command(label=lab, command=lambda l=lab: who_var.set(l))
+        if who_var.get() not in acc_ids:
+            who_var.set(next(iter(acc_ids)))
+    refresh_accounts()
+
+    def accounts_tick():
+        if len(server.accounts) != getattr(accounts_tick, "n", -1) or int(time.time()) % 30 < 3:
+            accounts_tick.n = len(server.accounts)
+            refresh_accounts()
+        root.after(3000, accounts_tick)
+    root.after(3000, accounts_tick)
 
     def set_tickets():
         try:
@@ -3444,10 +3561,9 @@ def run_gui():
         except ValueError:
             server.event("Tickets : écris un nombre (ex : 500)")
             return
-        server.cfg["tickets_cmd"] = {"id": int(time.time() * 1000), "value": n}
-        save_config(server.cfg)
-        server.library.catalog["tickets"] = server.cfg["tickets_cmd"]
-        server.event("✓ Tickets réglés sur %d : le téléphone les reçoit à sa prochaine synchro (appuie sur ↻)." % n)
+        acc = acc_ids.get(who_var.get(), "")
+        server.set_tickets(acc, n)
+        server.event("✓ Tickets de %s réglés sur %d : son téléphone les reçoit à sa prochaine synchro." % (who_var.get(), n))
     mkbtn(trow, "Mettre", set_tickets, True)
 
     # (carte « Qualité » retirée : tes vidéos restent comme tu les as mises ;

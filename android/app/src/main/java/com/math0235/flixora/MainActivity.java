@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
                     .putBoolean("smart", false).remove("ignored").apply();
         }
         SyncJob.schedule(this);
+        Store.migrateAccount(this);
         Updater.prefetch(this);          // la nouvelle version se télécharge toute seule
         Window w = getWindow();
         w.setStatusBarColor(Color.BLACK);
