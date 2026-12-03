@@ -118,7 +118,10 @@ class Pont(BaseHTTPRequestHandler):
         chemin = u.path
         if not chemin.startswith(AUTORISE) or ".." in chemin:
             return self.repondre(403, {"error": "interdit"})
-        q = [(k, v) for k, v in parse_qsl(u.query) if k != "c"]
+        tout = dict(parse_qsl(u.query))
+        telecharger = chemin.startswith("/media/") and tout.get("dl") == "1"
+        nom = re.sub(r'[\\/:*?"<>|\r\n]', " ", tout.get("nom", "video.mp4"))[:150]
+        q = [(k, v) for k, v in parse_qsl(u.query) if k not in ("c", "dl", "nom")]
         if chemin == "/api/catalog":
             q = [(k, v) for k, v in q if k != "fast"] + [("fast", "1")]
         code = code_flixora()
@@ -150,6 +153,9 @@ class Pont(BaseHTTPRequestHandler):
                     self.send_header(k, v)
                     if kl == "content-length":
                         longueur = v
+            if telecharger:
+                from urllib.parse import quote
+                self.send_header("Content-Disposition", "attachment; filename*=UTF-8''" + quote(nom))
             if longueur is None:
                 self.send_header("Connection", "close")
                 self.close_connection = True
@@ -320,18 +326,38 @@ def main():
                 log("⚠ Code FLIXORA PC faux : supprime pont_config.json et relance pour le retaper.")
     except Exception:
         pass
-    try:
-        with urllib.request.urlopen(f"http://127.0.0.1:{PORT_FLIXORA}/api/ping", timeout=2):
-            log("FLIXORA PC est ouvert ✔")
-    except Exception:
-        log("⚠ FLIXORA PC n'est pas ouvert : ouvre-le pour que les vidéos marchent.")
+    ok = False
+    for _ in range(15):
+        try:
+            with urllib.request.urlopen(f"http://127.0.0.1:{PORT_FLIXORA}/api/ping", timeout=2):
+                ok = True
+                break
+        except Exception:
+            time.sleep(1)
+    if ok:
+        log("Serveur FLIXORA ouvert ✔")
+        try:
+            with open(chercher_config_flixora() or "", encoding="utf-8") as f:
+                log("Dossier des vidéos :", json.load(f).get("folder", "?"))
+            req = urllib.request.Request(f"http://127.0.0.1:{PORT_FLIXORA}/api/catalog?fast=1&c={code_flixora()}",
+                                         headers={"X-Code": code_flixora()})
+            with urllib.request.urlopen(req, timeout=30) as r:
+                items = json.loads(r.read()).get("items", [])
+            films = sum(1 for i in items if i.get("type") != "serie")
+            series = [i for i in items if i.get("type") == "serie"]
+            eps = sum(len(s_.get("episodes", [])) for i in series for s_ in i.get("seasons", []))
+            log(f"{films} films · {len(series)} séries · {eps} épisodes")
+        except Exception:
+            pass
+    else:
+        log("⚠ Le serveur FLIXORA ne répond pas : relance DEMARRER-FLIXORA.bat.")
     port = int(CFG["port"])
     srv = Serveur(("127.0.0.1", port), Pont)
     if CFG.get("tunnel", True):
         threading.Thread(target=tunnel, args=(port,), daemon=True).start()
         threading.Thread(target=republier, daemon=True).start()
     threading.Thread(target=boucle_maj, daemon=True).start()
-    log("Laisse cette fenêtre ouverte (FLIXORA PC aussi). Ferme-la pour couper le site.")
+    log("Laisse cette fenêtre ouverte : c'est ton serveur. Ferme-la pour couper FLIXORA.")
     try:
         srv.serve_forever()
     except KeyboardInterrupt:

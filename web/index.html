@@ -11,6 +11,7 @@
   window.FX_BASE = base.replace(/\/$/, '');
   window.FX_OFF = !base;
   window.DESKTOP = {code: '', name: 'FLIXORA'};
+  if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function(){});
 })();
 </script>
 <link rel="icon" href="logo.png">
@@ -749,6 +750,95 @@ var tab = 'home', sheetStack = [], sync = {}, lastPhase = '', heroId = null;
 /* ======================================================================
    FLIXORA sur PC : même écran, servi par FLIXORA PC (http://127.0.0.1:8787/app)
    ====================================================================== */
+/* ---------- Téléchargements dans FLIXORA (regarder sans Wi-Fi, comme Netflix) ---------- */
+var FXDL = (function(){
+  var meta = {}; try { meta = JSON.parse(localStorage.getItem('fx:dl') || '{}'); } catch(e) {}
+  var file = [], ctrl = null, urls = {}, etat = {running: false, phase: ''}, compte = 0, fait = 0;
+  function sauver(){ try { localStorage.setItem('fx:dl', JSON.stringify(meta)); } catch(e) {} }
+  function possible(){ return !!(navigator.storage && navigator.storage.getDirectory); }
+  function dossier(){ return navigator.storage.getDirectory().then(function(r){ return r.getDirectoryHandle('flixora-videos', {create: true}); }); }
+  function videosDe(id){
+    var out = [];
+    (S.items || []).forEach(function(it){ (it.videos || []).forEach(function(v){
+      if (it.id === id || v.id === id) out.push({id: v.id, titre: it.title + (it.type === 'serie' ? ' · ' + (v.title || '') : ''), item: it.id});
+    }); });
+    return out;
+  }
+  function rafraichir(){ try { refreshAll(); } catch(e) {} }
+  // prépare les vidéos déjà téléchargées pour qu'elles se lancent tout de suite
+  if (possible()) dossier().then(function(d){
+    var ids = Object.keys(meta);
+    return Promise.all(ids.map(function(id){
+      return d.getFileHandle(id).then(function(h){ return h.getFile(); }).then(function(f){ urls[id] = URL.createObjectURL(f); })
+        .catch(function(){ delete meta[id]; });
+    })).then(function(){ sauver(); rafraichir(); });
+  }).catch(function(){});
+  function suivant(){
+    if (!file.length) { etat = {running: false, phase: 'fini'}; compte = fait = 0; rafraichir(); return; }
+    var v = file.shift(); fait++;
+    etat = {running: true, phase: 'videos', count: compte, index: fait, title: v.titre, id: v.id, done: 0, total: 0};
+    ctrl = new AbortController(); var ecrivain = null;
+    fetch(FX_BASE + '/media/' + v.id, {signal: ctrl.signal}).then(function(r){
+      if (!r.ok || !r.body) throw new Error('http');
+      etat.total = +r.headers.get('Content-Length') || 0;
+      return dossier().then(function(d){ return d.getFileHandle(v.id, {create: true}); }).then(function(h){ return h.createWritable(); }).then(function(w){
+        ecrivain = w; var lecteur = r.body.getReader();
+        function lire(){ return lecteur.read().then(function(x){
+          if (x.done) return w.close();
+          etat.done += x.value.length;
+          return w.write(x.value).then(lire);
+        }); }
+        return lire();
+      });
+    }).then(function(){
+      meta[v.id] = {t: v.titre, item: v.item, taille: etat.done, date: Date.now()}; sauver();
+      return dossier().then(function(d){ return d.getFileHandle(v.id); }).then(function(h){ return h.getFile(); }).then(function(f){ urls[v.id] = URL.createObjectURL(f); });
+    }).then(function(){ toast('Téléchargé : ' + v.titre); rafraichir(); suivant(); })
+    .catch(function(e){
+      try { ecrivain && ecrivain.abort(); } catch(_) {}
+      dossier().then(function(d){ return d.removeEntry(v.id); }).catch(function(){});
+      if (!e || e.name !== 'AbortError') toast('Téléchargement raté (serveur éteint ou téléphone plein ?)');
+      if (e && e.name === 'AbortError') file = [];
+      suivant();
+    });
+  }
+  return {
+    get etat(){ return etat; },
+    url: function(id){ return urls[id] || null; },
+    locaux: function(){ var o = {}; Object.keys(meta).forEach(function(id){ if (urls[id] || meta[id]) o[id] = 1; }); return o; },
+    ajouter: function(id){
+      if (!possible()) { toast('Ce navigateur ne peut pas télécharger. Prends Chrome ou Opera.'); return; }
+      if (window.FX_OFF) { toast('Le serveur est éteint pour l\'instant'); return; }
+      try { navigator.storage.persist && navigator.storage.persist(); } catch(e) {}
+      var n = videosDe(id).filter(function(v){ return !meta[v.id] && !file.some(function(f){ return f.id === v.id; }) && etat.id !== v.id; });
+      if (!n.length) return;
+      file = file.concat(n); compte += n.length;
+      if (!etat.running) suivant();
+    },
+    stop: function(){ file = []; if (ctrl) ctrl.abort(); },
+    supprimer: function(id){
+      var ids = videosDe(id).map(function(v){ return v.id; }); if (!ids.length) ids = [id];
+      dossier().then(function(d){ ids.forEach(function(x){ d.removeEntry(x).catch(function(){}); }); }).catch(function(){});
+      ids.forEach(function(x){ if (urls[x]) URL.revokeObjectURL(urls[x]); delete urls[x]; delete meta[x]; }); sauver();
+    },
+    toutSupprimer: function(){ this.supprimer('__tout__'); var self = this; Object.keys(meta).forEach(function(x){ self.supprimer(x); }); },
+    // sans Wi-Fi : on ne garde que ce qui est téléchargé
+    horsLigne: function(cat){
+      var items = (cat.items || []).map(function(it){
+        if (it.type === 'serie') {
+          var c = JSON.parse(JSON.stringify(it));
+          c.seasons = (c.seasons || []).map(function(sa){ sa.episodes = (sa.episodes || []).filter(function(e){ return meta[e.id]; }); return sa; })
+            .filter(function(sa){ return sa.episodes.length; });
+          return c.seasons.length ? c : null;
+        }
+        return meta[it.id] ? it : null;
+      }).filter(Boolean);
+      return {items: items};
+    }
+  };
+})();
+window.addEventListener('beforeunload', function(e){ if (FXDL.etat.running) { e.preventDefault(); e.returnValue = ''; } });
+
 if (window.DESKTOP && !window.App) (function(){
   var CODE = DESKTOP.code;
   function req(method, url, body){
@@ -769,18 +859,20 @@ if (window.DESKTOP && !window.App) (function(){
   function saveProg(){ req('POST', '/api/store/progress', progress); }
   window.App = {
     getState: function(){
-      var cat = req('GET', '/api/catalog?fast=1') || {items: []};
+      var cat = req('GET', '/api/catalog?fast=1');
+      if (cat && cat.items) { try { localStorage.setItem('fx:catalogue', JSON.stringify(cat)); } catch(e) {} }
+      else { try { cat = JSON.parse(localStorage.getItem('fx:catalogue') || 'null'); } catch(e) { cat = null; } cat = FXDL.horsLigne(cat || {items: []}); }
       var imgs = {};
       (cat.items || []).forEach(function(it){
         if (it.img) imgs[it.id] = imgUrl(it.id, it.img);
         (it.seasons || []).forEach(function(s){ (s.episodes || []).forEach(function(e){ if (e.img) imgs[e.id] = imgUrl(e.id, e.img); }); });
       });
-      return JSON.stringify({items: cat.items || [], pcName: DESKTOP.name, local: {}, imgs: imgs, progress: progress,
+      return JSON.stringify({items: cat.items || [], pcName: DESKTOP.name, local: FXDL.locaux(), imgs: imgs, progress: progress,
         ignored: [], host: '127.0.0.1:8787', code: CODE, auto: false, remote: true, metered: false});
     },
-    syncStatus: function(){ return '{"running":false}'; },
+    syncStatus: function(){ return JSON.stringify(FXDL.etat); },
     sync: function(){ setTimeout(function(){ refreshAll(); toast('Bibliothèque à jour'); }, 50); },
-    stopSync: function(){}, download: function(){}, deleteLocal: function(){}, deleteAll: function(){},
+    stopSync: function(){ FXDL.stop(); }, download: function(id){ FXDL.ajouter(id); }, deleteLocal: function(id){ FXDL.supprimer(id); }, deleteAll: function(){ FXDL.toutSupprimer(); },
     play: function(id){ WebPlayer.open(id); },
     playTrailer: function(url, title){ WebPlayer.trailer(url, title); },
     youtubeTrailer: function(t){ window.open('https://www.youtube.com/results?search_query=' + encodeURIComponent(t + ' bande annonce')); },
@@ -802,6 +894,7 @@ if (window.DESKTOP && !window.App) (function(){
     toast: function(m){ toast(m); }
   };
   window.__desktopProgress = function(){ return progress; };
+
   if (window.innerWidth > 820) document.documentElement.classList.add('desktop');
 })();
 
@@ -880,7 +973,7 @@ var WebPlayer = (function(){
     panel();
     var t = T(); qsel = q;
     if (!q && !forced) {
-      live = false; v.src = FX_BASE + '/media/' + cur + '?c=' + encodeURIComponent(DESKTOP.code);
+      live = false; v.src = FXDL.url(cur) || (FX_BASE + '/media/' + cur + '?c=' + encodeURIComponent(DESKTOP.code));
       v.onloadedmetadata = function(){ v.currentTime = t; v.play().catch(function(){}); v.onloadedmetadata = null; };
     } else {
       if (!ldur) { var r = probeDur(); ldur = r && r.dur ? r.dur : (v.duration || 0); }
@@ -955,7 +1048,7 @@ var WebPlayer = (function(){
       // son pas lisible par le navigateur (E-AC3, AC3, DTS…) : FLIXORA PC le convertit pendant la lecture
       msg('Préparation du son…'); showUi(); goLive(); return;
     }
-    v.src = FX_BASE + '/media/' + id + '?c=' + encodeURIComponent(window.DESKTOP ? DESKTOP.code : '');
+    v.src = FXDL.url(id) || (FX_BASE + '/media/' + id + '?c=' + encodeURIComponent(window.DESKTOP ? DESKTOP.code : ''));
     var p = (window.__desktopProgress ? __desktopProgress() : S.progress)[id];
     // filet de sécurité : l'image passe mais aucun son n'est décodé → conversion du son par le PC
     var myId = id;
@@ -1512,7 +1605,7 @@ function detailHtml(id){
   if (st !== 'none') h += '<div class="dl-line">' + IC.okc + (st === 'all' ? 'Téléchargé : marche sans réseau' : 'En partie téléchargé') + '</div>';
   h += '<div class="d-btns"><button class="btn white wide" onclick="App.play(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : 'Lecture') + (it.type === 'serie' ? ' ' + r.label : '') + '</button>';
   if (r.started && r.pct > 0) h += '<div class="pbar" style="position:static;border-radius:2px;margin:-2px 0 2px"><i style="width:' + r.pct + '%"></i></div>';
-  if (st !== 'all' && !window.DESKTOP) {
+  if (st !== 'all') {
     var downloading = sync.running && it.videos.some(function(v){ return v.id === sync.id; });
     h += '<button class="btn grey wide" onclick="dlItem(\'' + it.id + '\')">' + IC.dl + (downloading ? 'Téléchargement…' : (it.type === 'serie' ? 'Télécharger la série' : 'Télécharger')) + '</button>';
   }
@@ -1554,7 +1647,6 @@ function episodesHtml(it){
   return h;
 }
 function epState(e){
-  if (window.DESKTOP) return '';
   if (isLocal(e.id)) return '<button class="st ok" onclick="askDelete(\'' + e.id + '\')">' + IC.okc + '</button>';
   if (sync.running && sync.id === e.id) {
     var p = sync.total ? Math.round(sync.done * 100 / sync.total) : 0;
@@ -1576,7 +1668,7 @@ function dlItem(id, force){
     $('cYes').onclick = function(){ c.remove(); dlItem(id, true); };
     return;
   }
-  App.download(id); toast('Copie demandée'); setTimeout(refreshAll, 800);
+  App.download(id); toast(window.DESKTOP ? 'Téléchargement dans FLIXORA…' : 'Copie demandée'); setTimeout(refreshAll, 800);
 }
 function toggleWatched(id){ var p = prog(id); App.markWatched(id, !(p && p.w)); refreshAll(); }
 function askDelete(id){
@@ -2382,7 +2474,7 @@ setInterval(pollSync, 1000);
 /* serveur éteint : petit bandeau + on réessaie tout seul */
 if (window.FX_OFF) (function(){
   var b = document.createElement('div');
-  b.textContent = 'Le serveur FLIXORA est éteint pour l\'instant — ça revient dès qu\'il est rallumé.';
+  b.textContent = 'Serveur éteint ou pas de réseau — tes téléchargements marchent quand même.';
   b.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;background:#e50914;color:#fff;font:700 13px system-ui,sans-serif;text-align:center;padding:calc(6px + env(safe-area-inset-top,0px)) 10px 6px';
   document.body.appendChild(b);
   setInterval(function(){
