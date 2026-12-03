@@ -766,7 +766,6 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 .fx-dl-vide p{margin:14px 0 20px;line-height:1.5}
 .fx-dl-total{color:#888;font-size:13px;margin-top:16px}
 /* version téléphone, comme l'appli Netflix sur mobile : en haut seulement téléchargements, recherche, notifications */
-#updNowBtn{display:none!important}
 html:not(.desktop) .fx-avatar,html:not(.desktop) #syncBtn,html:not(.desktop) #fsBtn,html:not(.desktop) .fx-infos{display:none!important}
 </style>
 <script>
@@ -854,7 +853,7 @@ var tab = 'home', sheetStack = [], sync = {}, lastPhase = '', heroId = null;
    FLIXORA sur PC : même écran, servi par FLIXORA PC (http://127.0.0.1:8787/app)
    ====================================================================== */
 /* ---------- Téléchargements dans FLIXORA (regarder sans Wi-Fi, comme Netflix) ---------- */
-window.FX_SANS_DL = true;   // FLIXORA : on regarde seulement, pas de téléchargement
+window.FX_SANS_DL = false;  // téléchargements : oui, mais lents (le PC limite la vitesse pour ne pas faire laguer)
 var FXDL = (function(){
   var meta = {}; try { meta = JSON.parse(localStorage.getItem('fx:dl') || '{}'); } catch(e) {}
   var file = [], ctrl = null, urls = {}, etat = {running: false, phase: ''}, compte = 0, fait = 0;
@@ -887,7 +886,7 @@ var FXDL = (function(){
     var v = file.shift(); fait++;
     etat = {running: true, phase: 'videos', count: compte, index: fait, title: v.titre, id: v.id, done: 0, total: 0};
     ctrl = new AbortController(); var ecrivain = null;
-    fetch(FX_BASE + '/media/' + v.id, {signal: ctrl.signal}).then(function(r){
+    fetch(FX_BASE + '/media/' + v.id + '?fxdl=1', {signal: ctrl.signal}).then(function(r){
       if (!r.ok || !r.body) throw new Error('http');
       etat.total = +r.headers.get('Content-Length') || 0;
       return dossier().then(function(d){ return d.getFileHandle(v.id, {create: true}); }).then(function(h){ return h.createWritable(); }).then(function(w){
@@ -1590,6 +1589,7 @@ function fxOuvrirProfil(e){
   var p = document.createElement('div'); p.id = 'fxPanel'; p.className = 'fx-panel fx-menu';
   p.innerHTML = '<div class="moi"><img src="' + esc(ppSrc()) + '" alt=""><b>' + esc(ppName()) + '</b></div>' +
     '<button onclick="fxFermer();setTab(\'me\')">' + IC.user + 'Ma FLIXORA</button>' +
+    '<button onclick="fxFermer();setTab(\'dl\')">' + IC.dl + 'Téléchargements</button>' +
     (DISCORD ? '<button class="sep" onclick="fxFermer();discordLogout()">Se déconnecter de FLIXORA</button>' : '');
   document.body.appendChild(p);
 }
@@ -2833,7 +2833,7 @@ setInterval(pollSync, 1000);
 /* serveur éteint : petit bandeau + on réessaie tout seul */
 if (window.FX_OFF) (function(){
   var b = document.createElement('div');
-  b.textContent = 'Le serveur FLIXORA est éteint pour l\'instant — ça revient dès qu\'il est rallumé.';
+  b.textContent = 'Serveur éteint ou pas de réseau — tes téléchargements marchent quand même.';
   b.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;background:#e50914;color:#fff;font:700 13px system-ui,sans-serif;text-align:center;padding:calc(6px + env(safe-area-inset-top,0px)) 10px 6px';
   document.body.appendChild(b);
   setInterval(function(){

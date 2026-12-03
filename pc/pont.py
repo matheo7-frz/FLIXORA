@@ -27,7 +27,12 @@ def log(*a):
 
 def charger_config():
     cfg = {"site": "https://flixora-sigma.vercel.app", "depot": "matheo7-frz/FLIXORA", "branche": "site-web",
-           "cle": secrets.token_urlsafe(24), "port": 8790, "flixora_pc": "", "mises_a_jour": True, "tunnel": True}
+           "cle": secrets.token_urlsafe(24), "port": 8790, "flixora_pc": "", "mises_a_jour": True, "tunnel": True,
+           # vitesse max envoyée par ton PC (en mégabits/s), pour ne pas faire laguer ton réseau
+           "debit_max_mbits": 12, "debit_telechargement_mbits": 3, "debit_jeu_mbits": 2,
+           "jeux": ["FortniteClient-Win64-Shipping.exe", "FortniteLauncher.exe", "VALORANT-Win64-Shipping.exe", "cs2.exe",
+                    "RocketLeague.exe", "GTA5.exe", "GTA5_Enhanced.exe", "r5apex.exe", "cod.exe", "ModernWarfare.exe",
+                    "javaw.exe", "Minecraft.Windows.exe", "RobloxPlayerBeta.exe", "League of Legends.exe", "EscapeFromTarkov.exe"]}
     if os.path.exists(CONFIG):
         with open(CONFIG, encoding="utf-8") as f:
             cfg.update(json.load(f))
@@ -86,6 +91,63 @@ def code_flixora():
     return cache_code["code"]
 
 
+# ---------------------------------------------------------------- limite de vitesse (anti-lag)
+class Limiteur:
+    """Ne laisse pas sortir plus de X octets par seconde (partagé entre tous les spectateurs)."""
+    def __init__(self, mbits):
+        self.verrou = threading.Lock()
+        self.regler(mbits)
+        self.dispo = 0
+        self.t = time.monotonic()
+
+    def regler(self, mbits):
+        self.debit = max(0.25, float(mbits)) * 1_000_000 / 8
+
+    def attendre(self, n):
+        while True:
+            with self.verrou:
+                maint = time.monotonic()
+                # réserve de 0,1 s seulement : pas de grosse rafale qui ferait monter ton ping
+                self.dispo = min(self.debit * 0.1, self.dispo + (maint - self.t) * self.debit)
+                self.t = maint
+                if self.dispo >= n or (n > self.debit * 0.1 and self.dispo >= self.debit * 0.1):
+                    self.dispo -= n
+                    return
+                manque = (n - self.dispo) / self.debit
+            time.sleep(min(manque, 0.25))
+
+
+LIMITE_TOTALE = Limiteur(CFG.get("debit_max_mbits", 12))
+LIMITE_DL = Limiteur(CFG.get("debit_telechargement_mbits", 3))
+etat_jeu = {"actif": False}
+verrou_dl = threading.Semaphore(1)     # un seul téléchargement à la fois pour tout le monde
+
+
+def surveiller_jeux():
+    """Mode jeu : si un jeu est ouvert sur le PC, FLIXORA ralentit pour ne pas te faire laguer."""
+    jeux = {j.lower() for j in CFG.get("jeux", [])}
+    while True:
+        actif = False
+        if os.name == "nt" and jeux:
+            try:
+                sortie = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True, timeout=15,
+                                        creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0)).stdout.lower()
+                actif = any('"' + j + '"' in sortie for j in jeux)
+            except Exception:
+                pass
+        if actif != etat_jeu["actif"]:
+            etat_jeu["actif"] = actif
+            if actif:
+                LIMITE_TOTALE.regler(CFG.get("debit_jeu_mbits", 2))
+                LIMITE_DL.regler(min(1, CFG.get("debit_jeu_mbits", 2)))
+                log("🎮 Jeu détecté : FLIXORA ralentit pour que tu ne lagues pas.")
+            else:
+                LIMITE_TOTALE.regler(CFG.get("debit_max_mbits", 12))
+                LIMITE_DL.regler(CFG.get("debit_telechargement_mbits", 3))
+                log("🎮 Jeu fermé : FLIXORA reprend sa vitesse normale.")
+        time.sleep(15)
+
+
 # ---------------------------------------------------------------- pont (lecture seule)
 class Pont(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
@@ -120,8 +182,9 @@ class Pont(BaseHTTPRequestHandler):
             return self.repondre(403, {"error": "interdit"})
         tout = dict(parse_qsl(u.query))
         telecharger = chemin.startswith("/media/") and tout.get("dl") == "1"
+        hors_ligne = chemin.startswith("/media/") and tout.get("fxdl") == "1"   # téléchargement pour regarder sans réseau
         nom = re.sub(r'[\\/:*?"<>|\r\n]', " ", tout.get("nom", "video.mp4"))[:150]
-        q = [(k, v) for k, v in parse_qsl(u.query) if k not in ("c", "dl", "nom")]
+        q = [(k, v) for k, v in parse_qsl(u.query) if k not in ("c", "dl", "nom", "fxdl")]
         if chemin == "/api/catalog":
             q = [(k, v) for k, v in q if k != "fast"] + [("fast", "1")]
         code = code_flixora()
@@ -162,11 +225,22 @@ class Pont(BaseHTTPRequestHandler):
             self.end_headers()
             if self.command == "HEAD":
                 return
-            while True:
-                bloc = r.read(256 * 1024)
-                if not bloc:
-                    break
-                self.wfile.write(bloc)
+            if hors_ligne and not verrou_dl.acquire(timeout=1):
+                pass   # un autre téléchargement est en cours : on avance quand même, mais tout doucement
+            else:
+                hors_ligne = hors_ligne and "pris"
+            try:
+                while True:
+                    bloc = r.read(16 * 1024)
+                    if not bloc:
+                        break
+                    if hors_ligne:
+                        LIMITE_DL.attendre(len(bloc))
+                    LIMITE_TOTALE.attendre(len(bloc))
+                    self.wfile.write(bloc)
+            finally:
+                if hors_ligne == "pris":
+                    verrou_dl.release()
         except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, socket.timeout):
             pass
         finally:
@@ -460,6 +534,9 @@ def main():
         threading.Thread(target=tunnel, args=(port,), daemon=True).start()
         threading.Thread(target=republier, daemon=True).start()
     threading.Thread(target=boucle_maj, daemon=True).start()
+    threading.Thread(target=surveiller_jeux, daemon=True).start()
+    log(f"Vitesse max : {CFG.get('debit_max_mbits', 12)} Mb/s (téléchargements {CFG.get('debit_telechargement_mbits', 3)} Mb/s, "
+        f"en jeu {CFG.get('debit_jeu_mbits', 2)} Mb/s) — à changer dans pont_config.json")
     log("Laisse cette fenêtre ouverte : c'est ton serveur. Ferme-la pour couper FLIXORA.")
     try:
         srv.serve_forever()
