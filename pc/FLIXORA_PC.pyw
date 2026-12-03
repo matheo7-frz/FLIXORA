@@ -1564,6 +1564,7 @@ class Handler(BaseHTTPRequestHandler):
                         break
                 self.app.event("Catalogue envoyé au téléphone (%s)" % client)
                 self.app.last_phone = (time.time(), client)
+                self.app.see_phone(self.headers.get("X-Phone") or "", client)
                 self.app.refresh_stats()
                 return self._send_json(cat if local or not up else up.phone_catalog(cat))
             if path.startswith("/media/"):
@@ -2781,6 +2782,7 @@ class FlixoraServer:
         self.on_pair = None      # appelé avec (req, name, ip) pour afficher « Accepter ? »
         self.on_pick_folder = None
         self.last_phone = None
+        self.phones = dict(self.cfg.get("phones") or {})   # nom → [dernier contact, adresse]
 
     # ---- données de l'appli PC (progression, ma liste, tickets…)
     STORE_KEYS = ("progress", "mylist", "fun")
@@ -2824,6 +2826,17 @@ class FlixoraServer:
         else:
             self.pairs[req]["state"] = "no"
         return req
+
+    def see_phone(self, name, ip):
+        """plusieurs téléphones peuvent être reliés (le même code) : on retient chacun"""
+        name = (name or "").strip()[:40] or ("Téléphone " + ip)
+        remote = ip.startswith("100.") and 64 <= int((ip.split(".") + ["0", "0"])[1] or 0) <= 127
+        self.phones[name] = [time.time(), ip, remote]
+        if len(self.phones) > 8:
+            for k in sorted(self.phones, key=lambda k: self.phones[k][0])[:-8]:
+                del self.phones[k]
+        self.cfg["phones"] = self.phones
+        save_config(self.cfg)
 
     def answer_pair(self, req, accept):
         if req in self.pairs:
@@ -3236,12 +3249,18 @@ def run_gui():
             phone_var.set("Copie en cours vers le téléphone…")
             phone_sub.set("%d vidéo(s) en train de partir" % sending)
             phone_lbl.config(fg="#46d369")
-        elif lp:
-            ago = int(time.time() - lp[0])
-            when = "à l'instant" if ago < 60 else "il y a %d min" % (ago // 60) if ago < 3600 else "il y a %d h" % (ago // 3600)
-            phone_var.set("✓ Téléphone relié — dernier contact %s" % when)
-            phone_sub.set("Tout ce que tu mets dans ton dossier se copie tout seul sur le téléphone.")
-            phone_lbl.config(fg="#46d369" if ago < 900 else TXT)
+        elif server.phones or lp:
+            def when(t):
+                ago = int(time.time() - t)
+                return "à l'instant" if ago < 60 else "il y a %d min" % (ago // 60) if ago < 3600 else \
+                    "il y a %d h" % (ago // 3600) if ago < 86400 else "il y a %d j" % (ago // 86400)
+            ph = sorted(server.phones.items(), key=lambda kv: -kv[1][0])
+            n = len(ph) or 1
+            last = ph[0][1][0] if ph else lp[0]
+            phone_var.set("✓ %d téléphone%s relié%s — dernier contact %s" % (n, "s" if n > 1 else "", "s" if n > 1 else "", when(last)))
+            phone_sub.set("   ".join("• %s (%s%s)" % (k, when(v[0]), ", de loin" if len(v) > 2 and v[2] else "") for k, v in ph[:4])
+                          or "Tout ce que tu mets dans ton dossier se copie tout seul sur le téléphone.")
+            phone_lbl.config(fg="#46d369" if time.time() - last < 900 else TXT)
         root.after(2000, refresh_phone)
     root.after(1500, refresh_phone)
 

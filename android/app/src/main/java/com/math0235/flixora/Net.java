@@ -36,6 +36,8 @@ public class Net {
         con.setConnectTimeout(timeout);
         con.setReadTimeout(Math.max(timeout, 15000));
         con.setRequestProperty("X-Code", code);
+        // le nom du téléphone : FLIXORA PC affiche la liste de tes téléphones reliés
+        con.setRequestProperty("X-Phone", (android.os.Build.MANUFACTURER + " " + android.os.Build.MODEL).trim().replaceAll("[^\\x20-\\x7e]", ""));
         return con;
     }
 
