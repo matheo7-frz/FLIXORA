@@ -766,6 +766,7 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 .fx-dl-vide p{margin:14px 0 20px;line-height:1.5}
 .fx-dl-total{color:#888;font-size:13px;margin-top:16px}
 /* version téléphone, comme l'appli Netflix sur mobile : en haut seulement téléchargements, recherche, notifications */
+#updNowBtn{display:none!important}
 html:not(.desktop) .fx-avatar,html:not(.desktop) #syncBtn,html:not(.desktop) #fsBtn,html:not(.desktop) .fx-infos{display:none!important}
 </style>
 <script>
@@ -853,6 +854,7 @@ var tab = 'home', sheetStack = [], sync = {}, lastPhase = '', heroId = null;
    FLIXORA sur PC : même écran, servi par FLIXORA PC (http://127.0.0.1:8787/app)
    ====================================================================== */
 /* ---------- Téléchargements dans FLIXORA (regarder sans Wi-Fi, comme Netflix) ---------- */
+window.FX_SANS_DL = true;   // FLIXORA : on regarde seulement, pas de téléchargement
 var FXDL = (function(){
   var meta = {}; try { meta = JSON.parse(localStorage.getItem('fx:dl') || '{}'); } catch(e) {}
   var file = [], ctrl = null, urls = {}, etat = {running: false, phase: ''}, compte = 0, fait = 0;
@@ -867,8 +869,13 @@ var FXDL = (function(){
     return out;
   }
   function rafraichir(){ try { refreshAll(); } catch(e) {} }
+  // plus de téléchargements : on libère la place des anciens
+  if (window.FX_SANS_DL) {
+    if (Object.keys(meta).length && possible()) dossier().then(function(d){ Object.keys(meta).forEach(function(id){ d.removeEntry(id).catch(function(){}); }); }).catch(function(){});
+    meta = {}; sauver();
+  }
   // prépare les vidéos déjà téléchargées pour qu'elles se lancent tout de suite
-  if (possible()) dossier().then(function(d){
+  if (!window.FX_SANS_DL && possible()) dossier().then(function(d){
     var ids = Object.keys(meta);
     return Promise.all(ids.map(function(id){
       return d.getFileHandle(id).then(function(h){ return h.getFile(); }).then(function(f){ urls[id] = URL.createObjectURL(f); })
@@ -910,6 +917,7 @@ var FXDL = (function(){
     meta: function(){ return meta; },
     locaux: function(){ var o = {}; Object.keys(meta).forEach(function(id){ if (urls[id] || meta[id]) o[id] = 1; }); return o; },
     ajouter: function(id){
+      if (window.FX_SANS_DL) return;
       if (!possible()) { toast('Ce navigateur ne peut pas télécharger. Prends Chrome ou Opera.'); return; }
       if (window.FX_OFF) { toast('Le serveur est éteint pour l\'instant'); return; }
       try { navigator.storage.persist && navigator.storage.persist(); } catch(e) {}
@@ -1582,7 +1590,6 @@ function fxOuvrirProfil(e){
   var p = document.createElement('div'); p.id = 'fxPanel'; p.className = 'fx-panel fx-menu';
   p.innerHTML = '<div class="moi"><img src="' + esc(ppSrc()) + '" alt=""><b>' + esc(ppName()) + '</b></div>' +
     '<button onclick="fxFermer();setTab(\'me\')">' + IC.user + 'Ma FLIXORA</button>' +
-    '<button onclick="fxFermer();setTab(\'dl\')">' + IC.dl + 'Téléchargements</button>' +
     (DISCORD ? '<button class="sep" onclick="fxFermer();discordLogout()">Se déconnecter de FLIXORA</button>' : '');
   document.body.appendChild(p);
 }
@@ -1879,7 +1886,7 @@ function detailHtml(id){
   if (st !== 'none') h += '<div class="dl-line">' + IC.okc + (st === 'all' ? 'Téléchargé : marche sans réseau' : 'En partie téléchargé') + '</div>';
   h += '<div class="d-btns"><button class="btn white wide" onclick="App.play(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : 'Lecture') + (it.type === 'serie' ? ' ' + r.label : '') + '</button>';
   if (r.started && r.pct > 0) h += '<div class="pbar" style="position:static;border-radius:2px;margin:-2px 0 2px"><i style="width:' + r.pct + '%"></i></div>';
-  if (st !== 'all') {
+  if (st !== 'all' && !window.FX_SANS_DL) {
     var downloading = sync.running && it.videos.some(function(v){ return v.id === sync.id; });
     if (it.type === 'serie') {
       var rv = resumeOf(it), dejaEp = isLocal(rv.vid);
@@ -1917,7 +1924,7 @@ function episodesHtml(it){
   var h = '<div class="season-sel"><select onchange="curSeason[\'' + it.id + '\']=+this.value;refreshSheet()">' +
     seasons.map(function(s){ return '<option value="' + s.n + '"' + (s.n === season.n ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') +
     '</select><span>' + season.episodes.length + ' épisode' + (season.episodes.length > 1 ? 's' : '') + '</span>' +
-    (window.DESKTOP ? (function(){
+    (window.DESKTOP && !window.FX_SANS_DL ? (function(){
       var aTel = season.episodes.filter(function(e){ return !isLocal(e.id); }).length;
       return '<button class="fx-dlsaison' + (aTel ? '' : ' ok') + '" onclick="dlSaison(\'' + it.id + '\',' + season.n + ')" aria-label="Télécharger la saison" title="' +
         (aTel ? 'Télécharger ' + esc(season.name) : esc(season.name) + ' téléchargée') + '">' + (aTel ? IC.dl : IC.okc) + '</button>';
@@ -1932,6 +1939,7 @@ function episodesHtml(it){
   return h;
 }
 function epState(e){
+  if (window.FX_SANS_DL) return '';
   if (isLocal(e.id)) return '<button class="st ok" onclick="askDelete(\'' + e.id + '\')">' + IC.okc + '</button>';
   if (sync.running && sync.id === e.id) {
     var p = sync.total ? Math.round(sync.done * 100 / sync.total) : 0;
@@ -2825,7 +2833,7 @@ setInterval(pollSync, 1000);
 /* serveur éteint : petit bandeau + on réessaie tout seul */
 if (window.FX_OFF) (function(){
   var b = document.createElement('div');
-  b.textContent = 'Serveur éteint ou pas de réseau — tes téléchargements marchent quand même.';
+  b.textContent = 'Le serveur FLIXORA est éteint pour l\'instant — ça revient dès qu\'il est rallumé.';
   b.style.cssText = 'position:fixed;left:0;right:0;top:0;z-index:99999;background:#e50914;color:#fff;font:700 13px system-ui,sans-serif;text-align:center;padding:calc(6px + env(safe-area-inset-top,0px)) 10px 6px';
   document.body.appendChild(b);
   setInterval(function(){
