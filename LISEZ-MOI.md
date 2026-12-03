@@ -5,7 +5,7 @@ L'ancien FLIXORA (APK + FLIXORA PC) n'est pas modifié.
 
 ## Sur le PC
 1. Ouvre **FLIXORA PC** comme d'habitude (c'est lui qui a tes films et séries).
-2. Double-clic sur `pc/LANCER-FLIXORA-WEB.bat` (le « pont »). Laisse les deux ouverts.
+2. Double-clic sur `pc/DEMARRER-FLIXORA.bat` : il ouvre FLIXORA PC et le « pont ». Laisse la fenêtre ouverte.
    Le pont ouvre FLIXORA PC au site **en lecture seule** : personne ne peut rien changer sur ton PC,
    et le code de FLIXORA PC reste sur ton PC.
 

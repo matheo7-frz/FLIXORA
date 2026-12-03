@@ -38,7 +38,7 @@ def charger_config():
 
 CFG = charger_config()
 try:
-    with open(os.path.join(ICI, "..", "web", "version.json"), encoding="utf-8") as _f:
+    with open(os.path.join(ICI, "version.json"), encoding="utf-8") as _f:
         VERSION = json.load(_f).get("pont", VERSION)
 except Exception:
     pass
@@ -201,7 +201,7 @@ def publier(url):
             return bool(json.loads(r.read() or b"{}").get("ok"))
     except urllib.error.HTTPError as e:
         if e.code == 401:
-            log("⚠ Mauvaise clé : mets la clé de CLE-POUR-VERCEL.txt dans Vercel (FLIXORA_CLE), puis Redeploy.")
+            log("⚠ Vercel refuse : mets la clé de CLE-POUR-VERCEL.txt dans Vercel (FLIXORA_CLE), puis Redeploy.")
         else:
             log("⚠ Le site Vercel ne répond pas :", e)
     except Exception as e:
@@ -260,15 +260,13 @@ def verifier_maj():
     try:
         with urllib.request.urlopen(f"https://codeload.github.com/{depot}/zip/refs/heads/{br}", timeout=120) as r:
             archive = zipfile.ZipFile(io.BytesIO(r.read()))
-        racine = os.path.normpath(os.path.join(ICI, ".."))
+        cibles = {"pc/pont.py": "pont.py", "pc/DEMARRER-FLIXORA.bat": "DEMARRER-FLIXORA.bat",
+                  "web/version.json": "version.json"}
         for info in archive.infolist():
             parts = info.filename.split("/", 1)
-            if len(parts) < 2 or info.is_dir():
+            if len(parts) < 2 or info.is_dir() or parts[1] not in cibles:
                 continue
-            rel = parts[1]
-            if rel not in ("pc/pont.py", "pc/LANCER-FLIXORA-WEB.bat", "web/version.json"):
-                continue
-            cible = os.path.normpath(os.path.join(racine, rel))
+            cible = os.path.join(ICI, cibles[parts[1]])
             with open(cible + ".maj", "wb") as f:
                 f.write(archive.read(info))
             os.replace(cible + ".maj", cible)
@@ -299,7 +297,7 @@ def main():
     if cfg_fx:
         log("FLIXORA PC trouvé :", os.path.dirname(cfg_fx))
     else:
-        log("⚠ FLIXORA PC introuvable. Lance FLIXORA PC au moins une fois, ou mets ce dossier à côté de FLIXORA_PC.pyw.")
+        log("⚠ FLIXORA PC introuvable : mets FLIXORA_PC.pyw dans ce dossier et lance DEMARRER-FLIXORA.bat.")
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{PORT_FLIXORA}/api/ping", timeout=2):
             log("FLIXORA PC est ouvert ✔")
