@@ -212,7 +212,7 @@ public class SyncService extends Service {
             // ------- vidéos
             List<JSONObject[]> todo = new ArrayList<>();
             Set<String> ignored = Store.ignored(c);
-            // en données mobiles, on ne copie rien tout seul (pour ne pas vider le forfait)
+            // en données mobiles, seuls les épisodes réparés par le PC se recopient (le reste attend le Wi-Fi)
             boolean auto = Store.auto(c) && !Store.metered(c);
             Set<String> freshIds = new HashSet<>();
             for (JSONObject[] v : Store.allVideos(fresh)) freshIds.add(v[0].optString("id"));
@@ -284,7 +284,7 @@ public class SyncService extends Service {
             phase = "fini";
             currentId = "";
             if (stopAsked) message = "Copie arrêtée";
-            else if (count == 0) message = Store.metered(c) && Store.auto(c) ? "À jour (les copies attendent le Wi-Fi)" : "Tout est à jour";
+            else if (count == 0) message = Store.metered(c) && Store.auto(c) ? "À jour (les épisodes réparés se copient partout, les nouveautés attendent le Wi-Fi)" : "Tout est à jour";
             else message = "Copie terminée";
         } catch (Exception e) {
             phase = "erreur";
