@@ -911,7 +911,7 @@ public class PlayerActivity extends Activity {
                 public void onClick(View v) { mp.select(androidx.media3.common.C.TRACK_TYPE_TEXT, t); closePanel(); }
             });
         }
-        TextView dbg = label("Son : " + mp.audioInfo(), 11, false);
+        TextView dbg = label("Son : " + mp.audioInfo() + "\n\nJournal :\n" + XVideo.lastLog(8), 11, false);
         dbg.setTextColor(0xFF777777);
         dbg.setPadding(0, dp(18), 0, 0);
         if (subs.isEmpty()) {

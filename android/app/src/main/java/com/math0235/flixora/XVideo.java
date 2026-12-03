@@ -64,10 +64,60 @@ public class XVideo extends FrameLayout {
         create();
     }
 
+    /** 0 = FFmpeg d'abord pour le son, 1 = décodeurs du téléphone d'abord (FFmpeg seulement si besoin) */
+    int mode = 0;
+    int retries = 0, targetPos = -1, lastPos = 0;
+    long targetAt = 0;
+
+    // ---- petit journal du lecteur (visible dans « Audio et sous-titres »)
+    static final java.util.ArrayList<String> LOG = new java.util.ArrayList<>();
+    static void log(Context c, String m) {
+        String line = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.FRANCE).format(new java.util.Date()) + " " + m;
+        synchronized (LOG) {
+            if (LOG.isEmpty()) {
+                String old = Store.prefs(c).getString("playerlog", "");
+                if (!old.isEmpty()) for (String l : old.split("\n")) LOG.add(l);
+            }
+            LOG.add(line);
+            while (LOG.size() > 40) LOG.remove(0);
+            StringBuilder sb = new StringBuilder();
+            for (String l : LOG) { if (sb.length() > 0) sb.append('\n'); sb.append(l); }
+            Store.prefs(c).edit().putString("playerlog", sb.toString()).apply();
+        }
+    }
+    static String lastLog(int n) {
+        synchronized (LOG) {
+            StringBuilder sb = new StringBuilder();
+            for (int i = Math.max(0, LOG.size() - n); i < LOG.size(); i++) { if (sb.length() > 0) sb.append('\n'); sb.append(LOG.get(i)); }
+            return sb.toString();
+        }
+    }
+
     void create() {
-        DefaultRenderersFactory rf = new DefaultRenderersFactory(getContext())
-                // le décodeur FFmpeg (logiciel) passe en premier pour le son : il lit tout
-                .setExtensionRendererMode(DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER)
+        DefaultRenderersFactory rf = new DefaultRenderersFactory(getContext()) {
+            // le son 5.1 / 7.1 est mélangé en stéréo : sur un téléphone, sinon les voix (canal central) disparaissent
+            @Override
+            protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(Context c, boolean enableFloatOutput, boolean enableParams) {
+                androidx.media3.common.audio.ChannelMixingAudioProcessor mix = new androidx.media3.common.audio.ChannelMixingAudioProcessor();
+                for (int n = 1; n <= 6; n++) {
+                    try { mix.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.createForConstantPower(n, 2)); }
+                    catch (Throwable ignored) { }
+                }
+                try {
+                    // 7.1 : avant G/D, centre (voix) des deux côtés, basses ignorées, arrière et côtés mélangés
+                    mix.putChannelMixingMatrix(new androidx.media3.common.audio.ChannelMixingMatrix(8, 2, new float[]{
+                            1f, 0f, 0f, 1f, .7071f, .7071f, 0f, 0f, .7071f, 0f, 0f, .7071f, .7071f, 0f, 0f, .7071f}));
+                    mix.putChannelMixingMatrix(new androidx.media3.common.audio.ChannelMixingMatrix(7, 2, new float[]{
+                            1f, 0f, 0f, 1f, .7071f, .7071f, 0f, 0f, .7071f, 0f, 0f, .7071f, .5f, .5f}));
+                } catch (Throwable ignored) { }
+                return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(c)
+                        .setAudioProcessors(new androidx.media3.common.audio.AudioProcessor[]{mix})
+                        .setEnableFloatOutput(false)
+                        .build();
+            }
+        }
+                .setExtensionRendererMode(mode == 0 ? DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
+                        : DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                 .setEnableDecoderFallback(true);
         player = new ExoPlayer.Builder(getContext(), rf).build();
         player.setVideoSurfaceView(surface);
@@ -92,7 +142,30 @@ public class XVideo extends FrameLayout {
                     if (m != null) why.append(": ").append(m.length() > 90 ? m.substring(0, 90) : m);
                 }
                 exoError = why.toString();
-                if (!legacyTried && lastUri != null) { useLegacy(); return; }
+                log(getContext(), "Erreur (mode " + mode + ") : " + exoError);
+                if (retries < 3 && lastUri != null) {
+                    // on relance un lecteur tout neuf à l'endroit voulu (un décodeur qui plante après un saut
+                    // repart très bien à neuf) ; au 3e essai, décodeurs du téléphone en premier
+                    retries++;
+                    boolean recentSeek = targetPos >= 0 && System.currentTimeMillis() - targetAt < 8000;
+                    int at = recentSeek ? targetPos : Math.max(lastPos, 0);
+                    boolean was = player == null || player.getPlayWhenReady();
+                    if (retries >= 3) mode = 1;
+                    if (player != null) { player.release(); player = null; }
+                    create();
+                    preparedSent = true;           // pas de nouveau « prêt » : on reprend simplement
+                    prepareSource(lastUri, lastHeaders);
+                    player.seekTo(at);
+                    player.setPlayWhenReady(was);
+                    log(getContext(), "Relance n°" + retries + " à " + (at / 1000) + " s (mode " + mode + ")");
+                    return;
+                }
+                if (!legacyTried && lastUri != null) {
+                    pendingSeek = Math.max(lastPos, targetPos);
+                    log(getContext(), "Passage au lecteur Android (secours)");
+                    useLegacy();
+                    return;
+                }
                 if (events != null) events.onError(exoError);
             }
 
@@ -136,8 +209,17 @@ public class XVideo extends FrameLayout {
             legacyMp = null;
             surface.setVisibility(View.VISIBLE);
         }
+        if (mode != 0 && player != null) { player.release(); player = null; }
+        mode = 0;
+        retries = 0; targetPos = -1; lastPos = 0;
         if (player == null) create();
         preparedSent = false;
+        prepareSource(uri, headers);
+        player.setPlayWhenReady(false);
+        log(getContext(), "Ouverture " + (uri.getScheme() != null && uri.getScheme().startsWith("http") ? "depuis le PC" : "copie du téléphone"));
+    }
+
+    void prepareSource(Uri uri, Map<String, String> headers) {
         DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
                 .setAllowCrossProtocolRedirects(true)
                 .setConnectTimeoutMs(15000)
@@ -150,7 +232,6 @@ public class XVideo extends FrameLayout {
                 .setConstantBitrateSeekingAlwaysEnabled(true);
         player.setMediaSource(new DefaultMediaSourceFactory(ds, ef).createMediaSource(MediaItem.fromUri(uri)));
         player.prepare();
-        player.setPlayWhenReady(false);
     }
 
     /** plan B : le lecteur intégré d'Android */
@@ -168,6 +249,7 @@ public class XVideo extends FrameLayout {
                 pixelRatio = 1f;
                 if (events != null) events.onPrepared();
                 if (pendingSeek > 0) { m.seekTo(pendingSeek); pendingSeek = -1; }
+                if (events != null) events.onSubtitle("");
             }
         });
         legacy.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
@@ -188,7 +270,9 @@ public class XVideo extends FrameLayout {
 
     public int getCurrentPosition() {
         if (legacy != null) return legacy.getCurrentPosition();
-        return player == null ? 0 : (int) Math.max(0, player.getCurrentPosition());
+        int p = player == null ? 0 : (int) Math.max(0, player.getCurrentPosition());
+        if (p > 0 && player != null && player.getPlaybackState() == Player.STATE_READY) lastPos = p;
+        return p;
     }
 
     public int getDuration() {
@@ -205,6 +289,8 @@ public class XVideo extends FrameLayout {
         ms = Math.max(0, ms);
         if (legacy != null) { legacy.seekTo(ms); return; }
         if (player == null) return;
+        targetPos = ms;
+        targetAt = System.currentTimeMillis();
         if (!player.isCurrentMediaItemSeekable() && ms > 0) {
             // ce fichier n'a pas d'index : on ne change PAS de lecteur (l'autre perd le son),
             // on continue la lecture et on prévient
@@ -318,7 +404,8 @@ public class XVideo extends FrameLayout {
                 sb.append(f.sampleMimeType).append(g.isTrackSupported(i) ? " ✓" : " ✗");
             }
         }
-        return (sb.length() == 0 ? "aucune piste son" : sb.toString()) + " · " + ffmpegInfo();
+        String eng = legacy != null ? "lecteur Android (secours)" : mode == 0 ? "ExoPlayer + FFmpeg" : "ExoPlayer + décodeurs du téléphone";
+        return (sb.length() == 0 ? (legacy != null ? "?" : "aucune piste son") : sb.toString()) + " · " + ffmpegInfo() + " · " + eng;
     }
 
     public boolean subtitlesOff() {
