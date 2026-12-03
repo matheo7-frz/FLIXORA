@@ -37,7 +37,7 @@ jobs:
 
       - name: Préparer l'appli (Capacitor)
         run: |
-          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7 @capacitor/assets@3
+          npm install @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7 @capacitor/app@7 @capacitor/screen-orientation@7 @capacitor/status-bar@7 @capacitor/assets@3
           cat > capacitor.config.json <<EOF
           {
             "appId": "com.math0235.flixora",

@@ -11,6 +11,28 @@
   window.FX_BASE = base.replace(/\/$/, '');
   window.FX_OFF = !base;
   window.DESKTOP = {code: '', name: 'FLIXORA'};
+  /* téléphone ou tablette tactile = version téléphone ; ordinateur = version PC */
+  window.FX_TEL = !!(window.Capacitor && window.Capacitor.isNativePlatform && window.Capacitor.isNativePlatform()) ||
+    (window.matchMedia && matchMedia('(pointer:coarse)').matches && Math.min(screen.width, screen.height) < 820);
+  /* lecteur façon Netflix sur téléphone : plein écran + horizontal, puis retour à la verticale */
+  window.fxPleinEcran = function(on, el){
+    if (!window.FX_TEL) return;
+    var P = (window.Capacitor && Capacitor.Plugins) || {};
+    try {
+      if (on) {
+        if (P.ScreenOrientation) P.ScreenOrientation.lock({orientation: 'landscape'}).catch(function(){});
+        if (P.StatusBar) P.StatusBar.hide().catch(function(){});
+        if (el && el.requestFullscreen && !document.fullscreenElement) el.requestFullscreen({navigationUI: 'hide'}).then(function(){
+          if (!P.ScreenOrientation && screen.orientation && screen.orientation.lock) screen.orientation.lock('landscape').catch(function(){});
+        }).catch(function(){});
+      } else {
+        if (P.ScreenOrientation) P.ScreenOrientation.lock({orientation: 'portrait'}).catch(function(){});
+        if (P.StatusBar) P.StatusBar.show().catch(function(){});
+        if (!P.ScreenOrientation && screen.orientation && screen.orientation.unlock) try { screen.orientation.unlock(); } catch(e) {}
+        if (document.fullscreenElement) document.exitFullscreen().catch(function(){});
+      }
+    } catch(e) {}
+  };
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(function(){});
 })();
 </script>
@@ -899,7 +921,7 @@ if (window.DESKTOP && !window.App) (function(){
   };
   window.__desktopProgress = function(){ return progress; };
 
-  if (window.innerWidth > 820) document.documentElement.classList.add('desktop');
+  if (!window.FX_TEL && window.innerWidth > 820) document.documentElement.classList.add('desktop');
 })();
 
 /* ---------- lecteur Netflix pour ordinateur ---------- */
@@ -1047,7 +1069,7 @@ var WebPlayer = (function(){
     var multi = (f.it.seasons || []).length > 1;
     $('wpTitle').innerHTML = '<b>' + esc(f.it.title) + '</b>' + (f.s ? '&nbsp; ' + (multi ? 'S' + f.s.n + ':' : '') + 'É' + f.e.n + '&nbsp; ' + esc(f.e.title) : '');
     $('wpNext').style.display = nextEp ? '' : 'none'; $('wpEps').style.display = f.s ? '' : 'none';
-    el.classList.add('on'); stopHero();
+    el.classList.add('on'); stopHero(); fxPleinEcran(true, el);
     if (f.e.ac && !/^(aac|mp3|opus|vorbis|flac)$/.test(String(f.e.ac).split(',')[0]) && window.DESKTOP) {
       // son pas lisible par le navigateur (E-AC3, AC3, DTS…) : FLIXORA PC le convertit pendant la lecture
       msg('Préparation du son…'); showUi(); goLive(); return;
@@ -1075,7 +1097,7 @@ var WebPlayer = (function(){
     el.classList.add('on'); stopHero(); v.src = url; v.play().catch(function(){}); msg('Chargement…'); showUi();
   }
   function playNext(){ if (!nextEp) return; var n = nextEp; if (cur && D() && D() - T() < 60) App.saveProgress(cur, item.id, D() * 1000, D() * 1000); else save(); cur = null; open(n.id); }
-  function close(){ if (!el) return; save(); v.pause(); v.removeAttribute('src'); v.load(); el.classList.remove('on'); panel(); if (document.fullscreenElement === el) document.exitFullscreen(); cur = null; refreshAll(); }
+  function close(){ if (!el) return; save(); v.pause(); v.removeAttribute('src'); v.load(); el.classList.remove('on'); panel(); fxPleinEcran(false); if (document.fullscreenElement === el) document.exitFullscreen().catch(function(){}); cur = null; refreshAll(); }
   function panel(title, rows){
     var p = $('wpP');
     if (!title) { p.classList.remove('on'); return; }
@@ -2495,6 +2517,7 @@ setInterval(pollSync, 1000);
   if (!C || !C.isNativePlatform || !C.isNativePlatform() || !C.Plugins || !C.Plugins.App) return;
   var A = C.Plugins.App;
   A.addListener('backButton', function(){
+    if (window.WebPlayer && WebPlayer.isOpen && WebPlayer.isOpen()) { WebPlayer.close(); return; }
     var fait = false; try { fait = window.goBack ? goBack() : false; } catch(e) {}
     if (!fait) { if (A.minimizeApp) A.minimizeApp(); else A.exitApp(); }
   });
