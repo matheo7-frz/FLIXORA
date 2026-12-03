@@ -49,6 +49,50 @@ public class Store {
         return out;
     }
 
+    /** toutes les adresses à essayer, plus le nom Tailscale du PC deviné à partir de son nom Windows
+     *  (marche même si FLIXORA n'a jamais appris l'adresse Tailscale à la maison) */
+    static List<String> searchHosts(Context c) {
+        List<String> out = hosts(c);
+        String name = prefs(c).getString("pcName", "").toLowerCase(java.util.Locale.ROOT)
+                .replaceAll("[^a-z0-9-]+", "-").replaceAll("^-+|-+$", "");
+        if (!name.isEmpty() && vpnOn(c)) {
+            String g = name + ":8787";
+            if (!out.contains(g)) out.add(g);
+        }
+        return out;
+    }
+
+    /** Tailscale (ou un autre VPN) est-il allumé sur le téléphone ? */
+    static boolean vpnOn(Context c) {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            for (android.net.Network n : cm.getAllNetworks()) {
+                android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+                if (nc != null && nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_VPN)) return true;
+            }
+        } catch (Exception ignored) { }
+        return false;
+    }
+
+    /** message clair quand le PC est introuvable */
+    static String notFoundMessage(Context c) {
+        if (onWifi(c)) return "PC introuvable : FLIXORA PC est-il ouvert ? (même Wi-Fi, ou Tailscale allumé sur le téléphone)";
+        if (!vpnOn(c)) return "Tu n'es pas chez toi : allume Tailscale sur ton téléphone pour joindre ton PC";
+        return "PC introuvable de loin : FLIXORA PC doit être ouvert et Tailscale connecté sur le PC";
+    }
+
+    static boolean onWifi(Context c) {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) c.getSystemService(Context.CONNECTIVITY_SERVICE);
+            for (android.net.Network n : cm.getAllNetworks()) {
+                android.net.NetworkCapabilities nc = cm.getNetworkCapabilities(n);
+                if (nc != null && (nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_WIFI)
+                        || nc.hasTransport(android.net.NetworkCapabilities.TRANSPORT_ETHERNET))) return true;
+            }
+        } catch (Exception ignored) { }
+        return false;
+    }
+
     static void setHosts(Context c, JSONArray a) {
         if (a == null || a.length() == 0) return;
         prefs(c).edit().putString("hosts", a.toString()).apply();

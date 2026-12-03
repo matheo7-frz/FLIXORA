@@ -134,9 +134,9 @@ public class SyncService extends Service {
                 message = "Recherche du PC…";
                 String newHost = null;
                 boolean wrongCode = false;
-                for (String h : Store.hosts(c)) {
+                for (String h : Store.searchHosts(c)) {
                     try {
-                        JSONObject ping = Net.getJson("http://" + h + "/api/ping", code, 4000);
+                        JSONObject ping = Net.getJson("http://" + h + "/api/ping", code, h.startsWith("100.") || h.indexOf('.') < 0 || h.contains(".ts.net") ? 7000 : 4000);
                         if (ping.optBoolean("ok")) { newHost = h; break; }
                         wrongCode = true;          // le PC répond, mais il ne connaît plus ce code
                     } catch (Exception ignored) { }
@@ -146,14 +146,14 @@ public class SyncService extends Service {
                     if (pcName.isEmpty() || pcName.equals(pc.optString("name"))) { newHost = pc.optString("host"); break; }
                 }
                 if (newHost == null && wrongCode) throw new Exception("Le PC a changé de code : relie-le à nouveau dans les réglages");
-                if (newHost == null) throw new Exception("PC introuvable (allumé, programme ouvert, même Wi-Fi ?)");
+                if (newHost == null) throw new Exception(Store.notFoundMessage(c));
                 Store.setServer(c, newHost, code);
                 base = Store.baseUrl(c);
                 try {
                     fresh = Net.getJson(base + "/api/catalog", code, 4000);
                 } catch (Exception e2) {
                     if ("CODE".equals(e2.getMessage())) throw new Exception("Le PC a changé de code : relie-le à nouveau dans les réglages");
-                    throw new Exception("PC introuvable (allumé, programme ouvert, même Wi-Fi ?)");
+                    throw new Exception(Store.notFoundMessage(c));
                 }
             }
             Store.setHosts(c, fresh.optJSONArray("hosts"));

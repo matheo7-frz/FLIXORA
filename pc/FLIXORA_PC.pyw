@@ -312,13 +312,82 @@ New-ItemProperty -Path 'HKLM:\SYSTEM\CurrentControlSet\Control\Session Manager\P
         pass
 
 
+_TS_DNS = {"at": 0, "name": None}
+
+
+def tailscale_dns():
+    """nom Tailscale du PC (ex. pc-de-mathe.tail1234.ts.net) : le téléphone le trouve même si l'adresse change"""
+    if time.time() - _TS_DNS["at"] < 300:
+        return _TS_DNS["name"]
+    _TS_DNS["at"] = time.time()
+    exe = shutil.which("tailscale")
+    if not exe and IS_WIN:
+        cand = os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Tailscale", "tailscale.exe")
+        exe = cand if os.path.isfile(cand) else None
+    name = None
+    if exe:
+        try:
+            out = subprocess.run([exe, "status", "--json"], capture_output=True, text=True, timeout=5,
+                                 creationflags=NO_WINDOW).stdout
+            name = (json.loads(out).get("Self") or {}).get("DNSName", "").rstrip(".") or None
+        except Exception:
+            name = None
+    _TS_DNS["name"] = name
+    return name
+
+
 def all_hosts():
     """toutes les adresses où le téléphone peut joindre le PC (Wi-Fi, puis à distance)"""
     hosts = ["%s:%d" % (local_ip(), PORT)]
     ts = tailscale_ip()
     if ts:
         hosts.append("%s:%d" % (ts, PORT))
+    dns = tailscale_dns()
+    if dns:
+        hosts.append("%s:%d" % (dns, PORT))
     return hosts
+
+
+FW_RULE = "FLIXORA PC (Tailscale)"
+
+
+def ensure_remote_firewall(cfg, log):
+    """Windows bloque souvent les connexions qui arrivent par Tailscale (réseau « public ») :
+    on autorise le port de FLIXORA seulement pour tes appareils Tailscale (100.64.0.0/10).
+    Windows demande « Oui » une seule fois."""
+    import base64
+    if not IS_WIN or not tailscale_installed():
+        return
+    try:
+        r = subprocess.run(["netsh", "advfirewall", "firewall", "show", "rule", "name=" + FW_RULE],
+                           capture_output=True, text=True, timeout=8, creationflags=NO_WINDOW)
+        if r.returncode == 0 and "8787" in r.stdout:
+            if not cfg.get("fw_ts_ok"):
+                cfg["fw_ts_ok"] = True
+                save_config(cfg)
+                log("✓ Ton téléphone peut joindre ce PC de loin (Tailscale)")
+            return
+    except Exception:
+        return
+    if time.time() - cfg.get("fw_asked_at", 0) < 20 * 3600:
+        return
+    cfg["fw_asked_at"] = time.time()
+    save_config(cfg)
+    log("Autorisation pour regarder de loin : clique « Oui » dans la fenêtre de Windows")
+    script = (
+        "New-NetFirewallRule -DisplayName '%s' -Name 'FLIXORA-TS' -Direction Inbound -Action Allow -Protocol TCP "
+        "-LocalPort %d -RemoteAddress 100.64.0.0/10 -Profile Any -ErrorAction SilentlyContinue | Out-Null\n"
+        # les anciennes règles « bloquer » créées par Windows pour Python sur les réseaux publics
+        "Get-NetFirewallRule -Direction Inbound -Action Block -ErrorAction SilentlyContinue | Where-Object {\n"
+        "  ($_ | Get-NetFirewallApplicationFilter).Program -match 'python' } | Remove-NetFirewallRule -ErrorAction SilentlyContinue\n"
+    ) % (FW_RULE, PORT)
+    enc = base64.b64encode(script.encode("utf-16-le")).decode()
+    outer = ("Start-Process powershell -Verb RunAs -WindowStyle Hidden "
+             "-ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-EncodedCommand','%s'" % enc)
+    try:
+        subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", outer], creationflags=NO_WINDOW)
+    except Exception:
+        pass
 
 
 def safe_name(text):
@@ -2777,6 +2846,7 @@ class FlixoraServer:
         self.httpd.daemon_threads = True
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         threading.Thread(target=self._discovery, daemon=True).start()
+        threading.Thread(target=ensure_remote_firewall, args=(self.cfg, self.event), daemon=True).start()
         # à chaque démarrage, on réessaie les affiches qui n'avaient pas été trouvées
         self.library.online.forget_misses()
         if not self.cfg.get("restaure_originaux"):
