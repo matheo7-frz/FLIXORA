@@ -1,4 +1,4 @@
-/* FLIXORA — comptes : Discord, Google (Gmail), Microsoft (Hotmail/Outlook) ou e-mail.
+/* FLIXORA — comptes : connexion avec Discord.
    Chaque compte garde sa liste, sa progression et ses réglages sur tous ses appareils. */
 (function(){
   var SUPA_URL = 'https://ckhvjcbizhrkhoauqxwp.supabase.co';
@@ -71,14 +71,9 @@
     var g = document.getElementById('dgate'); if (g) g.remove();
     var el = document.createElement('div'); el.id = 'fxlogin';
     el.innerHTML = '<div class="bx"><img class="lg" src="logo.png" alt=""><h1>FLIXORA</h1><h2 id="fxT">Se connecter</h2>' +
-      '<button class="pv" data-p="discord"><img src="icons/discord.svg" alt="">Continuer avec Discord</button>' +
-      '<button class="pv" data-p="google"><img src="icons/google.svg" alt="">Continuer avec Gmail</button>' +
-      '<button class="pv" data-p="azure"><img src="icons/microsoft.svg" alt="">Continuer avec Hotmail / Outlook</button>' +
-      '<div class="sep">ou avec ton e-mail</div>' +
-      '<form id="fxF" style="display:flex;flex-direction:column;gap:10px"><input id="fxE" type="email" placeholder="Adresse e-mail" autocomplete="email" required>' +
-      '<input id="fxM" type="password" placeholder="Mot de passe (6 caractères minimum)" minlength="6" autocomplete="current-password" required>' +
-      '<button class="go" id="fxGo" type="submit">Se connecter</button></form>' +
-      '<div class="bas"><span id="fxQ">Nouveau sur FLIXORA ?</span> <b id="fxB">Créer un compte</b></div><div class="msg" id="fxMsg"></div></div>';
+      '<button class="pv" data-p="discord"><img src="icons/discord.svg" alt="">Se connecter avec Discord</button>' +
+      '<div class="bas">Chaque personne a son compte : sa liste, sa progression, ses téléchargements.</div>' +
+      '<div class="msg" id="fxMsg"></div></div>';
     document.body.appendChild(el);
     var msg = function(t){ document.getElementById('fxMsg').textContent = t || ''; };
     [].forEach.call(el.querySelectorAll('.pv'), function(b){
@@ -89,26 +84,6 @@
           .then(function(r){ if (r.error) msg(traduire(r.error)); });
       };
     });
-    document.getElementById('fxB').onclick = function(){
-      C.creation = !C.creation;
-      document.getElementById('fxT').textContent = C.creation ? 'Créer un compte' : 'Se connecter';
-      document.getElementById('fxGo').textContent = C.creation ? 'Créer mon compte' : 'Se connecter';
-      document.getElementById('fxQ').textContent = C.creation ? 'Déjà un compte ?' : 'Nouveau sur FLIXORA ?';
-      document.getElementById('fxB').textContent = C.creation ? 'Se connecter' : 'Créer un compte';
-      msg('');
-    };
-    document.getElementById('fxF').onsubmit = function(e){
-      e.preventDefault();
-      var email = document.getElementById('fxE').value.trim(), mdp = document.getElementById('fxM').value;
-      msg(C.creation ? 'Création du compte…' : 'Connexion…');
-      var p = C.creation ? sb.auth.signUp({ email: email, password: mdp, options: { emailRedirectTo: location.origin + '/' } })
-                         : sb.auth.signInWithPassword({ email: email, password: mdp });
-      p.then(function(r){
-        if (r.error) return msg(traduire(r.error));
-        if (!r.data.session) return msg('Presque fini : clique sur le lien reçu par e-mail pour confirmer ton compte.');
-        apresConnexion(r.data.session.user, true);
-      });
-    };
   };
   function traduire(e){
     var m = String((e && e.message) || e);

@@ -1641,6 +1641,11 @@ function episodesHtml(it){
   var h = '<div class="season-sel"><select onchange="curSeason[\'' + it.id + '\']=+this.value;refreshSheet()">' +
     seasons.map(function(s){ return '<option value="' + s.n + '"' + (s.n === season.n ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') +
     '</select><span>' + season.episodes.length + ' épisode' + (season.episodes.length > 1 ? 's' : '') + '</span></div>';
+  if (window.DESKTOP) {
+    var aTel = season.episodes.filter(function(e){ return !isLocal(e.id); }).length;
+    h += '<button class="btn grey wide" style="margin:0 0 10px" onclick="dlSaison(\'' + it.id + '\',' + season.n + ')">' + IC.dl +
+      (aTel ? 'Télécharger ' + esc(season.name) + ' (' + aTel + ' épisode' + (aTel > 1 ? 's' : '') + ')' : esc(season.name) + ' téléchargée') + '</button>';
+  }
   season.episodes.forEach(function(e){
     var p = prog(e.id), pc = pct(e.id);
     h += '<div class="ep"><button class="th" onclick="App.play(\'' + e.id + '\')">' + art(e.id, e.title, it.id) +
@@ -1657,6 +1662,15 @@ function epState(e){
     return '<button class="st" onclick="App.stopSync()"><span class="ring" style="background:conic-gradient(#e50914 ' + (p*3.6) + 'deg,#444 0)"></span></button>';
   }
   return '<button class="st" onclick="dlItem(\'' + e.id + '\')">' + IC.dl + '</button>';
+}
+function dlSaison(itemId, n){
+  var it = S.items.filter(function(x){ return x.id === itemId; })[0]; if (!it) return;
+  var sa = (it.seasons || []).filter(function(x){ return x.n === n; })[0]; if (!sa) return;
+  var ids = sa.episodes.filter(function(e){ return !isLocal(e.id); }).map(function(e){ return e.id; });
+  if (!ids.length) { toast(sa.name + ' est déjà téléchargée'); return; }
+  ids.forEach(function(id){ App.download(id); });
+  toast('Téléchargement de ' + sa.name + ' (' + ids.length + ' épisode' + (ids.length > 1 ? 's' : '') + ')…');
+  setTimeout(refreshAll, 800);
 }
 function dlItem(id, force){
   if (!S.host) { toast('Relie d\'abord ton PC dans les réglages'); return; }
