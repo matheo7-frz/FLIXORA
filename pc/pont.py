@@ -1,0 +1,324 @@
+# -*- coding: utf-8 -*-
+"""
+FLIXORA web — le « pont » du PC.
+
+Il ouvre ton FLIXORA PC (l'ancien programme, qu'on ne touche pas) au site web,
+pour que tout le monde puisse regarder tes films et séries :
+- seulement en lecture (catalogue, affiches, vidéos) : personne ne peut rien modifier sur ton PC ;
+- le code secret de FLIXORA PC reste sur ton PC, il n'est jamais envoyé au site ;
+- tunnel Cloudflare gratuit + adresse envoyée automatiquement au site Vercel ;
+- se met à jour tout seul.
+"""
+import http.client, io, json, os, re, secrets, shutil, socket, subprocess, sys, threading, time, zipfile
+import urllib.error, urllib.request, webbrowser
+from http.server import ThreadingHTTPServer, BaseHTTPRequestHandler
+from urllib.parse import urlparse, parse_qsl, urlencode
+
+ICI = os.path.dirname(os.path.abspath(__file__))
+CONFIG = os.path.join(ICI, "pont_config.json")
+VERSION = "1.0.0"
+PORT_FLIXORA = 8787   # port de FLIXORA PC
+AUTORISE = ("/api/catalog", "/api/probe/", "/api/ping", "/media/", "/img/", "/live/")
+
+
+def log(*a):
+    print(time.strftime("[%H:%M:%S]"), *a, flush=True)
+
+
+def charger_config():
+    cfg = {"site": "https://flixora-math0235.vercel.app", "depot": "matheo7-frz/FLIXORA", "branche": "site-web",
+           "cle": secrets.token_urlsafe(24), "port": 8790, "flixora_pc": "", "mises_a_jour": True, "tunnel": True}
+    if os.path.exists(CONFIG):
+        with open(CONFIG, encoding="utf-8") as f:
+            cfg.update(json.load(f))
+    with open(CONFIG, "w", encoding="utf-8") as f:
+        json.dump(cfg, f, indent=2, ensure_ascii=False)
+    return cfg
+
+
+CFG = charger_config()
+try:
+    with open(os.path.join(ICI, "..", "web", "version.json"), encoding="utf-8") as _f:
+        VERSION = json.load(_f).get("pont", VERSION)
+except Exception:
+    pass
+
+
+# ---------------------------------------------------------------- trouver FLIXORA PC
+def chercher_config_flixora():
+    """Cherche flixora_config.json (le fichier de FLIXORA PC) sur le PC."""
+    if CFG.get("flixora_pc") and os.path.isfile(CFG["flixora_pc"]):
+        return CFG["flixora_pc"]
+    maison = os.path.expanduser("~")
+    departs = [ICI, os.path.dirname(ICI), os.path.join(maison, "OneDrive", "Bureau"), os.path.join(maison, "OneDrive", "Desktop"),
+               os.path.join(maison, "Desktop"), os.path.join(maison, "Bureau"), os.path.join(maison, "Downloads"),
+               os.path.join(maison, "Téléchargements"), os.path.join(maison, "Documents"), maison]
+    vus = set()
+    for d in departs:
+        if not os.path.isdir(d) or d in vus:
+            continue
+        vus.add(d)
+        base = d.count(os.sep)
+        for racine, dossiers, fichiers in os.walk(d):
+            if racine.count(os.sep) - base >= 4:
+                dossiers[:] = []
+            dossiers[:] = [x for x in dossiers if not x.startswith(".") and x not in ("AppData", "node_modules", "$Recycle.Bin")]
+            if "flixora_config.json" in fichiers:
+                p = os.path.join(racine, "flixora_config.json")
+                CFG["flixora_pc"] = p
+                with open(CONFIG, "w", encoding="utf-8") as f:
+                    json.dump(CFG, f, indent=2, ensure_ascii=False)
+                return p
+    return None
+
+
+cache_code = {"t": 0, "code": ""}
+def code_flixora():
+    if time.time() - cache_code["t"] > 10:
+        p = chercher_config_flixora()
+        try:
+            with open(p, encoding="utf-8") as f:
+                cache_code["code"] = str(json.load(f).get("code", ""))
+        except Exception:
+            cache_code["code"] = ""
+        cache_code["t"] = time.time()
+    return cache_code["code"]
+
+
+# ---------------------------------------------------------------- pont (lecture seule)
+class Pont(BaseHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
+    def log_message(self, *a):
+        pass
+
+    def cors(self):
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Headers", "Range, Content-Type")
+        self.send_header("Access-Control-Expose-Headers", "Content-Range, Content-Length, Accept-Ranges")
+
+    def repondre(self, code, obj):
+        corps = json.dumps(obj).encode()
+        self.send_response(code); self.cors()
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(corps))); self.end_headers()
+        if self.command != "HEAD":
+            self.wfile.write(corps)
+
+    def do_OPTIONS(self):
+        self.send_response(204); self.cors()
+        self.send_header("Content-Length", "0"); self.end_headers()
+
+    def do_HEAD(self):
+        self.do_GET()
+
+    def do_GET(self):
+        u = urlparse(self.path)
+        chemin = u.path
+        if not chemin.startswith(AUTORISE) or ".." in chemin:
+            return self.repondre(403, {"error": "interdit"})
+        q = [(k, v) for k, v in parse_qsl(u.query) if k != "c"]
+        if chemin == "/api/catalog":
+            q = [(k, v) for k, v in q if k != "fast"] + [("fast", "1")]
+        code = code_flixora()
+        q.append(("c", code))
+        entetes = {"X-Code": code}
+        if self.headers.get("Range"):
+            entetes["Range"] = self.headers["Range"]
+        try:
+            c = http.client.HTTPConnection("127.0.0.1", PORT_FLIXORA, timeout=60)
+            c.request(self.command, chemin + "?" + urlencode(q), headers=entetes)
+            r = c.getresponse()
+        except Exception:
+            return self.repondre(502, {"error": "FLIXORA PC n'est pas ouvert"})
+        if chemin == "/api/catalog":
+            # on enlève les infos privées du PC (adresses, réveil à distance…)
+            try:
+                data = json.loads(r.read() or b"{}")
+                for k in ("hosts", "wake", "relay", "tickets", "owner"):
+                    data.pop(k, None)
+                return self.repondre(r.status, data)
+            finally:
+                c.close()
+        try:
+            self.send_response(r.status); self.cors()
+            longueur = None
+            for k, v in r.getheaders():
+                kl = k.lower()
+                if kl in ("content-type", "content-length", "content-range", "accept-ranges", "cache-control", "last-modified"):
+                    self.send_header(k, v)
+                    if kl == "content-length":
+                        longueur = v
+            if longueur is None:
+                self.send_header("Connection", "close")
+                self.close_connection = True
+            self.end_headers()
+            if self.command == "HEAD":
+                return
+            while True:
+                bloc = r.read(256 * 1024)
+                if not bloc:
+                    break
+                self.wfile.write(bloc)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError, socket.timeout):
+            pass
+        finally:
+            c.close()
+
+
+class Serveur(ThreadingHTTPServer):
+    daemon_threads = True
+    allow_reuse_address = True
+
+
+# ---------------------------------------------------------------- tunnel public
+CLOUDFLARED = os.path.join(ICI, "cloudflared.exe" if os.name == "nt" else "cloudflared")
+URL_CLOUDFLARED = ("https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-windows-amd64.exe"
+                   if os.name == "nt" else
+                   "https://github.com/cloudflare/cloudflared/releases/latest/download/cloudflared-linux-amd64")
+etat = {"url": None, "proc": None}
+
+
+def installer_cloudflared():
+    trouve = shutil.which("cloudflared")
+    if trouve:
+        return trouve
+    if not os.path.isfile(CLOUDFLARED):
+        log("Téléchargement de Cloudflare Tunnel (une seule fois)…")
+        urllib.request.urlretrieve(URL_CLOUDFLARED, CLOUDFLARED + ".part")
+        os.replace(CLOUDFLARED + ".part", CLOUDFLARED)
+        if os.name != "nt":
+            os.chmod(CLOUDFLARED, 0o755)
+    return CLOUDFLARED
+
+
+def publier(url):
+    try:
+        corps = json.dumps({"url": url, "cle": CFG["cle"]}).encode()
+        req = urllib.request.Request(CFG["site"].rstrip("/") + "/api/serveur", data=corps,
+                                     headers={"Content-Type": "application/json"}, method="POST")
+        with urllib.request.urlopen(req, timeout=15) as r:
+            return bool(json.loads(r.read() or b"{}").get("ok"))
+    except urllib.error.HTTPError as e:
+        if e.code == 401:
+            log("⚠ Mauvaise clé : mets la clé de CLE-POUR-VERCEL.txt dans Vercel (FLIXORA_CLE), puis Redeploy.")
+        else:
+            log("⚠ Le site Vercel ne répond pas :", e)
+    except Exception as e:
+        log("⚠ Le site Vercel ne répond pas :", e)
+    return False
+
+
+def tunnel(port):
+    while True:
+        try:
+            p = subprocess.Popen([installer_cloudflared(), "tunnel", "--no-autoupdate", "--url", f"http://localhost:{port}"],
+                                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace",
+                                 creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+            etat["proc"] = p
+            for ligne in p.stdout:
+                m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", ligne)
+                if m and m.group(0) != etat["url"]:
+                    etat["url"] = m.group(0)
+                    time.sleep(4)
+                    if publier(m.group(0)):
+                        log("🌍 FLIXORA est en ligne pour tout le monde :", CFG["site"])
+                    else:
+                        log("   Lien direct en attendant :", CFG["site"].rstrip("/") + "/?serveur=" + m.group(0))
+            p.wait()
+        except Exception as e:
+            log("Tunnel coupé :", e)
+        etat["url"] = None
+        log("Nouvel essai du tunnel dans 10 secondes…")
+        time.sleep(10)
+
+
+def republier():
+    while True:
+        time.sleep(600)
+        if etat["url"]:
+            publier(etat["url"])
+
+
+# ---------------------------------------------------------------- mises à jour
+def vtuple(v):
+    return tuple(int(x) for x in re.findall(r"\d+", str(v))[:3]) or (0,)
+
+
+def verifier_maj():
+    if not CFG.get("mises_a_jour", True):
+        return
+    depot, br = CFG["depot"], CFG["branche"]
+    try:
+        with urllib.request.urlopen(f"https://raw.githubusercontent.com/{depot}/{br}/web/version.json?t={int(time.time())}", timeout=15) as r:
+            distante = json.loads(r.read())
+    except Exception:
+        return
+    if vtuple(distante.get("pont", "0")) <= vtuple(VERSION):
+        return
+    log(f"⬇ Mise à jour du pont {VERSION} → {distante.get('pont')}…")
+    try:
+        with urllib.request.urlopen(f"https://codeload.github.com/{depot}/zip/refs/heads/{br}", timeout=120) as r:
+            archive = zipfile.ZipFile(io.BytesIO(r.read()))
+        racine = os.path.normpath(os.path.join(ICI, ".."))
+        for info in archive.infolist():
+            parts = info.filename.split("/", 1)
+            if len(parts) < 2 or info.is_dir():
+                continue
+            rel = parts[1]
+            if rel not in ("pc/pont.py", "pc/LANCER-FLIXORA-WEB.bat", "web/version.json"):
+                continue
+            cible = os.path.normpath(os.path.join(racine, rel))
+            with open(cible + ".maj", "wb") as f:
+                f.write(archive.read(info))
+            os.replace(cible + ".maj", cible)
+    except Exception as e:
+        log("⚠ Mise à jour ratée :", e)
+        return
+    log("✔ Mise à jour installée, redémarrage…")
+    p = etat["proc"]
+    if p and p.poll() is None:
+        p.terminate()
+    os._exit(42)
+
+
+def boucle_maj():
+    while True:
+        time.sleep(3600)
+        verifier_maj()
+
+
+# ---------------------------------------------------------------- démarrage
+def main():
+    verifier_maj()
+    with open(os.path.join(ICI, "CLE-POUR-VERCEL.txt"), "w", encoding="utf-8") as f:
+        f.write("Dans Vercel > ton projet > Settings > Environment Variables :\n\n"
+                f"Nom   : FLIXORA_CLE\nValeur: {CFG['cle']}\n")
+    print("\n   F L I X O R A   —   web   (v" + VERSION + ")\n")
+    cfg_fx = chercher_config_flixora()
+    if cfg_fx:
+        log("FLIXORA PC trouvé :", os.path.dirname(cfg_fx))
+    else:
+        log("⚠ FLIXORA PC introuvable. Lance FLIXORA PC au moins une fois, ou mets ce dossier à côté de FLIXORA_PC.pyw.")
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{PORT_FLIXORA}/api/ping", timeout=2):
+            log("FLIXORA PC est ouvert ✔")
+    except Exception:
+        log("⚠ FLIXORA PC n'est pas ouvert : ouvre-le pour que les vidéos marchent.")
+    port = int(CFG["port"])
+    srv = Serveur(("127.0.0.1", port), Pont)
+    if CFG.get("tunnel", True):
+        threading.Thread(target=tunnel, args=(port,), daemon=True).start()
+        threading.Thread(target=republier, daemon=True).start()
+    threading.Thread(target=boucle_maj, daemon=True).start()
+    log("Laisse cette fenêtre ouverte (FLIXORA PC aussi). Ferme-la pour couper le site.")
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        p = etat["proc"]
+        if p and p.poll() is None:
+            p.terminate()
+
+
+if __name__ == "__main__":
+    main()
