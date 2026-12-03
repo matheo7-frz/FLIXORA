@@ -82,5 +82,5 @@ jobs:
       - name: Publier
         run: |
           TAG="v${{ steps.v.outputs.apk }}-${{ github.run_number }}"
-          NOTES="$(node -p "require('./web/version.json').notes || ''") — fait par math_0235"
+          NOTES="$(node -p "require('./web/version.json').notes || ''")"
           gh release create "$TAG" FLIXORA.apk --title "FLIXORA ${{ steps.v.outputs.apk }}" --notes "$NOTES" --latest

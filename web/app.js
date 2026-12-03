@@ -1,4 +1,4 @@
-/* FLIXORA — fait par math_0235
+/* FLIXORA
    Le site (sur Vercel) va chercher l'adresse du serveur qui tourne sur le PC,
    puis lit le catalogue et les vidéos directement depuis ce PC. */
 (() => {
@@ -261,7 +261,7 @@
       if (/Invalid login/i.test(m)) return "E-mail ou mot de passe incorrect.";
       if (/already registered/i.test(m)) return "Ce compte existe déjà : connecte-toi.";
       if (/Email not confirmed/i.test(m)) return "Confirme d'abord ton e-mail (regarde ta boîte mail).";
-      if (/provider is not enabled|Unsupported provider/i.test(m)) return "Cette connexion n'est pas encore activée par math_0235.";
+      if (/provider is not enabled|Unsupported provider/i.test(m)) return "Cette connexion n'est pas encore disponible.";
       if (/Password should be/i.test(m)) return "Le mot de passe doit faire au moins 6 caractères.";
       return "Erreur : " + m;
     },
@@ -367,12 +367,10 @@
         return demarrer();
       }
     }
-    if (DL.catalogueHorsLigne().length) {
-      catalogue = DL.catalogueHorsLigne();
-      $("#bandeau-hors-ligne").classList.remove("cachee");
-      return demarrer(true);
-    }
-    montrer("ecran-hors-ligne");
+    // Serveur éteint : on entre quand même, avec ce qui est téléchargé sur l'appareil
+    catalogue = DL.catalogueHorsLigne();
+    $("#bandeau-hors-ligne").classList.remove("cachee");
+    return demarrer(true);
   }
 
   // Rafraîchir le catalogue toutes les 60 s : ce que tu ajoutes sur le PC apparaît tout seul
@@ -535,7 +533,7 @@
         <button class="btn btn-gris" data-a="infos">ⓘ Plus d'infos</button>
       </div></div>`;
     $("h1", h).textContent = el.titre;
-    $("p", h).textContent = el.description || (el.type === "serie" ? `${episodes(el).length} épisodes` : "Un film fait par math_0235");
+    $("p", h).textContent = el.description || (el.type === "serie" ? `${episodes(el).length} épisodes` : "Film");
     $('[data-a="lire"]', h).onclick = () => { const r = aReprendre(el); lire(el, r.video, r.depart); };
     $('[data-a="infos"]', h).onclick = () => ouvrirFiche(el);
   }
@@ -548,7 +546,9 @@
 
     if (!catalogue.length) {
       afficherHero(null);
-      zone.innerHTML = `<div class="vide">Aucune vidéo pour l'instant.<br>Mets tes vidéos dans le dossier « Mettez vos vidéos » sur le PC : elles arrivent ici toutes seules.</div>`;
+      zone.innerHTML = !$("#bandeau-hors-ligne").classList.contains("cachee")
+        ? `<div class="vide">Le serveur est éteint pour l'instant.<br>Les vidéos téléchargées se regardent dans « Téléchargements », même sans serveur.</div>`
+        : `<div class="vide">Aucune vidéo pour l'instant.<br>Elles arrivent ici dès qu'elles sont ajoutées sur le serveur.</div>`;
       return;
     }
 

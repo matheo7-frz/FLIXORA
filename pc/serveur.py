@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-FLIXORA — serveur du PC (fait par math_0235)
+FLIXORA — serveur du PC
 
 - Lit le dossier « Mettez vos vidéos » : chaque vidéo posée directement = un film,
   chaque sous-dossier = une série (ses vidéos = les épisodes, ses sous-dossiers = les saisons).
@@ -459,7 +459,7 @@ def main():
     print("  ██      ██      ██  ██ ██  ██    ██ ██   ██ ██   ██")
     print("  █████   ██      ██   ███   ██    ██ ██████  ███████")
     print("  ██      ██      ██  ██ ██  ██    ██ ██   ██ ██   ██")
-    print("  ██      ███████ ██ ██   ██  ██████  ██   ██ ██   ██   v" + VERSION + " — fait par math_0235")
+    print("  ██      ███████ ██ ██   ██  ██████  ██   ██ ██   ██   v" + VERSION + ")
     print()
     log("Dossier des vidéos :", DOSSIER)
     nb = len(catalogue()["elements"])

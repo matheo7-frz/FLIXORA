@@ -1,6 +1,6 @@
-# FLIXORA — fait par math_0235
+# FLIXORA
 
-Le Netflix de math_0235 : un **site** (Vercel), une **appli Android** (APK) et un **programme sur le PC**
+FLIXORA : un **site** (Vercel), une **appli Android** (APK) et un **programme sur le PC**
 qui envoie les vidéos. Tout le monde peut regarder, même de loin, tant que le PC est allumé.
 On peut aussi **télécharger** un film ou un épisode pour le regarder **sans internet**.
 

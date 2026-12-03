@@ -1,6 +1,6 @@
 @echo off
 chcp 65001 >nul
-title FLIXORA - serveur (fait par math_0235)
+title FLIXORA - serveur
 cd /d "%~dp0"
 
 set PY=
