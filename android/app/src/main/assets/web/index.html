@@ -634,6 +634,48 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 .wk-bar i{display:block;height:100%;width:35%;background:#46d369;animation:slide 1.3s infinite ease-in-out}
 @keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
 .done .wk-bar,.done .wk-ic svg{animation:none}
+
+/* FLIXORA IA */
+.noscroll{overflow:hidden}
+.ai-btn svg{fill:url(#aiGrad)}
+.ai-btn{position:relative}
+.ai-btn:after{content:"";position:absolute;inset:6px;border-radius:50%;background:radial-gradient(circle,#e5091455,transparent 70%);animation:aiPulse 2.4s ease-in-out infinite;pointer-events:none}
+@keyframes aiPulse{0%,100%{opacity:.2;transform:scale(.8)}50%{opacity:1;transform:scale(1.15)}}
+.ai{position:fixed;inset:0;z-index:90;background:radial-gradient(120% 60% at 50% 0,#2a0508 0,#000 60%);display:flex;flex-direction:column;animation:aiIn .25s ease-out}
+@keyframes aiIn{from{opacity:0;transform:translateY(24px)}to{opacity:1;transform:none}}
+.ai-top{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 12px) 10px 10px 16px;border-bottom:1px solid #ffffff14}
+.ai-top img{width:34px;height:34px;border-radius:10px;box-shadow:0 0 18px #e5091488}
+.ai-top b{display:block;font-size:17px;letter-spacing:.5px;background:linear-gradient(90deg,#fff,#ff6a6a);-webkit-background-clip:text;color:transparent}
+.ai-top small{color:var(--dim);font-size:11.5px}
+.ai-top .sp{flex:1}
+.ai-list{flex:1;overflow-y:auto;padding:14px 12px 6px;scrollbar-width:none;user-select:text;-webkit-user-select:text}
+.ai-list::-webkit-scrollbar{display:none}
+.ai-m{max-width:88%;background:#1b1b1d;border:1px solid #ffffff12;border-radius:18px 18px 18px 6px;padding:10px 13px;margin:0 0 10px;font-size:14.5px;line-height:1.45;color:#eee;animation:aiIn .2s ease-out}
+.ai-m b{color:#fff}
+.ai-m.me{margin-left:auto;width:fit-content;background:linear-gradient(135deg,#e50914,#a1060e);border:0;border-radius:18px 18px 6px 18px;color:#fff}
+.ai-cards{margin-top:9px;display:flex;flex-direction:column;gap:7px}
+.ai-card{display:flex;align-items:center;gap:10px;background:#0c0c0d;border:1px solid #ffffff10;border-radius:12px;padding:6px}
+.ai-art{width:46px;height:66px;border-radius:7px;overflow:hidden;flex:none;background:#222}
+.ai-art img,.ai-art .ph{width:100%;height:100%;object-fit:cover;font-size:8px;display:flex;align-items:center;justify-content:center;text-align:center}
+.ai-tx{flex:1;min-width:0}
+.ai-tx b{display:block;font-size:14px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ai-tx small{color:var(--dim);font-size:11.5px}
+.ai-pr{display:block;height:3px;background:#444;border-radius:2px;margin-top:5px;overflow:hidden}
+.ai-pr i{display:block;height:100%;background:var(--red)}
+.ai-play{width:40px;height:40px;border-radius:50%;border:0;background:#fff;flex:none;display:flex;align-items:center;justify-content:center;margin-right:4px}
+.ai-play svg{width:20px;height:20px;fill:#000;margin-left:2px}
+.ai-m.typing{display:flex;gap:5px;width:62px}
+.ai-m.typing i{width:8px;height:8px;border-radius:50%;background:#bbb;animation:aiDot 1s infinite}
+.ai-m.typing i:nth-child(2){animation-delay:.15s}.ai-m.typing i:nth-child(3){animation-delay:.3s}
+@keyframes aiDot{0%,100%{opacity:.25;transform:translateY(0)}50%{opacity:1;transform:translateY(-4px)}}
+.ai-chips{display:flex;gap:7px;overflow-x:auto;padding:6px 12px;scrollbar-width:none}
+.ai-chips::-webkit-scrollbar{display:none}
+.ai-chips button{flex:none;border:1px solid #ffffff26;background:#ffffff0d;color:#fff;border-radius:16px;padding:7px 12px;font-size:13px;white-space:nowrap}
+.ai-in{display:flex;gap:8px;padding:8px 12px calc(env(safe-area-inset-bottom) + 12px)}
+.ai-in input{flex:1;background:#1b1b1d;border:1px solid #ffffff20;border-radius:22px;color:#fff;padding:12px 16px;font-size:15px;outline:none}
+.ai-in input:focus{border-color:#e50914aa}
+.ai-in button{width:46px;height:46px;border-radius:50%;border:0;background:linear-gradient(135deg,#ff2a36,#a1060e);display:flex;align-items:center;justify-content:center}
+.ai-in button svg{width:21px;height:21px;fill:#fff}
 </style>
 </head>
 <body>
@@ -644,6 +686,7 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
   <img class="logo" src="logo.png" alt="">
   <span class="name">FLIXORA</span>
   <span class="sp"></span>
+  <button class="icon-btn ai-btn" onclick="openAi()" aria-label="FLIXORA IA"><svg width="0" height="0" style="position:absolute"><defs><linearGradient id="aiGrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ff3b47"/></linearGradient></defs></svg><svg viewBox="0 0 24 24"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8-1.8-.7 1.8-.7z"/></svg></button>
   <button class="icon-btn" id="syncBtn" onclick="doSync()" aria-label="Synchroniser"><svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 0 1 5.65 8.03l1.46 1.46A7.95 7.95 0 0 0 20 12a8 8 0 0 0-8-8zm0 14a6 6 0 0 1-5.65-8.03L4.89 8.51A7.95 7.95 0 0 0 4 12a8 8 0 0 0 8 8v3l4-4-4-4v3z"/></svg></button>
   <button class="icon-btn" onclick="setTab('search')" aria-label="Rechercher"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
   <button class="icon-btn fs-btn" id="fsBtn" onclick="toggleFull()" aria-label="Plein écran" title="Plein écran (F)"></button>
@@ -2160,6 +2203,7 @@ function refreshSheet(){
 }
 function closeAllSheets(){ sheetStack = []; drawSheet(); }
 window.goBack = function(){
+  if ($('aiBox')) { closeAi(); return true; }
   if (document.querySelector('.confirm')) { document.querySelector('.confirm').remove(); return true; }
   if (sheetStack.length) { sheetStack.pop(); drawSheet(); render(); return true; }
   if (document.querySelector('.reveal')) { document.querySelector('.reveal').remove(); return true; }
@@ -2248,6 +2292,345 @@ setTimeout(function(){ var sp = $('splash'); sp.style.opacity = 0; setTimeout(fu
 document.querySelector('#syncBar button').onclick = function(){ App.stopSync(); };
 setTimeout(function(){ checkUpd(false); }, 1500);
 setInterval(pollSync, 1000);
+
+/* ================= FLIXORA IA =================
+   Un cerveau qui marche sans réseau (dans le bus) sur ta collection,
+   et, si ton PC a une clé Gemini, une vraie discussion par le PC. */
+var AI = {msgs: [], busy: false, req: 0, hist: []};
+var AI_IC = '<svg viewBox="0 0 24 24"><path d="M12 2l1.9 5.6L19.5 9.5l-5.6 1.9L12 17l-1.9-5.6L4.5 9.5l5.6-1.9zM19 14l.9 2.6 2.6.9-2.6.9L19 21l-.9-2.6-2.6-.9 2.6-.9zM5 15l.7 1.8 1.8.7-1.8.7L5 20l-.7-1.8-1.8-.7 1.8-.7z"/></svg>';
+function aiN(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[’']/g, ' ').replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim(); }
+var AI_GENRES = [
+  [/(drole|rigol|rire|marrant|comedie|humour|delire)/, ['comedie', 'comedy', 'humour']],
+  [/(peur|flipp|horreur|effray|terrifi|horror)/, ['horreur', 'horror', 'epouvante']],
+  [/(action|bagarre|baston|combat|explos)/, ['action']],
+  [/(triste|pleur|emouvant|drame|emotion)/, ['drame', 'drama']],
+  [/(amour|romanti|romance|love)/, ['romance', 'romantique']],
+  [/(anime|manga|animation|dessin anime)/, ['anime', 'animation', 'animes']],
+  [/(enfant|famille|petit frere|petite soeur|familial)/, ['famille', 'family', 'enfants', 'jeunesse']],
+  [/(policier|crime|enquete|flic|gangster|mafia|braquage)/, ['crime', 'policier', 'mystere', 'thriller', 'judiciaire']],
+  [/(science fiction|sf|espace|futur|robot|extraterrestre)/, ['science fiction', 'sci fi', 'science fiction et fantastique']],
+  [/(aventure)/, ['aventure', 'adventure']],
+  [/(suspense|thriller|stress)/, ['thriller', 'suspense', 'mystere']],
+  [/(magie|fantastique|fantasy|surnaturel|super ?heros?)/, ['fantastique', 'fantasy', 'surnaturel', 'action et aventure']],
+  [/(guerre|militaire)/, ['guerre', 'war']],
+  [/(sport|foot|boxe)/, ['sport', 'sports']],
+  [/(documentaire|vrai histoire|histoire vraie)/, ['documentaire', 'histoire']]
+];
+function aiMinutes(it){ return it.minutes || (it.type === 'serie' ? 30 : 110); }
+function aiFindTitles(q){
+  var nq = ' ' + aiN(q) + ' ', out = [];
+  S.items.forEach(function(it){
+    var t = aiN(it.title); if (!t) return;
+    var sc = 0;
+    if (nq.indexOf(' ' + t + ' ') >= 0) sc = 100 + t.length;
+    else {
+      var words = t.split(' ').filter(function(w){ return w.length >= 4; });
+      var hit = words.filter(function(w){ return nq.indexOf(' ' + w) >= 0; }).length;
+      if (words.length && hit === words.length) sc = 50 + t.length;
+      else if (hit && words.length > 1 && hit >= words.length - 1) sc = 20 + hit;
+    }
+    // numéro : « deadpool 2 » doit préférer Deadpool 2
+    var nums = t.match(/\d+/g) || [], qn = nq.match(/\d+/g) || [];
+    if (sc && nums.length && qn.length && nums.some(function(n){ return qn.indexOf(n) >= 0; })) sc += 30;
+    if (sc && !nums.length && qn.length) sc -= 5;
+    if (sc) out.push({it: it, sc: sc});
+  });
+  out.sort(function(a, b){ return b.sc - a.sc; });
+  if (!out.length) return [];
+  var top = out[0].sc;
+  return out.filter(function(o){ return o.sc >= top - 4; }).map(function(o){ return o.it; });
+}
+function aiGenreMatch(it, keys){
+  var g = genresOf(it).map(aiN).join(' | ');
+  return keys.some(function(k){ return g.indexOf(k) >= 0; });
+}
+function aiSeen(it){ return it.videos.some(function(v){ var p = prog(v.id); return p && (p.w || p.p > 60); }); }
+function aiDone(it){ var r = resumeOf(it); return it.type === 'film' ? r.watched : !!r.done; }
+function aiInProgress(){
+  return S.items.map(function(it){ return {it: it, r: resumeOf(it)}; })
+    .filter(function(o){ return o.r && o.r.started && !o.r.done; })
+    .sort(function(a, b){ return (b.r.t || 0) - (a.r.t || 0); });
+}
+function aiOffline(it){ return itemLocalState(it); }
+function aiLeft(it){ // épisodes qui restent dans une série
+  var r = resumeOf(it); if (!r || r.done) return 0;
+  var k = 0, from = -1;
+  it.videos.forEach(function(v, i){ if (v.id === r.vid) from = i; });
+  if (from < 0) return it.videos.length;
+  for (var i = from; i < it.videos.length; i++) if (!(prog(it.videos[i].id) || {}).w) k++;
+  return k;
+}
+function aiTaste(){ // genres de ce que tu as regardé
+  var t = {};
+  S.items.forEach(function(it){ if (aiSeen(it)) genresOf(it).forEach(function(g){ g = aiN(g); t[g] = (t[g] || 0) + 1; }); });
+  return t;
+}
+function aiPick(list, n){
+  var taste = aiTaste();
+  return list.map(function(it){
+    var s = Math.random() * 2;
+    genresOf(it).forEach(function(g){ s += (taste[aiN(g)] || 0); });
+    if (aiOffline(it) !== 'none') s += 1.5;
+    if (isNew(it)) s += 1;
+    return {it: it, s: s};
+  }).sort(function(a, b){ return b.s - a.s; }).slice(0, n || 3).map(function(o){ return o.it; });
+}
+function aiCardsLine(list){ return list.map(function(it){ return '<b>' + esc(it.title) + '</b>'; }).join(', '); }
+function aiSub(it){
+  var p = [];
+  if (it.type === 'serie') p.push(seasonsLabel(it)); else if (it.minutes) p.push(Math.floor(it.minutes / 60) + ' h ' + ('0' + it.minutes % 60).slice(-2));
+  if (it.year) p.push(it.year);
+  var g = genresOf(it)[0]; if (g) p.push(g);
+  var o = aiOffline(it); p.push(o === 'all' ? 'sur ton téléphone' : o === 'some' ? 'en partie sur ton téléphone' : 'sur ton PC');
+  return p.join(' · ');
+}
+function seasonsLabel(it){ var n = (it.seasons || []).length; return n + ' saison' + (n > 1 ? 's' : ''); }
+
+/* réponse : {t: texte html, items: [...], play: vid?} */
+function aiBrain(q){
+  var n = aiN(q), titles = aiFindTitles(q), it = titles[0];
+  if (!S.items.length) return {t: 'Ta collection est vide pour l\'instant. Mets des films dans le dossier sur ton PC et je pourrai t\'aider.'};
+
+  if (/^(salut|slt|yo|wesh|bonjour|bonsoir|cc|coucou|hey)\b/.test(n) && n.split(' ').length <= 3)
+    return {t: 'Salut ! Je connais toute ta collection : demande-moi quoi regarder, combien de temps il te reste dans une série, ou ce qui marche sans réseau.'};
+  if (/(tu sais faire|t es qui|qui es tu|aide|help|tu sers a quoi)/.test(n))
+    return {t: 'Je suis <b>FLIXORA IA</b>. Je peux :<br>• te conseiller un film ou une série selon ton envie (drôle, action, peur…)<br>• trouver ce qui rentre dans ton temps (« j\'ai 20 min de bus »)<br>• reprendre ta série là où tu étais<br>• te résumer un film ou une série<br>• te dire ce qui marche sans réseau<br>• trouver des trucs qui ressemblent à ce que tu aimes'};
+  if (/ticket/.test(n))
+    return {t: 'Tu as <b>' + FUN.tickets + ' tickets</b>. Tu en gagnes 5 par film ou épisode fini, et 2 chaque jour où tu ouvres FLIXORA. Ils servent dans la boutique (cadres, effets, bannières).'};
+  if (/(combien de (film|serie|episode|truc|video)|statisti|stats|ma collection)/.test(n) && !it) {
+    var f = S.items.filter(function(i){ return i.type === 'film'; }), s = S.items.filter(function(i){ return i.type === 'serie'; });
+    var eps = 0; s.forEach(function(i){ eps += i.videos.length; });
+    var seen = S.items.filter(aiDone).length, loc = S.items.filter(function(i){ return aiOffline(i) === 'all'; }).length;
+    return {t: 'Tu as <b>' + f.length + ' films</b> et <b>' + s.length + ' séries</b> (' + eps + ' épisodes). Tu en as fini ' + seen + ', et ' + loc + (loc > 1 ? ' sont' : ' est') + ' entièrement sur ton téléphone.'};
+  }
+
+  // temps disponible
+  var tm = n.match(/(\d+)\s*(h|heure|heures)\s*(\d+)?/), mm = n.match(/(\d+)\s*(min|minute|mn)/), avail = 0;
+  if (tm) avail = (+tm[1]) * 60 + (+(tm[3] || 0)); else if (mm) avail = +mm[1];
+  else if (/\bbus\b|trajet|ecole/.test(n) && /(temps|regard|quoi|propose|conseil|trajet)/.test(n)) avail = 25;
+  var needLocal = /(bus|reseau|wifi|avion|hors ligne|4g|trajet|ecole|internet)/.test(n);
+  if (avail) {
+    var cands = [];
+    // séries en cours d'abord (un épisode, même un peu long, se reprend au trajet suivant)
+    aiInProgress().forEach(function(o){ if (o.it.type === 'serie' && aiMinutes(o.it) <= avail * 2 + 10) cands.push(o.it); });
+    S.items.forEach(function(i){ if (cands.indexOf(i) < 0 && !aiDone(i) && aiMinutes(i) <= avail + 5) cands.push(i); });
+    if (needLocal) cands = cands.filter(function(i){ return isLocal(resumeOf(i).vid); });
+    var tight = false;
+    if (!cands.length) { // rien ne rentre : les épisodes les plus courts
+      tight = true;
+      cands = S.items.filter(function(i){ return i.type === 'serie' && !aiDone(i) && (!needLocal || isLocal(resumeOf(i).vid)); })
+        .sort(function(a, b){ return aiMinutes(a) - aiMinutes(b); });
+    }
+    if (!cands.length) return {t: 'Rien de court n\'est encore sur ton téléphone' + (needLocal ? ' pour regarder sans réseau' : '') + '. À la maison sur le Wi-Fi, tout se copie tout seul.'};
+    var pick = cands.slice(0, 1).concat(aiPick(cands.slice(1), 2));
+    var m0 = aiMinutes(pick[0]);
+    return {t: 'Pour ' + avail + ' minutes' + (needLocal ? ', sans réseau' : '') + ', je te propose :' +
+      (tight || m0 > avail ? '<br><small style="color:var(--dim)">Un épisode dure environ ' + m0 + ' min : tu finiras au prochain trajet, FLIXORA garde ta place.</small>' : ''), items: pick, play: resumeOf(pick[0]).vid};
+  }
+
+  // ce qui marche sans réseau
+  if (/(hors ligne|sans (reseau|wifi|internet|connexion|4g)|mode avion|sur (mon|le) (tel|telephone|portable)|deja copie|telecharge|dans le bus)/.test(n) && !it) {
+    var all = S.items.filter(function(i){ return aiOffline(i) === 'all'; }), part = S.items.filter(function(i){ return aiOffline(i) === 'some'; });
+    if (!all.length && !part.length) return {t: 'Rien n\'est encore copié sur ton téléphone. Ouvre FLIXORA à la maison sur le Wi-Fi avec ton PC allumé : tout se copie tout seul.'};
+    return {t: '<b>' + all.length + '</b> titre' + (all.length > 1 ? 's sont' : ' est') + ' entièrement sur ton téléphone' + (part.length ? ' et <b>' + part.length + '</b> en partie' : '') + ' : ils marchent sans réseau. Les meilleurs choix :', items: aiPick(all.length ? all : part, 4)};
+  }
+
+  // reprendre
+  if (/(repren|continu|ou j en (etais|suis)|la suite|episode suivant|prochain episode|relance)/.test(n)) {
+    var target = it ? {it: it, r: resumeOf(it)} : aiInProgress()[0];
+    if (!target) return {t: 'Tu n\'as rien en cours. Tu veux une idée ? Demande-moi « quoi regarder ».'};
+    var r = target.r;
+    return {t: r.done ? 'Tu as fini <b>' + esc(target.it.title) + '</b> ! Je peux te trouver un truc qui ressemble.' :
+      'On reprend <b>' + esc(target.it.title) + '</b>' + (r.label ? ' à l\'épisode <b>' + r.label + '</b>' : '') + (r.pct ? ' (' + Math.round(r.pct) + ' % vu)' : '') + '.',
+      items: [target.it], play: r.done ? null : r.vid};
+  }
+
+  // combien il reste
+  if (it && it.type === 'serie' && /(reste|combien|fini|finir|terminer)/.test(n)) {
+    var left = aiLeft(it), r2 = resumeOf(it);
+    if (r2.done) return {t: 'Tu as fini toutes les saisons de <b>' + esc(it.title) + '</b> !', items: [it]};
+    var mins = left * aiMinutes(it);
+    return {t: 'Il te reste <b>' + left + ' épisode' + (left > 1 ? 's' : '') + '</b> de ' + esc(it.title) + ' (environ ' + (mins >= 60 ? Math.floor(mins / 60) + ' h ' + ('0' + mins % 60).slice(-2) : mins + ' min') + '). Tu en es à ' + (r2.label || 'S1:É1') + '.', items: [it], play: r2.vid};
+  }
+
+  // qui ressemble
+  if (it && /(comme|ressembl|pareil|similaire|du meme genre|meme style|dans le genre)/.test(n)) {
+    var g0 = genresOf(it).map(aiN), words = aiN(it.desc).split(' ').filter(function(w){ return w.length > 5; });
+    var sim = S.items.filter(function(i){ return i !== it; }).map(function(i){
+      var s = 0, gi = genresOf(i).map(aiN), d = ' ' + aiN(i.desc) + ' ';
+      gi.forEach(function(g){ if (g0.indexOf(g) >= 0) s += 3; });
+      words.forEach(function(w){ if (d.indexOf(' ' + w + ' ') >= 0) s += 0.4; });
+      if (i.type === it.type) s += 0.5;
+      if (aiDone(i)) s -= 2;
+      return {it: i, s: s};
+    }).filter(function(o){ return o.s > 1; }).sort(function(a, b){ return b.s - a.s; }).slice(0, 4).map(function(o){ return o.it; });
+    if (!sim.length) return {t: 'Je ne trouve rien qui ressemble vraiment à <b>' + esc(it.title) + '</b> dans ta collection.'};
+    return {t: 'Si tu aimes <b>' + esc(it.title) + '</b>, essaie :', items: sim};
+  }
+
+  // lancer
+  if (it && /(mets|met |lance|joue|play|regarde|demarre|mettre)/.test(n) && !/(c est quoi|resume|parle)/.test(n)) {
+    var r3 = resumeOf(it);
+    return {t: (r3.started ? 'Je reprends' : 'Je lance') + ' <b>' + esc(it.title) + '</b>' + (r3.label ? ' (' + r3.label + ')' : '') + '.', items: [it], play: r3.vid, auto: true};
+  }
+
+  // infos
+  if (it && (/(c est quoi|resume|raconte|parle|histoire|de quoi|ca parle|info|dure|duree|combien de temps|sorti|annee)/.test(n) || titles.length === 1 && n.split(' ').length <= 4)) {
+    var r4 = resumeOf(it), extra = [];
+    if (it.type === 'serie') extra.push(seasonsLabel(it) + ', ' + it.videos.length + ' épisodes');
+    else if (it.minutes) extra.push('dure ' + Math.floor(it.minutes / 60) + ' h ' + ('0' + it.minutes % 60).slice(-2));
+    if (it.year) extra.push('sorti en ' + it.year);
+    if (genresOf(it).length) extra.push(genresOf(it).join(', ').toLowerCase());
+    var where = r4.done || r4.watched ? 'Tu l\'as déjà fini.' : r4.started ? 'Tu en es à ' + (r4.label || Math.round(r4.pct) + ' %') + '.' : 'Tu ne l\'as pas encore commencé.';
+    return {t: '<b>' + esc(it.title) + '</b> : ' + extra.join(', ') + '.<br>' + (it.desc ? esc(it.desc.length > 380 ? it.desc.slice(0, 380).replace(/\s\S*$/, '') + '…' : it.desc) + '<br>' : '') + where, items: [it], play: r4.done ? null : r4.vid};
+  }
+
+  // envie / genre
+  var keys = []; AI_GENRES.forEach(function(gr){ if (gr[0].test(n)) keys = keys.concat(gr[1]); });
+  var wantFilm = /\bfilm/.test(n), wantSerie = /serie/.test(n);
+  if (keys.length) {
+    var gl = S.items.filter(function(i){ return aiGenreMatch(i, keys) && !aiDone(i) && (!wantFilm || i.type === 'film') && (!wantSerie || i.type === 'serie'); });
+    if (needLocal) gl = gl.filter(function(i){ return aiOffline(i) !== 'none'; });
+    if (!gl.length) return {t: 'Je n\'ai rien trouvé de ce genre que tu n\'aies pas déjà vu' + (needLocal ? ' sur ton téléphone' : '') + '. Ajoute des films sur ton PC et je les trouverai.'};
+    return {t: 'Voilà ce que j\'ai pour toi :', items: aiPick(gl, 3)};
+  }
+
+  // nouveautés
+  if (/(nouveau|nouveaute|recent|ajoute|dernier)/.test(n)) {
+    var nw = S.items.slice().sort(function(a, b){ return (b.added || 0) - (a.added || 0); }).slice(0, 4);
+    return {t: 'Les derniers ajoutés sur ton PC :', items: nw};
+  }
+
+  // quoi regarder
+  if (/(quoi regarder|je regarde quoi|propose|conseil|recommand|idee|m ennuie|ennui|un film|une serie|truc a regarder|surprend)/.test(n)) {
+    var cur = aiInProgress()[0];
+    var pool = S.items.filter(function(i){ return !aiDone(i) && (!wantFilm || i.type === 'film') && (!wantSerie || i.type === 'serie') && (!cur || i !== cur.it); });
+    if (needLocal) pool = pool.filter(function(i){ return aiOffline(i) !== 'none'; });
+    var picks = aiPick(pool, 3);
+    if (cur && !wantFilm) picks = [cur.it].concat(picks.slice(0, 2));
+    if (!picks.length) return {t: 'Tu as tout vu ! Ajoute de nouveaux films sur ton PC.'};
+    return {t: (cur && !wantFilm ? 'Tu peux finir <b>' + esc(cur.it.title) + '</b> (' + (cur.r.label || Math.round(cur.r.pct) + ' %') + '), ou essayer autre chose :' : 'Je te propose :'), items: picks};
+  }
+
+  if (titles.length) return {t: titles.length > 1 ? 'J\'ai trouvé ça :' : 'Tu parles de <b>' + esc(it.title) + '</b> ?', items: titles.slice(0, 4), weak: true};
+  return null;
+}
+
+/* contexte envoyé au PC pour l'IA en ligne */
+function aiContext(){
+  return S.items.map(function(it){
+    var r = resumeOf(it), st = it.type === 'film' ? (r.watched ? 'vu' : r.started ? 'en cours ' + Math.round(r.pct) + '%' : 'pas vu')
+      : (r.done ? 'fini' : r.started ? 'en cours ' + r.label + ', ' + aiLeft(it) + ' ép. restants' : 'pas commencé');
+    return '[' + it.id + '] ' + it.title + ' | ' + (it.type === 'film' ? 'film' : 'série ' + seasonsLabel(it) + ' ' + it.videos.length + ' ép.') +
+      (it.year ? ' | ' + it.year : '') + (genresOf(it).length ? ' | ' + genresOf(it).join(', ') : '') + (it.minutes ? ' | ' + it.minutes + ' min' : '') +
+      ' | ' + st + ' | ' + (aiOffline(it) === 'all' ? 'sur le téléphone' : aiOffline(it) === 'some' ? 'en partie sur le téléphone' : 'sur le PC') +
+      (it.desc ? ' | ' + it.desc.slice(0, 140) : '');
+  }).join('\n') + '\nTickets : ' + FUN.tickets;
+}
+
+function openAi(){
+  if ($('aiBox')) return;
+  var c = document.createElement('div'); c.id = 'aiBox'; c.className = 'ai';
+  c.innerHTML = '<div class="ai-top"><img src="logo.png" alt=""><div><b>FLIXORA IA</b><small id="aiState"></small></div><span class="sp"></span>' +
+    '<button class="icon-btn" onclick="aiClear()" aria-label="Effacer"><svg viewBox="0 0 24 24"><path d="M6 19a2 2 0 0 0 2 2h8a2 2 0 0 0 2-2V7H6zM19 4h-3.5l-1-1h-5l-1 1H5v2h14z"/></svg></button>' +
+    '<button class="icon-btn" onclick="closeAi()" aria-label="Fermer">' + IC.close + '</button></div>' +
+    '<div class="ai-list" id="aiList"></div><div class="ai-chips" id="aiChips"></div>' +
+    '<form class="ai-in" onsubmit="aiSend();return false"><input id="aiQ" placeholder="Demande-moi un film, une série…" autocomplete="off" enterkeyhint="send">' +
+    '<button type="submit" aria-label="Envoyer"><svg viewBox="0 0 24 24"><path d="M2 21l21-9L2 3v7l15 2-15 2z"/></svg></button></form>';
+  document.body.appendChild(c);
+  document.body.classList.add('noscroll');
+  if (!AI.msgs.length) {
+    var cur = aiInProgress()[0];
+    AI.msgs.push({me: false, t: 'Salut' + (DISCORD && DISCORD.name ? ' ' + esc(DISCORD.name) : '') + ' ! Je connais toute ta collection' +
+      (cur ? ' — tu en es à <b>' + esc(cur.it.title) + '</b>' + (cur.r.label ? ' ' + cur.r.label : '') : '') + '. Qu\'est-ce que tu veux regarder ?'});
+  }
+  aiDraw();
+  aiState();
+}
+function closeAi(){ var b = $('aiBox'); if (b) b.remove(); document.body.classList.remove('noscroll'); }
+function aiClear(){ AI.msgs = []; AI.hist = []; closeAi(); openAi(); }
+function aiState(){
+  var s = $('aiState'); if (!s) return;
+  s.textContent = AI.online ? 'Connectée à ton PC · discussion libre' : 'Marche aussi sans réseau';
+}
+function aiChipsHtml(){
+  var cur = aiInProgress()[0], ch = ['Qu\'est-ce que je regarde ?', 'J\'ai 20 min de bus', 'Ce qui marche sans réseau', 'Un film drôle'];
+  if (cur) ch.splice(1, 0, 'Reprends ' + cur.it.title);
+  if (cur && cur.it.type === 'serie') ch.push('Il me reste combien de ' + cur.it.title + ' ?');
+  var any = cur ? cur.it : S.items[0];
+  if (any) ch.push('Des trucs comme ' + any.title);
+  ch.push('Un truc qui fait peur', 'Mes tickets');
+  return ch.map(function(t){ return '<button onclick="aiSend(this.textContent)">' + esc(t) + '</button>'; }).join('');
+}
+function aiItemCard(it, play){
+  var r = resumeOf(it), vid = play || (r.done ? '' : r.vid);
+  return '<div class="ai-card"><div class="ai-art" onclick="closeAi();openDetail(\'' + it.id + '\')">' + art(it.id, it.title) + '</div><div class="ai-tx" onclick="closeAi();openDetail(\'' + it.id + '\')"><b>' + esc(it.title) + '</b><small>' + esc(aiSub(it)) + '</small>' +
+    (r.started && !r.done && r.pct ? '<i class="ai-pr"><i style="width:' + r.pct + '%"></i></i>' : '') + '</div>' +
+    (vid ? '<button class="ai-play" onclick="App.play(\'' + vid + '\')">' + IC.play + '</button>' : '') + '</div>';
+}
+function aiDraw(){
+  var l = $('aiList'); if (!l) return;
+  l.innerHTML = AI.msgs.map(function(m){
+    if (m.me) return '<div class="ai-m me">' + esc(m.t) + '</div>';
+    var h = '<div class="ai-m">' + m.t;
+    if (m.items && m.items.length) h += '<div class="ai-cards">' + m.items.map(function(it, k){ return aiItemCard(it, k === 0 ? m.play : null); }).join('') + '</div>';
+    return h + '</div>';
+  }).join('') + (AI.busy ? '<div class="ai-m typing"><i></i><i></i><i></i></div>' : '');
+  $('aiChips').innerHTML = aiChipsHtml();
+  l.scrollTop = l.scrollHeight;
+}
+function aiSend(text){
+  var inp = $('aiQ'), q = (text || (inp && inp.value) || '').trim();
+  if (!q || AI.busy) return;
+  if (inp) inp.value = '';
+  AI.msgs.push({me: true, t: q});
+  AI.hist.push({r: 'user', t: q});
+  var a = null;
+  try { a = aiBrain(q); } catch (e) { a = null; }
+  var canOnline = S.host && App.askAi && !(a && !a.weak);
+  if (canOnline) {
+    AI.busy = true; aiDraw();
+    var id = ++AI.req;
+    AI.pending = {id: id, local: a};
+    App.askAi(String(id), JSON.stringify({q: q, history: AI.hist.slice(-10), ctx: aiContext(), name: DISCORD && DISCORD.name || ''}));
+    setTimeout(function(){ if (AI.pending && AI.pending.id === id) window.onAi(String(id), JSON.stringify({ok: false, why: 'timeout'})); }, 30000);
+    return;
+  }
+  aiAnswer(a, q);
+}
+function aiAnswer(a, q){
+  if (!a) a = {t: 'Je n\'ai pas bien compris. Essaie par exemple « un film d\'action », « j\'ai 30 min » ou « c\'est quoi Stalk ».' +
+    (S.host ? '' : '') };
+  AI.msgs.push({me: false, t: a.t, items: a.items, play: a.play});
+  AI.hist.push({r: 'model', t: a.t.replace(/<[^>]+>/g, '')});
+  aiDraw();
+  if (a.auto && a.play) setTimeout(function(){ App.play(a.play); }, 700);
+}
+/* réponse du PC */
+window.onAi = function(id, json){
+  if (!AI.pending || String(AI.pending.id) !== String(id)) return;
+  var local = AI.pending.local; AI.pending = null; AI.busy = false;
+  var res = {}; try { res = JSON.parse(json); } catch (e) {}
+  if (!res.ok || !res.text) {
+    AI.online = false; aiState();
+    if (!local && res.why === 'nokey') local = {t: 'Pour que je puisse discuter de tout, ajoute une clé Gemini gratuite dans FLIXORA PC (carte « FLIXORA IA »). En attendant, je sais : te conseiller un film, « j\'ai 20 min de bus », reprendre ta série, résumer un titre, ce qui marche sans réseau.'};
+    else if (!local && res.why === 'pc') local = {t: 'Je n\'arrive pas à joindre ton PC pour une discussion libre. Sans réseau, je sais quand même : te conseiller un film, « j\'ai 20 min de bus », reprendre ta série, résumer un titre.'};
+    aiAnswer(local); return;
+  }
+  AI.online = true; aiState();
+  var items = [], play = null;
+  var txt = esc(res.text).replace(/\[\[(play:)?([^\]]+)\]\]/g, function(m, p, id2){
+    var it2 = findItem(id2);
+    if (!it2) { // id d'épisode
+      S.items.forEach(function(i){ i.videos.forEach(function(v){ if (v.id === id2) it2 = i; }); });
+      if (it2 && p) play = id2;
+    } else if (p) play = resumeOf(it2).vid;
+    if (it2 && items.indexOf(it2) < 0) items.push(it2);
+    return '';
+  }).replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/\n/g, '<br>').replace(/(<br>\s*){3,}/g, '<br><br>').trim();
+  if (play && items.length) { var pi = null; S.items.forEach(function(i){ i.videos.forEach(function(v){ if (v.id === play) pi = i; }); }); if (pi) { items.splice(items.indexOf(pi), 1); items.unshift(pi); } }
+  aiAnswer({t: txt, items: items.slice(0, 4), play: play});
+};
 </script>
 </body>
 </html>

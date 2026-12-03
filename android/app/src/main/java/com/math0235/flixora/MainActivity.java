@@ -331,6 +331,36 @@ public class MainActivity extends Activity {
 
         /** pas de bande-annonce trouvée : on la cherche sur YouTube */
         @JavascriptInterface
+        public void askAi(final String id, final String json) {
+            new Thread(new Runnable() { public void run() {
+                String res;
+                try {
+                    // l'adresse actuelle du PC, puis ses autres adresses (Tailscale quand tu es loin)
+                    java.util.ArrayList<String> hs = new java.util.ArrayList<>();
+                    String h0 = Store.host(MainActivity.this);
+                    if (!h0.isEmpty()) hs.add(h0);
+                    for (String h : Store.hosts(MainActivity.this)) if (!hs.contains(h)) hs.add(h);
+                    res = null;
+                    for (String h : hs) {
+                        try {
+                            String r = Net.postForText("http://" + (h.contains(":") ? h : h + ":8787") + "/api/ai",
+                                    Store.code(MainActivity.this), json, 28000);
+                            new org.json.JSONObject(r); // vérifie que c'est bien du JSON
+                            res = r;
+                            break;
+                        } catch (Exception e1) {
+                            if ("CODE".equals(e1.getMessage())) break;
+                        }
+                    }
+                    if (res == null) throw new Exception("pc");
+                } catch (Exception e) {
+                    res = "{\"ok\":false,\"why\":\"pc\"}";
+                }
+                js("window.onAi && onAi(" + org.json.JSONObject.quote(id) + "," + org.json.JSONObject.quote(res) + ")");
+            } }).start();
+        }
+
+        @JavascriptInterface
         public void youtubeTrailer(final String title) {
             ui.post(new Runnable() { public void run() {
                 try {

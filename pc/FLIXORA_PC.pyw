@@ -1048,7 +1048,113 @@ class OnlinePosters:
         return None
 
 
+# ----------------------------------------------------------------- FLIXORA IA
+
+class FlixoraAI:
+    """FLIXORA IA en ligne : le téléphone pose sa question, le PC la passe à Gemini (gratuit)
+    avec la liste de tes films. La clé reste sur le PC, jamais sur le téléphone."""
+    PREFERRED = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite", "gemini-3.1-flash-lite",
+                 "gemini-2.5-flash", "gemini-2.0-flash"]
+    API = "https://generativelanguage.googleapis.com/v1beta/"
+
+    def __init__(self, app):
+        self.app = app
+        self.models = []
+        self.lock = threading.Lock()
+
+    def key(self):
+        return (self.app.cfg.get("ai_key") or "").strip()
+
+    def _post(self, url, body, timeout=25):
+        req = urllib.request.Request(url, data=json.dumps(body).encode("utf-8"),
+                                     headers={"Content-Type": "application/json", "x-goog-api-key": self.key()})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except urllib.error.URLError as e:
+            if isinstance(e, urllib.error.HTTPError) or "CERTIFICATE" not in str(e).upper():
+                raise
+            import ssl
+            with urllib.request.urlopen(req, timeout=timeout, context=ssl._create_unverified_context()) as r:
+                return json.loads(r.read().decode("utf-8"))
+
+    def _list(self):
+        """les modèles que ta clé peut utiliser (les noms changent souvent chez Google)"""
+        try:
+            req = urllib.request.Request(self.API + "models?pageSize=200", headers={"x-goog-api-key": self.key()})
+            with urllib.request.urlopen(req, timeout=10) as r:
+                data = json.loads(r.read().decode("utf-8"))
+            names = [m["name"].split("/")[-1] for m in data.get("models", [])
+                     if "generateContent" in (m.get("supportedGenerationMethods") or [])]
+            names = [n for n in names if "flash" in n and not re.search(r"tts|image|audio|live|embed|thinking|exp", n)]
+            def rank(n):
+                v = re.search(r"(\d+(?:\.\d+)?)", n)
+                return (n in self.PREFERRED and -self.PREFERRED.index(n) + 100 or 0,
+                        float(v.group(1)) if v else 0, "lite" not in n, "preview" not in n)
+            names.sort(key=rank, reverse=True)
+            return names[:6]
+        except Exception:
+            return []
+
+    def ask(self, q, history, ctx, name=""):
+        if not self.key():
+            return {"ok": False, "why": "nokey"}
+        with self.lock:
+            if not self.models:
+                self.models = self._list() or list(self.PREFERRED)
+            models = list(self.models)
+        system = (
+            "Tu es FLIXORA IA, l'assistant intégré à FLIXORA, l'appli de films et séries de " + (name or "Matheo") + ". "
+            "Tu parles français, tu tutoies, ton ton est cool et direct. Réponses courtes : 1 à 4 phrases, pas de listes longues. "
+            "Tu connais SA collection ci-dessous (une ligne par titre : [id] titre | type | année | genres | durée | où il en est | où est le fichier | résumé). "
+            "Quand tu proposes un titre de la collection, écris son nom en **gras** puis ajoute [[id]] juste après (il s'affichera avec une affiche et un bouton Lecture). "
+            "Pour le lancer directement, écris [[play:id]]. N'invente jamais de titre ni d'id : si ce n'est pas dans la collection, dis-le. "
+            "Les titres « sur le téléphone » marchent sans réseau (dans le bus) ; ceux « sur le PC » demandent le Wi-Fi ou Tailscale. "
+            "Tu peux aussi répondre aux questions générales sur les films, séries, acteurs, ou aider pour l'école, mais reste bref. "
+            "Pas de spoil de la fin sauf s'il le demande clairement.\n\nCOLLECTION :\n" + (ctx or "")[:60000])
+        contents = []
+        for h in (history or [])[-10:]:
+            role = "model" if h.get("r") == "model" else "user"
+            t = str(h.get("t") or "")[:1500]
+            if contents and contents[-1]["role"] == role:
+                contents[-1]["parts"][0]["text"] += "\n" + t
+            else:
+                contents.append({"role": role, "parts": [{"text": t}]})
+        if not contents or contents[-1]["role"] != "user":
+            contents.append({"role": "user", "parts": [{"text": q}]})
+        body = {"systemInstruction": {"parts": [{"text": system}]}, "contents": contents,
+                "generationConfig": {"temperature": 0.8, "maxOutputTokens": 600}}
+        last = ""
+        for m in models:
+            try:
+                res = self._post(self.API + "models/%s:generateContent" % m, body)
+                parts = ((res.get("candidates") or [{}])[0].get("content") or {}).get("parts") or []
+                text = "".join(p.get("text", "") for p in parts if not p.get("thought")).strip()
+                if text:
+                    if models[0] != m:
+                        with self.lock:
+                            self.models = [m] + [x for x in self.models if x != m]
+                    return {"ok": True, "text": text, "model": m}
+                last = "vide"
+            except urllib.error.HTTPError as e:
+                last = "HTTP %d" % e.code
+                if e.code in (400, 401, 403):
+                    try:
+                        msg = json.loads(e.read().decode("utf-8")).get("error", {}).get("message", "")
+                    except Exception:
+                        msg = ""
+                    if "API key" in msg or e.code in (401, 403):
+                        self.app.event("FLIXORA IA : la clé Gemini est refusée (vérifie-la dans la fenêtre)")
+                        return {"ok": False, "why": "badkey"}
+                continue   # 404 = modèle retiré, 429 = limite gratuite : on essaie le suivant
+            except Exception as e:
+                last = str(e)[:80]
+                continue
+        self.app.event("FLIXORA IA : pas de réponse de Gemini (%s)" % last)
+        return {"ok": False, "why": "gemini"}
+
 # ----------------------------------------------------------------- catalogue
+
 class Library:
     def __init__(self, server):
         self.server = server
@@ -1544,6 +1650,18 @@ class Handler(BaseHTTPRequestHandler):
                 save_config(self.app.cfg)
                 self.app.event("Téléphone relais enregistré (%s) : ton PC pourra être rallumé à distance" % host)
             return self._send_json({"ok": True})
+        if path == "/api/ai":
+            if not self._authorized(urllib.parse.parse_qs(url.query)):
+                return self._send_json({"error": "code"}, 403)
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                d = json.loads(self.rfile.read(min(n, 400000)).decode("utf-8") or "{}")
+            except ValueError:
+                return self._send_json({"ok": False, "why": "json"}, 400)
+            if not hasattr(self.app, "ai"):
+                self.app.ai = FlixoraAI(self.app)
+            return self._send_json(self.app.ai.ask(str(d.get("q") or "")[:1500], d.get("history") or [],
+                                                   str(d.get("ctx") or ""), str(d.get("name") or "")[:40]))
         if path.startswith("/api/store/"):
             if not self._authorized(urllib.parse.parse_qs(url.query)):
                 return self._send_json({"error": "code"}, 403)
@@ -3360,6 +3478,38 @@ def run_gui():
         server.library.catalog["tickets"] = server.cfg["tickets_cmd"]
         server.event("✓ Tickets réglés sur %d : le téléphone les reçoit à sa prochaine synchro (appuie sur ↻)." % n)
     mkbtn(trow, "Mettre", set_tickets, True)
+
+
+    # FLIXORA IA : clé Gemini gratuite (la discussion libre sur le téléphone passe par le PC)
+    c7 = card("FLIXORA IA  (discussion libre sur le téléphone)")
+    arow = tk.Frame(c7, bg=PANEL)
+    arow.pack(fill="x", padx=14, pady=(6, 4))
+    tk.Label(arow, text="Clé Gemini :", fg=TXT, bg=PANEL, font=("Segoe UI", 10)).pack(side="left")
+    key_var = tk.StringVar(value=server.cfg.get("ai_key", ""))
+    tk.Entry(arow, textvariable=key_var, width=30, show="•", bg="#2a2a2a", fg=TXT, insertbackground=TXT, relief="flat",
+             font=("Segoe UI", 10)).pack(side="left", padx=10, ipady=4, fill="x", expand=True)
+
+    def set_key():
+        k = key_var.get().strip()
+        server.cfg["ai_key"] = k
+        save_config(server.cfg)
+        if hasattr(server, "ai"):
+            server.ai.models = []
+        if not k:
+            server.event("FLIXORA IA : clé retirée, le téléphone garde son IA sans réseau")
+            return
+        def test():
+            if not hasattr(server, "ai"):
+                server.ai = FlixoraAI(server)
+            r = server.ai.ask("Dis juste : prêt", [], "", "")
+            server.event("✓ FLIXORA IA est prête (%s) : pose-lui tes questions sur le téléphone" % r.get("model", "")
+                         if r.get("ok") else "FLIXORA IA : la clé ne marche pas encore (%s)" % r.get("why"))
+        threading.Thread(target=test, daemon=True).start()
+    mkbtn(arow, "Enregistrer", set_key, True)
+    lk = tk.Label(c7, text="Clé gratuite : aistudio.google.com/apikey  (connecte-toi avec Google, « Create API key », colle-la ici)",
+                  fg="#6ea8ff", bg=PANEL, cursor="hand2", font=("Segoe UI", 9, "underline"))
+    lk.pack(anchor="w", padx=14, pady=(0, 12))
+    lk.bind("<Button-1>", lambda e: __import__("webbrowser").open("https://aistudio.google.com/apikey"))
 
     # (carte « Qualité » retirée : tes vidéos restent comme tu les as mises ;
     #  seul le son illisible par le téléphone est réparé, sans toucher à l'image)
