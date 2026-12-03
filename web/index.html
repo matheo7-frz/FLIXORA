@@ -2613,7 +2613,8 @@ function toggleFull(){
 
 /* ---------- PC : aperçu au survol façon Netflix ---------- */
 (function(){
-  if (!window.DESKTOP) return;
+  // seulement avec une vraie souris (PC) : jamais sur téléphone ni tablette
+  if (!window.DESKTOP || window.FX_TEL || !(window.matchMedia && matchMedia('(hover:hover) and (pointer:fine)').matches)) return;
   var card = null, timer = null, curTile = null;
   function kill(){ clearTimeout(timer); if (card) { card.remove(); card = null; } curTile = null; }
   function idOf(t){ var m = (t.getAttribute('onclick') || '').match(/'([^']+)'/); return m ? m[1] : null; }
