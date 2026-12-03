@@ -1,0 +1,789 @@
+package com.math0235.flixora;
+
+import android.Manifest;
+import android.app.Activity;
+import android.content.Intent;
+import android.content.Context;
+import android.content.pm.PackageManager;
+import android.graphics.Color;
+import android.os.Build;
+import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.os.StatFs;
+import android.view.View;
+import android.view.Window;
+import android.webkit.JavascriptInterface;
+import android.webkit.ValueCallback;
+import android.webkit.WebChromeClient;
+import android.webkit.WebSettings;
+import android.webkit.WebView;
+import android.webkit.WebViewClient;
+import android.widget.Toast;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.File;
+import java.util.List;
+
+public class MainActivity extends Activity {
+
+    WebView web;
+    final Handler ui = new Handler(Looper.getMainLooper());
+    boolean firstResume = true;
+
+    @Override
+    protected void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+        requestWindowFeature(Window.FEATURE_NO_TITLE);
+        // tout se copie sur le téléphone dès que ça arrive sur le PC
+        if (!Store.prefs(this).getBoolean("tout_copier_v1", false)) {
+            Store.prefs(this).edit().putBoolean("tout_copier_v1", true).putBoolean("auto", true)
+                    .putBoolean("smart", false).remove("ignored").apply();
+        }
+        SyncJob.schedule(this);
+        Store.migrateAccount(this);
+        Updater.prefetch(this);          // la nouvelle version se télécharge toute seule
+        Window w = getWindow();
+        w.setStatusBarColor(Color.BLACK);
+        w.setNavigationBarColor(Color.BLACK);
+
+        web = new WebView(this);
+        web.setBackgroundColor(Color.BLACK);
+        web.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        WebSettings s = web.getSettings();
+        s.setJavaScriptEnabled(true);
+        s.setDomStorageEnabled(true);
+        s.setAllowFileAccess(true);
+        s.setAllowContentAccess(true);
+        s.setMediaPlaybackRequiresUserGesture(false);
+        s.setTextZoom(100);
+        web.setWebViewClient(new WebViewClient() {
+            // les affiches sont servies par l'appli elle-même (https://flixora.local/img/...)
+            @Override
+            public android.webkit.WebResourceResponse shouldInterceptRequest(WebView view, android.webkit.WebResourceRequest req) {
+                android.net.Uri u = req.getUrl();
+                if ("flixora.local".equals(u.getHost()) && u.getPath() != null && u.getPath().startsWith("/img/")) {
+                    try {
+                        File f = new File(Store.imgDir(MainActivity.this), u.getLastPathSegment());
+                        if (f.getParentFile().equals(Store.imgDir(MainActivity.this)) && f.isFile()) {
+                            String type = "image/jpeg";
+                            byte[] head = new byte[4];
+                            java.io.FileInputStream probe = new java.io.FileInputStream(f);
+                            probe.read(head);
+                            probe.close();
+                            if (head[0] == (byte) 0x89 && head[1] == 'P') type = "image/png";
+                            else if (head[0] == 'R' && head[1] == 'I') type = "image/webp";
+                            return new android.webkit.WebResourceResponse(type, null, new java.io.FileInputStream(f));
+                        }
+                    } catch (Exception ignored) { }
+                    return new android.webkit.WebResourceResponse("text/plain", null, 404, "Not found",
+                            null, new java.io.ByteArrayInputStream(new byte[0]));
+                }
+                return null;
+            }
+        });
+        web.setWebChromeClient(new WebChromeClient());
+        web.addJavascriptInterface(new Bridge(), "App");
+        web.loadUrl("file:///android_asset/web/index.html");
+        setContentView(web);
+
+        if (Build.VERSION.SDK_INT >= 33
+                && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1);
+        }
+        if (Store.prefs(this).getBoolean("relay", false) && !RelayService.running) {
+            try { RelayService.start(this); } catch (Exception ignored) { }
+        }
+        // copie automatique des nouveautés à l'ouverture
+        if (!Store.host(this).isEmpty() && !SyncService.running) {
+            try { SyncService.start(this); } catch (Exception ignored) { }
+        }
+    }
+
+    static final int PICK_VIDEOS = 7, PICK_AVATAR = 8, PICK_BANNER = 9;
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_AVATAR || requestCode == PICK_BANNER) {
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+            final boolean banner = requestCode == PICK_BANNER;
+            final android.net.Uri u = data.getData();
+            new Thread(new Runnable() { public void run() {
+                try {
+                    String info = EmailAccount.setImage(MainActivity.this, banner ? "banner" : "avatar",
+                            EmailAccount.imageData(MainActivity.this, u, banner));
+                    js("window.onProfile && onProfile(" + JSONObject.quote(info) + ")");
+                } catch (Exception e) {
+                    runOnUiThread(new Runnable() { public void run() {
+                        Toast.makeText(MainActivity.this, "Image impossible à utiliser", Toast.LENGTH_SHORT).show();
+                    } });
+                }
+            } }).start();
+            return;
+        }
+        if (requestCode != PICK_VIDEOS) return;
+        JSONArray picked = new JSONArray();
+        if (resultCode == RESULT_OK && data != null) {
+            java.util.List<android.net.Uri> uris = new java.util.ArrayList<>();
+            if (data.getClipData() != null) {
+                for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
+            } else if (data.getData() != null) uris.add(data.getData());
+            for (android.net.Uri u : uris) {
+                try {
+                    try { getContentResolver().takePersistableUriPermission(u, Intent.FLAG_GRANT_READ_URI_PERMISSION); } catch (Exception ignored) { }
+                    String name = "video.mp4";
+                    long size = -1;
+                    android.database.Cursor cur = getContentResolver().query(u, null, null, null, null);
+                    if (cur != null) {
+                        if (cur.moveToFirst()) {
+                            int ni = cur.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME);
+                            int si = cur.getColumnIndex(android.provider.OpenableColumns.SIZE);
+                            if (ni >= 0 && !cur.isNull(ni)) name = cur.getString(ni);
+                            if (si >= 0 && !cur.isNull(si)) size = cur.getLong(si);
+                        }
+                        cur.close();
+                    }
+                    picked.put(new JSONObject().put("uri", u.toString()).put("name", name).put("size", size));
+                } catch (Exception ignored) { }
+            }
+        }
+        js("onPicked(" + picked.toString() + ")");
+    }
+
+    static volatile boolean visible = false;
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        visible = true;
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        visible = false;
+        // FLIXORA n'est plus à l'écran : on installe la mise à jour sans rien demander (si Android le permet)
+        if (!isChangingConfigurations()) Updater.installIfReady(this);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        syncH.removeCallbacks(autoSync);
+        syncH.removeCallbacks(updCheck);
+        web.onPause();   // coupe les bandes-annonces quand on quitte l'écran
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        web.onResume();
+        if (!firstResume) js("window.onAppResume && onAppResume()");
+        firstResume = false;
+        autoSync.run();
+        syncH.postDelayed(updCheck, 20000);
+    }
+
+    // mises à jour : on regarde toutes les 2 minutes ; la nouvelle version se télécharge en fond
+    // et le bouton « Mise à jour » s'allume (elle s'installe toute seule dès que tu quittes l'appli)
+    final Runnable updCheck = new Runnable() {
+        public void run() {
+            syncH.removeCallbacks(this);
+            Updater.prefetch(MainActivity.this);
+            js("window.checkUpd && checkUpd(false)");
+            syncH.postDelayed(this, 2 * 60 * 1000L);
+        }
+    };
+
+    // tant que l'appli est ouverte : on regarde les nouveautés du PC toutes les 5 min
+    final android.os.Handler syncH = new android.os.Handler(android.os.Looper.getMainLooper());
+    final Runnable autoSync = new Runnable() {
+        public void run() {
+            syncH.removeCallbacks(this);
+            if (!Store.host(MainActivity.this).isEmpty() && !SyncService.running) {
+                try { SyncService.start(MainActivity.this); } catch (Exception ignored) { }
+            }
+            syncH.postDelayed(this, 5 * 60 * 1000L);
+        }
+    };
+
+
+    @Override
+    public void onBackPressed() {
+        web.evaluateJavascript("window.goBack ? goBack() : false", new ValueCallback<String>() {
+            public void onReceiveValue(String v) {
+                if (!"true".equals(v)) finish();
+            }
+        });
+    }
+
+    void js(final String code) {
+        ui.post(new Runnable() { public void run() { web.evaluateJavascript(code, null); } });
+    }
+
+    static String q(String s) { return JSONObject.quote(s); }
+
+    /** Fonctions appelées par l'interface (index.html) */
+    class Bridge {
+        @JavascriptInterface
+        public String discordInfo() { return Discord.info(MainActivity.this); }
+
+        @JavascriptInterface
+        public void emailLogin(final String email, final String name, final String password) {
+            try {
+                JSONObject o = EmailAccount.login(MainActivity.this, email, name, password);
+                js("onDiscord(" + JSONObject.quote(o.toString()) + ",'')");
+            } catch (Exception e) {
+                js("onDiscord(null," + JSONObject.quote(e.getMessage() == null ? "Connexion impossible" : e.getMessage()) + ")");
+            }
+        }
+
+        /** choisir sa photo de profil ou sa bannière dans la galerie */
+        @JavascriptInterface
+        public void pickProfile(final String which) {
+            ui.post(new Runnable() { public void run() {
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT).setType("image/*").addCategory(Intent.CATEGORY_OPENABLE);
+                try { startActivityForResult(Intent.createChooser(i, "banner".equals(which) ? "Choisis ta bannière" : "Choisis ta photo"),
+                        "banner".equals(which) ? PICK_BANNER : PICK_AVATAR); }
+                catch (Exception e) { toast("Impossible d'ouvrir ta galerie"); }
+            } });
+        }
+
+        @JavascriptInterface
+        public void discordLogout() { Discord.logout(MainActivity.this); }
+
+        @JavascriptInterface
+        public void discordLogin() {
+            ui.post(new Runnable() { public void run() {
+                Discord.login(MainActivity.this, new Discord.Done() {
+                    public void done(String json, String err) {
+                        js("window.onDiscord && onDiscord(" + JSONObject.quote(json == null ? "null" : json) + "," + JSONObject.quote(err == null ? "" : err) + ")");
+                    }
+                });
+            } });
+        }
+
+
+        @JavascriptInterface
+        public String getState() {
+            try {
+                JSONObject cat = Store.catalog(MainActivity.this);
+                JSONObject local = new JSONObject();
+                JSONObject imgs = new JSONObject();
+                File imgDir = Store.imgDir(MainActivity.this);
+                File[] imgFiles = imgDir.listFiles();
+                if (imgFiles != null) for (File f : imgFiles) {
+                    String n = f.getName();
+                    int u = n.indexOf('_');
+                    if (u > 0 && n.endsWith(".jpg") && f.length() > 0) imgs.put(n.substring(0, u), "https://flixora.local/img/" + n);
+                }
+                for (JSONObject[] v : Store.allVideos(cat)) {
+                    JSONObject e = v[0];
+                    String id = e.optString("id");
+                    if (Store.localMedia(MainActivity.this, e) != null) local.put(id, 1);
+                    else if (Store.partFile(MainActivity.this, id, e.optString("ext", "mp4")).exists()) {
+                        long size = e.optLong("size", 1);
+                        long have = Store.partFile(MainActivity.this, id, e.optString("ext", "mp4")).length();
+                        local.put(id, size > 0 ? Math.min(0.99, (double) have / size) : 0);
+                    }
+                }
+                JSONObject st = new JSONObject();
+                st.put("items", cat.optJSONArray("items"));
+                st.put("pcName", cat.optString("pcName"));
+                st.put("local", local);
+                st.put("imgs", imgs);
+                st.put("progress", Store.allProgress(MainActivity.this));
+                st.put("ignored", new JSONArray(Store.ignored(MainActivity.this)));
+                st.put("host", Store.host(MainActivity.this));
+                st.put("code", Store.code(MainActivity.this));
+                st.put("auto", Store.auto(MainActivity.this));
+                st.put("remote", Store.hasRemote(MainActivity.this));
+                st.put("away", Store.host(MainActivity.this).startsWith("100."));
+                st.put("metered", Store.metered(MainActivity.this));
+                st.put("lastSync", Store.prefs(MainActivity.this).getLong("lastSync", 0));
+                return st.toString();
+            } catch (Exception e) {
+                return "{\"items\":[]}";
+            }
+        }
+
+        @JavascriptInterface
+        public String syncStatus() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("running", SyncService.running);
+                o.put("phase", SyncService.phase);
+                o.put("message", SyncService.message);
+                o.put("id", SyncService.currentId);
+                o.put("title", SyncService.currentTitle);
+                o.put("done", SyncService.curDone);
+                o.put("total", SyncService.curTotal);
+                o.put("index", SyncService.index);
+                o.put("count", SyncService.count);
+                return o.toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        @JavascriptInterface
+        public void sync() {
+            ui.post(new Runnable() { public void run() {
+                if (Store.host(MainActivity.this).isEmpty()) return;
+                SyncService.start(MainActivity.this);
+            } });
+        }
+
+        @JavascriptInterface
+        public void stopSync() {
+            SyncService.stopAsked = true;
+        }
+
+        /** télécharger un film, un épisode ou une série entière */
+        @JavascriptInterface
+        public void download(String id) {
+            Store.setIgnored(MainActivity.this, id, false);
+            synchronized (SyncService.wanted) { SyncService.wanted.add(id); }
+            if (SyncService.running) {
+                toast("Ajouté à la file d'attente");
+                // relance un tour après la copie en cours
+                new Thread(new Runnable() { public void run() {
+                    while (SyncService.running) { try { Thread.sleep(1500); } catch (InterruptedException e) { return; } }
+                    sync();
+                } }).start();
+            } else {
+                sync();
+            }
+        }
+
+        /** supprime du téléphone (film, épisode ou série entière) */
+        @JavascriptInterface
+        public void deleteLocal(String id) {
+            JSONObject cat = Store.catalog(MainActivity.this);
+            Store.setIgnored(MainActivity.this, id, true);
+            for (JSONObject[] v : Store.allVideos(cat)) {
+                JSONObject e = v[0];
+                if (id.equals(e.optString("id")) || id.equals(v[1].optString("id"))) {
+                    Store.mediaFile(MainActivity.this, e.optString("id"), e.optString("ext", "mp4")).delete();
+                    Store.partFile(MainActivity.this, e.optString("id"), e.optString("ext", "mp4")).delete();
+                }
+            }
+        }
+
+        @JavascriptInterface
+        public void play(final String id) {
+            ui.post(new Runnable() { public void run() {
+                Intent i = new Intent(MainActivity.this, PlayerActivity.class);
+                i.putExtra("id", id);
+                startActivity(i);
+            } });
+        }
+
+        @JavascriptInterface
+        public void playTrailer(final String url, final String title) {
+            ui.post(new Runnable() { public void run() {
+                Intent i = new Intent(MainActivity.this, PlayerActivity.class);
+                i.putExtra("url", url);
+                i.putExtra("title", title);
+                startActivity(i);
+            } });
+        }
+
+        /** pas de bande-annonce trouvée : on la cherche sur YouTube */
+        @JavascriptInterface
+        public void youtubeTrailer(final String title) {
+            ui.post(new Runnable() { public void run() {
+                try {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse(
+                            "https://www.youtube.com/results?search_query=" + android.net.Uri.encode(title + " bande annonce"))));
+                } catch (Exception e) { toast("YouTube introuvable"); }
+            } });
+        }
+
+        @JavascriptInterface
+        public void restart(String id) {
+            Store.clearProgress(MainActivity.this, id);
+            play(id);
+        }
+
+        @JavascriptInterface
+        public void markWatched(String id, boolean watched) {
+            if (watched) Store.saveProgress(MainActivity.this, id, "", 1, 1);
+            else Store.clearProgress(MainActivity.this, id);
+        }
+
+        @JavascriptInterface
+        public boolean getSmart() { return Store.prefs(MainActivity.this).getBoolean("smart", true); }
+
+        @JavascriptInterface
+        public void setSmart(boolean v) { Store.prefs(MainActivity.this).edit().putBoolean("smart", v).apply(); }
+
+        @JavascriptInterface
+        public void setAuto(boolean v) {
+            Store.setAuto(MainActivity.this, v);
+            if (v) sync();
+        }
+
+        /** cherche le PC sur le Wi-Fi, répond à onDiscover([...]) */
+        @JavascriptInterface
+        public void discover() {
+            new Thread(new Runnable() { public void run() {
+                List<JSONObject> list = Net.discover(MainActivity.this);
+                js("onDiscover(" + new JSONArray(list).toString() + ")");
+            } }).start();
+        }
+
+        /**
+         * Relie le téléphone sans code : le PC affiche « Accepter ? ».
+         * Répond à onPair(etat, message) : "wait", "ok" ou "no".
+         */
+        @JavascriptInterface
+        public void pair(final String host) {
+            new Thread(new Runnable() { public void run() {
+                String h = host.trim();
+                if (!h.contains(":")) h = h + ":8787";
+                String phone = (Build.MANUFACTURER + " " + Build.MODEL).trim();
+                try {
+                    JSONObject r = Net.getJson("http://" + h + "/api/pair?name=" + android.net.Uri.encode(phone), "", 4000);
+                    String req = r.optString("req");
+                    js("onPair('wait'," + q("Clique sur « Accepter » sur ton PC…") + ")");
+                    long end = System.currentTimeMillis() + 90000;
+                    while (System.currentTimeMillis() < end) {
+                        Thread.sleep(1000);
+                        JSONObject st = Net.getJson("http://" + h + "/api/pair/status?req=" + req, "", 4000);
+                        String state = st.optString("state");
+                        if ("ok".equals(state)) {
+                            Store.setServer(MainActivity.this, h, st.optString("code"));
+                            Store.setHosts(MainActivity.this, st.optJSONArray("hosts"));
+                            Store.prefs(MainActivity.this).edit().putString("pcName", st.optString("name")).apply();
+                            js("onPair('ok'," + q("Relié à " + st.optString("name") + " ! Copie des films…") + ")");
+                            sync();
+                            return;
+                        }
+                        if ("no".equals(state)) {
+                            js("onPair('no'," + q("Refusé sur le PC.") + ")");
+                            return;
+                        }
+                    }
+                    js("onPair('no'," + q("Pas de réponse du PC. Réessaie.") + ")");
+                } catch (Exception e) {
+                    js("onPair('no'," + q("PC introuvable. Vérifie que FLIXORA PC est ouvert et que tu es sur le même Wi-Fi.") + ")");
+                }
+            } }).start();
+        }
+
+        @JavascriptInterface
+        public boolean isOwner() { return Store.prefs(MainActivity.this).getBoolean("is_owner", false); }
+
+        /** le propriétaire du PC invite quelqu'un : message prêt à envoyer (Discord, WhatsApp…) */
+        @JavascriptInterface
+        public void shareInvite() {
+            try {
+                org.json.JSONArray hs = new org.json.JSONArray();
+                for (String h : Store.hosts(MainActivity.this))
+                    if (h.startsWith("100.") || h.contains(".ts.net")) hs.put(h);
+                if (hs.length() == 0) {
+                    toast("Ouvre FLIXORA une fois chez toi avec Tailscale allumé sur le PC, puis réessaie");
+                    return;
+                }
+                String data = new JSONObject().put("h", hs).put("c", Store.code(MainActivity.this))
+                        .put("n", Store.prefs(MainActivity.this).getString("pcName", "")).toString();
+                final String code = "FLIXORA-" + android.util.Base64.encodeToString(data.getBytes("UTF-8"),
+                        android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
+                final String msg = "Rejoins mon FLIXORA 🎬\n\n"
+                        + "1. Installe FLIXORA : https://github.com/matheo7-frz/FLIXORA/releases/latest\n"
+                        + "2. Installe Tailscale (Play Store) et accepte mon partage quand je te l'envoie\n"
+                        + "3. Ouvre FLIXORA, connecte-toi avec Discord, puis « J'ai un code d'invitation » et colle :\n\n" + code;
+                ui.post(new Runnable() { public void run() {
+                    Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, msg);
+                    startActivity(Intent.createChooser(i, "Envoyer l'invitation"));
+                } });
+            } catch (Exception e) {
+                toast("Invitation impossible");
+            }
+        }
+
+        /** code d'invitation envoyé par FLIXORA PC (pour relier de loin, par Tailscale) → onConnect(ok, message) */
+        @JavascriptInterface
+        public void joinInvite(final String text) {
+            new Thread(new Runnable() { public void run() {
+                JSONObject inv;
+                try {
+                    String t = text.trim();
+                    int i = t.indexOf("FLIXORA-");
+                    if (i < 0) throw new Exception();
+                    String b = t.substring(i + 8).replaceAll("[^A-Za-z0-9_-].*$", "");
+                    inv = new JSONObject(new String(android.util.Base64.decode(b, android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP), "UTF-8"));
+                } catch (Exception e) {
+                    js("onConnect(false," + q("Ce n'est pas un code d'invitation FLIXORA. Copie tout le code (il commence par FLIXORA-).") + ")");
+                    return;
+                }
+                String code = inv.optString("c");
+                org.json.JSONArray hs = inv.optJSONArray("h");
+                if (hs == null || hs.length() == 0) {
+                    js("onConnect(false," + q("L'invitation n'a pas d'adresse : Tailscale doit être connecté sur le PC quand on crée le code.") + ")");
+                    return;
+                }
+                for (int k = 0; k < hs.length(); k++) {
+                    String h = hs.optString(k);
+                    try {
+                        JSONObject o = Net.getJson("http://" + h + "/api/ping", code, 7000);
+                        if (!o.optBoolean("ok")) continue;
+                        Store.setServer(MainActivity.this, h, code);
+                        Store.setHosts(MainActivity.this, o.optJSONArray("hosts"));
+                        Store.prefs(MainActivity.this).edit().putString("pcName", o.optString("name")).apply();
+                        js("onConnect(true," + q("Relié à " + o.optString("name") + " ! Les films arrivent…") + ")");
+                        sync();
+                        return;
+                    } catch (Exception ignored) { }
+                }
+                js("onConnect(false," + q(Store.vpnOn(MainActivity.this)
+                        ? "Le PC ne répond pas : vérifie que tu as accepté le partage Tailscale, et que le PC est allumé avec FLIXORA PC ouvert."
+                        : "Allume Tailscale sur ce téléphone (et accepte le partage du PC), puis réessaie.") + ")");
+            } }).start();
+        }
+
+        /** teste et enregistre le PC, répond à onConnect(ok, message) */
+        @JavascriptInterface
+        public void connect(final String host, final String code) {
+            new Thread(new Runnable() { public void run() {
+                String h = host.trim();
+                if (!h.contains(":")) h = h + ":8787";
+                try {
+                    JSONObject o = Net.getJson("http://" + h + "/api/ping", code.trim(), 4000);
+                    if (!o.optBoolean("ok")) {
+                        js("onConnect(false," + q("Mauvais code. Regarde le code affiché sur le PC.") + ")");
+                        return;
+                    }
+                    Store.setServer(MainActivity.this, h, code.trim());
+                    Store.setHosts(MainActivity.this, o.optJSONArray("hosts"));
+                    Store.prefs(MainActivity.this).edit().putString("pcName", o.optString("name")).apply();
+                    js("onConnect(true," + q("Relié à " + o.optString("name")) + ")");
+                    sync();
+                } catch (Exception e) {
+                    js("onConnect(false," + q("PC introuvable. Vérifie que le programme FLIXORA est ouvert sur le PC et que tu es sur le même Wi-Fi.") + ")");
+                }
+            } }).start();
+        }
+
+        // ------------------------------------------------ envoyer vers le PC
+        @JavascriptInterface
+        public void pickVideos() {
+            ui.post(new Runnable() { public void run() {
+                Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("video/*");
+                i.putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
+                try { startActivityForResult(i, PICK_VIDEOS); }
+                catch (Exception e) { toast("Impossible d'ouvrir tes fichiers"); }
+            } });
+        }
+
+        /** jobs : [{uri, name, folder, size}] */
+        @JavascriptInterface
+        public void upload(String jobs) {
+            try { UploadService.start(MainActivity.this, new JSONArray(jobs)); }
+            catch (Exception e) { toast("Envoi impossible"); }
+        }
+
+        @JavascriptInterface
+        public void stopUpload() { UploadService.stopAsked = true; }
+
+        @JavascriptInterface
+        public String uploadStatus() {
+            try {
+                return new JSONObject().put("running", UploadService.running).put("title", UploadService.title)
+                        .put("message", UploadService.message).put("done", UploadService.done)
+                        .put("total", UploadService.total).put("index", UploadService.index)
+                        .put("count", UploadService.count).toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        // ------------------------------------------------ mises à jour
+        @JavascriptInterface
+        public String appVersion() { return "1.0." + Updater.currentBuild(MainActivity.this); }
+
+        /** répond à onUpdate(info ou null) */
+        @JavascriptInterface
+        public boolean updateSilent() { return Updater.silentOk(MainActivity.this); }
+
+        @JavascriptInterface
+        public void checkUpdate() {
+            new Thread(new Runnable() { public void run() {
+                String r = "null";
+                try { JSONObject o = Updater.check(MainActivity.this); if (o != null) r = o.toString(); } catch (Exception ignored) { }
+                js("onUpdate(" + r + ")");
+            } }).start();
+        }
+
+        @JavascriptInterface
+        public void installUpdate(final String url) {
+            ui.post(new Runnable() { public void run() {
+                if (Build.VERSION.SDK_INT >= 26 && !getPackageManager().canRequestPackageInstalls()) {
+                    toast("Autorise FLIXORA à installer des applis, puis reviens et réappuie sur « Mettre à jour »");
+                    startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            android.net.Uri.parse("package:" + getPackageName())));
+                    return;
+                }
+                Updater.downloadAndInstall(MainActivity.this, url);
+            } });
+        }
+
+        @JavascriptInterface
+        public void updateNow() {
+            if (Build.VERSION.SDK_INT >= 26 && !Updater.silentOk(MainActivity.this) && !getPackageManager().canRequestPackageInstalls()) {
+                ui.post(new Runnable() { public void run() {
+                    toast("Autorise FLIXORA à installer des applis, puis reviens et réappuie sur « Mise à jour »");
+                    startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            android.net.Uri.parse("package:" + getPackageName())));
+                } });
+                return;
+            }
+            Updater.updateNow(MainActivity.this, new Updater.Cb() {
+                public void state(String st, String txt) { js("onUpdNow(" + q(st) + "," + q(txt) + ")"); }
+            });
+        }
+
+        @JavascriptInterface
+        public String updateStatus() {
+            try {
+                return new JSONObject().put("downloading", Updater.downloading).put("done", Updater.done)
+                        .put("total", Updater.total).put("error", Updater.error).toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        // ------------------------------------------------ tickets, calendrier, boutique
+        @JavascriptInterface
+        public String getData() { return Store.prefs(MainActivity.this).getString("fun", "{}"); }
+
+        /** true une seule fois après que FLIXORA PC a changé le nombre de tickets */
+        @JavascriptInterface
+        public boolean ticketsChanged() {
+            boolean b = Store.prefs(MainActivity.this).getBoolean("tickets_new", false);
+            if (b) Store.prefs(MainActivity.this).edit().putBoolean("tickets_new", false).apply();
+            return b;
+        }
+
+        @JavascriptInterface
+        public void setData(String json) { Store.prefs(MainActivity.this).edit().putString("fun", json).apply(); }
+
+        // ------------------------------------------------ Tailscale (regarder hors de chez soi)
+        @JavascriptInterface
+        public boolean hasTailscale() {
+            try { getPackageManager().getPackageInfo("com.tailscale.ipn", 0); return true; }
+            catch (Exception e) { return false; }
+        }
+
+        @JavascriptInterface
+        public void openTailscale() {
+            ui.post(new Runnable() { public void run() {
+                Intent launch = getPackageManager().getLaunchIntentForPackage("com.tailscale.ipn");
+                try {
+                    if (launch != null) startActivity(launch);
+                    else startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("market://details?id=com.tailscale.ipn")));
+                } catch (Exception e) {
+                    startActivity(new Intent(Intent.ACTION_VIEW, android.net.Uri.parse("https://play.google.com/store/apps/details?id=com.tailscale.ipn")));
+                }
+            } });
+        }
+
+        // ------------------------------------------------ allumer le PC à distance
+        @JavascriptInterface
+        public boolean canWake() { return !Store.prefs(MainActivity.this).getString("wakeMac", "").isEmpty(); }
+
+        @JavascriptInterface
+        public boolean isRelay() { return Store.prefs(MainActivity.this).getBoolean("relay", false); }
+
+        @JavascriptInterface
+        public String relayInfo() {
+            try {
+                return new JSONObject().put("on", isRelay()).put("running", RelayService.running)
+                        .put("ip", Net.tailscaleIp()).put("last", RelayService.last)
+                        .put("known", Store.prefs(MainActivity.this).getString("relayHost", "")).toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        @JavascriptInterface
+        public void setRelay(boolean on) {
+            Store.prefs(MainActivity.this).edit().putBoolean("relay", on).apply();
+            if (on) { RelayService.start(MainActivity.this); sync(); }
+            else RelayService.stop(MainActivity.this);
+        }
+
+        /** répond à onWake(état, message) : "send", "wait", "ok", "fail" */
+        @JavascriptInterface
+        public void wakePc() {
+            new Thread(new Runnable() { public void run() {
+                Context c = MainActivity.this;
+                String mac = Store.prefs(c).getString("wakeMac", ""), bc = Store.prefs(c).getString("wakeBcast", "");
+                String relay = Store.prefs(c).getString("relayHost", ""), code = Store.code(c);
+                js("onWake('send'," + q("Envoi du signal de réveil…") + ")");
+                Net.wakeOnLan(mac, bc);                       // si on est à la maison
+                boolean viaRelay = false;
+                if (!relay.isEmpty()) {
+                    try { Net.getJson("http://" + relay + "/wake", code, 6000); viaRelay = true; } catch (Exception ignored) { }
+                }
+                js("onWake('wait'," + q(viaRelay ? "Le téléphone relais a allumé ton PC. Démarrage…" : "Signal envoyé. Démarrage du PC…") + ")");
+                long end = System.currentTimeMillis() + 180000;
+                while (System.currentTimeMillis() < end) {
+                    for (String h : Store.hosts(c)) {
+                        try {
+                            if (Net.getJson("http://" + h + "/api/ping", code, 2500).optBoolean("ok")) {
+                                Store.setServer(c, h, code);
+                                js("onWake('ok'," + q("Ton PC est allumé !") + ")");
+                                sync();
+                                return;
+                            }
+                        } catch (Exception ignored) { }
+                    }
+                    try { Thread.sleep(4000); } catch (InterruptedException e) { return; }
+                }
+                js("onWake('fail'," + q(relay.isEmpty() && !viaRelay
+                        ? "Le PC ne répond pas. Depuis l'extérieur, il faut le téléphone relais à la maison."
+                        : "Le PC ne s'est pas allumé. Vérifie le réglage « Wake on LAN » dans le BIOS.") + ")");
+            } }).start();
+        }
+
+        // ------------------------------------------------ ma liste
+        @JavascriptInterface
+        public String getMyList() { return Store.prefs(MainActivity.this).getString("myList", "[]"); }
+
+        @JavascriptInterface
+        public void setMyList(String json) { Store.prefs(MainActivity.this).edit().putString("myList", json).apply(); }
+
+        @JavascriptInterface
+        public boolean isMetered() { return Store.metered(MainActivity.this); }
+
+        @JavascriptInterface
+        public String storage() {
+            try {
+                File dir = Store.mediaDir(MainActivity.this);
+                StatFs fs = new StatFs(dir.getPath());
+                JSONObject o = new JSONObject();
+                o.put("used", Store.dirSize(dir));
+                o.put("free", fs.getAvailableBytes());
+                return o.toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        @JavascriptInterface
+        public void deleteAll() {
+            Store.deleteRecursive(Store.mediaDir(MainActivity.this));
+            JSONObject cat = Store.catalog(MainActivity.this);
+            try {
+                JSONArray items = cat.optJSONArray("items");
+                if (items != null) for (int i = 0; i < items.length(); i++)
+                    Store.setIgnored(MainActivity.this, items.getJSONObject(i).optString("id"), true);
+            } catch (Exception ignored) { }
+        }
+
+        @JavascriptInterface
+        public void toast(final String msg) {
+            ui.post(new Runnable() { public void run() {
+                Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show();
+            } });
+        }
+    }
+}
