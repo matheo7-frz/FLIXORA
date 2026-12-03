@@ -722,6 +722,11 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 .fx-menu .moi img{width:34px;height:34px;border-radius:5px;object-fit:cover}
 .fx-menu button svg{width:20px;height:20px;fill:#bbb;flex:none}
 .fx-menu .sep{justify-content:center;border-top:1px solid #333}
+.season-sel{display:flex;align-items:center;gap:10px}
+.season-sel > span{margin-left:auto}
+.fx-dlsaison{flex:none;width:40px;height:40px;border-radius:50%;background:none;border:0;display:grid;place-items:center;cursor:pointer}
+.fx-dlsaison svg{width:24px;height:24px;fill:#fff}
+.fx-dlsaison.ok svg{fill:#46d369}
 /* lecteur téléphone (Netflix mobile) */
 .tel .wp-row{display:none!important}
 .tel .wp-tt{position:absolute;top:calc(14px + env(safe-area-inset-top,0px));left:64px;right:20px;text-align:center;font-size:15px;color:#fff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 1px 4px #000}
@@ -1866,7 +1871,13 @@ function detailHtml(id){
   if (r.started && r.pct > 0) h += '<div class="pbar" style="position:static;border-radius:2px;margin:-2px 0 2px"><i style="width:' + r.pct + '%"></i></div>';
   if (st !== 'all') {
     var downloading = sync.running && it.videos.some(function(v){ return v.id === sync.id; });
-    h += '<button class="btn grey wide" onclick="dlItem(\'' + it.id + '\')">' + IC.dl + (downloading ? 'Téléchargement…' : (it.type === 'serie' ? 'Télécharger la série' : 'Télécharger')) + '</button>';
+    if (it.type === 'serie') {
+      var rv = resumeOf(it), dejaEp = isLocal(rv.vid);
+      h += '<button class="btn grey wide" onclick="' + (dejaEp ? 'App.play(\'' + rv.vid + '\')' : 'dlItem(\'' + rv.vid + '\')') + '">' + (dejaEp ? IC.okc : IC.dl) +
+        (sync.running && sync.id === rv.vid ? 'Téléchargement… ' + (sync.total ? Math.round(sync.done * 100 / sync.total) : 0) + '%' : (dejaEp ? 'Téléchargé ' : 'Télécharger ') + rv.label) + '</button>';
+    } else {
+      h += '<button class="btn grey wide" onclick="dlItem(\'' + it.id + '\')">' + IC.dl + (downloading ? 'Téléchargement…' : 'Télécharger') + '</button>';
+    }
   }
   h += '</div>';
   if (it.desc) h += '<p class="d-desc">' + esc(it.desc) + '</p>';
@@ -1895,12 +1906,12 @@ function episodesHtml(it){
   var season = seasons.filter(function(s){ return s.n === sel; })[0] || seasons[0];
   var h = '<div class="season-sel"><select onchange="curSeason[\'' + it.id + '\']=+this.value;refreshSheet()">' +
     seasons.map(function(s){ return '<option value="' + s.n + '"' + (s.n === season.n ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') +
-    '</select><span>' + season.episodes.length + ' épisode' + (season.episodes.length > 1 ? 's' : '') + '</span></div>';
-  if (window.DESKTOP) {
-    var aTel = season.episodes.filter(function(e){ return !isLocal(e.id); }).length;
-    h += '<button class="btn grey wide" style="margin:0 0 10px" onclick="dlSaison(\'' + it.id + '\',' + season.n + ')">' + IC.dl +
-      (aTel ? 'Télécharger ' + esc(season.name) + ' (' + aTel + ' épisode' + (aTel > 1 ? 's' : '') + ')' : esc(season.name) + ' téléchargée') + '</button>';
-  }
+    '</select><span>' + season.episodes.length + ' épisode' + (season.episodes.length > 1 ? 's' : '') + '</span>' +
+    (window.DESKTOP ? (function(){
+      var aTel = season.episodes.filter(function(e){ return !isLocal(e.id); }).length;
+      return '<button class="fx-dlsaison' + (aTel ? '' : ' ok') + '" onclick="dlSaison(\'' + it.id + '\',' + season.n + ')" aria-label="Télécharger la saison" title="' +
+        (aTel ? 'Télécharger ' + esc(season.name) : esc(season.name) + ' téléchargée') + '">' + (aTel ? IC.dl : IC.okc) + '</button>';
+    })() : '') + '</div>';
   season.episodes.forEach(function(e){
     var p = prog(e.id), pc = pct(e.id);
     h += '<div class="ep"><button class="th" onclick="App.play(\'' + e.id + '\')">' + art(e.id, e.title, it.id) +
