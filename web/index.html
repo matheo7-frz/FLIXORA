@@ -2471,6 +2471,36 @@ setTimeout(function(){ checkUpd(false); }, 1500);
 setInterval(pollSync, 1000);
 </script>
 <script>
+/* dans l'appli Android : bouton retour + mise à jour de l'appli (vérifiée toutes les 5 minutes) */
+(function(){
+  var C = window.Capacitor;
+  if (!C || !C.isNativePlatform || !C.isNativePlatform() || !C.Plugins || !C.Plugins.App) return;
+  var A = C.Plugins.App;
+  A.addListener('backButton', function(){
+    var fait = false; try { fait = window.goBack ? goBack() : false; } catch(e) {}
+    if (!fait) { if (A.minimizeApp) A.minimizeApp(); else A.exitApp(); }
+  });
+  var montre = false;
+  function verifier(){
+    if (montre) return;
+    A.getInfo().then(function(info){
+      return fetch('https://api.github.com/repos/matheo7-frz/FLIXORA/releases/latest', {cache: 'no-store'}).then(function(r){ return r.json(); }).then(function(rel){
+        var build = parseInt(String(rel.tag_name || '').split('.').pop(), 10);
+        var a = (rel.assets || []).filter(function(x){ return /\.apk$/.test(x.name); })[0];
+        if (!a || !(build > parseInt(info.build, 10))) return;
+        montre = true;
+        var b = document.createElement('div');
+        b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:99999;background:#181818;border:1px solid #e50914;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:12px;font:600 14px system-ui,sans-serif;color:#fff;box-shadow:0 10px 30px #000';
+        b.innerHTML = '<span style="flex:1">Nouvelle version de FLIXORA</span><button style="background:#e50914;color:#fff;border:0;border-radius:6px;padding:9px 14px;font:700 14px system-ui">Mettre à jour</button>';
+        b.querySelector('button').onclick = function(){ location.href = a.browser_download_url; };
+        document.body.appendChild(b);
+      });
+    }).catch(function(){});
+  }
+  setTimeout(verifier, 15000); setInterval(verifier, 5 * 60 * 1000);
+})();
+</script>
+<script>
 /* mises à jour du site : la page se recharge toute seule (jamais pendant une vidéo ou un téléchargement) */
 (function(){
   var depart = null;
