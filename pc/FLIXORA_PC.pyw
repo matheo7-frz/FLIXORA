@@ -3384,10 +3384,13 @@ def run_gui():
         threading.Thread(target=run, daemon=True).start()
 
     def auto_update():
-        # toute seule, mais jamais pendant qu'une vidéo part vers le téléphone
-        if server.sending or (server.upscaler and server.upscaler.jobs):
+        # toute seule : on attend la fin d'un envoi vers le téléphone, et une réparation au plus 15 min
+        # (une longue réparation reprend toute seule après le redémarrage)
+        waited = time.time() - auto_update.__dict__.setdefault("since", time.time())
+        if server.sending or (server.upscaler and server.upscaler.jobs and waited < 15 * 60):
             root.after(60 * 1000, auto_update)
             return
+        auto_update.since = time.time()
         do_update()
 
     upd_btn = tk.Button(upd_frame, text="Mettre à jour", command=do_update, relief="flat", cursor="hand2",
