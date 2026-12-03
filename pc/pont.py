@@ -386,8 +386,9 @@ def verifier_maj():
 
 
 def boucle_maj():
+    # comme l'appli : on regarde toutes les 5 minutes s'il y a une mise à jour
     while True:
-        time.sleep(3600)
+        time.sleep(300)
         maj_flixora_pc()
         verifier_maj()
 
