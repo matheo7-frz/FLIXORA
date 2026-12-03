@@ -634,6 +634,13 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 .wk-bar i{display:block;height:100%;width:35%;background:#46d369;animation:slide 1.3s infinite ease-in-out}
 @keyframes slide{0%{margin-left:-35%}100%{margin-left:100%}}
 .done .wk-bar,.done .wk-ic svg{animation:none}
+
+.upd-btn{position:relative}
+.upd-btn .upd-dot{position:absolute;top:7px;right:7px;width:9px;height:9px;border-radius:50%;background:#e50914;box-shadow:0 0 0 2px #000,0 0 10px #e50914;animation:updPulse 1.4s ease-in-out infinite}
+.upd-btn .upd-dot.hidden{display:none}
+.upd-btn.busy svg{animation:updSpin 1s linear infinite}
+@keyframes updPulse{50%{transform:scale(1.35)}}
+@keyframes updSpin{0%{transform:translateY(-3px)}50%{transform:translateY(3px)}100%{transform:translateY(-3px)}}
 </style>
 </head>
 <body>
@@ -644,6 +651,7 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
   <img class="logo" src="logo.png" alt="">
   <span class="name">FLIXORA</span>
   <span class="sp"></span>
+  <button class="icon-btn upd-btn" id="updNowBtn" onclick="updNow()" aria-label="Mise à jour"><svg viewBox="0 0 24 24"><path d="M12 3a1 1 0 0 1 1 1v8.6l2.8-2.8 1.4 1.4L12 16.4l-5.2-5.2 1.4-1.4 2.8 2.8V4a1 1 0 0 1 1-1zM5 18h14v2H5z"/></svg><i class="upd-dot hidden" id="updDot"></i></button>
   <button class="icon-btn" id="syncBtn" onclick="doSync()" aria-label="Synchroniser"><svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 0 1 5.65 8.03l1.46 1.46A7.95 7.95 0 0 0 20 12a8 8 0 0 0-8-8zm0 14a6 6 0 0 1-5.65-8.03L4.89 8.51A7.95 7.95 0 0 0 4 12a8 8 0 0 0 8 8v3l4-4-4-4v3z"/></svg></button>
   <button class="icon-btn" onclick="setTab('search')" aria-label="Rechercher"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
   <button class="icon-btn fs-btn" id="fsBtn" onclick="toggleFull()" aria-label="Plein écran" title="Plein écran (F)"></button>
@@ -1625,12 +1633,28 @@ function checkUpd(manual){
   if (!App.checkUpdate) return;
   checkUpd.manual = manual; App.checkUpdate();
 }
+/* petit bouton « Mise à jour » en haut : cherche, télécharge et installe tout de suite */
+function updNow(){
+  var b = $('updNowBtn');
+  if (b.classList.contains('busy')) return;
+  if (!App.updateNow) { checkUpd(true); return; }
+  b.classList.add('busy');
+  toast('Recherche d\'une mise à jour…');
+  App.updateNow();
+}
+window.onUpdNow = function(st, txt){
+  var b = $('updNowBtn');
+  if (st !== 'dl') b.classList.remove('busy');
+  if (st === 'none') $('updDot').classList.add('hidden');
+  toast(txt);
+};
 window.onUpdate = function(info){
   upd = info;
+  if ($('updDot')) $('updDot').classList.toggle('hidden', !info);
   if (!info) { if (checkUpd.manual) toast('FLIXORA est à jour'); $('updBar').classList.add('hidden'); return; }
   if (App.updateSilent && App.updateSilent()) {
-    // elle s'installe toute seule quand tu quittes FLIXORA : rien à faire
-    if (checkUpd.manual) toast('FLIXORA ' + info.name + ' s\'installera toute seule quand tu quitteras l\'appli');
+    // elle s'installe toute seule dès que tu quittes FLIXORA ; le bouton rouge l'installe tout de suite
+    if (checkUpd.manual) updNow();
     return;
   }
   $('updTxt').innerHTML = '<b>Mise à jour</b> disponible : FLIXORA ' + esc(info.name);

@@ -52,17 +52,32 @@ public class Updater {
     }
 
     /** {build, name, url, size, notes} si une version plus récente existe, sinon null */
-    static JSONObject check(Context c) throws Exception {
-        HttpURLConnection con = open("https://api.github.com/repos/" + REPO + "/releases/latest");
-        if (con.getResponseCode() != 200) { con.disconnect(); return null; }
-        InputStream in = con.getInputStream();
-        ByteArrayOutputStream bo = new ByteArrayOutputStream();
-        byte[] buf = new byte[16384];
-        int n;
-        while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
-        in.close();
-        con.disconnect();
-        JSONObject rel = new JSONObject(bo.toString("UTF-8"));
+    static String relCache = null;
+    static long relAt = 0;
+
+    static JSONObject check(Context c) throws Exception { return check(c, false); }
+
+    /** GitHub limite les questions (60 par heure) : on garde la réponse 100 s, sauf avec le bouton */
+    static JSONObject check(Context c, boolean force) throws Exception {
+        String body;
+        synchronized (Updater.class) {
+            if (!force && relCache != null && System.currentTimeMillis() - relAt < 100000) body = relCache;
+            else {
+                HttpURLConnection con = open("https://api.github.com/repos/" + REPO + "/releases/latest");
+                if (con.getResponseCode() != 200) { con.disconnect(); return null; }
+                InputStream in = con.getInputStream();
+                ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                byte[] buf = new byte[16384];
+                int n;
+                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                in.close();
+                con.disconnect();
+                body = bo.toString("UTF-8");
+                relCache = body;
+                relAt = System.currentTimeMillis();
+            }
+        }
+        JSONObject rel = new JSONObject(body);
         String tag = rel.optString("tag_name");          // v1.0.12
         int build;
         try { build = Integer.parseInt(tag.substring(tag.lastIndexOf('.') + 1)); } catch (Exception e) { return null; }
@@ -91,32 +106,63 @@ public class Updater {
 
     static File readyFile(Context c, int build) { return new File(c.getCacheDir(), "flixora-maj-" + build + ".apk"); }
 
-    /** en arrière-plan : regarde s'il y a une nouvelle version et la télécharge (sans l'installer) */
+    /** télécharge la version o (si ce n'est pas déjà fait) et renvoie le fichier prêt, ou null */
+    static File fetchNow(Context c, JSONObject o) throws Exception {
+        File f = readyFile(c, o.optInt("build"));
+        if (f.exists() && (o.optLong("size") <= 0 || f.length() == o.optLong("size"))) return f;
+        File tmp = new File(f.getPath() + ".tmp");
+        HttpURLConnection con = open(o.optString("url"));
+        con.setRequestProperty("Accept", "application/octet-stream");
+        if (con.getResponseCode() != 200) { con.disconnect(); throw new Exception("téléchargement impossible"); }
+        done = 0;
+        total = con.getContentLength();
+        InputStream in = con.getInputStream();
+        OutputStream out = new FileOutputStream(tmp);
+        byte[] buf = new byte[65536];
+        int n;
+        while ((n = in.read(buf)) > 0) { out.write(buf, 0, n); done += n; }
+        out.close();
+        in.close();
+        con.disconnect();
+        if (!tmp.renameTo(f)) throw new Exception("fichier");
+        return f;
+    }
+
+    /** en arrière-plan : regarde s'il y a une nouvelle version, la télécharge,
+     *  puis l'installe tout de suite si FLIXORA n'est pas à l'écran */
     static void prefetch(final Context c) {
         if (downloading) return;
+        downloading = true;
         new Thread(new Runnable() { public void run() {
             try {
                 JSONObject o = check(c);
                 if (o == null) return;
-                File f = readyFile(c, o.optInt("build"));
-                if (f.exists() && f.length() == o.optLong("size")) return;
-                downloading = true;
-                File tmp = new File(f.getPath() + ".tmp");
-                HttpURLConnection con = open(o.optString("url"));
-                con.setRequestProperty("Accept", "application/octet-stream");
-                if (con.getResponseCode() != 200) { con.disconnect(); return; }
-                InputStream in = con.getInputStream();
-                OutputStream out = new FileOutputStream(tmp);
-                byte[] buf = new byte[65536];
-                int n;
-                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
-                out.close();
-                in.close();
-                con.disconnect();
-                tmp.renameTo(f);
+                fetchNow(c, o);
             } catch (Exception ignored) {
             } finally {
                 downloading = false;
+            }
+            if (!MainActivity.visible) installIfReady(c);
+        } }).start();
+    }
+
+    /** bouton « Mise à jour » : cherche, télécharge et installe tout de suite.
+     *  Réponses : cb.state("none"|"dl"|"inst"|"err", texte) */
+    interface Cb { void state(String st, String txt); }
+    static void updateNow(final Context c, final Cb cb) {
+        new Thread(new Runnable() { public void run() {
+            try {
+                JSONObject o = check(c, true);
+                if (o == null) { cb.state("none", "FLIXORA est à jour (1.0." + currentBuild(c) + ")"); return; }
+                cb.state("dl", "Téléchargement de FLIXORA " + o.optString("name") + "…");
+                while (downloading) Thread.sleep(300);      // un téléchargement en fond est déjà en cours
+                downloading = true;
+                File f;
+                try { f = fetchNow(c, o); } finally { downloading = false; }
+                cb.state("inst", silentOk(c) ? "Installation… FLIXORA va redémarrer" : "Installation… confirme sur l'écran d'Android");
+                install(c, f);
+            } catch (Exception e) {
+                cb.state("err", "Mise à jour impossible : " + (e.getMessage() == null ? "pas de réseau ?" : e.getMessage()));
             }
         } }).start();
     }

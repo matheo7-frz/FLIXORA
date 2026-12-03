@@ -135,9 +135,18 @@ public class MainActivity extends Activity {
         js("onPicked(" + picked.toString() + ")");
     }
 
+    static volatile boolean visible = false;
+
+    @Override
+    protected void onStart() {
+        super.onStart();
+        visible = true;
+    }
+
     @Override
     protected void onStop() {
         super.onStop();
+        visible = false;
         // FLIXORA n'est plus à l'écran : on installe la mise à jour sans rien demander (si Android le permet)
         if (!isChangingConfigurations()) Updater.installIfReady(this);
     }
@@ -146,6 +155,7 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         syncH.removeCallbacks(autoSync);
+        syncH.removeCallbacks(updCheck);
         web.onPause();   // coupe les bandes-annonces quand on quitte l'écran
     }
 
@@ -156,7 +166,19 @@ public class MainActivity extends Activity {
         if (!firstResume) js("window.onAppResume && onAppResume()");
         firstResume = false;
         autoSync.run();
+        syncH.postDelayed(updCheck, 20000);
     }
+
+    // mises à jour : on regarde toutes les 2 minutes ; la nouvelle version se télécharge en fond
+    // et le bouton « Mise à jour » s'allume (elle s'installe toute seule dès que tu quittes l'appli)
+    final Runnable updCheck = new Runnable() {
+        public void run() {
+            syncH.removeCallbacks(this);
+            Updater.prefetch(MainActivity.this);
+            js("window.checkUpd && checkUpd(false)");
+            syncH.postDelayed(this, 2 * 60 * 1000L);
+        }
+    };
 
     // tant que l'appli est ouverte : on regarde les nouveautés du PC toutes les 5 min
     final android.os.Handler syncH = new android.os.Handler(android.os.Looper.getMainLooper());
@@ -497,6 +519,21 @@ public class MainActivity extends Activity {
                 }
                 Updater.downloadAndInstall(MainActivity.this, url);
             } });
+        }
+
+        @JavascriptInterface
+        public void updateNow() {
+            if (Build.VERSION.SDK_INT >= 26 && !Updater.silentOk(MainActivity.this) && !getPackageManager().canRequestPackageInstalls()) {
+                ui.post(new Runnable() { public void run() {
+                    toast("Autorise FLIXORA à installer des applis, puis reviens et réappuie sur « Mise à jour »");
+                    startActivity(new Intent(android.provider.Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                            android.net.Uri.parse("package:" + getPackageName())));
+                } });
+                return;
+            }
+            Updater.updateNow(MainActivity.this, new Updater.Cb() {
+                public void state(String st, String txt) { js("onUpdNow(" + q(st) + "," + q(txt) + ")"); }
+            });
         }
 
         @JavascriptInterface
