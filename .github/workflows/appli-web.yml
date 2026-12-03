@@ -44,7 +44,7 @@ jobs:
             "appName": "FLIXORA",
             "webDir": "web",
             "server": { "url": "${SITE_URL}", "androidScheme": "https", "allowNavigation": ["*.trycloudflare.com"] },
-            "android": { "backgroundColor": "#000000" }
+            "android": { "backgroundColor": "#000000", "adjustMarginsForEdgeToEdge": "force" }
           }
           EOF
           npx cap add android
