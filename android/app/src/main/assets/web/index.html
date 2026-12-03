@@ -1378,6 +1378,7 @@ function mePage(){
   var h = profileCard();
   h += '<div class="menu">' +
     (DISCORD ? '' : '<button class="dc-btn" onclick="App.discordLogin()"><span class="mi">' + DISCORD_IC + '</span><span>Se connecter avec Discord<small>Ton pseudo et ta photo Discord dans FLIXORA</small></span>' + IC.chev + '</button>') +
+    (App.isOwner && App.isOwner() ? '<button onclick="App.shareInvite()"><span class="mi">' + DISCORD_IC + '</span><span>Inviter ma famille<small>Envoie l\'invitation sur Discord, même de loin</small></span>' + IC.chev + '</button>' : '') +
     '<button onclick="openShop()"><span class="mi">' + TICKET + '</span><span>Boutique de PP<small>Des cadres pour ta photo, avec tes tickets</small></span>' + IC.chev + '</button>' +
     (window.DESKTOP ? '' : '<button onclick="prevTab=\'me\';setTab(\'dl\')"><span class="mi">' + IC.dl + '</span><span>Téléchargements<small>' + (st.used != null ? size(st.used) + ' sur le téléphone' : '') + '</small></span>' + IC.chev + '</button>') +
     (window.DESKTOP ? '' : '<button onclick="openSettings()"><span class="mi">' + IC.gear + '</span><span>Réglages<small>' + esc(S.pcName || 'Relier mon PC') + '</small></span>' + IC.chev + '</button>') +

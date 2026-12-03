@@ -435,6 +435,37 @@ public class MainActivity extends Activity {
             } }).start();
         }
 
+        @JavascriptInterface
+        public boolean isOwner() { return Store.prefs(MainActivity.this).getBoolean("is_owner", false); }
+
+        /** le propriétaire du PC invite quelqu'un : message prêt à envoyer (Discord, WhatsApp…) */
+        @JavascriptInterface
+        public void shareInvite() {
+            try {
+                org.json.JSONArray hs = new org.json.JSONArray();
+                for (String h : Store.hosts(MainActivity.this))
+                    if (h.startsWith("100.") || h.contains(".ts.net")) hs.put(h);
+                if (hs.length() == 0) {
+                    toast("Ouvre FLIXORA une fois chez toi avec Tailscale allumé sur le PC, puis réessaie");
+                    return;
+                }
+                String data = new JSONObject().put("h", hs).put("c", Store.code(MainActivity.this))
+                        .put("n", Store.prefs(MainActivity.this).getString("pcName", "")).toString();
+                final String code = "FLIXORA-" + android.util.Base64.encodeToString(data.getBytes("UTF-8"),
+                        android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
+                final String msg = "Rejoins mon FLIXORA 🎬\n\n"
+                        + "1. Installe FLIXORA : https://github.com/matheo7-frz/FLIXORA/releases/latest\n"
+                        + "2. Installe Tailscale (Play Store) et accepte mon partage quand je te l'envoie\n"
+                        + "3. Ouvre FLIXORA, connecte-toi avec Discord, puis « J'ai un code d'invitation » et colle :\n\n" + code;
+                ui.post(new Runnable() { public void run() {
+                    Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, msg);
+                    startActivity(Intent.createChooser(i, "Envoyer l'invitation"));
+                } });
+            } catch (Exception e) {
+                toast("Invitation impossible");
+            }
+        }
+
         /** code d'invitation envoyé par FLIXORA PC (pour relier de loin, par Tailscale) → onConnect(ok, message) */
         @JavascriptInterface
         public void joinInvite(final String text) {

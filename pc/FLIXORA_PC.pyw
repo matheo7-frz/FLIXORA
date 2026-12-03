@@ -1615,6 +1615,7 @@ class Handler(BaseHTTPRequestHandler):
                 if acc:
                     out = dict(out)
                     out["tickets"] = self.app.tickets_for(acc)
+                    out["owner"] = acc == self.app.cfg.get("owner_acc")   # seul le propriétaire peut inviter
                 return self._send_json(out)
             if path.startswith("/media/"):
                 vid = path[len("/media/"):]

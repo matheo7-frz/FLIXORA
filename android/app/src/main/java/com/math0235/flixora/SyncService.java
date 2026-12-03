@@ -183,6 +183,7 @@ public class SyncService extends Service {
             }
             JSONObject merged = Store.merge(c, Store.catalog(c), fresh);
             merged.put("pcName", fresh.optString("name"));
+            Store.prefs(c).edit().putBoolean("is_owner", fresh.optBoolean("owner")).apply();
             Store.saveCatalog(c, merged);
             // tickets choisis dans FLIXORA PC
             JSONObject tk = fresh.optJSONObject("tickets");
