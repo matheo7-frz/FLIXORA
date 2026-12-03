@@ -171,6 +171,13 @@ class Serveur(ThreadingHTTPServer):
     daemon_threads = True
     allow_reuse_address = True
 
+    def handle_error(self, request, client_address):
+        # un navigateur qui ferme sa connexion (changement de page, de vidéo…) : normal, on n'affiche rien
+        e = sys.exc_info()[1]
+        if isinstance(e, (ConnectionError, socket.timeout, TimeoutError, OSError)):
+            return
+        super().handle_error(request, client_address)
+
 
 # ---------------------------------------------------------------- tunnel public
 CLOUDFLARED = os.path.join(ICI, "cloudflared.exe" if os.name == "nt" else "cloudflared")
