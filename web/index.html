@@ -699,6 +699,28 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 .mailf input{width:100%;box-sizing:border-box;background:#1b1b1d;border:1px solid #ffffff22;border-radius:10px;color:#fff;padding:12px;font-size:15px;margin:0 0 10px}
 .mailf .row{display:flex;gap:10px}.mailf .row .btn{flex:1}
 </style>
+<style>
+.fx-rang{display:flex;align-items:center;gap:8px;font-weight:800;font-size:16px;margin-bottom:8px;text-shadow:0 1px 6px #000}
+.fx-rang b{display:inline-flex;align-items:center;justify-content:center;width:28px;height:30px;background:#e50914;color:#fff;font-size:8px;line-height:9px;text-align:center;border-radius:2px}
+.fx-bell{position:relative}
+.fx-bell i{position:absolute;top:2px;right:0;min-width:16px;height:16px;border-radius:8px;background:#e50914;color:#fff;font:700 10px/16px system-ui;font-style:normal;text-align:center;padding:0 3px}
+.fx-avatar{width:32px;height:32px;border-radius:5px;overflow:hidden;border:0;padding:0;margin-left:6px;cursor:pointer;background:#222;flex:none}
+.fx-avatar img{width:100%;height:100%;object-fit:cover}
+.fx-panel{position:fixed;top:calc(62px + env(safe-area-inset-top,0px));right:12px;z-index:9000;width:min(380px,94vw);max-height:70vh;overflow:auto;background:rgba(10,10,10,.97);border:1px solid #333;border-top:2px solid #e5e5e5;border-radius:4px;box-shadow:0 12px 40px #000}
+.fx-panel button{display:flex;gap:12px;align-items:center;width:100%;padding:12px 14px;background:none;border:0;border-bottom:1px solid #222;color:#e5e5e5;text-align:left;cursor:pointer;font:inherit}
+.fx-panel button:hover{background:#1c1c1c}
+.fx-panel .im{flex:0 0 112px;aspect-ratio:16/9;border-radius:4px;overflow:hidden;background:#222;position:relative}
+.fx-panel .im img,.fx-panel .im .ph{width:100%;height:100%;object-fit:cover}
+.fx-panel .tx{display:flex;flex-direction:column;gap:2px;font-size:13px;color:#bbb}
+.fx-panel .tx b{color:#fff;font-size:14px}
+.fx-panel small{color:#777;font-size:12px;margin-top:3px}
+.fx-panel .vide{padding:20px;color:#999;text-align:center}
+.fx-menu{width:240px}
+.fx-menu .moi{display:flex;align-items:center;gap:10px;padding:14px;border-bottom:1px solid #333}
+.fx-menu .moi img{width:34px;height:34px;border-radius:5px;object-fit:cover}
+.fx-menu button svg{width:20px;height:20px;fill:#bbb;flex:none}
+.fx-menu .sep{justify-content:center;border-top:1px solid #333}
+</style>
 </head>
 <body>
 
@@ -711,7 +733,9 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
   <button class="icon-btn upd-btn" id="updNowBtn" onclick="updNow()" aria-label="Mise à jour"><svg viewBox="0 0 24 24"><path d="M12 3a1 1 0 0 1 1 1v8.6l2.8-2.8 1.4 1.4L12 16.4l-5.2-5.2 1.4-1.4 2.8 2.8V4a1 1 0 0 1 1-1zM5 18h14v2H5z"/></svg><i class="upd-dot hidden" id="updDot"></i></button>
   <button class="icon-btn" id="syncBtn" onclick="doSync()" aria-label="Synchroniser"><svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 0 1 5.65 8.03l1.46 1.46A7.95 7.95 0 0 0 20 12a8 8 0 0 0-8-8zm0 14a6 6 0 0 1-5.65-8.03L4.89 8.51A7.95 7.95 0 0 0 4 12a8 8 0 0 0 8 8v3l4-4-4-4v3z"/></svg></button>
   <button class="icon-btn" onclick="setTab('search')" aria-label="Rechercher"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
+  <button class="icon-btn fx-bell" id="fxBell" onclick="fxOuvrirCloche(event)" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1l-2-2z"/></svg><i style="display:none">0</i></button>
   <button class="icon-btn fs-btn" id="fsBtn" onclick="toggleFull()" aria-label="Plein écran" title="Plein écran (F)"></button>
+  <button class="fx-avatar" id="fxAvatar" onclick="fxOuvrirProfil(event)" aria-label="Profil"><img src="logo.png" alt=""></button>
 </header>
 <div class="chips" id="chips"><button data-t="series" onclick="setTab(tab==='series'?'home':'series')">Séries</button><button data-t="films" onclick="setTab(tab==='films'?'home':'films')">Films</button><button data-t="videos" onclick="setTab(tab==='videos'?'home':'videos')">Vidéos</button><button data-t="genre" onclick="openCats()">Catégories ▾</button></div>
 
@@ -1313,6 +1337,7 @@ function toggleList(id){
 /* ---------- pages */
 var prevTab = 'home', genreFilter = '';
 function render(){
+  setTimeout(function(){ fxMajCloche(); var a = $('fxAvatar'); if (a) a.querySelector('img').src = ppSrc(); }, 0);
   var m = $('main');
   if (!S.host && !S.items.length) {
     stopHero(); m.innerHTML = welcome(); $('nav').classList.add('hidden'); $('hdr').classList.add('hidden'); $('chips').classList.add('hidden');
@@ -1377,6 +1402,67 @@ window.onWake = function(state, text){
 };
 /* « Vidéos » et « Musique » : tes vidéos perso et ta musique, lues comme des vidéos */
 function isClip(i){ return i.kind === 'video' || i.kind === 'music'; }
+/* classement façon « N° 1 aujourd'hui » : ce qui est le plus regardé, puis le plus récent */
+function fxTop(type){
+  var score = function(it){ var n = 0; it.videos.forEach(function(v){ if (prog(v.id)) n++; }); return n * 1e10 + (it.added || 0); };
+  return S.items.filter(function(i){ return type === 'serie' ? i.type === 'serie' : isMovie(i); })
+    .sort(function(a, b){ return score(b) - score(a); }).map(function(i){ return i.id; });
+}
+function fxDerniersVus(n){
+  var vus = {};
+  Object.keys(S.progress || {}).forEach(function(id){
+    var p = S.progress[id]; if (!p) return;
+    S.items.forEach(function(it){ if (it.videos.some(function(v){ return v.id === id; })) vus[it.id] = Math.max(vus[it.id] || 0, p.t || 0); });
+  });
+  return Object.keys(vus).sort(function(a, b){ return vus[b] - vus[a]; }).slice(0, n).map(findItem).filter(Boolean);
+}
+function fxIlYa(sec){
+  var j = Math.floor((Date.now() / 1000 - sec) / 86400);
+  return j <= 0 ? 'Aujourd\'hui' : j === 1 ? 'Hier' : j < 7 ? 'il y a ' + j + ' jours' : j < 30 ? 'il y a ' + Math.floor(j / 7) + ' semaine' + (j >= 14 ? 's' : '') : 'il y a ' + Math.floor(j / 30) + ' mois';
+}
+/* cloche : nouveautés + « Continuez … » */
+function fxNotifs(){
+  var out = [];
+  S.items.filter(function(i){ return i.added && Date.now() / 1000 - i.added < 30 * 86400; })
+    .sort(function(a, b){ return b.added - a.added; }).slice(0, 12)
+    .forEach(function(it){ out.push({it: it, titre: 'Nouveauté', texte: it.title, quand: it.added}); });
+  fxDerniersVus(3).forEach(function(it){
+    var r = resumeOf(it); if (r.done || r.watched) return;
+    out.push({it: it, titre: 'Continuez ' + it.title, texte: r.label ? 'Reprenez ' + r.label : 'Reprenez où vous vous êtes arrêté', quand: (S.progress[r.vid] || {}).t / 1000 || 0, vid: r.vid});
+  });
+  return out.sort(function(a, b){ return b.quand - a.quand; });
+}
+function fxMajCloche(){
+  var b = $('fxBell'); if (!b) return;
+  var vu = +(localStorage.getItem('fx:notifVu') || 0);
+  var n = fxNotifs().filter(function(x){ return x.quand > vu; }).length;
+  b.querySelector('i').textContent = n > 9 ? '9+' : n; b.querySelector('i').style.display = n ? '' : 'none';
+}
+function fxOuvrirCloche(e){
+  if (e) e.stopPropagation();
+  var old = $('fxPanel'); if (old) { old.remove(); return; }
+  var l = fxNotifs();
+  var p = document.createElement('div'); p.id = 'fxPanel'; p.className = 'fx-panel';
+  p.innerHTML = l.length ? l.map(function(x, k){
+    return '<button data-k="' + k + '"><span class="im">' + art(x.it.id, x.it.title) + '</span><span class="tx"><b>' + esc(x.titre) + '</b>' + esc(x.texte) + '<small>' + (x.quand ? fxIlYa(x.quand) : '') + '</small></span></button>';
+  }).join('') : '<p class="vide">Rien de neuf pour l\'instant.</p>';
+  document.body.appendChild(p);
+  [].forEach.call(p.querySelectorAll('button'), function(b){ b.onclick = function(){ var x = l[+b.getAttribute('data-k')]; p.remove(); if (x.vid) App.play(x.vid); else openDetail(x.it.id); }; });
+  try { localStorage.setItem('fx:notifVu', String(Math.floor(Date.now() / 1000))); } catch(err) {}
+  fxMajCloche();
+}
+function fxOuvrirProfil(e){
+  if (e) e.stopPropagation();
+  var old = $('fxPanel'); if (old) { old.remove(); return; }
+  var p = document.createElement('div'); p.id = 'fxPanel'; p.className = 'fx-panel fx-menu';
+  p.innerHTML = '<div class="moi"><img src="' + esc(ppSrc()) + '" alt=""><b>' + esc(ppName()) + '</b></div>' +
+    '<button onclick="fxFermer();setTab(\'me\')">' + IC.user + 'Ma FLIXORA</button>' +
+    '<button onclick="fxFermer();setTab(\'dl\')">' + IC.dl + 'Téléchargements</button>' +
+    (DISCORD ? '<button class="sep" onclick="fxFermer();discordLogout()">Se déconnecter de FLIXORA</button>' : '');
+  document.body.appendChild(p);
+}
+function fxFermer(){ var p = $('fxPanel'); if (p) p.remove(); }
+document.addEventListener('click', function(e){ var p = $('fxPanel'); if (p && !p.contains(e.target)) p.remove(); });
 function isMovie(i){ return i.type === 'film' && !isClip(i); }
 function homeRows(){
   var h = linkCard();
@@ -1390,6 +1476,13 @@ function homeRows(){
       top.map(function(it, i){ return '<div class="top"><span class="num">' + (i + 1) + '</span>' + tile(it) + '</div>'; }).join('') + '</div>';
   }
   h += row('Nouveautés', S.items.slice().sort(function(a, b){ return (b.added||0) - (a.added||0); }).slice(0, 15));
+  // « Parce que vous avez regardé … » : les 2 derniers titres regardés
+  fxDerniersVus(2).forEach(function(vu){
+    var g = genresOf(vu);
+    var proches = S.items.filter(function(i){ return i.id !== vu.id && (g.length ? genresOf(i).some(function(x){ return g.indexOf(x) >= 0; }) : i.type === vu.type); });
+    if (proches.length >= 2) h += row('Parce que vous avez regardé ' + vu.title, proches.slice(0, 15));
+  });
+  h += row('Revoir', S.items.filter(function(i){ return i.videos.length && i.videos.every(function(v){ var p = prog(v.id); return p && p.w; }); }));
   h += row('Séries', S.items.filter(function(i){ return i.type === 'serie'; }));
   h += row('Films', S.items.filter(isMovie));
   h += row('Vidéos', S.items.filter(function(i){ return i.kind === 'video'; }));
@@ -1448,10 +1541,13 @@ function heroInfo(){
   var el = $('heroInfo'); if (!el || !hero.list.length) return;
   var it = hero.list[hero.i], r = resumeOf(it);
   var g = genresOf(it).slice(0, 3);
-  el.innerHTML = '<h1>' + esc(it.title) + '</h1>' +
+  var rang = fxTop(it.type === 'serie' ? 'serie' : 'film').indexOf(it.id);
+  el.innerHTML = (rang >= 0 && rang < 10 ? '<div class="fx-rang"><b>TOP<br>10</b>N° ' + (rang + 1) + (it.type === 'serie' ? ' des séries' : ' des films') + ' aujourd\'hui</div>' : '') +
+    '<h1>' + esc(it.title) + '</h1>' +
     '<div class="genres">' + (g.length ? g.map(esc).join('<span class="sep">•</span>') : (it.type === 'serie' ? 'Série' : 'Film') + (it.year ? '<span class="sep">•</span>' + it.year : '')) + '</div>' +
     '<div class="btns"><button class="btn white" onclick="App.play(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : 'Lecture') + '</button>' +
-    '<button class="btn grey" onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + 'Ma liste</button></div>';
+    '<button class="btn grey" onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + 'Ma liste</button>' +
+    '<button class="btn grey fx-infos" onclick="event.stopPropagation();openDetail(\'' + it.id + '\')">' + IC.info + 'Plus d\'infos</button></div>';
   $('heroBox').onclick = function(e){ if (e.target.closest('button')) return; openDetail(it.id); };
 }
 function heroNext(){ heroShow(hero.i + 1); }
@@ -2530,6 +2626,20 @@ setInterval(pollSync, 1000);
         var a = (rel.assets || []).filter(function(x){ return /\.apk$/.test(x.name); })[0];
         if (!a || !(build > parseInt(info.build, 10))) return;
         montre = true;
+        // nouvelle appli : mise à jour directement dans FLIXORA (comme l'ancienne), jamais pendant un film
+        if (C.Plugins.MiseAJour) {
+          var lancer = function(){
+            if (window.WebPlayer && WebPlayer.isOpen && WebPlayer.isOpen()) { setTimeout(lancer, 60000); return; }
+            var t = document.createElement('div');
+            t.style.cssText = 'position:fixed;left:50%;transform:translateX(-50%);top:calc(12px + env(safe-area-inset-top,0px));z-index:100002;background:#181818;border:1px solid #e50914;border-radius:20px;padding:8px 16px;font:600 13px system-ui,sans-serif;color:#fff;box-shadow:0 6px 20px #000';
+            t.textContent = 'Mise à jour de FLIXORA…'; document.body.appendChild(t);
+            var suivi = setInterval(function(){ C.Plugins.MiseAJour.etat().then(function(e){ if (e.progression >= 0) t.textContent = 'Mise à jour de FLIXORA… ' + e.progression + '%'; }).catch(function(){}); }, 700);
+            C.Plugins.MiseAJour.installer({url: a.browser_download_url}).then(function(){ t.textContent = 'Installation…'; },
+              function(){ clearInterval(suivi); t.remove(); montre = false; });
+          };
+          lancer();
+          return;
+        }
         var b = document.createElement('div');
         b.style.cssText = 'position:fixed;left:12px;right:12px;bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:100001;background:#181818;border:1px solid #e50914;border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:12px;font:600 14px system-ui,sans-serif;color:#fff;box-shadow:0 10px 30px #000';
         b.innerHTML = '<span style="flex:1">Nouvelle version de FLIXORA</span><button style="background:#e50914;color:#fff;border:0;border-radius:6px;padding:9px 14px;font:700 14px system-ui">Mettre à jour</button>';

@@ -7,7 +7,7 @@ name: Appli FLIXORA (site)
 on:
   push:
     branches: [site-web]
-    paths: ["web/version.json", "assets/**", ".github/workflows/appli-web.yml"]
+    paths: ["web/version.json", "assets/**", "android-extra/**", ".github/workflows/appli-web.yml"]
   workflow_dispatch:
 
 permissions:
@@ -49,6 +49,13 @@ jobs:
           }
           EOF
           npx cap add android
+          # mise à jour intégrée (comme l'ancienne FLIXORA : pas de navigateur, pas de fichier)
+          D=android/app/src/main/java/com/math0235/flixora
+          cp android-extra/*.java "$D/"
+          M=android/app/src/main/AndroidManifest.xml
+          sed -i 's#<application#<uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />\n    <application#' "$M"
+          sed -i 's#</application>#    <receiver android:name=".MiseAJourRecepteur" android:exported="false" />\n    </application>#' "$M"
+          grep -n "REQUEST_INSTALL_PACKAGES\|MiseAJourRecepteur" "$M"
           npx capacitor-assets generate --android --iconBackgroundColor '#000000' --splashBackgroundColor '#000000'
           npx cap sync android
           sed -i "s/versionCode [0-9]*/versionCode ${{ steps.v.outputs.build }}/" android/app/build.gradle
