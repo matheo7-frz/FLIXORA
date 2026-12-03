@@ -56,5 +56,6 @@ android {
 dependencies {
     // lecteur vidéo ExoPlayer + décodeur FFmpeg : le son de tous les fichiers (AC3, E-AC3, DTS…) sur le téléphone
     implementation 'androidx.media3:media3-exoplayer:1.9.0'
+    implementation 'androidx.media3:media3-effect:1.9.0'
     implementation 'org.jellyfin.media3:media3-ffmpeg-decoder:1.9.0+1'
 }

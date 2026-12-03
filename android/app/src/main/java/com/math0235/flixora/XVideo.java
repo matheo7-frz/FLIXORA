@@ -56,6 +56,98 @@ public class XVideo extends FrameLayout {
     int vw = 16, vh = 9;
     float pixelRatio = 1f;
 
+    // ---- IA d'image (netteté pour les vidéos en basse qualité) et IA du son (voix plus audibles)
+    static boolean fxBrokenSession = false;
+    boolean fxOn = false, firstFrame = false;
+    int fxH = 0;
+    android.media.audiofx.LoudnessEnhancer voice;
+    int voiceSession = 0;
+
+    boolean fxAllowed() {
+        return !fxBrokenSession && Store.prefs(getContext()).getInt("fx_fail", 0) < 3
+                && Store.prefs(getContext()).getBoolean("fx_ai", true) && android.os.Build.VERSION.SDK_INT >= 26;
+    }
+
+    /** hauteur de l'image d'un fichier du téléphone (sans le lire) */
+    static int fileHeight(Uri uri) {
+        if (uri == null || !"file".equals(uri.getScheme())) return 0;
+        android.media.MediaMetadataRetriever r = new android.media.MediaMetadataRetriever();
+        try {
+            r.setDataSource(uri.getPath());
+            String h = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT);
+            String w = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH);
+            String rot = r.extractMetadata(android.media.MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION);
+            int hh = h == null ? 0 : Integer.parseInt(h), ww = w == null ? 0 : Integer.parseInt(w);
+            if (rot != null && (rot.equals("90") || rot.equals("270"))) return ww;
+            return Math.min(hh, ww > 0 ? ww : hh);
+        } catch (Throwable e) {
+            return 0;
+        } finally {
+            try { r.release(); } catch (Throwable ignored) { }
+        }
+    }
+
+    void applyFx() {
+        if (!fxOn || player == null) return;
+        try {
+            float scale = fxH > 0 ? Math.min(2.25f, Math.max(1f, 1080f / fxH)) : 1f;
+            float strength = fxH <= 480 ? 1f : 0.6f;
+            java.util.ArrayList<androidx.media3.common.Effect> fx = new java.util.ArrayList<>();
+            fx.add(new FxSharpen(scale, strength));
+            player.setVideoEffects(fx);
+            log(getContext(), "IA image : " + fxH + "p → " + Math.round(fxH * scale) + "p, netteté");
+        } catch (Throwable e) {
+            fxOn = false;
+            log(getContext(), "IA image indisponible : " + e.getClass().getSimpleName());
+        }
+    }
+
+    /** l'IA d'image pose problème : on la coupe et on relance la vidéo au même endroit, sans elle */
+    void fxFail(String why) {
+        fxOn = false;
+        fxBrokenSession = true;
+        android.content.SharedPreferences pr = Store.prefs(getContext());
+        pr.edit().putInt("fx_fail", pr.getInt("fx_fail", 0) + 1).apply();
+        log(getContext(), "IA image coupée (" + why + ")");
+        if (lastUri == null) return;
+        int at = Math.max(lastPos, player != null ? (int) Math.max(0, player.getCurrentPosition()) : 0);
+        boolean was = player == null || player.getPlayWhenReady();
+        if (player != null) { player.release(); player = null; }
+        create();
+        preparedSent = true;
+        prepareSource(lastUri, lastHeaders);
+        player.seekTo(at);
+        player.setPlayWhenReady(was);
+    }
+
+    final Runnable fxWatch = new Runnable() {
+        public void run() {
+            if (fxOn && !firstFrame && player != null && player.getPlaybackState() == Player.STATE_READY && player.getPlayWhenReady())
+                fxFail("pas d'image");
+        }
+    };
+
+    void attachVoice() {
+        if (player == null || !Store.prefs(getContext()).getBoolean("voice_ai", true)) return;
+        try {
+            int sid = player.getAudioSessionId();
+            if (sid == 0 || (voice != null && sid == voiceSession)) return;
+            releaseVoice();
+            voice = new android.media.audiofx.LoudnessEnhancer(sid);
+            voice.setTargetGain(450);     // +4,5 dB : les voix basses ressortent, le limiteur évite la saturation
+            voice.setEnabled(true);
+            voiceSession = sid;
+        } catch (Throwable e) {
+            voice = null;
+        }
+    }
+
+    void releaseVoice() {
+        try { if (voice != null) voice.release(); } catch (Throwable ignored) { }
+        voice = null;
+        voiceSession = 0;
+    }
+
     public XVideo(Context c) {
         super(c);
         setBackgroundColor(0xFF000000);
@@ -120,7 +212,10 @@ public class XVideo extends FrameLayout {
                         : DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                 .setEnableDecoderFallback(true);
         player = new ExoPlayer.Builder(getContext(), rf).build();
+        firstFrame = false;
+        applyFx();
         player.setVideoSurfaceView(surface);
+        attachVoice();
         player.addListener(new Player.Listener() {
             @Override
             public void onPlaybackStateChanged(int state) {
@@ -143,6 +238,7 @@ public class XVideo extends FrameLayout {
                 }
                 exoError = why.toString();
                 log(getContext(), "Erreur (mode " + mode + ") : " + exoError);
+                if (fxOn) { fxFail("erreur"); return; }
                 if (retries < 3 && lastUri != null) {
                     // on relance un lecteur tout neuf à l'endroit voulu (un décodeur qui plante après un saut
                     // repart très bien à neuf) ; au 3e essai, décodeurs du téléphone en premier
@@ -168,6 +264,12 @@ public class XVideo extends FrameLayout {
                 }
                 if (events != null) events.onError(exoError);
             }
+
+            @Override
+            public void onRenderedFirstFrame() { firstFrame = true; }
+
+            @Override
+            public void onAudioSessionIdChanged(int id) { attachVoice(); }
 
             @Override
             public void onVideoSizeChanged(VideoSize s) {
@@ -209,7 +311,10 @@ public class XVideo extends FrameLayout {
             legacyMp = null;
             surface.setVisibility(View.VISIBLE);
         }
-        if (mode != 0 && player != null) { player.release(); player = null; }
+        fxH = fileHeight(uri);
+        boolean wantFx = fxAllowed() && fxH > 0 && fxH <= 720;
+        if ((mode != 0 || wantFx || fxOn) && player != null) { player.release(); player = null; }
+        fxOn = wantFx;
         mode = 0;
         retries = 0; targetPos = -1; lastPos = 0;
         if (player == null) create();
@@ -264,7 +369,13 @@ public class XVideo extends FrameLayout {
         if (lastHeaders != null) legacy.setVideoURI(lastUri, lastHeaders); else legacy.setVideoURI(lastUri);
     }
 
-    public void start() { if (legacy != null) legacy.start(); else if (player != null) player.play(); }
+    public void start() {
+        if (legacy != null) legacy.start();
+        else if (player != null) {
+            player.play();
+            if (fxOn && !firstFrame) { removeCallbacks(fxWatch); postDelayed(fxWatch, 4500); }
+        }
+    }
     public void pause() { if (legacy != null) legacy.pause(); else if (player != null) player.pause(); }
     public boolean isPlaying() { return legacy != null ? legacy.isPlaying() : player != null && player.isPlaying(); }
 
@@ -313,6 +424,8 @@ public class XVideo extends FrameLayout {
             player.release();
             player = null;
         }
+        releaseVoice();
+        removeCallbacks(fxWatch);
     }
 
     public int getVideoWidth() { return Math.round(vw * pixelRatio); }

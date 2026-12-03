@@ -233,6 +233,7 @@ public class SyncService extends Service {
                 synchronized (wanted) { want = replaced || wanted.contains(id) || wanted.contains(v[1].optString("id")); }
                 if (want || (auto && !ignored.contains(id) && !ignored.contains(v[1].optString("id")))) todo.add(v);
             }
+            prioritize(c, merged, todo);
             phase = "videos";
             count = todo.size();
             for (int i = 0; i < todo.size() && !stopAsked; i++) {
@@ -354,5 +355,51 @@ public class SyncService extends Service {
                 }
             } catch (Exception ignored) { }
         }
+    }
+
+    /** IA des copies : d'abord les prochains épisodes de ce que tu regardes (la série la plus récente en premier),
+     *  puis les films commencés, puis le reste dans l'ordre habituel */
+    static void prioritize(Context c, JSONObject cat, List<JSONObject[]> todo) {
+        try {
+            JSONObject prog = Store.allProgress(c);
+            final java.util.HashMap<String, Double> score = new java.util.HashMap<>();
+            List<JSONObject[]> all = Store.allVideos(cat);
+            // pour chaque série : dernier épisode regardé et quand
+            java.util.HashMap<String, Integer> lastIdx = new java.util.HashMap<>();
+            java.util.HashMap<String, Long> lastT = new java.util.HashMap<>();
+            java.util.HashMap<String, Integer> pos = new java.util.HashMap<>();
+            java.util.HashMap<String, Integer> counter = new java.util.HashMap<>();
+            for (JSONObject[] v : all) {
+                String itemId = v[1].optString("id"), id = v[0].optString("id");
+                Integer k = counter.get(itemId);
+                k = k == null ? 0 : k + 1;
+                counter.put(itemId, k);
+                pos.put(id, k);
+                JSONObject p = prog.optJSONObject(id);
+                if (p == null) continue;
+                long t = p.optLong("t");
+                Long old = lastT.get(itemId);
+                if (old == null || t > old) { lastT.put(itemId, t); lastIdx.put(itemId, k); }
+            }
+            for (JSONObject[] v : todo) {
+                String itemId = v[1].optString("id"), id = v[0].optString("id");
+                Long t = lastT.get(itemId);
+                if (t == null) continue;
+                Integer k = pos.get(id), last = lastIdx.get(itemId);
+                if (k == null || last == null) continue;
+                if ("film".equals(v[1].optString("type"))) { score.put(id, (double) t); continue; }
+                int d = k - last;
+                if (d >= 0 && d <= 6) score.put(id, t + 1e13 - d * 1e3);   // les 6 prochains épisodes d'abord
+                else if (d > 6) score.put(id, (double) t / 1e3);
+            }
+            if (score.isEmpty()) return;
+            java.util.Collections.sort(todo, new java.util.Comparator<JSONObject[]>() {
+                public int compare(JSONObject[] a, JSONObject[] b) {
+                    Double x = score.get(a[0].optString("id")), y = score.get(b[0].optString("id"));
+                    double xa = x == null ? 0 : x, yb = y == null ? 0 : y;
+                    return Double.compare(yb, xa);
+                }
+            });
+        } catch (Exception ignored) { }
     }
 }
