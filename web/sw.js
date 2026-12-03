@@ -1,8 +1,8 @@
 // FLIXORA — service worker : le site s'ouvre même sans internet (pour les téléchargements)
 // et prend toujours la dernière version quand il y a du réseau.
-const SITE = "flixora-site-v2";
+const SITE = "flixora-site-v3";
 const IMAGES = "flixora-images";
-const COQUILLE = ["/", "/index.html", "/style.css", "/app.js", "/config.js", "/logo.png", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
+const COQUILLE = ["/", "/index.html", "/style.css", "/app.js", "/config.js", "/logo.png", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png", "/icons/discord.svg", "/icons/google.svg", "/icons/microsoft.svg"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(SITE).then((c) => c.addAll(COQUILLE)).then(() => self.skipWaiting()));
