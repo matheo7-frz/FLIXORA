@@ -254,6 +254,97 @@ def republier():
             publier(etat["url"])
 
 
+# ---------------------------------------------------------------- serveur FLIXORA PC (caché)
+FICHIER_FX = os.path.join(ICI, "FLIXORA_PC.pyw")
+serveur_fx = {"p": None}
+
+
+def flixora_repond():
+    try:
+        with urllib.request.urlopen(f"http://127.0.0.1:{PORT_FLIXORA}/api/ping", timeout=2):
+            return True
+    except Exception:
+        return False
+
+
+def lancer_flixora_pc():
+    if flixora_repond() or not os.path.isfile(FICHIER_FX):
+        return
+    py = sys.executable
+    if os.name == "nt" and py.lower().endswith("python.exe") and os.path.isfile(py[:-10] + "pythonw.exe"):
+        py = py[:-10] + "pythonw.exe"
+    serveur_fx["p"] = subprocess.Popen([py, FICHIER_FX, "--sans-fenetre"], cwd=ICI,
+                                       creationflags=getattr(subprocess, "CREATE_NO_WINDOW", 0))
+    for _ in range(20):
+        if flixora_repond():
+            return
+        time.sleep(1)
+
+
+def arreter_flixora_pc():
+    p = serveur_fx["p"]
+    if p and p.poll() is None:
+        p.terminate()
+        try:
+            p.wait(10)
+        except Exception:
+            p.kill()
+    serveur_fx["p"] = None
+
+
+def surveiller_flixora_pc():
+    # s'il plante, on le relance tout seul
+    while True:
+        time.sleep(30)
+        p = serveur_fx["p"]
+        if p is not None and p.poll() is not None and not flixora_repond():
+            log("Le serveur FLIXORA s'est arrêté, je le relance…")
+            serveur_fx["p"] = None
+            lancer_flixora_pc()
+
+
+def maj_flixora_pc():
+    """Nouvelle version de FLIXORA PC dans les Releases GitHub ? On la prend et on relance le serveur."""
+    if not CFG.get("mises_a_jour", True) or not os.path.isfile(FICHIER_FX):
+        return
+    fichier_v = os.path.join(ICI, "flixora_pc_version.txt")
+    try:
+        req = urllib.request.Request(f"https://api.github.com/repos/{CFG['depot']}/releases/latest",
+                                     headers={"Accept": "application/vnd.github+json", "User-Agent": "FLIXORA"})
+        with urllib.request.urlopen(req, timeout=20) as r:
+            rel = json.loads(r.read())
+    except Exception:
+        return
+    tag = rel.get("tag_name", "")
+    actuel = open(fichier_v, encoding="utf-8").read().strip() if os.path.isfile(fichier_v) else ""
+    if not actuel:
+        open(fichier_v, "w", encoding="utf-8").write(tag)
+        return
+    if not tag or tag == actuel:
+        return
+    lien = next((a["browser_download_url"] for a in rel.get("assets", []) if a.get("name") == "FLIXORA_PC.pyw"), None)
+    if not lien:
+        return
+    log(f"⬇ Mise à jour du serveur FLIXORA {actuel} → {tag}…")
+    try:
+        with urllib.request.urlopen(lien, timeout=120) as r:
+            donnees = r.read()
+        if len(donnees) < 50000 or b"FLIXORA" not in donnees[:2000]:
+            raise ValueError("fichier incomplet")
+        with open(FICHIER_FX + ".maj", "wb") as f:
+            f.write(donnees)
+        gere = serveur_fx["p"] is not None
+        if gere:
+            arreter_flixora_pc()
+        os.replace(FICHIER_FX + ".maj", FICHIER_FX)
+        open(fichier_v, "w", encoding="utf-8").write(tag)
+        if gere:
+            lancer_flixora_pc()
+        log("✔ Serveur FLIXORA à jour.")
+    except Exception as e:
+        log("⚠ Mise à jour du serveur ratée :", e)
+
+
 # ---------------------------------------------------------------- mises à jour
 def vtuple(v):
     return tuple(int(x) for x in re.findall(r"\d+", str(v))[:3]) or (0,)
@@ -274,8 +365,7 @@ def verifier_maj():
     try:
         with urllib.request.urlopen(f"https://codeload.github.com/{depot}/zip/refs/heads/{br}", timeout=120) as r:
             archive = zipfile.ZipFile(io.BytesIO(r.read()))
-        cibles = {"pc/pont.py": "pont.py", "pc/DEMARRER-FLIXORA.bat": "DEMARRER-FLIXORA.bat",
-                  "web/version.json": "version.json"}
+        cibles = {"pc/pont.py": "pont.py", "web/version.json": "version.json"}
         for info in archive.infolist():
             parts = info.filename.split("/", 1)
             if len(parts) < 2 or info.is_dir() or parts[1] not in cibles:
@@ -288,6 +378,7 @@ def verifier_maj():
         log("⚠ Mise à jour ratée :", e)
         return
     log("✔ Mise à jour installée, redémarrage…")
+    arreter_flixora_pc()
     p = etat["proc"]
     if p and p.poll() is None:
         p.terminate()
@@ -297,12 +388,17 @@ def verifier_maj():
 def boucle_maj():
     while True:
         time.sleep(3600)
+        maj_flixora_pc()
         verifier_maj()
 
 
 # ---------------------------------------------------------------- démarrage
 def main():
     verifier_maj()
+    maj_flixora_pc()
+    log("Démarrage du serveur FLIXORA…")
+    lancer_flixora_pc()
+    threading.Thread(target=surveiller_flixora_pc, daemon=True).start()
     with open(os.path.join(ICI, "CLE-POUR-VERCEL.txt"), "w", encoding="utf-8") as f:
         f.write("Dans Vercel > ton projet > Settings > Environment Variables :\n\n"
                 f"Nom   : FLIXORA_CLE\nValeur: {CFG['cle']}\n")
@@ -364,6 +460,7 @@ def main():
         p = etat["proc"]
         if p and p.poll() is None:
             p.terminate()
+        arreter_flixora_pc()
 
 
 if __name__ == "__main__":

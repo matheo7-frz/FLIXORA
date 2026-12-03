@@ -2471,6 +2471,22 @@ setTimeout(function(){ checkUpd(false); }, 1500);
 setInterval(pollSync, 1000);
 </script>
 <script>
+/* mises à jour du site : la page se recharge toute seule (jamais pendant une vidéo ou un téléchargement) */
+(function(){
+  var depart = null;
+  function verifier(){
+    fetch('/version.json?t=' + Date.now(), {cache: 'no-store'}).then(function(r){ return r.json(); }).then(function(v){
+      if (depart === null) { depart = v.site; return; }
+      if (v.site === depart) return;
+      var video = document.getElementById('wpv');
+      var occupe = (video && !video.paused) || (window.FXDL && FXDL.etat.running);
+      if (!occupe) location.reload();
+    }).catch(function(){});
+  }
+  verifier(); setInterval(verifier, 5 * 60 * 1000);
+})();
+</script>
+<script>
 /* serveur éteint : petit bandeau + on réessaie tout seul */
 if (window.FX_OFF) (function(){
   var b = document.createElement('div');
