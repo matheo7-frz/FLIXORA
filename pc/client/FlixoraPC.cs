@@ -95,7 +95,7 @@ namespace Flixora
 
         Label status, title;
         TextBox codeBox;
-        Button mainBtn, otherBtn;
+        Button mainBtn, otherBtn, tsBtn;
         Config cfg;
         volatile bool busy;
 
@@ -107,7 +107,7 @@ namespace Flixora
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(520, 400);
+            ClientSize = new Size(520, 440);
             Font = new Font("Segoe UI", 10f);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
@@ -152,14 +152,59 @@ namespace Flixora
             mainBtn.Click += delegate { OnMain(); };
             Controls.Add(mainBtn);
 
+            tsBtn = MakeButton("", false);
+            tsBtn.SetBounds(60, 350, 400, 34);
+            tsBtn.BackColor = PANEL;
+            tsBtn.ForeColor = TXT;
+            tsBtn.Click += delegate { OpenTailscale(); };
+            Controls.Add(tsBtn);
+            RefreshTsButton();
+
             otherBtn = MakeButton("Changer de code d'invitation", false);
-            otherBtn.SetBounds(60, 350, 400, 32);
+            otherBtn.SetBounds(60, 392, 400, 32);
             otherBtn.Click += delegate { Config.Forget(); cfg = null; ShowCodeScreen(""); };
             Controls.Add(otherBtn);
 
             cfg = Config.Load();
             if (cfg == null) ShowCodeScreen("");
             else Shown += delegate { Connect(); };
+        }
+
+        /// Tailscale : pour regarder quand on n'habite pas chez la personne qui a le serveur
+        static string TailscaleExe()
+        {
+            string[] c = {
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFiles), @"Tailscale\tailscale-ipn.exe"),
+                Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ProgramFilesX86), @"Tailscale\tailscale-ipn.exe") };
+            foreach (string x in c) if (File.Exists(x)) return x;
+            return null;
+        }
+
+        void RefreshTsButton()
+        {
+            tsBtn.Text = TailscaleExe() != null ? "Pas chez lui ? Ouvrir Tailscale" : "Pas chez lui ? Installer Tailscale (gratuit)";
+        }
+
+        void OpenTailscale()
+        {
+            string exe = TailscaleExe();
+            try
+            {
+                if (exe != null) Process.Start(exe);
+                else
+                {
+                    Process.Start("https://tailscale.com/download/windows");
+                    MessageBox.Show(this,
+                        "Pour regarder depuis chez toi :\n\n" +
+                        "1. Installe Tailscale (la page vient de s'ouvrir) et crée un compte gratuit.\n" +
+                        "2. Donne ton adresse e-mail Tailscale à la personne qui t'a invité : elle partage son PC avec toi.\n" +
+                        "3. Accepte le partage (lien reçu par e-mail), laisse Tailscale connecté.\n" +
+                        "4. Reviens ici et clique sur « Réessayer ».",
+                        "FLIXORA · Regarder à distance", MessageBoxButtons.OK, MessageBoxIcon.Information);
+                }
+            }
+            catch { }
+            RefreshTsButton();
         }
 
         Button MakeButton(string text, bool primary)
@@ -232,7 +277,10 @@ namespace Flixora
             if (host == null)
             {
                 title.Text = "Bibliothèque de " + c.Name;
-                SetStatus("Serveur introuvable. Le PC de " + c.Name + " doit être allumé avec FLIXORA Server ouvert.\nHors de la maison : Tailscale doit être connecté sur ce PC.", true);
+                RefreshTsButton();
+                SetStatus(TailscaleExe() == null
+                    ? "Serveur introuvable. Si tu n'habites pas chez " + c.Name + ", installe Tailscale (bouton ci-dessous)."
+                    : "Serveur introuvable. Vérifie que Tailscale est connecté et que le PC de " + c.Name + " est allumé.", true);
                 mainBtn.Text = "Réessayer";
                 mainBtn.Enabled = true;
                 otherBtn.Visible = true;
