@@ -1521,6 +1521,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.unquote(url.path)
         query = urllib.parse.parse_qs(url.query)
         client = self.client_address[0]
+        self._stream = None
         try:
             if path == "/api/pair":
                 # un téléphone demande à se relier : le PC doit accepter
@@ -1640,6 +1641,13 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_json({"error": "introuvable"}, 404)
                 if not local and up and up.phone_file(vid):
                     p = up.phone_file(vid)      # version 1080p plus légère pour le téléphone
+                key = (client, vid)
+                st = self.app.streams.get(key)
+                if not st:
+                    st = self.app.streams[key] = {"vid": vid, "ip": client, "who": self.app.who_is(client),
+                                                  "since": time.time(), "last": time.time(), "bytes": 0}
+                st["last"] = time.time()
+                self._stream = st
                 return self._send_file(p, "video/" + ("x-matroska" if p.lower().endswith(".mkv") else "mp4"),
                                        os.path.basename(p))
             if path.startswith("/img/"):
@@ -1903,6 +1911,11 @@ class Handler(BaseHTTPRequestHandler):
                     break
                 self.wfile.write(chunk)
                 left -= len(chunk)
+                self.app.tx_bytes += len(chunk)
+                st = getattr(self, "_stream", None)
+                if st is not None:
+                    st["bytes"] += len(chunk)
+                    st["last"] = time.time()
 
 
 class Upscaler:
@@ -2849,6 +2862,10 @@ class FlixoraServer:
         self.on_pick_folder = None
         self.last_phone = None
         self.phones = dict(self.cfg.get("phones") or {})   # nom → [dernier contact, adresse]
+        # statistiques en direct (tableau de bord)
+        self.started = time.time()
+        self.tx_bytes = 0                 # octets envoyés depuis le démarrage
+        self.streams = {}                 # (ip, vidéo) → {"vid", "ip", "who", "since", "last", "bytes"}
         self.accounts = dict(self.cfg.get("accounts") or {})  # id Discord → nom, téléphone, dernier contact
 
     # ---- données de l'appli PC (progression, ma liste, tickets…)
@@ -2945,6 +2962,30 @@ class FlixoraServer:
         keys[k] = {"who": (who or "Téléphone")[:60], "t": time.time()}
         save_config(self.cfg)
         return k
+
+    def video_title(self, vid):
+        """« Titre » ou « Série · S1:É3 Titre » pour une vidéo du catalogue"""
+        for it in (self.library.catalog or {}).get("items", []):
+            if it.get("id") == vid:
+                return it.get("title", "?")
+            for se in it.get("seasons") or []:
+                for ep in se.get("episodes") or []:
+                    if ep.get("id") == vid:
+                        return "%s  ·  S%s:É%s" % (it.get("title", "?"), se.get("n", "?"), ep.get("n", "?"))
+        return vid
+
+    def who_is(self, ip):
+        best = None
+        for name, v in self.phones.items():
+            if len(v) > 1 and v[1] == ip and (best is None or v[0] > best[1]):
+                best = (name, v[0])
+        return best[0] if best else ip
+
+    def active_streams(self, within=25):
+        now = time.time()
+        for k in [k for k, v in self.streams.items() if now - v["last"] > 600]:
+            self.streams.pop(k, None)
+        return sorted((v for v in self.streams.values() if now - v["last"] <= within), key=lambda v: v["since"])
 
     def see_phone(self, name, ip, acc="", acc_name=""):
         """plusieurs téléphones peuvent être reliés (le même code) : on retient chacun"""
@@ -3304,7 +3345,7 @@ class Enhancer:
 # ----------------------------------------------------------------- interface
 def run_gui():
     import tkinter as tk
-    from tkinter import filedialog, messagebox
+    from tkinter import filedialog, messagebox, ttk
 
     # ------------------------------------------------------------------ thème
     BG, SIDE, PANEL, PANEL2, LINE = "#0e0e10", "#141416", "#1a1a1d", "#222226", "#2c2c31"
@@ -3335,6 +3376,10 @@ def run_gui():
 
     def on_stats(f, s_, e):
         n_films.set(str(f)); n_series.set(str(s_)); n_eps.set(str(e))
+        try:
+            refresh_lib()
+        except NameError:
+            pass
     server = FlixoraServer(on_event=log_queue.put, on_stats=lambda f, s_, e: root.after(0, on_stats, f, s_, e))
     server.on_pair = lambda req, name, ip: pair_queue.put((req, name, ip))
     server.on_pick_folder = lambda: folder_queue.put(1)
@@ -3476,12 +3521,99 @@ def run_gui():
         tk.Label(t, text=lab, fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w", padx=16, pady=(14, 0))
         tk.Label(t, textvariable=var, fg=TXT, bg=PANEL, font=(FS, 24)).pack(anchor="w", padx=16, pady=(0, 14))
 
-    st = section(p, "État")
+    def fmt_size(b):
+        b = float(b or 0)
+        for u in ("o", "Ko", "Mo", "Go", "To"):
+            if b < 1024 or u == "To":
+                return ("%.0f %s" if u in ("o", "Ko") else "%.1f %s") % (b, u)
+            b /= 1024
+
+    def fmt_dur(sec):
+        sec = int(sec)
+        d, h, m = sec // 86400, sec % 86400 // 3600, sec % 3600 // 60
+        return ("%d j " % d if d else "") + ("%d h " % h if d or h else "") + "%d min" % m
+
+    # lectures en cours
+    live_sec = section(p, "Lectures en cours")
+    live_box = tk.Frame(live_sec, bg=PANEL)
+    live_box.pack(fill="x")
+
+    # débit
+    net_sec = section(p, "Débit sortant")
+    net_top = tk.Frame(net_sec, bg=PANEL)
+    net_top.pack(fill="x")
+    rate_var, peak_var, total_var = tk.StringVar(value="0 Mb/s"), tk.StringVar(value="—"), tk.StringVar(value="0 o")
+    for var, lab in ((rate_var, "Maintenant"), (peak_var, "Pic (2 min)"), (total_var, "Envoyé depuis le démarrage")):
+        c_ = tk.Frame(net_top, bg=PANEL)
+        c_.pack(side="left", padx=(0, 44))
+        tk.Label(c_, text=lab, fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
+        tk.Label(c_, textvariable=var, fg=TXT, bg=PANEL, font=(FS, 15)).pack(anchor="w")
+    graph = tk.Canvas(net_sec, bg=PANEL, height=120, highlightthickness=0, bd=0)
+    graph.pack(fill="x", pady=(12, 0))
+    rates = [0.0] * 60
+    net_state = {"tx": server.tx_bytes, "t": time.time()}
+
+    def draw_graph():
+        graph.delete("all")
+        w, h = max(graph.winfo_width(), 200), 120
+        top = max(max(rates), 1.0)
+        for i in range(4):
+            y = 8 + (h - 24) * i / 3
+            graph.create_line(0, y, w, y, fill=LINE)
+            if i < 3:
+                graph.create_text(w - 4, y + 2, text="%.0f Mb/s" % (top * (3 - i) / 3), fill=MUTED, font=(F, 7), anchor="ne")
+        pts = []
+        for i, r in enumerate(rates):
+            pts += [i * w / (len(rates) - 1), 8 + (h - 24) * (1 - r / top)]
+        base = 8 + (h - 24)
+        graph.create_polygon([0, base] + pts + [w, base], fill="#3a0d10", outline="")
+        graph.create_line(pts, fill=RED, width=2, smooth=True)
+        graph.create_text(2, h - 2, text="il y a 2 min", fill=MUTED, font=(F, 7), anchor="sw")
+        graph.create_text(w - 2, h - 2, text="maintenant", fill=MUTED, font=(F, 7), anchor="se")
+
+    # serveur
+    st = section(p, "Serveur")
     lan_var, ts_var, folder_var, dev_var = tk.StringVar(), tk.StringVar(), tk.StringVar(value=server.cfg["folder"]), tk.StringVar()
+    up_var, disk_var = tk.StringVar(), tk.StringVar()
+    kv(st, "En ligne depuis", up_var)
     kv(st, "Réseau local", lan_var, mono=True)
     ts_lbl = kv(st, "Accès à distance", ts_var)
-    kv(st, "Dossier de la bibliothèque", folder_var)
-    dev_lbl = kv(st, "Dernière activité", dev_var)
+    dev_lbl = kv(st, "Dernier appareil vu", dev_var)
+    kv(st, "Dossier", folder_var)
+    kv(st, "Stockage", disk_var)
+    disk_bar = tk.Canvas(st, bg=PANEL2, height=6, highlightthickness=0, bd=0)
+    disk_bar.pack(fill="x", pady=(6, 0))
+
+    def refresh_disk():
+        try:
+            du = shutil.disk_usage(server.cfg["folder"])
+            disk_var.set("%s libres sur %s" % (fmt_size(du.free), fmt_size(du.total)))
+            disk_bar.delete("all")
+            w = max(disk_bar.winfo_width(), 100)
+            used = (du.total - du.free) / max(du.total, 1)
+            disk_bar.create_rectangle(0, 0, w * used, 6, fill=WARN if used > .9 else RED, outline="")
+        except Exception:
+            disk_var.set("—")
+
+    def refresh_live():
+        for w in live_box.winfo_children():
+            w.destroy()
+        streams = server.active_streams()
+        if not streams:
+            tk.Label(live_box, text="Rien en lecture pour le moment.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
+        for i, v in enumerate(streams):
+            if i:
+                tk.Frame(live_box, bg=LINE, height=1).pack(fill="x", pady=6)
+            r = tk.Frame(live_box, bg=PANEL)
+            r.pack(fill="x")
+            tk.Label(r, text="▶", fg=RED, bg=PANEL, font=(F, 11)).pack(side="left", padx=(0, 10))
+            info = tk.Frame(r, bg=PANEL)
+            info.pack(side="left")
+            tk.Label(info, text=server.video_title(v["vid"]), fg=TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w")
+            remote = v["ip"].startswith("100.")
+            tk.Label(info, text="%s  ·  %s  ·  depuis %s" % (v["who"], "À distance" if remote else "Réseau local", fmt_dur(time.time() - v["since"])),
+                     fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
+            tk.Label(r, text=fmt_size(v["bytes"]), fg=DIM, bg=PANEL, font=(F, 9)).pack(side="right")
 
     recent = section(p, "Activité récente")
     mini_log = tk.Text(recent, bg=PANEL, fg=DIM, relief="flat", font=(MONO, 9), height=8, bd=0, state="disabled", wrap="none", highlightthickness=0)
@@ -3522,10 +3654,73 @@ def run_gui():
     button(row, "Changer de dossier", change_folder)
     button(row, "Analyser à nouveau", rescan)
 
-    b = section(p, "Contenu")
-    kv(b, "Films", n_films)
-    kv(b, "Séries", n_series)
-    kv(b, "Épisodes", n_eps)
+    b = section(p, "Titres", "Tout ce que FLIXORA a trouvé dans ton dossier.")
+    srow = tk.Frame(b, bg=PANEL)
+    srow.pack(fill="x", pady=(0, 10))
+    q_var = tk.StringVar()
+    tk.Entry(srow, textvariable=q_var, bg=PANEL2, fg=TXT, insertbackground=TXT, relief="flat", highlightthickness=0, bd=0,
+             font=(F, 10)).pack(side="left", fill="x", expand=True, ipady=7, ipadx=8)
+    lib_count = tk.Label(srow, text="", fg=DIM, bg=PANEL, font=(F, 9))
+    lib_count.pack(side="right", padx=(12, 0))
+    sty = ttk.Style()
+    try:
+        sty.theme_use("clam")
+    except Exception:
+        pass
+    sty.configure("Fx.Treeview", background=PANEL, fieldbackground=PANEL, foreground=TXT, rowheight=30, borderwidth=0, font=(F, 10),
+                  bordercolor=LINE, lightcolor=PANEL, darkcolor=PANEL)
+    sty.layout("Fx.Treeview", [("Treeview.treearea", {"sticky": "nswe"})])
+    sty.configure("Fx.Treeview.Heading", background=PANEL2, foreground=DIM, relief="flat", font=(FS, 9), padding=(8, 6))
+    sty.map("Fx.Treeview", background=[("selected", "#3a0d10")], foreground=[("selected", TXT)])
+    sty.map("Fx.Treeview.Heading", background=[("active", LINE)])
+    cols = ("type", "year", "detail", "size", "added")
+    tree = ttk.Treeview(b, columns=cols, show="tree headings", style="Fx.Treeview", height=14)
+    tree.heading("#0", text="Titre", anchor="w")
+    for c_, t_, w_ in (("type", "Type", 90), ("year", "Année", 70), ("detail", "Contenu", 130), ("size", "Taille", 90), ("added", "Ajouté", 110)):
+        tree.heading(c_, text=t_, anchor="w")
+        tree.column(c_, width=w_, anchor="w", stretch=False)
+    tree.column("#0", width=300, stretch=True)
+    tree.pack(fill="x")
+    lib_sort = {"col": "#0", "rev": False}
+
+    def lib_rows():
+        out = []
+        for it in (server.library.catalog or {}).get("items", []):
+            if it.get("type") == "serie":
+                eps = [e for se in it.get("seasons") or [] for e in se.get("episodes") or []]
+                ns = len(it.get("seasons") or [])
+                detail = "%d saison%s · %d ép." % (ns, "s" if ns > 1 else "", len(eps))
+                size = sum(e.get("size") or 0 for e in eps)
+                kind = "Série"
+            else:
+                m = it.get("minutes") or 0
+                detail = ("%d h %02d" % (m // 60, m % 60)) if m else ""
+                size = it.get("size") or 0
+                kind = {"video": "Vidéo", "music": "Musique"}.get(it.get("kind"), "Film")
+            out.append((it.get("title", "?"), kind, str(it.get("year") or ""), detail, size,
+                        it.get("added") or 0))
+        return out
+
+    def refresh_lib(*_):
+        q = q_var.get().strip().lower()
+        rows = [r for r in lib_rows() if not q or q in r[0].lower()]
+        idx = {"#0": 0, "type": 1, "year": 2, "detail": 3, "size": 4, "added": 5}[lib_sort["col"]]
+        rows.sort(key=lambda r: (r[idx].lower() if isinstance(r[idx], str) else r[idx]), reverse=lib_sort["rev"])
+        tree.delete(*tree.get_children())
+        for r in rows:
+            tree.insert("", "end", text="  " + r[0], values=(r[1], r[2], r[3], fmt_size(r[4]) if r[4] else "",
+                                                       time.strftime("%d/%m/%Y", time.localtime(r[5])) if r[5] else ""))
+        tot = sum(r[4] for r in lib_rows())
+        lib_count.config(text="%d titre%s  ·  %s" % (len(rows), "s" if len(rows) > 1 else "", fmt_size(tot)))
+
+    def sort_by(c_):
+        lib_sort["rev"] = not lib_sort["rev"] if lib_sort["col"] == c_ else c_ in ("size", "added")
+        lib_sort["col"] = c_
+        refresh_lib()
+    tree.heading("#0", command=lambda: sort_by("#0"))
+    for c_ in cols:
+        tree.heading(c_, command=lambda c_=c_: sort_by(c_))
+    q_var.trace_add("write", refresh_lib)
 
     # ================================================================== Appareils
     p = page("dev", "Appareils", "Appareils", "Les téléphones reliés à ce serveur.")
@@ -3839,6 +4034,19 @@ def run_gui():
 
     # ------------------------------------------------------------------ rafraîchissement
     def tick():
+        now = time.time()
+        dt = max(now - net_state["t"], .5)
+        rate = (server.tx_bytes - net_state["tx"]) * 8 / dt / 1e6
+        net_state.update(tx=server.tx_bytes, t=now)
+        rates.pop(0); rates.append(rate)
+        rate_var.set("%.1f Mb/s" % rate)
+        peak_var.set("%.1f Mb/s" % max(rates))
+        total_var.set(fmt_size(server.tx_bytes))
+        up_var.set(fmt_dur(now - server.started))
+        draw_graph()
+        refresh_live()
+        if int(now) % 20 < 2:
+            refresh_disk()
         lan_var.set("%s:%d" % (local_ip(), PORT))
         if server.sending:
             dev_var.set("Envoi en cours vers un téléphone (%d fichier%s)" % (len(server.sending), "s" if len(server.sending) > 1 else ""))
@@ -3912,6 +4120,8 @@ def run_gui():
         status_lbl.config(text="●  Serveur arrêté", fg=ERR)
         server.event("Impossible de démarrer : %s (FLIXORA est peut-être déjà ouvert)" % e)
     refresh_devices()
+    root.after(800, refresh_disk)
+    root.after(1000, refresh_lib)
     tick()
     pump()
     root.after(3000, look_for_update)
