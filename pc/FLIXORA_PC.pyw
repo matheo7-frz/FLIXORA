@@ -197,6 +197,9 @@ def load_config():
     # (même si tu changes le code du PC). Les téléphones déjà reliés avec le code actuel le gardent comme clé.
     if not isinstance(cfg.get("keys"), dict):
         cfg["keys"] = {cfg["code"]: {"who": "Téléphones déjà reliés", "t": time.time()}}
+    for _k, _v in cfg["keys"].items():
+        if isinstance(_v, dict) and not _v.get("kind"):
+            _v["kind"] = "invite" if str(_v.get("who", "")).startswith("Invité") else "pair"
     return cfg
 
 
@@ -1509,7 +1512,26 @@ class Handler(BaseHTTPRequestHandler):
         code = self.headers.get("X-Code") or (query.get("c") or [""])[0]
         if not code:
             return False
-        return code == self.app.cfg["code"] or code in (self.app.cfg.get("keys") or {})
+        if code == self.app.cfg["code"]:
+            return True
+        k = (self.app.cfg.get("keys") or {}).get(code)
+        if k is None:
+            return False
+        # on retient qui utilise cette clé (pour la page « Téléphones invités »)
+        now = time.time()
+        k["ip"] = self.client_address[0]
+        ph = (self.headers.get("X-Phone") or "").strip()[:60]
+        if ph:
+            k["phone"] = ph
+        name = urllib.parse.unquote(self.headers.get("X-Account-Name") or "").strip()[:40]
+        if name:
+            k["acc"] = name
+        if now - k.get("last", 0) > 60:
+            k["last"] = now
+            save_config(self.app.cfg)
+        else:
+            k["last"] = max(k.get("last", 0), now - 59)
+        return True
 
     def _account(self):
         """compte Discord du téléphone (chaque personne de la famille a le sien)"""
@@ -2955,11 +2977,11 @@ class FlixoraServer:
             self.pairs[req]["state"] = "no"
         return req
 
-    def new_key(self, who):
-        """clé permanente pour un téléphone (relié ou invité)"""
+    def new_key(self, who, kind="pair"):
+        """clé permanente pour un téléphone (kind : « pair » relié chez toi, « invite » invité à distance)"""
         k = secrets.token_urlsafe(18)
         keys = self.cfg.setdefault("keys", {})
-        keys[k] = {"who": (who or "Téléphone")[:60], "t": time.time()}
+        keys[k] = {"who": (who or "Téléphone")[:60], "t": time.time(), "kind": kind}
         save_config(self.cfg)
         return k
 
@@ -3809,10 +3831,11 @@ def run_gui():
     button(rb, "Console Tailscale", lambda: __import__("webbrowser").open("https://login.tailscale.com/admin/machines"))
     button(rb, "Actualiser", refresh_remote)
 
-    def invite_code():
+    def invite_code(who="Invité"):
         import base64
         hosts = [h for h in all_hosts() if not h.startswith(local_ip())]
-        data = json.dumps({"h": hosts, "c": server.new_key("Invité à distance"), "n": socket.gethostname()}, separators=(",", ":"))
+        data = json.dumps({"h": hosts, "c": server.new_key(who, "invite"), "n": socket.gethostname()}, separators=(",", ":"))
+        root.after(300, refresh_guests)
         return "FLIXORA-" + base64.urlsafe_b64encode(data.encode("utf-8")).decode().rstrip("=")
 
     def open_invite():
@@ -3835,28 +3858,93 @@ def run_gui():
             r.pack(fill="x", pady=3)
             tk.Label(r, text=str(i + 1), fg="white", bg=RED, font=(FS, 9), width=2).pack(side="left", anchor="n")
             tk.Label(r, text=s_, fg=TXT, bg=PANEL, font=(F, 10), wraplength=500, justify="left").pack(side="left", padx=10)
-        tk.Label(w, text="L'accès est permanent. Pour le retirer : Appareils → Déconnecter tous les appareils.",
+        tk.Label(w, text="L'accès est permanent. Tu peux le retirer à tout moment dans « Téléphones invités ».",
                  fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w", padx=24)
-        code = invite_code()
-        box = tk.Text(w, height=4, wrap="char", bg=BG, fg=TXT, relief="flat", font=(MONO, 10), padx=10, pady=8)
-        box.insert("1.0", code)
+        nrow = tk.Frame(w, bg=PANEL)
+        nrow.pack(fill="x", padx=24, pady=(12, 0))
+        tk.Label(nrow, text="Nom de la personne", fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
+        name_var = tk.StringVar()
+        ne = tk.Entry(nrow, textvariable=name_var, bg=BG, fg=TXT, insertbackground=TXT, relief="flat", highlightthickness=0, bd=0, font=(F, 11))
+        ne.pack(fill="x", ipady=7, ipadx=8, pady=(4, 0))
+        ne.focus_set()
+        box = tk.Text(w, height=4, wrap="char", bg=BG, fg=MUTED, relief="flat", font=(MONO, 10), padx=10, pady=8)
+        box.insert("1.0", "Le code apparaîtra ici.")
         box.configure(state="disabled")
         box.pack(fill="x", padx=24, pady=(12, 10))
+        made = {}
 
         def copy():
+            if "code" not in made:
+                made["code"] = invite_code(name_var.get().strip() or "Invité")
+                ne.configure(state="disabled")
+                box.configure(state="normal", fg=TXT)
+                box.delete("1.0", "end")
+                box.insert("1.0", made["code"])
+                box.configure(state="disabled")
+                server.event("✓ Invitation créée pour %s" % (name_var.get().strip() or "Invité"))
             root.clipboard_clear()
-            root.clipboard_append(code)
-            server.event("✓ Code d'invitation copié")
+            root.clipboard_append(made["code"])
             cb.config(text="Copié")
         crow = tk.Frame(w, bg=PANEL)
         crow.pack(anchor="w", padx=24, pady=4)
-        cb = button(crow, "Copier le code", copy, "primary")
+        cb = button(crow, "Créer et copier le code", copy, "primary")
         button(crow, "Partager ce PC dans Tailscale", lambda: __import__("webbrowser").open("https://login.tailscale.com/admin/machines"))
         button(crow, "Fermer", w.destroy, "ghost")
 
     b = section(p, "Inviter quelqu'un", "Donne l'accès à une personne qui n'habite pas chez toi. Elle reste connectée jusqu'à ce que tu la retires.")
     button(b, "Créer une invitation", open_invite, "primary")
     refresh_remote()
+
+    # ================================================================== Téléphones invités
+    p = page("guests", "Téléphones invités", "Téléphones invités", "Toutes les personnes que tu as invitées à distance.")
+    b = section(p, "Invitations")
+    gtop = tk.Frame(b, bg=PANEL)
+    gtop.pack(fill="x", pady=(0, 10))
+    g_count = tk.Label(gtop, text="", fg=DIM, bg=PANEL, font=(F, 9))
+    g_count.pack(side="left")
+    button(gtop, "Nouvelle invitation", lambda: open_invite(), "primary", side="right", padx=(0, 0))
+    guest_box = tk.Frame(b, bg=PANEL)
+    guest_box.pack(fill="x")
+
+    def refresh_guests():
+        for w in guest_box.winfo_children():
+            w.destroy()
+        keys = server.cfg.get("keys") or {}
+        guests = sorted(((k, v) for k, v in keys.items() if v.get("kind") == "invite"),
+                        key=lambda kv_: -(kv_[1].get("last") or kv_[1].get("t") or 0))
+        active = sum(1 for _, v in guests if time.time() - (v.get("last") or 0) < 900)
+        g_count.config(text="%d invité%s  ·  %d actif%s maintenant" % (len(guests), "s" if len(guests) > 1 else "", active, "s" if active > 1 else ""))
+        if not guests:
+            tk.Label(guest_box, text="Aucune invitation pour l'instant.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
+        for i, (k, v) in enumerate(guests):
+            if i:
+                tk.Frame(guest_box, bg=LINE, height=1).pack(fill="x", pady=8)
+            r = tk.Frame(guest_box, bg=PANEL)
+            r.pack(fill="x")
+            last = v.get("last")
+            on = last and time.time() - last < 900
+            tk.Label(r, text="●", fg=OK if on else (MUTED if last else WARN), bg=PANEL, font=(F, 10)).pack(side="left", anchor="n", pady=2)
+            info = tk.Frame(r, bg=PANEL)
+            info.pack(side="left", padx=(10, 0))
+            title = v.get("who") or "Invité"
+            if v.get("acc") and v.get("acc") != title:
+                title += "  (%s)" % v["acc"]
+            tk.Label(info, text=title, fg=TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w")
+            parts = [v.get("phone") or "Téléphone inconnu",
+                     ("Vu " + ago(last)) if last else "Invitation pas encore utilisée",
+                     "Invité le " + time.strftime("%d/%m/%Y", time.localtime(v.get("t") or 0))]
+            if v.get("ip"):
+                parts.append(v["ip"])
+            tk.Label(info, text="  ·  ".join(parts), fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
+
+            def revoke(k=k, who=title):
+                if not messagebox.askyesno("FLIXORA Server", "Retirer l'accès de %s ?\nSon téléphone ne pourra plus regarder tes films." % who, icon="warning"):
+                    return
+                (server.cfg.get("keys") or {}).pop(k, None)
+                save_config(server.cfg)
+                server.event("Accès retiré : " + who)
+                refresh_guests()
+            button(r, "Retirer l'accès", revoke, "danger", side="right", padx=(8, 0))
 
     # ================================================================== Comptes
     p = page("acc", "Comptes", "Comptes", "Chaque personne se connecte sur son téléphone (Discord ou e-mail) et a sa propre progression.")
@@ -4047,6 +4135,8 @@ def run_gui():
         refresh_live()
         if int(now) % 20 < 2:
             refresh_disk()
+        if int(now) % 10 < 2:
+            refresh_guests()
         lan_var.set("%s:%d" % (local_ip(), PORT))
         if server.sending:
             dev_var.set("Envoi en cours vers un téléphone (%d fichier%s)" % (len(server.sending), "s" if len(server.sending) > 1 else ""))
@@ -4121,6 +4211,7 @@ def run_gui():
         server.event("Impossible de démarrer : %s (FLIXORA est peut-être déjà ouvert)" % e)
     refresh_devices()
     root.after(800, refresh_disk)
+    refresh_guests()
     root.after(1000, refresh_lib)
     tick()
     pump()
