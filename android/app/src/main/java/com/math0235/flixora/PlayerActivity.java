@@ -72,6 +72,7 @@ public class PlayerActivity extends Activity {
     // bandes noires incrustées dans le fichier (mesurées pendant la lecture) : on les enlève sans couper l'image
     float barT = 0, barB = 0, barL = 0, barR = 0;
     int barChecks = 0;
+    boolean barsFromPc = false;
     final Runnable barCheck = new Runnable() { public void run() { checkBars(); } };
     float speed = 1f;
     long lastSave = 0;
@@ -444,9 +445,10 @@ public class PlayerActivity extends Activity {
                 if (pos > 5000 && (dur <= 0 || pos < dur - 20000)) video.seekTo((int) pos);
                 video.start();
                 playBtn.setType(IconView.PAUSE);
-                applyZoom();
                 barChecks = 0;
                 h.removeCallbacks(barCheck);
+                if (!trailerMode) loadBars(id);
+                applyZoom();
                 h.postDelayed(barCheck, 2500);
                 scheduleHide();
                 // le son ne passe pas sur ce téléphone : le PC le répare tout de suite (si on est relié)
@@ -616,6 +618,7 @@ public class PlayerActivity extends Activity {
     void load(String newId) {
         prepared = false;
         barT = barB = barL = barR = 0;
+        barsFromPc = false;
         h.removeCallbacks(barCheck);
         if (video != null) { video.setScaleX(1f); video.setScaleY(1f); }
         retries = 0; lastPos = 0; forceRemote = false; resumeAt = -1; fixTried = false;
@@ -828,8 +831,36 @@ public class PlayerActivity extends Activity {
     }
 
     /** plusieurs mesures (une scène sombre fausserait la première) : on garde les bandes les plus fines vues */
+    /** le PC mesure les bandes noires dans le fichier (ffmpeg) : fiable, et gardé pour regarder hors ligne */
+    void loadBars(final String vid) {
+        if (!Store.prefs(this).getBoolean("auto_bars", true)) return;
+        String saved = Store.prefs(this).getString("bars_" + vid, "");
+        if (!saved.isEmpty()) applyBarsJson(vid, saved);
+        new Thread(new Runnable() { public void run() {
+            try {
+                final JSONObject o = Net.getJson(Store.baseUrl(PlayerActivity.this) + "/api/crop/" + android.net.Uri.encode(vid),
+                        Store.code(PlayerActivity.this), 6000);
+                if (o.has("t")) {
+                    Store.prefs(PlayerActivity.this).edit().putString("bars_" + vid, o.toString()).apply();
+                    h.post(new Runnable() { public void run() { applyBarsJson(vid, o.toString()); } });
+                }
+            } catch (Exception ignored) { }
+        } }).start();
+    }
+
+    void applyBarsJson(String vid, String json) {
+        if (!vid.equals(id) || trailerMode) return;
+        try {
+            JSONObject o = new JSONObject(json);
+            barT = (float) o.optDouble("t", 0); barB = (float) o.optDouble("b", 0);
+            barL = (float) o.optDouble("l", 0); barR = (float) o.optDouble("r", 0);
+            barsFromPc = true;
+            applyZoom();
+        } catch (Exception ignored) { }
+    }
+
     void checkBars() {
-        if (mp == null || trailerMode || isFinishing()) return;
+        if (mp == null || trailerMode || isFinishing() || barsFromPc) return;
         if (!Store.prefs(this).getBoolean("auto_bars", true)) return;
         video.detectBars(new XVideo.Bars() {
             public void onBars(float t, float b, float l, float r) {
@@ -1137,7 +1168,7 @@ public class PlayerActivity extends Activity {
                 Store.prefs(PlayerActivity.this).edit().putBoolean("auto_bars", !bars).apply();
                 closePanel();
                 if (bars) { barT = barB = barL = barR = 0; applyZoom(); toastHint("Image d'origine"); }
-                else { barChecks = 0; h.removeCallbacks(barCheck); h.post(barCheck); toastHint("Bandes noires retirées"); }
+                else { barChecks = 0; barsFromPc = false; h.removeCallbacks(barCheck); loadBars(id); h.post(barCheck); toastHint("Bandes noires retirées"); }
             }
         });
         TextView note = label(src >= 1000 ? "Cette vidéo est déjà en " + (src >= 2000 ? "4K" : "1080p") + " : elle est affichée telle quelle."

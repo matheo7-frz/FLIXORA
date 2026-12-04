@@ -1492,6 +1492,52 @@ class Library:
 
 
 # ----------------------------------------------------------------- serveur HTTP
+_BARS = {}
+
+
+def detect_bars(path):
+    """mesure les bandes noires (haut, bas, gauche, droite, en part de l'image) avec ffmpeg cropdetect, à 3 moments du film"""
+    try:
+        key = "%s|%d" % (path, os.path.getsize(path))
+    except OSError:
+        return {"t": 0, "b": 0, "l": 0, "r": 0}
+    if key in _BARS:
+        return _BARS[key]
+    ff = find_tool("ffmpeg")
+    out = {"t": 0, "b": 0, "l": 0, "r": 0}
+    if not ff:
+        return out
+    best, size = None, None
+    for t in ("15", "120", "600", "1500"):
+        try:
+            r = subprocess.run([ff, "-hide_banner", "-ss", t, "-i", path, "-t", "4", "-map", "0:v:0",
+                                "-vf", "cropdetect=limit=24:round=2:reset=0", "-f", "null", "-"],
+                               capture_output=True, text=True, errors="ignore", timeout=40, creationflags=NO_WINDOW)
+        except Exception:
+            continue
+        m = re.search(r"Stream #.*Video:.*?(\d{3,5})x(\d{3,5})", r.stderr)
+        if m:
+            size = (int(m.group(1)), int(m.group(2)))
+        crops = re.findall(r"crop=(\d+):(\d+):(\d+):(\d+)", r.stderr)
+        if not crops:
+            continue
+        w, h, x, y = map(int, crops[-1])
+        if best is None or w * h > best[0] * best[1]:       # la plus grande image vue (une scène sombre trompe)
+            best = (w, h, x, y)
+    if best and size and size[0] > 0 and size[1] > 0:
+        W, H = size
+        w, h, x, y = best
+        t, b = y / H, (H - y - h) / H
+        l, r_ = x / W, (W - x - w) / W
+        # bandes symétriques seulement, et au moins 2 % (sinon ce n'est pas une vraie bande)
+        out = {"t": round(min(t, b), 4) if abs(t - b) < 0.03 and min(t, b) >= 0.02 else 0,
+               "b": round(min(t, b), 4) if abs(t - b) < 0.03 and min(t, b) >= 0.02 else 0,
+               "l": round(min(l, r_), 4) if abs(l - r_) < 0.03 and min(l, r_) >= 0.02 else 0,
+               "r": round(min(l, r_), 4) if abs(l - r_) < 0.03 and min(l, r_) >= 0.02 else 0}
+    _BARS[key] = out
+    return out
+
+
 def discord_profile(token):
     """profil Discord public (même format que l'appli téléphone) ; FLIXORA ne voit jamais le mot de passe"""
     import base64
@@ -1686,6 +1732,14 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/catalog" and query.get("fast"):
                 cat = self.app.library.catalog if self.app.library.catalog.get("items") else self.app.library.scan()
                 return self._send_json(cat if local or not up else up.phone_catalog(cat))
+            if path.startswith("/api/crop/"):
+                # bandes noires incrustées dans le fichier : le téléphone agrandit l'image pour les enlever
+                if not self._authorized(query):
+                    return self._send_json({"error": "code"}, 403)
+                p = self.app.library.media.get(path[len("/api/crop/"):])
+                if not p:
+                    return self._send_json({"error": "absent"}, 404)
+                return self._send_json(detect_bars(p))
             if path.startswith("/api/probe/"):
                 p = self.app.library.media.get(path[len("/api/probe/"):])
                 fp = find_tool("ffprobe")
