@@ -3,5 +3,17 @@
 <meta name="robots" content="noindex"><title>FLIXORA</title><link rel="icon" href="logo.png">
 <style>html,body{margin:0;height:100%;background:#000;color:#888;font:16px system-ui,sans-serif;display:grid;place-items:center;text-align:center}img{width:90px;border-radius:50%;opacity:.8}</style>
 </head><body><div><img src="logo.png" alt=""><p>FLIXORA est privé.</p></div>
+<script>
+/* retour de la connexion Discord de FLIXORA pour PC : on renvoie le jeton à la fenêtre FLIXORA, puis on se ferme */
+(function(){
+  var h = new URLSearchParams(location.hash.slice(1)), t = h.get('provider_token'), err = h.get('error_description');
+  if (!t && !err) return;
+  history.replaceState(null, '', '/');
+  var p = document.querySelector('p');
+  if (window.opener) { try { window.opener.postMessage({flixoraDiscord: t || '', error: err || ''}, '*'); } catch(e) {} }
+  if (p) p.textContent = t ? 'Connecté avec Discord. Tu peux retourner dans FLIXORA.' : 'Connexion Discord annulée.';
+  setTimeout(function(){ window.close(); }, 600);
+})();
+</script>
 <script>if('serviceWorker' in navigator)navigator.serviceWorker.getRegistrations().then(function(r){r.forEach(function(x){x.unregister();});});</script>
 </body></html>
