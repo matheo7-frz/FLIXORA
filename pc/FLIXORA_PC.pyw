@@ -28,6 +28,7 @@ import queue
 import socket
 import shutil
 import random
+import secrets
 import hashlib
 import threading
 import subprocess
@@ -192,6 +193,10 @@ def load_config():
             except Exception:
                 pass
     cfg.setdefault("code", "%04d" % random.randint(0, 9999))
+    # chaque téléphone relié ou invité a SA clé, qui ne change jamais : il reste connecté pour toujours
+    # (même si tu changes le code du PC). Les téléphones déjà reliés avec le code actuel le gardent comme clé.
+    if not isinstance(cfg.get("keys"), dict):
+        cfg["keys"] = {cfg["code"]: {"who": "Téléphones déjà reliés", "t": time.time()}}
     return cfg
 
 
@@ -1502,7 +1507,9 @@ class Handler(BaseHTTPRequestHandler):
 
     def _authorized(self, query):
         code = self.headers.get("X-Code") or (query.get("c") or [""])[0]
-        return code == self.app.cfg["code"]
+        if not code:
+            return False
+        return code == self.app.cfg["code"] or code in (self.app.cfg.get("keys") or {})
 
     def _account(self):
         """compte Discord du téléphone (chaque personne de la famille a le sien)"""
@@ -1525,7 +1532,11 @@ class Handler(BaseHTTPRequestHandler):
                 state = self.app.pairs.get(req, {}).get("state", "no")
                 out = {"state": state, "name": socket.gethostname()}
                 if state == "ok":
-                    out["code"] = self.app.cfg["code"]
+                    # clé permanente rien que pour ce téléphone (donnée une seule fois)
+                    p = self.app.pairs.get(req, {})
+                    if not p.get("key"):
+                        p["key"] = self.app.new_key(p.get("name") or "Téléphone")
+                    out["code"] = p["key"]
                     out["hosts"] = all_hosts()
                 return self._send_json(out)
             if path in ("/", "/app", "/app/"):
@@ -2927,6 +2938,14 @@ class FlixoraServer:
             self.pairs[req]["state"] = "no"
         return req
 
+    def new_key(self, who):
+        """clé permanente pour un téléphone (relié ou invité)"""
+        k = secrets.token_urlsafe(18)
+        keys = self.cfg.setdefault("keys", {})
+        keys[k] = {"who": (who or "Téléphone")[:60], "t": time.time()}
+        save_config(self.cfg)
+        return k
+
     def see_phone(self, name, ip, acc="", acc_name=""):
         """plusieurs téléphones peuvent être reliés (le même code) : on retient chacun"""
         name = (name or "").strip()[:40] or ("Téléphone " + ip)
@@ -3487,10 +3506,22 @@ def run_gui():
         server.event("Dossier relu")
 
     def new_code():
+        # change seulement le code pour relier de NOUVEAUX téléphones : ceux déjà reliés et les invités restent connectés
         server.cfg["code"] = "%04d" % random.randint(0, 9999)
         save_config(server.cfg)
         code_lbl.config(text=server.cfg["code"])
-        server.event("Nouveau code : il faudra le remettre dans l'appli")
+        server.event("Nouveau code. Les téléphones déjà reliés et les invités restent connectés.")
+
+    def kick_all():
+        from tkinter import messagebox
+        if not messagebox.askyesno("FLIXORA", "Déconnecter TOUS les téléphones (toi, ta famille et les invités) ?\n"
+                                   "Chacun devra être relié ou réinvité."):
+            return
+        server.cfg["code"] = "%04d" % random.randint(0, 9999)
+        server.cfg["keys"] = {}
+        save_config(server.cfg)
+        code_lbl.config(text=server.cfg["code"])
+        server.event("Tous les téléphones ont été déconnectés.")
 
     c4 = card("REGARDER LOIN DE CHEZ TOI (école, chez un pote…)")
     remote_var = tk.StringVar()
@@ -3542,6 +3573,7 @@ def run_gui():
     mkbtn(btns, "Changer", change_folder)
     mkbtn(btns, "Relire", rescan)
     mkbtn(btns, "Nouveau code", new_code)
+    mkbtn(btns, "Déconnecter tout le monde", kick_all)
 
     # tickets du compte (envoyés au téléphone à la prochaine synchro)
     # ---- COMPTES : chaque personne de la famille se connecte avec Discord sur son téléphone
@@ -3632,7 +3664,8 @@ def run_gui():
     def invite_code():
         import base64
         hosts = [h for h in all_hosts() if not h.startswith(local_ip())]
-        data = json.dumps({"h": hosts, "c": server.cfg["code"], "n": socket.gethostname()}, separators=(",", ":"))
+        # chaque invitation a sa propre clé permanente : la personne reste connectée pour toujours
+        data = json.dumps({"h": hosts, "c": server.new_key("Invité de loin"), "n": socket.gethostname()}, separators=(",", ":"))
         return "FLIXORA-" + base64.urlsafe_b64encode(data.encode("utf-8")).decode().rstrip("=")
 
     def open_invite():
@@ -3649,7 +3682,8 @@ def run_gui():
                  "Elle l'ouvre et accepte : elle voit seulement ce PC, rien d'autre chez toi.\n"
                  "3.  Envoie-lui le code ci-dessous (Discord, WhatsApp…).\n"
                  "4.  Sur son téléphone : FLIXORA → se connecter avec Discord → « J'ai un code d'invitation » → coller.\n"
-                 "C'est tout : elle regarde de partout, tant que ton PC est allumé avec FLIXORA PC ouvert.")
+                 "C'est tout : elle regarde de partout, tant que ton PC est allumé avec FLIXORA PC ouvert.\n"
+                 "Elle reste connectée pour toujours, même si tu changes le code. Pour retirer tout le monde : « Déconnecter tout le monde ».")
         tk.Label(w, text=steps, fg=TXT, bg=BG, font=("Segoe UI", 10), wraplength=515, justify="left").pack(anchor="w", padx=20, pady=6)
         brow = tk.Frame(w, bg=BG)
         brow.pack(anchor="w", padx=20, pady=6)
