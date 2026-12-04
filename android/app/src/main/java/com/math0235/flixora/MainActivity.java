@@ -477,32 +477,75 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean isOwner() { return Store.prefs(MainActivity.this).getBoolean("is_owner", false); }
 
-        /** le propriétaire du PC invite quelqu'un : message prêt à envoyer (Discord, WhatsApp…) */
+        /** le propriétaire invite quelqu'un : le PC crée une clé rien que pour cette personne → message prêt à envoyer */
         @JavascriptInterface
-        public void shareInvite() {
-            try {
-                org.json.JSONArray hs = new org.json.JSONArray();
-                for (String h : Store.hosts(MainActivity.this))
-                    if (h.startsWith("100.") || h.contains(".ts.net")) hs.put(h);
-                if (hs.length() == 0) {
-                    toast("Ouvre FLIXORA une fois chez toi avec Tailscale allumé sur le PC, puis réessaie");
-                    return;
+        public void shareInvite(final String who) {
+            new Thread(new Runnable() { public void run() {
+                try {
+                    JSONObject r = Net.postForJson(Store.baseUrl(MainActivity.this) + "/api/invite", Store.code(MainActivity.this),
+                            new JSONObject().put("who", who == null ? "" : who).toString(), 8000);
+                    final String code = r.getString("code");
+                    final String msg = "Rejoins mon FLIXORA 🎬\n\n"
+                            + "Téléphone : installe FLIXORA (https://github.com/matheo7-frz/FLIXORA/releases/latest/download/FLIXORA.apk), "
+                            + "ouvre-le puis « J'ai un code d'invitation » et colle le code.\n"
+                            + "PC : lance FLIXORA.exe (https://github.com/matheo7-frz/FLIXORA/releases/latest/download/FLIXORA.exe) et colle le code.\n"
+                            + "Pas chez moi ? Installe Tailscale et accepte mon partage.\n\n" + code;
+                    js("window.onInvites && onInvites()");
+                    ui.post(new Runnable() { public void run() {
+                        Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, msg);
+                        startActivity(Intent.createChooser(i, "Envoyer l'invitation"));
+                    } });
+                } catch (Exception e) {
+                    toast("owner".equals(e.getMessage()) ? "Seul le propriétaire du PC peut inviter" : "PC injoignable : invitation impossible");
                 }
-                String data = new JSONObject().put("h", hs).put("c", Store.code(MainActivity.this))
-                        .put("n", Store.prefs(MainActivity.this).getString("pcName", "")).toString();
-                final String code = "FLIXORA-" + android.util.Base64.encodeToString(data.getBytes("UTF-8"),
-                        android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
-                final String msg = "Rejoins mon FLIXORA 🎬\n\n"
-                        + "1. Installe FLIXORA : https://github.com/matheo7-frz/FLIXORA/releases/latest\n"
-                        + "2. Installe Tailscale (Play Store) et accepte mon partage quand je te l'envoie\n"
-                        + "3. Ouvre FLIXORA, connecte-toi avec Discord, puis « J'ai un code d'invitation » et colle :\n\n" + code;
-                ui.post(new Runnable() { public void run() {
-                    Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, msg);
-                    startActivity(Intent.createChooser(i, "Envoyer l'invitation"));
-                } });
-            } catch (Exception e) {
-                toast("Invitation impossible");
-            }
+            } }).start();
+        }
+
+        /** liste des invités → onInviteList(json) */
+        @JavascriptInterface
+        public void listInvites() {
+            new Thread(new Runnable() { public void run() {
+                try {
+                    JSONObject r = Net.getJson(Store.baseUrl(MainActivity.this) + "/api/invites", Store.code(MainActivity.this), 6000);
+                    js("window.onInviteList && onInviteList(" + q(r.toString()) + ")");
+                } catch (Exception e) {
+                    js("window.onInviteList && onInviteList(null)");
+                }
+            } }).start();
+        }
+
+        @JavascriptInterface
+        public void revokeInvite(final String id) {
+            new Thread(new Runnable() { public void run() {
+                try {
+                    Net.postForJson(Store.baseUrl(MainActivity.this) + "/api/invite/revoke", Store.code(MainActivity.this),
+                            new JSONObject().put("id", id).toString(), 6000);
+                    toast("Accès retiré");
+                } catch (Exception e) { toast("PC injoignable"); }
+                listInvites();
+            } }).start();
+        }
+
+        /** demandes « Relier » en attente (propriétaire) → onPairs(json) */
+        @JavascriptInterface
+        public void pendingPairs() {
+            new Thread(new Runnable() { public void run() {
+                try {
+                    JSONObject r = Net.getJson(Store.baseUrl(MainActivity.this) + "/api/pairs", Store.code(MainActivity.this), 5000);
+                    js("window.onPairs && onPairs(" + q(r.toString()) + ")");
+                } catch (Exception ignored) { }
+            } }).start();
+        }
+
+        @JavascriptInterface
+        public void answerPair(final String req, final boolean ok) {
+            new Thread(new Runnable() { public void run() {
+                try {
+                    JSONObject r = Net.postForJson(Store.baseUrl(MainActivity.this) + "/api/pair/answer", Store.code(MainActivity.this),
+                            new JSONObject().put("req", req).put("ok", ok).toString(), 6000);
+                    toast(r.optBoolean("ok") ? (ok ? "Accepté : il est connecté" : "Demande refusée") : "Déjà traitée sur le PC");
+                } catch (Exception e) { toast("PC injoignable"); }
+            } }).start();
         }
 
         /** code d'invitation envoyé par FLIXORA PC (pour relier de loin, par Tailscale) → onConnect(ok, message) */

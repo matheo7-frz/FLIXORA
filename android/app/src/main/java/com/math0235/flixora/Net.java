@@ -142,6 +142,25 @@ public class Net {
         if (st >= 400) throw new Exception("HTTP " + st);
     }
 
+    /** envoie du JSON et renvoie la réponse JSON du PC */
+    static JSONObject postForJson(String url, String code, String body, int timeout) throws Exception {
+        HttpURLConnection con = open(url, code, timeout);
+        con.setRequestMethod("POST");
+        con.setDoOutput(true);
+        con.setRequestProperty("Content-Type", "application/json");
+        byte[] b = body.getBytes("UTF-8");
+        con.setFixedLengthStreamingMode(b.length);
+        con.getOutputStream().write(b);
+        con.getOutputStream().close();
+        int st = con.getResponseCode();
+        java.io.InputStream in = st >= 400 ? con.getErrorStream() : con.getInputStream();
+        java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+        if (in != null) { byte[] buf = new byte[8192]; int n; while ((n = in.read(buf)) > 0) bo.write(buf, 0, n); in.close(); }
+        con.disconnect();
+        if (st >= 400) throw new Exception(st == 403 ? "owner" : "HTTP " + st);
+        return new JSONObject(new String(bo.toByteArray(), "UTF-8"));
+    }
+
     static Object getAny(String url, String code, int timeout) throws Exception {
         HttpURLConnection con = open(url, code, timeout);
         if (con.getResponseCode() != 200) { con.disconnect(); throw new Exception("HTTP"); }

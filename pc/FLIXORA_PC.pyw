@@ -1570,6 +1570,12 @@ class Handler(BaseHTTPRequestHandler):
             k["last"] = max(k.get("last", 0), now - 59)
         return True
 
+    def _is_owner(self):
+        """seul le propriétaire (son compte sur son téléphone) peut inviter ou retirer des gens"""
+        acc = self._account()
+        return bool(acc) and acc == self.app.cfg.get("owner_acc") and not self.app.account_blocked(acc) \
+            and self.app.account_key_ok(acc, self.headers.get("X-Account-Key") or "")
+
     def _account(self):
         """compte Discord du téléphone (chaque personne de la famille a le sien)"""
         acc = re.sub(r"[^0-9]", "", self.headers.get("X-Account") or "")[:24]
@@ -1599,6 +1605,14 @@ class Handler(BaseHTTPRequestHandler):
                     out["code"] = p["key"]
                     out["hosts"] = all_hosts()
                 return self._send_json(out)
+            if path == "/api/pairs":
+                if not self._authorized(query) or not self._is_owner():
+                    return self._send_json({"error": "owner"}, 403)
+                return self._send_json({"pairs": self.app.pending_pairs()})
+            if path == "/api/invites":
+                if not self._authorized(query) or not self._is_owner():
+                    return self._send_json({"error": "owner"}, 403)
+                return self._send_json({"invites": self.app.invites()})
             if path in ("/app", "/app/") and (query.get("k") or [""])[0]:
                 # FLIXORA pour PC (FLIXORA.exe) : l'interface Netflix, avec la clé de l'invité
                 k = (query.get("k") or [""])[0]
@@ -1767,6 +1781,36 @@ class Handler(BaseHTTPRequestHandler):
                 save_config(self.app.cfg)
                 self.app.event("Téléphone relais enregistré (%s) : ton PC pourra être rallumé à distance" % host)
             return self._send_json({"ok": True})
+        if path == "/api/pair/answer":
+            if not self._authorized(urllib.parse.parse_qs(url.query)) or not self._is_owner():
+                return self._send_json({"error": "owner"}, 403)
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                body = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            except ValueError:
+                body = {}
+            req = str(body.get("req") or "")
+            if req in self.app.pairs and self.app.pairs[req].get("state") == "wait":
+                self.app.answer_pair(req, bool(body.get("ok")))
+                return self._send_json({"ok": True})
+            return self._send_json({"ok": False})
+        if path in ("/api/invite", "/api/invite/revoke"):
+            if not self._authorized(urllib.parse.parse_qs(url.query)) or not self._is_owner():
+                return self._send_json({"error": "owner"}, 403)
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                body = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            except ValueError:
+                body = {}
+            if path == "/api/invite":
+                who = re.sub(r"[\x00-\x1f]", "", str(body.get("who") or "")).strip()[:40] or "Invité"
+                code = self.app.invite_code(who)
+                self.app.event("✓ Invitation créée depuis le téléphone pour %s" % who)
+                return self._send_json({"code": code, "who": who})
+            who = self.app.revoke_invite(str(body.get("id") or ""))
+            if who:
+                self.app.event("Accès retiré depuis le téléphone : " + who)
+            return self._send_json({"ok": bool(who)})
         if path == "/api/discord":
             # FLIXORA pour PC : le profil Discord (pseudo, photo, bannière) à partir du jeton de connexion
             if not self._authorized(urllib.parse.parse_qs(url.query)):
@@ -3046,13 +3090,44 @@ class FlixoraServer:
 
     def new_pair_request(self, name, ip):
         req = "%08x" % random.getrandbits(32)
-        self.pairs[req] = {"name": name, "ip": ip, "state": "wait"}
+        self.pairs[req] = {"name": name, "ip": ip, "state": "wait", "t": time.time()}
         self.event("« %s » veut se relier (%s)" % (name, ip))
+        # la demande peut être acceptée sur le PC OU sur le téléphone du propriétaire
         if self.on_pair:
             self.on_pair(req, name, ip)
-        else:
-            self.pairs[req]["state"] = "no"
         return req
+
+    def pending_pairs(self):
+        now = time.time()
+        for r, p in self.pairs.items():
+            if p.get("state") == "wait" and now - p.get("t", now) > 300:
+                p["state"] = "no"
+        return [{"req": r, "name": p["name"], "ip": p["ip"], "t": int(p.get("t", 0))}
+                for r, p in self.pairs.items() if p.get("state") == "wait"]
+
+    def invite_code(self, who="Invité"):
+        """code « FLIXORA-… » avec une clé rien que pour cette personne (retirable à tout moment)"""
+        import base64
+        data = json.dumps({"h": all_hosts(), "c": self.new_key(who, "invite"), "n": socket.gethostname()}, separators=(",", ":"))
+        return "FLIXORA-" + base64.urlsafe_b64encode(data.encode("utf-8")).decode().rstrip("=")
+
+    def invites(self):
+        out = []
+        for k, v in (self.cfg.get("keys") or {}).items():
+            if isinstance(v, dict) and v.get("kind") == "invite":
+                out.append({"id": hashlib.sha256(k.encode()).hexdigest()[:12], "who": v.get("who") or "Invité",
+                            "phone": v.get("phone") or "", "acc": v.get("acc") or "", "last": int(v.get("last") or 0),
+                            "t": int(v.get("t") or 0)})
+        return sorted(out, key=lambda x: -(x["last"] or x["t"]))
+
+    def revoke_invite(self, iid):
+        keys = self.cfg.get("keys") or {}
+        for k, v in list(keys.items()):
+            if hashlib.sha256(k.encode()).hexdigest()[:12] == iid:
+                keys.pop(k, None)
+                save_config(self.cfg)
+                return (v or {}).get("who") or "Invité"
+        return None
 
     def new_key(self, who, kind="pair"):
         """clé permanente pour un téléphone (kind : « pair » relié chez toi, « invite » invité à distance)"""
@@ -3109,7 +3184,7 @@ class FlixoraServer:
         save_config(self.cfg)
 
     def answer_pair(self, req, accept):
-        if req in self.pairs:
+        if req in self.pairs and self.pairs[req].get("state") == "wait":
             self.pairs[req]["state"] = "ok" if accept else "no"
             self.event(("Relié : " if accept else "Refusé : ") + self.pairs[req]["name"])
 
@@ -3909,11 +3984,8 @@ def run_gui():
     button(rb, "Actualiser", refresh_remote)
 
     def invite_code(who="Invité"):
-        import base64
-        hosts = all_hosts()
-        data = json.dumps({"h": hosts, "c": server.new_key(who, "invite"), "n": socket.gethostname()}, separators=(",", ":"))
         root.after(300, refresh_guests)
-        return "FLIXORA-" + base64.urlsafe_b64encode(data.encode("utf-8")).decode().rstrip("=")
+        return server.invite_code(who)
 
     def open_invite():
         w = tk.Toplevel(root)
@@ -4170,6 +4242,16 @@ def run_gui():
                     server.event(("Compte bloqué : " if server.accounts[acc]["blocked"] else "Compte débloqué : ") + acc_label(acc))
                     refresh_accounts()
                 button(r, "Débloquer" if blocked else "Bloquer", toggle, "secondary" if blocked else "danger", side="right", padx=(8, 0))
+
+                def make_owner(acc=acc):
+                    if not messagebox.askyesno("FLIXORA Server", "Mettre %s propriétaire ?\nCe compte pourra inviter des gens, retirer des accès "
+                                               "et accepter les demandes de connexion depuis son téléphone." % acc_label(acc)):
+                        return
+                    server.cfg["owner_acc"] = acc
+                    save_config(server.cfg)
+                    server.event("✓ Nouveau propriétaire : " + acc_label(acc))
+                    refresh_accounts()
+                button(r, "Mettre propriétaire", make_owner, side="right", padx=(8, 0))
                 if a.get("mail") and a.get("key"):
                     def reset(acc=acc):
                         server.accounts[acc].pop("key", None)
@@ -4289,6 +4371,17 @@ def run_gui():
         button(bf, "Refuser", lambda: answer(False), side="right", padx=(8, 0))
         button(bf, "Accepter", lambda: answer(True), "primary", side="right", padx=(8, 0))
         win.protocol("WM_DELETE_WINDOW", lambda: answer(False))
+
+        def watch():
+            # acceptée ou refusée sur le téléphone : la fenêtre du PC se ferme toute seule
+            if not win.winfo_exists():
+                return
+            if server.pairs.get(req, {}).get("state") != "wait":
+                win.destroy()
+                root.after(1500, refresh_devices)
+                return
+            win.after(700, watch)
+        win.after(700, watch)
         win.update_idletasks()
         x = root.winfo_x() + (root.winfo_width() - win.winfo_width()) // 2
         y = root.winfo_y() + 160
