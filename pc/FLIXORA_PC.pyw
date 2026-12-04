@@ -3456,7 +3456,16 @@ def verify_signature(data, sig):
 
 
 def check_update():
-    """(numéro, url du programme, url de la signature) si une version plus récente existe"""
+    """(numéro, url du programme, url de la signature) si une version plus récente existe.
+    Le programme PC n'est plus sur la page publique des versions : il est dans la branche « pc-update »."""
+    raw = "https://raw.githubusercontent.com/%s/pc-update/" % REPO
+    try:
+        build = int(OnlinePosters._get(raw + "build.txt?t=%d" % int(time.time()), 10).decode().strip())
+        if build > BUILD:
+            return build, raw + "FLIXORA_PC.pyw?b=%d" % build, raw + "FLIXORA_PC.pyw.sig?b=%d" % build
+        return None
+    except Exception:
+        pass
     data = json.loads(OnlinePosters._get("https://api.github.com/repos/%s/releases/latest" % REPO, 10))
     tag = data.get("tag_name", "")
     try:

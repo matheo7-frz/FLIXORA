@@ -67,6 +67,22 @@ jobs:
           openssl dgst -sha256 -sign "$RUNNER_TEMP/s/pc_sign.pem" -out FLIXORA_PC.pyw.sig FLIXORA_PC.pyw
           rm -rf "$RUNNER_TEMP/s"
 
+      - name: Programme PC (hors de la page publique des versions)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          d="$RUNNER_TEMP/pcu"; mkdir -p "$d"
+          cp FLIXORA_PC.pyw FLIXORA_PC.pyw.sig "$d/"
+          echo "${{ github.run_number }}" > "$d/build.txt"
+          cd "$d"
+          git init -q && git checkout -q -b pc-update && git add .
+          git -c user.name="flixora" -c user.email="flixora@users.noreply.github.com" commit -qm "Programme PC ${{ github.run_number }}"
+          git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" pc-update
+          # retirer le programme PC de toutes les anciennes versions publiques
+          gh release list -R "${{ github.repository }}" --limit 300 --json tagName -q '.[].tagName' | while read t; do
+            for a in FLIXORA_PC.pyw FLIXORA_PC.pyw.sig; do gh release delete-asset "$t" "$a" -y -R "${{ github.repository }}" >/dev/null 2>&1 || true; done
+          done
+
       - name: Publier
         uses: softprops/action-gh-release@v2
         with:
@@ -75,7 +91,7 @@ jobs:
           body: |
             FLIXORA 1.0.${{ github.run_number }}
             Téléphone : FLIXORA.apk
-            PC : FLIXORA_PC.pyw (signé, vérifié par le programme avant chaque mise à jour)
+            PC : FLIXORA.exe
           files: |
             FLIXORA.apk
             FLIXORA_PC.pyw
