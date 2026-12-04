@@ -73,7 +73,8 @@ public class Store {
     // ---------------------------------------------------------------- réglages
     static String host(Context c) { return prefs(c).getString("host", ""); }
     static String code(Context c) { return prefs(c).getString("code", ""); }
-    static boolean auto(Context c) { return prefs(c).getBoolean("auto", true); }
+    /** copier tout seul les films sur le téléphone : NON par défaut (comme Netflix, on télécharge ce qu'on veut avec le bouton) */
+    static boolean auto(Context c) { return prefs(c).getBoolean("auto_v2", false); }
 
     static void setServer(Context c, String host, String code) {
         prefs(c).edit().putString("host", host).putString("code", code).apply();
@@ -152,7 +153,7 @@ public class Store {
         } catch (Exception e) { return false; }
     }
 
-    static void setAuto(Context c, boolean v) { prefs(c).edit().putBoolean("auto", v).apply(); }
+    static void setAuto(Context c, boolean v) { prefs(c).edit().putBoolean("auto_v2", v).apply(); }
 
     static String baseUrl(Context c) {
         String h = host(c);
