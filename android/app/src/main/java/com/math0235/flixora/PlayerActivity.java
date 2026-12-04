@@ -841,7 +841,7 @@ public class PlayerActivity extends Activity {
         new Thread(new Runnable() { public void run() {
             try {
                 final JSONObject o = Net.getJson(Store.baseUrl(PlayerActivity.this) + "/api/crop/" + android.net.Uri.encode(vid),
-                        Store.code(PlayerActivity.this), 6000);
+                        Store.code(PlayerActivity.this), 60000);   // la 1re analyse du film par le PC peut prendre ~20 s
                 if (o.has("t")) {
                     Store.prefs(PlayerActivity.this).edit().putString("bars_" + vid, o.toString()).apply();
                     h.post(new Runnable() { public void run() { applyBarsJson(vid, o.toString()); } });

@@ -700,7 +700,14 @@ header .name.who+.sp{flex:0 0 0}
 .ann-kind.big{top:10px;font-size:11px;padding:4px 9px}
 .ann-when{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:16px 8px 6px;font-size:12.5px;font-weight:800;background:linear-gradient(#0000,#000d);text-align:left}
 .ann-date{color:#fff!important;font-weight:700}
-.btn.red{background:#e50914;color:#fff}
+.dl-info{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:13px;margin:0 14px 10px}.dl-info svg{width:16px;height:16px;fill:var(--dim)}
+.dl-now{margin:0 14px 12px;padding:12px;background:#1c1c1c;border-radius:6px}.dl-now b{display:block}.dl-now small{color:var(--dim)}
+.dl-row{display:flex;align-items:center;gap:12px;padding:8px 14px}
+.dl-art{position:relative;flex:0 0 auto;width:128px;aspect-ratio:16/9;border-radius:4px;overflow:hidden;background:var(--card)}
+.dl-art img{width:100%;height:100%;object-fit:cover}
+.dl-play{position:absolute;inset:0;display:grid;place-items:center}.dl-play svg{width:34px;height:34px;fill:#fff;background:#0008;border-radius:50%;padding:7px;border:1.5px solid #fff}
+.dl-txt{flex:1;min-width:0}.dl-txt b{display:block;font-size:15px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dl-txt small{color:var(--dim);font-size:12.5px}
+.dl-act{flex:0 0 auto;width:40px;height:40px;display:grid;place-items:center}.dl-act svg{width:22px;height:22px;fill:#fff}
 .inv-row{display:flex;align-items:center;gap:12px;padding:12px 0;border-top:1px solid #262626}
 .inv-dot{width:9px;height:9px;border-radius:50%;background:#555;flex:0 0 auto}.inv-dot.on{background:#3ecf6e}
 .inv-txt{flex:1;min-width:0}.inv-txt b{display:block;font-size:15px}.inv-txt small{color:var(--dim);font-size:12px}
@@ -1795,6 +1802,32 @@ function dlItem(id, force){
   }
   App.download(id); toast('Copie demandée'); setTimeout(refreshAll, 800);
 }
+/* ---------- page Téléchargements (comme Netflix) */
+function dlPage(){
+  var st = {}; try { st = JSON.parse(App.storage ? App.storage() : '{}'); } catch(e) {}
+  var items = S.items.filter(function(i){ return itemLocalState(i) !== 'none'; }).sort(natCmp);
+  var h = '<div class="page-top"></div><div class="row-title" style="font-size:24px">Téléchargements</div>';
+  h += '<div class="dl-info">' + IC.dl + '<span>' + (st.used != null ? size(st.used) + ' utilisés' : '') +
+    (st.free != null ? ' · ' + size(st.free) + ' libres sur le téléphone' : '') + '</span></div>';
+  var sy = {}; try { sy = JSON.parse(App.syncStatus()); } catch(e) {}
+  if (sy.running && sy.phase === 'videos' && sy.count > 0)
+    h += '<div class="dl-now"><b>Téléchargement en cours</b><small>' + esc(sy.title || '') + ' · ' + (sy.total ? Math.round(sy.done * 100 / sy.total) : 0) + ' %</small></div>';
+  if (!items.length)
+    return h + '<div class="empty" style="padding-top:40px">Les films et épisodes que tu télécharges apparaissent ici.<br>Tu peux les regarder sans réseau.' +
+      '<br><br><button class="btn white" onclick="setTab(\'home\')">Trouver quelque chose à télécharger</button></div>';
+  items.forEach(function(it){
+    var loc = it.videos.filter(function(v){ return isLocal(v.id); }), sz = 0;
+    loc.forEach(function(v){ sz += v.size || 0; });
+    var sub = it.type === 'serie' ? loc.length + ' épisode' + (loc.length > 1 ? 's' : '') + (sz ? ' · ' + size(sz) : '') : size(sz);
+    h += '<div class="dl-row"><button class="dl-art" onclick="' + (it.type === 'serie' ? 'openDetail(\'' + it.id + '\')' : 'App.play(\'' + loc[0].id + '\')') + '">' +
+      art(it.id, it.title) + (it.type === 'serie' ? '' : '<span class="dl-play">' + IC.play + '</span>') + '</button>' +
+      '<div class="dl-txt" onclick="openDetail(\'' + it.id + '\')"><b>' + esc(it.title) + '</b><small>' + esc(sub) + '</small></div>' +
+      (it.type === 'serie' ? '<button class="dl-act" onclick="openDetail(\'' + it.id + '\')">' + IC.chev + '</button>'
+        : '<button class="dl-act" onclick="askDelete(\'' + loc[0].id + '\')">' + IC.trash + '</button>') + '</div>';
+  });
+  return h + '<div style="height:30px"></div>';
+}
+
 function toggleWatched(id){ var p = prog(id); App.markWatched(id, !(p && p.w)); refreshAll(); }
 function askDelete(id){
   var it = findItem(id), name = it ? it.title : 'cet épisode';
@@ -2666,6 +2699,7 @@ function pollSync(){
 load(); earnTickets(); applyLook();
 if (FUN.fx.intro && owns('e:intro')) { $('splashX').textContent = 'Joyeux Noël'; $('splash').classList.add('xmas'); snow(true); setTimeout(function(){ applyLook(); }, 2300); }
 render(); pollSync(); discordGate();
+try { var st0 = App.startTab ? App.startTab() : ''; if (st0) setTab(st0); } catch(e) {}
 setTimeout(function(){ var sp = $('splash'); sp.style.opacity = 0; setTimeout(function(){ sp.remove(); }, 600); }, 1700);
 document.querySelector('#syncBar button').onclick = function(){ App.stopSync(); };
 setTimeout(function(){ checkUpd(false); }, 1500);

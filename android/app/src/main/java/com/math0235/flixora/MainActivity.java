@@ -86,6 +86,8 @@ public class MainActivity extends Activity {
         });
         web.setWebChromeClient(new WebChromeClient());
         web.addJavascriptInterface(new Bridge(), "App");
+        String startTab = getIntent().getStringExtra("tab");
+        if (startTab != null && startTab.matches("[a-z]+")) pendingTab = startTab;
         web.loadUrl("file:///android_asset/web/index.html");
         setContentView(web);
 
@@ -218,6 +220,15 @@ public class MainActivity extends Activity {
                 if (!"true".equals(v)) finish();
             }
         });
+    }
+
+    String pendingTab = "";
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        String t = intent.getStringExtra("tab");
+        if (t != null && t.matches("[a-z]+")) js("window.setTab && setTab('" + t + "')");
     }
 
     void js(final String code) {
@@ -473,6 +484,10 @@ public class MainActivity extends Activity {
                 }
             } }).start();
         }
+
+        /** onglet à ouvrir au démarrage (ex : une notification d'annonce ouvre « Nouveautés ») */
+        @JavascriptInterface
+        public String startTab() { String t = pendingTab; pendingTab = ""; return t == null ? "" : t; }
 
         @JavascriptInterface
         public boolean isOwner() { return Store.prefs(MainActivity.this).getBoolean("is_owner", false); }

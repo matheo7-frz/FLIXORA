@@ -1609,6 +1609,9 @@ class Handler(BaseHTTPRequestHandler):
         name = urllib.parse.unquote(self.headers.get("X-Account-Name") or "").strip()[:40]
         if name:
             k["acc"] = name
+        acc_id = self._account()
+        if acc_id and not k.get("acc_id"):
+            k["acc_id"] = acc_id          # la clé est liée au premier compte qui l'utilise
         if now - k.get("last", 0) > 60:
             k["last"] = now
             save_config(self.app.cfg)
@@ -1619,8 +1622,16 @@ class Handler(BaseHTTPRequestHandler):
     def _is_owner(self):
         """seul le propriétaire (son compte sur son téléphone) peut inviter ou retirer des gens"""
         acc = self._account()
-        return bool(acc) and acc == self.app.cfg.get("owner_acc") and not self.app.account_blocked(acc) \
-            and self.app.account_key_ok(acc, self.headers.get("X-Account-Key") or "")
+        if not acc or acc != self.app.cfg.get("owner_acc") or self.app.account_blocked(acc):
+            return False
+        if not self.app.account_key_ok(acc, self.headers.get("X-Account-Key") or ""):
+            return False
+        # une clé d'invité ne donne jamais les droits du propriétaire, sauf si c'est son compte qui l'utilise depuis le début
+        code = self.headers.get("X-Code") or ""
+        k = (self.app.cfg.get("keys") or {}).get(code)
+        if isinstance(k, dict) and k.get("kind") == "invite" and k.get("acc_id") != acc:
+            return False
+        return True
 
     def _account(self):
         """compte Discord du téléphone (chaque personne de la famille a le sien)"""
@@ -3153,11 +3164,11 @@ class FlixoraServer:
 
     def pending_pairs(self):
         now = time.time()
-        for r, p in self.pairs.items():
+        for r, p in list(self.pairs.items()):
             if p.get("state") == "wait" and now - p.get("t", now) > 300:
                 p["state"] = "no"
         return [{"req": r, "name": p["name"], "ip": p["ip"], "t": int(p.get("t", 0))}
-                for r, p in self.pairs.items() if p.get("state") == "wait"]
+                for r, p in list(self.pairs.items()) if p.get("state") == "wait"]
 
     def invite_code(self, who="Invité"):
         """code « FLIXORA-… » avec une clé rien que pour cette personne (retirable à tout moment)"""
@@ -3167,7 +3178,7 @@ class FlixoraServer:
 
     def invites(self):
         out = []
-        for k, v in (self.cfg.get("keys") or {}).items():
+        for k, v in list((self.cfg.get("keys") or {}).items()):
             if isinstance(v, dict) and v.get("kind") == "invite":
                 out.append({"id": hashlib.sha256(k.encode()).hexdigest()[:12], "who": v.get("who") or "Invité",
                             "phone": v.get("phone") or "", "acc": v.get("acc") or "", "last": int(v.get("last") or 0),
@@ -3204,16 +3215,18 @@ class FlixoraServer:
 
     def who_is(self, ip):
         best = None
-        for name, v in self.phones.items():
+        for name, v in list(self.phones.items()):
             if len(v) > 1 and v[1] == ip and (best is None or v[0] > best[1]):
                 best = (name, v[0])
         return best[0] if best else ip
 
     def active_streams(self, within=25):
         now = time.time()
-        for k in [k for k, v in self.streams.items() if now - v["last"] > 600]:
-            self.streams.pop(k, None)
-        return sorted((v for v in self.streams.values() if now - v["last"] <= within), key=lambda v: v["since"])
+        items = list(self.streams.items())
+        for k, v in items:
+            if now - v["last"] > 600:
+                self.streams.pop(k, None)
+        return sorted((v for k, v in items if now - v["last"] <= within), key=lambda v: v["since"])
 
     def see_phone(self, name, ip, acc="", acc_name=""):
         """plusieurs téléphones peuvent être reliés (le même code) : on retient chacun"""
@@ -3990,7 +4003,7 @@ def run_gui():
     def refresh_devices():
         for w in dev_box.winfo_children():
             w.destroy()
-        ph = sorted(server.phones.items(), key=lambda kv_: -kv_[1][0])
+        ph = sorted(list(server.phones.items()), key=lambda kv_: -kv_[1][0])
         n_dev.set(str(len(ph)))
         if not ph:
             tk.Label(dev_box, text="Aucun appareil pour l'instant.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
@@ -4212,7 +4225,7 @@ def run_gui():
         for w in guest_box.winfo_children():
             w.destroy()
         keys = server.cfg.get("keys") or {}
-        guests = sorted(((k, v) for k, v in keys.items() if v.get("kind") == "invite"),
+        guests = sorted(((k, v) for k, v in list(keys.items()) if isinstance(v, dict) and v.get("kind") == "invite"),
                         key=lambda kv_: -(kv_[1].get("last") or kv_[1].get("t") or 0))
         active = sum(1 for _, v in guests if time.time() - (v.get("last") or 0) < 900)
         g_count.config(text="%d invité%s  ·  %d actif%s maintenant" % (len(guests), "s" if len(guests) > 1 else "", active, "s" if active > 1 else ""))
@@ -4445,6 +4458,13 @@ def run_gui():
 
     # ------------------------------------------------------------------ rafraîchissement
     def tick():
+        try:
+            tick_body()
+        except Exception as e:
+            log_queue.put(time.strftime("%H:%M:%S  ") + "Tableau de bord : %s" % str(e)[:80])
+        root.after(2000, tick)
+
+    def tick_body():
         now = time.time()
         dt = max(now - net_state["t"], .5)
         rate = (server.tx_bytes - net_state["tx"]) * 8 / dt / 1e6
@@ -4465,7 +4485,7 @@ def run_gui():
             dev_var.set("Envoi en cours vers un téléphone (%d fichier%s)" % (len(server.sending), "s" if len(server.sending) > 1 else ""))
             dev_lbl.config(fg=OK)
         elif server.phones:
-            name, v = max(server.phones.items(), key=lambda kv_: kv_[1][0])
+            name, v = max(list(server.phones.items()), key=lambda kv_: kv_[1][0])
             dev_var.set("%s  ·  %s" % (name, ago(v[0])))
             dev_lbl.config(fg=OK if time.time() - v[0] < 900 else TXT)
         else:
@@ -4476,7 +4496,6 @@ def run_gui():
         if len(server.accounts) != getattr(tick, "n", -1) or int(time.time()) % 30 < 2:
             tick.n = len(server.accounts)
             refresh_accounts()
-        root.after(2000, tick)
 
     def write_log(widget, line, tag, keep=None):
         widget.config(state="normal")
