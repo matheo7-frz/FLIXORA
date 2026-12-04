@@ -94,8 +94,6 @@ jobs:
             PC : FLIXORA.exe
           files: |
             FLIXORA.apk
-            FLIXORA_PC.pyw
-            FLIXORA_PC.pyw.sig
 
   windows:
     needs: construire
