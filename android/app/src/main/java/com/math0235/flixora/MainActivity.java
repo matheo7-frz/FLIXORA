@@ -293,6 +293,7 @@ public class MainActivity extends Activity {
                 JSONObject st = new JSONObject();
                 st.put("items", cat.optJSONArray("items"));
                 st.put("pcName", cat.optString("pcName"));
+                st.put("announces", cat.optJSONArray("announces") != null ? cat.optJSONArray("announces") : new JSONArray());
                 st.put("local", local);
                 st.put("imgs", imgs);
                 st.put("progress", Store.allProgress(MainActivity.this));

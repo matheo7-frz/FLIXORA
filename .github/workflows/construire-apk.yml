@@ -15,6 +15,10 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Vérifier le code de l'appli (sinon l'appli resterait bloquée sur le logo)
+        run: |
+          node -e "const s=require('fs').readFileSync('android/app/src/main/assets/web/index.html','utf8');for(const m of s.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)){new Function(m[1])};console.log('JS ok')"
+          python3 -c "import ast;ast.parse(open('pc/FLIXORA_PC.pyw',encoding='utf-8').read());print('Python ok')"
 
       - uses: actions/setup-java@v5
         with:

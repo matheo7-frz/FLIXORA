@@ -685,6 +685,13 @@ header .name.who+.sp{flex:0 0 0}
   padding:3px 7px;border-radius:3px 3px 0 0;white-space:nowrap}
 .tile .badge{top:auto;bottom:5px;right:5px}
 .row-title{font-size:18px;font-weight:800;margin:20px 14px 9px}
+.ann-tile{flex:0 0 44%;max-width:240px;aspect-ratio:16/10;position:relative;border-radius:4px;overflow:hidden;background:var(--card);scroll-snap-align:start}
+.ann-tile img{width:100%;height:100%;object-fit:cover;filter:brightness(.8)}
+.ann-ph{position:absolute;inset:0;align-items:center;justify-content:center;text-align:center;font-size:17px}
+.ann-kind{position:absolute;left:0;top:28px;z-index:2;background:#e50914;color:#fff;font-size:9.5px;font-weight:800;padding:3px 7px;text-transform:uppercase;letter-spacing:.4px}
+.ann-kind.big{top:10px;font-size:11px;padding:4px 9px}
+.ann-when{position:absolute;left:0;right:0;bottom:0;z-index:2;padding:16px 8px 6px;font-size:12.5px;font-weight:800;background:linear-gradient(#0000,#000d);text-align:left}
+.ann-date{color:#fff!important;font-weight:700}
 .off-card{display:flex;gap:12px;align-items:center;margin:16px 14px 4px;padding:14px;border-radius:8px;background:#1f1f1fcc;border:1px solid #333}
 .off-card b{display:block;font-size:16px}.off-card small{color:var(--dim);font-size:12.5px;line-height:1.4}
 .off-ic svg{width:30px;height:30px;fill:#fff}
@@ -1060,7 +1067,7 @@ function toast(m){ var t = document.createElement('div'); t.className = 'toast';
 /* ---------- données */
 function load(){
   try { S = JSON.parse(App.getState()); } catch(e) {}
-  S.items = S.items || []; S.local = S.local || {}; S.imgs = S.imgs || {}; S.progress = S.progress || {}; S.ignored = S.ignored || [];
+  S.items = S.items || []; S.announces = S.announces || []; S.local = S.local || {}; S.imgs = S.imgs || {}; S.progress = S.progress || {}; S.ignored = S.ignored || [];
   S.items.forEach(function(it){ it.videos = videosOf(it); });
 }
 function videosOf(it){
@@ -1317,6 +1324,7 @@ function homeRows(){
   }
   h += contRow();
   h += row('Ma liste', myList.map(findItem).filter(Boolean));
+  h += annRow();
   // Top 10 : ce qui est le plus regardé, puis les derniers ajouts
   var score = function(it){ var n = 0; it.videos.forEach(function(v){ if (prog(v.id)) n++; }); return n * 1e10 + (it.added || 0); };
   var series = items.filter(function(i){ return i.type === 'serie'; }), films = items.filter(isMovie);
@@ -1453,9 +1461,67 @@ function gridPage(title, items){
 
 /* ---------- nouveautés */
 var MOIS = ['JANV', 'FÉVR', 'MARS', 'AVR', 'MAI', 'JUIN', 'JUIL', 'AOÛT', 'SEPT', 'OCT', 'NOV', 'DÉC'];
+/* ---------- « Bientôt sur FLIXORA » (annonces publiées depuis FLIXORA Server) */
+var MOIS_L = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+function annList(){
+  var now = Date.now();
+  return (S.announces || []).filter(function(a){
+    if (!a.date) return now - (a.t || 0) * 1000 < 60 * 86400000;
+    return new Date(a.date + 'T23:59:59').getTime() + 3 * 86400000 > now;
+  }).sort(function(a, b){ return (a.date || '9999') < (b.date || '9999') ? -1 : 1; });
+}
+function annMatch(a){
+  var n = norm(a.title);
+  for (var i = 0; i < S.items.length; i++) if (norm(S.items[i].title) === n) return S.items[i];
+  for (i = 0; i < S.items.length; i++) { var t = norm(S.items[i].title); if (t && (t.indexOf(n) === 0 || n.indexOf(t) === 0)) return S.items[i]; }
+  return null;
+}
+function annWhen(a){
+  if (!a.date) return {big: 'Bientôt', small: ''};
+  var d = new Date(a.date + 'T12:00:00'), days = Math.ceil((d - Date.now()) / 86400000);
+  var big = days <= 0 ? 'Disponible' : days === 1 ? 'Demain' : days < 7 ? 'Dans ' + days + ' jours' : 'Le ' + d.getDate() + ' ' + MOIS_L[d.getMonth()];
+  return {big: big, small: d.getDate() + ' ' + MOIS_L[d.getMonth()], d: d};
+}
+function reminded(id){ return (FUN.remind || []).indexOf(id) >= 0; }
+function toggleRemind(id){
+  FUN.remind = FUN.remind || [];
+  var k = FUN.remind.indexOf(id);
+  if (k >= 0) { FUN.remind.splice(k, 1); toast('Rappel retiré'); } else { FUN.remind.push(id); toast('On te préviendra dès que c\'est là'); }
+  saveFun(); if (tab === 'new') render(); else if ($('homeRows')) $('homeRows').innerHTML = homeRows();
+}
+function annArt(a){
+  var m = annMatch(a);
+  if (m && S.imgs[m.id]) return '<img src="' + esc(S.imgs[m.id]) + '" alt="">';
+  return '<div class="ph ann-ph" style="' + phColor('a' + a.id) + '"><span>' + esc(a.title) + '</span></div>';
+}
+function annRow(){
+  var l = annList(); if (!l.length) return '';
+  return '<div class="row-title">Bientôt sur FLIXORA</div><div class="slider">' + l.map(function(a){
+    var w = annWhen(a);
+    return '<button class="ann-tile" onclick="setTab(\'new\')">' + annArt(a) +
+      '<span class="fx-f">F</span><span class="ann-kind">' + esc(a.kind || 'Bientôt') + '</span>' +
+      '<span class="ann-when">' + esc(w.big) + '</span></button>';
+  }).join('') + '</div>';
+}
+function annSection(){
+  var l = annList(); if (!l.length) return '';
+  var h = '<div class="row-title" style="font-size:20px;margin-top:6px">Prochainement</div>';
+  l.forEach(function(a){
+    var w = annWhen(a), m = annMatch(a), on = reminded(a.id);
+    h += '<div class="nh"><div class="date">' + (w.d ? MOIS[w.d.getMonth()] + '<b>' + w.d.getDate() + '</b>' : '<b style="font-size:15px">Bientôt</b>') + '</div><div class="card">' +
+      '<div class="vid"' + (m ? ' onclick="openDetail(\'' + m.id + '\')"' : '') + '>' + annArt(a) + '<span class="ann-kind big">' + esc(a.kind || '') + '</span></div>' +
+      '<div class="nh-top"><h4>' + esc(a.title) + '</h4><div class="nh-acts">' +
+      '<button onclick="toggleRemind(\'' + a.id + '\')">' + (on ? IC.ok : IC.bell || IC.plus) + '<span>' + (on ? 'Rappel activé' : 'Me le rappeler') + '</span></button>' +
+      (m ? '<button onclick="openDetail(\'' + m.id + '\')">' + IC.info + '<span>Infos</span></button>' : '') + '</div></div>' +
+      '<p class="ann-date">' + esc(w.big === 'Bientôt' ? 'Bientôt sur FLIXORA' : (w.big === 'Disponible' ? 'Disponible maintenant' : 'Disponible ' + (w.big.indexOf('Le ') === 0 ? 'le ' + w.small : w.big.toLowerCase()))) + '</p>' +
+      (a.msg ? '<p>' + esc(a.msg) + '</p>' : '') + '</div></div>';
+  });
+  return h + '<div class="row-title" style="font-size:20px">Ajouts récents</div>';
+}
+
 function newPage(){
   var items = S.items.slice().sort(function(a, b){ return (b.added||0) - (a.added||0); });
-  var h = '<div class="page-top"></div><div class="row-title" style="font-size:24px">Nouveautés</div>';
+  var h = '<div class="page-top"></div><div class="row-title" style="font-size:24px">Nouveautés</div>' + annSection();
   if (!items.length) return h + '<div class="empty">Rien pour l\'instant.</div>';
   items.forEach(function(it){
     var d = new Date((it.added || 0) * 1000), r = resumeOf(it), g = genresOf(it).slice(0, 3);
@@ -1702,7 +1768,7 @@ function settingsHtml(){
       : 'Pour regarder ce qui est sur ton PC loin de chez toi : installe <b>Tailscale</b> (gratuit) sur ton PC et ton téléphone avec le même compte, puis appuie sur « Synchroniser ».') + '</div>' +
     '<div style="height:10px"></div><button class="btn red wide" onclick="doSync()">' + IC.restart + 'Synchroniser maintenant</button>';
   h += '</div>' + connectBox().replace('padding:0 18px 30px', 'padding:0 18px') + '<div class="form" style="padding-top:0">';
-  h += '<h3>Copie</h3><div class="box"><div class="switch"><p>Tout télécharger automatiquement<br><small>Désactivé : rien ne se télécharge tout seul, tu choisis avec le bouton « Télécharger » sur chaque film ou épisode, comme Netflix. Activé : tous les films et épisodes arrivent sur le téléphone dès qu'il est sur le même Wi-Fi que le PC.</small></p>' +
+  h += '<h3>Copie</h3><div class="box"><div class="switch"><p>Tout télécharger automatiquement<br><small>Désactivé : rien ne se télécharge tout seul, tu choisis avec le bouton « Télécharger » sur chaque film ou épisode, comme Netflix. Activé : tous les films et épisodes arrivent sur le téléphone dès qu\'il est sur le même Wi-Fi que le PC.</small></p>' +
     '<button class="tog' + (S.auto ? ' on' : '') + '" onclick="toggleAuto(this)"></button></div>' +
     '<div class="switch" style="margin-top:14px"><p>Téléchargements intelligents<br><small>Désactivé par défaut. Activé : quand tu as fini un épisode téléchargé, il est supprimé et le suivant se télécharge tout seul.</small></p>' +
     '<button class="tog' + (App.getSmart && App.getSmart() ? ' on' : '') + '" onclick="this.classList.toggle(\'on\');App.setSmart(this.classList.contains(\'on\'))"></button></div></div>';

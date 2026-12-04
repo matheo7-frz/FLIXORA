@@ -67,6 +67,44 @@ public class SyncService extends Service {
         return START_NOT_STICKY;
     }
 
+    /** « Bientôt sur FLIXORA » : une notification par nouvelle annonce publiée dans FLIXORA Server */
+    static void notifyAnnounces(Context c, JSONArray ann) {
+        if (ann == null || ann.length() == 0) return;
+        try {
+            java.util.Set<String> seen = new java.util.HashSet<>(Store.prefs(c).getStringSet("ann_seen", new java.util.HashSet<String>()));
+            boolean first = !Store.prefs(c).getBoolean("ann_init", false);
+            NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
+            if (Build.VERSION.SDK_INT >= 26 && nm.getNotificationChannel("annonces") == null)
+                nm.createNotificationChannel(new NotificationChannel("annonces", "Bientôt sur FLIXORA", NotificationManager.IMPORTANCE_DEFAULT));
+            for (int i = 0; i < ann.length(); i++) {
+                JSONObject a = ann.optJSONObject(i);
+                if (a == null) continue;
+                String id = a.optString("id");
+                if (id.isEmpty() || seen.contains(id)) continue;
+                seen.add(id);
+                if (first && i > 2) continue;
+                String when = a.optString("date");
+                if (when.length() == 10) {
+                    String[] p = when.split("-");
+                    String[] mois = {"janvier","février","mars","avril","mai","juin","juillet","août","septembre","octobre","novembre","décembre"};
+                    try { when = "le " + Integer.parseInt(p[2]) + " " + mois[Integer.parseInt(p[1]) - 1]; } catch (Exception e) { when = "bientôt"; }
+                } else when = "bientôt";
+                String text = a.optString("kind") + " " + when + (a.optString("msg").isEmpty() ? "" : " · " + a.optString("msg"));
+                Notification.Builder b = Build.VERSION.SDK_INT >= 26 ? new Notification.Builder(c, "annonces") : new Notification.Builder(c);
+                Intent open = new Intent(c, MainActivity.class).putExtra("tab", "new");
+                PendingIntent pi = PendingIntent.getActivity(c, 10 + i, open, PendingIntent.FLAG_IMMUTABLE | PendingIntent.FLAG_UPDATE_CURRENT);
+                b.setSmallIcon(R.drawable.ic_notif)
+                        .setContentTitle("Bientôt sur FLIXORA : " + a.optString("title"))
+                        .setContentText(text)
+                        .setStyle(new Notification.BigTextStyle().bigText(text))
+                        .setAutoCancel(true)
+                        .setContentIntent(pi);
+                try { nm.notify(("ann" + id).hashCode(), b.build()); } catch (Exception ignored) { }
+            }
+            Store.prefs(c).edit().putStringSet("ann_seen", seen).putBoolean("ann_init", true).apply();
+        } catch (Exception ignored) { }
+    }
+
     private Notification buildNotif(String text, int max, int progress) {
         NotificationManager nm = (NotificationManager) getSystemService(NOTIFICATION_SERVICE);
         Notification.Builder b;
@@ -183,6 +221,9 @@ public class SyncService extends Service {
             }
             JSONObject merged = Store.merge(c, Store.catalog(c), fresh);
             merged.put("pcName", fresh.optString("name"));
+            JSONArray ann = fresh.optJSONArray("announces");
+            merged.put("announces", ann != null ? ann : new JSONArray());
+            notifyAnnounces(c, ann);
             Store.prefs(c).edit().putBoolean("is_owner", fresh.optBoolean("owner")).apply();
             Store.saveCatalog(c, merged);
             // tickets choisis dans FLIXORA PC

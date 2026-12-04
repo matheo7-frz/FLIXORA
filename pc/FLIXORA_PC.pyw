@@ -1646,6 +1646,8 @@ class Handler(BaseHTTPRequestHandler):
                                    urllib.parse.unquote(self.headers.get("X-Account-Name") or "")[:40])
                 self.app.refresh_stats()
                 out = cat if local or not up else up.phone_catalog(cat)
+                out = dict(out)
+                out["announces"] = self.app.cfg.get("announces") or []     # « Bientôt sur FLIXORA »
                 if acc:
                     out = dict(out)
                     out["tickets"] = self.app.tickets_for(acc)
@@ -3894,6 +3896,103 @@ def run_gui():
     b = section(p, "Inviter quelqu'un", "Donne l'accès à une personne qui n'habite pas chez toi. Elle reste connectée jusqu'à ce que tu la retires.")
     button(b, "Créer une invitation", open_invite, "primary")
     refresh_remote()
+
+    # ================================================================== Annonces
+    p = page("ann", "Annonces", "Annonces", "Annonce une nouvelle série, saison ou des épisodes à venir. Tous les téléphones reçoivent une notification.")
+    b = section(p, "Nouvelle annonce")
+    KINDS = ["Nouvelle série", "Nouvelle saison", "Nouveaux épisodes", "Nouveau film"]
+    form = tk.Frame(b, bg=PANEL)
+    form.pack(fill="x")
+    form.grid_columnconfigure(1, weight=1)
+
+    def flabel(r, t_):
+        tk.Label(form, text=t_, fg=DIM, bg=PANEL, font=(F, 10), anchor="w").grid(row=r, column=0, sticky="w", pady=6, padx=(0, 18))
+    kind_var = tk.StringVar(value=KINDS[0])
+    flabel(0, "Type")
+    kbox = tk.Frame(form, bg=PANEL)
+    kbox.grid(row=0, column=1, sticky="w")
+    kbtns = {}
+
+    def pick_kind(k):
+        kind_var.set(k)
+        for k2, w in kbtns.items():
+            w.config(bg=RED if k2 == k else PANEL2, fg="white" if k2 == k else DIM)
+    for k in KINDS:
+        w = tk.Label(kbox, text=k, bg=PANEL2, fg=DIM, font=(FS, 9), padx=12, pady=6, cursor="hand2")
+        w.pack(side="left", padx=(0, 6))
+        w.bind("<Button-1>", lambda e, k=k: pick_kind(k))
+        kbtns[k] = w
+    pick_kind(KINDS[0])
+    ann_title, ann_date, ann_msg = tk.StringVar(), tk.StringVar(), tk.StringVar()
+    for r, (lab, var, hint) in enumerate((("Titre", ann_title, "Ex : Cobra Kai"),
+                                          ("Date de sortie", ann_date, "JJ/MM/AAAA (laisser vide = « Bientôt »)"),
+                                          ("Message", ann_msg, "Facultatif. Ex : La saison 6 arrive avec 10 épisodes")), start=1):
+        flabel(r, lab)
+        cell = tk.Frame(form, bg=PANEL)
+        cell.grid(row=r, column=1, sticky="we", pady=4)
+        tk.Entry(cell, textvariable=var, bg=PANEL2, fg=TXT, insertbackground=TXT, relief="flat", highlightthickness=0, bd=0,
+                 font=(F, 10)).pack(fill="x", ipady=7, ipadx=8)
+        tk.Label(cell, text=hint, fg=MUTED, bg=PANEL, font=(F, 8)).pack(anchor="w", pady=(2, 0))
+    arow = tk.Frame(b, bg=PANEL)
+    arow.pack(fill="x", pady=(12, 0))
+
+    def publish():
+        title = ann_title.get().strip()
+        if not title:
+            server.event("Annonce : écris un titre")
+            return
+        d = ann_date.get().strip()
+        iso = ""
+        if d:
+            m = re.match(r"^(\d{1,2})[/.-](\d{1,2})[/.-](\d{2,4})$", d)
+            if not m:
+                messagebox.showerror("FLIXORA Server", "Date invalide. Écris-la comme 24/12/2026, ou laisse vide.")
+                return
+            dd, mm, yy = int(m.group(1)), int(m.group(2)), int(m.group(3))
+            yy += 2000 if yy < 100 else 0
+            iso = "%04d-%02d-%02d" % (yy, mm, dd)
+        lst = server.cfg.setdefault("announces", [])
+        lst.insert(0, {"id": secrets.token_hex(5), "title": title[:80], "kind": kind_var.get(), "date": iso,
+                       "msg": ann_msg.get().strip()[:200], "t": int(time.time())})
+        save_config(server.cfg)
+        ann_title.set(""); ann_date.set(""); ann_msg.set("")
+        server.event("✓ Annonce publiée : %s (%s). Les téléphones la reçoivent à leur prochaine synchronisation." % (title, kind_var.get()))
+        refresh_ann()
+    button(arow, "Publier l'annonce", publish, "primary")
+
+    b = section(p, "Annonces publiées", "Une annonce disparaît des téléphones 3 jours après sa date de sortie, ou quand tu la supprimes.")
+    ann_box = tk.Frame(b, bg=PANEL)
+    ann_box.pack(fill="x")
+
+    def refresh_ann():
+        for w in ann_box.winfo_children():
+            w.destroy()
+        lst = server.cfg.get("announces") or []
+        if not lst:
+            tk.Label(ann_box, text="Aucune annonce.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
+        for i, a in enumerate(lst):
+            if i:
+                tk.Frame(ann_box, bg=LINE, height=1).pack(fill="x", pady=8)
+            r = tk.Frame(ann_box, bg=PANEL)
+            r.pack(fill="x")
+            tk.Label(r, text=a.get("kind", "").upper(), fg="white", bg=RED, font=(FS, 7), padx=6, pady=2).pack(side="left", anchor="n", pady=2)
+            info = tk.Frame(r, bg=PANEL)
+            info.pack(side="left", padx=12)
+            tk.Label(info, text=a.get("title", ""), fg=TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w")
+            when = "Bientôt"
+            if a.get("date"):
+                y_, m_, d_ = a["date"].split("-")
+                when = "Le %s/%s/%s" % (d_, m_, y_)
+            tk.Label(info, text=when + ("  ·  " + a["msg"] if a.get("msg") else ""), fg=DIM, bg=PANEL, font=(F, 9),
+                     wraplength=520, justify="left").pack(anchor="w")
+
+            def delete(aid=a.get("id"), t_=a.get("title")):
+                server.cfg["announces"] = [x for x in server.cfg.get("announces") or [] if x.get("id") != aid]
+                save_config(server.cfg)
+                server.event("Annonce supprimée : " + (t_ or ""))
+                refresh_ann()
+            button(r, "Supprimer", delete, "danger", side="right", padx=(8, 0))
+    refresh_ann()
 
     # ================================================================== Téléphones invités
     p = page("guests", "Téléphones invités", "Téléphones invités", "Toutes les personnes que tu as invitées à distance.")
