@@ -1492,6 +1492,43 @@ class Library:
 
 
 # ----------------------------------------------------------------- serveur HTTP
+def discord_profile(token):
+    """profil Discord public (même format que l'appli téléphone) ; FLIXORA ne voit jamais le mot de passe"""
+    import base64
+
+    def get(url, auth=True):
+        h = {"User-Agent": "FLIXORA"}
+        if auth:
+            h["Authorization"] = "Bearer " + token
+        with urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=15) as r:
+            return r.read()
+    u = json.loads(get("https://discord.com/api/users/@me").decode("utf-8"))
+    uid, av, bh = u.get("id", ""), u.get("avatar") or "", u.get("banner") or ""
+    name = u.get("global_name") or u.get("username") or "Discord"
+
+    def img(kind, h, size):
+        if not h:
+            return ""
+        try:
+            anim = h.startswith("a_")
+            data = get("https://cdn.discordapp.com/%s/%s/%s.%s?size=%d" % (kind, uid, h, "gif" if anim else "png", size), False)
+            return "data:image/%s;base64,%s" % ("gif" if anim else "png", base64.b64encode(data).decode())
+        except Exception:
+            return ""
+    deco = ""
+    dd = u.get("avatar_decoration_data") or {}
+    if dd.get("asset"):
+        try:
+            data = get("https://cdn.discordapp.com/avatar-decoration-presets/%s.png?size=240&passthrough=true" % dd["asset"], False)
+            deco = "data:image/png;base64," + base64.b64encode(data).decode()
+        except Exception:
+            pass
+    accent = u.get("accent_color") if u.get("accent_color") is not None else u.get("banner_color")
+    color = ("#%06x" % (accent & 0xFFFFFF)) if isinstance(accent, int) else (accent or "")
+    return {"id": uid, "name": name, "avatar": img("avatars", av, 256), "banner": img("banners", bh, 600),
+            "color": color, "deco": deco, "user": u.get("username", "")}
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "FLIXORA"
@@ -1730,6 +1767,21 @@ class Handler(BaseHTTPRequestHandler):
                 save_config(self.app.cfg)
                 self.app.event("Téléphone relais enregistré (%s) : ton PC pourra être rallumé à distance" % host)
             return self._send_json({"ok": True})
+        if path == "/api/discord":
+            # FLIXORA pour PC : le profil Discord (pseudo, photo, bannière) à partir du jeton de connexion
+            if not self._authorized(urllib.parse.parse_qs(url.query)):
+                return self._send_json({"error": "code"}, 403)
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                token = json.loads(self.rfile.read(n).decode("utf-8") or "{}").get("token", "")
+            except ValueError:
+                token = ""
+            if not re.match(r"^[A-Za-z0-9._-]{10,200}$", token or ""):
+                return self._send_json({"error": "jeton"}, 400)
+            try:
+                return self._send_json(discord_profile(token))
+            except Exception as e:
+                return self._send_json({"error": "Discord a refusé la connexion (%s)" % e}, 502)
         if path.startswith("/api/store/"):
             if not self._authorized(urllib.parse.parse_qs(url.query)):
                 return self._send_json({"error": "code"}, 403)

@@ -780,6 +780,11 @@ var tab = 'home', sheetStack = [], sync = {}, lastPhase = '', heroId = null;
    ====================================================================== */
 if (window.DESKTOP && !window.App) (function(){
   var CODE = DESKTOP.code;
+  /* compte Discord sur PC (gardé dans cette fenêtre FLIXORA) : même progression que sur le téléphone */
+  var DC = null;
+  try { DC = JSON.parse(localStorage.getItem('flx_discord') || 'null'); } catch(e) {}
+  if (DC && DC.id) { DESKTOP.acc = DC.id; DESKTOP.who = DC.name || DESKTOP.who; }
+  var SUPA = 'https://ckhvjcbizhrkhoauqxwp.supabase.co', BACK = 'https://flixora-sigma.vercel.app/';
   function req(method, url, body){
     var x = new XMLHttpRequest();
     x.open(method, url, false);
@@ -823,7 +828,35 @@ if (window.DESKTOP && !window.App) (function(){
     installUpdate: function(){}, updateStatus: function(){ return '{}'; }, uploadStatus: function(){ return '{}'; },
     hasTailscale: function(){ return true; }, openTailscale: function(){},
     discover: function(){}, pair: function(){}, connect: function(){},
-    toast: function(m){ toast(m); }
+    toast: function(m){ toast(m); },
+    discordInfo: function(){ return DC ? JSON.stringify(DC) : ''; },
+    discordLogout: function(){ try { localStorage.removeItem('flx_discord'); } catch(e) {} setTimeout(function(){ location.reload(); }, 300); },
+    discordLogin: function(){
+      var w = 520, h = 760, x = (screen.width - w) / 2, y = (screen.height - h) / 2;
+      var pop = window.open(SUPA + '/auth/v1/authorize?provider=discord&scopes=identify&redirect_to=' + encodeURIComponent(BACK),
+        'flxdiscord', 'width=' + w + ',height=' + h + ',left=' + x + ',top=' + y);
+      if (!pop) { toast('Autorise les fenêtres pop-up pour te connecter'); return; }
+      toast('Connecte-toi dans la fenêtre Discord…');
+      function onMsg(e){
+        if (!e.data || !('flixoraDiscord' in e.data)) return;
+        window.removeEventListener('message', onMsg);
+        if (!e.data.flixoraDiscord) { window.onDiscord && onDiscord(null, 'Connexion Discord annulée'); return; }
+        var x2 = new XMLHttpRequest();
+        x2.open('POST', '/api/discord?c=' + encodeURIComponent(CODE));
+        x2.setRequestHeader('X-Code', CODE);
+        x2.setRequestHeader('Content-Type', 'application/json');
+        x2.onload = function(){
+          var r = null; try { r = JSON.parse(x2.responseText); } catch(err) {}
+          if (!r || !r.id) { onDiscord(null, (r && r.error) || 'Connexion Discord impossible'); return; }
+          r.kind = 'discord';
+          try { localStorage.setItem('flx_discord', JSON.stringify(r)); } catch(err) {}
+          onDiscord(JSON.stringify(r), null);
+        };
+        x2.onerror = function(){ onDiscord(null, 'Le serveur FLIXORA ne répond pas'); };
+        x2.send(JSON.stringify({token: e.data.flixoraDiscord}));
+      }
+      window.addEventListener('message', onMsg);
+    }
   };
   window.__desktopProgress = function(){ return progress; };
   document.documentElement.classList.add('desktop');
@@ -1579,7 +1612,7 @@ function mePage(){
   var st = {}; try { st = JSON.parse(App.storage()); } catch(e) {}
   var h = profileCard();
   h += '<div class="menu">' +
-    (DISCORD ? '' : '<button class="dc-btn" onclick="App.discordLogin()"><span class="mi">' + DISCORD_IC + '</span><span>Se connecter avec Discord<small>Ton pseudo et ta photo Discord dans FLIXORA</small></span>' + IC.chev + '</button>') +
+    (DISCORD && DISCORD.kind !== 'pc' ? '' : '<button class="dc-btn" onclick="App.discordLogin()"><span class="mi">' + DISCORD_IC + '</span><span>Se connecter avec Discord<small>Ton pseudo et ta photo Discord dans FLIXORA</small></span>' + IC.chev + '</button>') +
     (App.isOwner && App.isOwner() ? '<button onclick="App.shareInvite()"><span class="mi">' + DISCORD_IC + '</span><span>Inviter ma famille<small>Envoie l\'invitation sur Discord, même de loin</small></span>' + IC.chev + '</button>' : '') +
     (DISCORD && DISCORD.kind === 'email' && App.pickProfile ? '<button onclick="App.pickProfile(\'avatar\')"><span class="mi">' + IC.user + '</span><span>Changer ma photo de profil<small>Choisis une image dans ta galerie</small></span>' + IC.chev + '</button>' +
       '<button onclick="App.pickProfile(\'banner\')"><span class="mi">' + IC.img + '</span><span>Changer ma bannière<small>L\'image derrière ta photo</small></span>' + IC.chev + '</button>' : '') +
@@ -1588,7 +1621,7 @@ function mePage(){
     (window.DESKTOP ? '' : '<button onclick="openSettings()"><span class="mi">' + IC.gear + '</span><span>Réglages<small>' + esc(S.pcName || 'Relier mon PC') + '</small></span>' + IC.chev + '</button>') +
     (!S.remote && !(App.hasTailscale && App.hasTailscale()) ? '<button onclick="App.openTailscale()"><span class="mi">' + IC.pc + '</span><span>Regarder hors de chez moi<small>Installer Tailscale</small></span>' + IC.chev + '</button>' : '') +
     '<button onclick="checkUpd(true)"><span class="mi">' + IC.restart + '</span><span>Rechercher une mise à jour</span>' + IC.chev + '</button>' +
-    (DISCORD ? '<button onclick="discordLogout()"><span class="mi">' + (DISCORD.kind === 'email' ? IC.mail : DISCORD_IC) + '</span><span>Se déconnecter<small>' + esc(DISCORD.name) + (DISCORD.kind === 'email' ? ' · ' + esc(DISCORD.email || '') : '') + '</small></span>' + IC.chev + '</button>' : '') + '</div>';
+    (DISCORD && DISCORD.kind !== 'pc' ? '<button onclick="discordLogout()"><span class="mi">' + (DISCORD.kind === 'email' ? IC.mail : DISCORD_IC) + '</span><span>Se déconnecter<small>' + esc(DISCORD.name) + (DISCORD.kind === 'email' ? ' · ' + esc(DISCORD.email || '') : '') + '</small></span>' + IC.chev + '</button>' : '') + '</div>';
   h += contRow();
   h += row('Ma liste', myList.map(findItem).filter(Boolean));
   return h + '<div style="height:20px"></div>';
