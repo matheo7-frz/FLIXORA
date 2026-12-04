@@ -116,7 +116,7 @@ def make_app_shortcuts():
         "foreach($d in $dirs){$o=Join-Path $d 'FLIXORA.lnk';if(Test-Path $o){Remove-Item $o -Force};"
         "$s=$w.CreateShortcut((Join-Path $d 'FLIXORA PC.lnk'));"
         "$s.TargetPath='%s';$s.Arguments='\"%s\"';$s.WorkingDirectory='%s';"
-        "$s.IconLocation='%s';$s.Description='FLIXORA - fait par math_0235';$s.Save()}"
+        "$s.IconLocation='%s';$s.Description='FLIXORA';$s.Save()}"
         % (q(pyw), q(os.path.abspath(__file__)), q(BASE), q(ico if os.path.isfile(ico) else pyw))
     )
     try:
@@ -3090,7 +3090,7 @@ def apply_update(code_url, sig_url):
     code = OnlinePosters._get(code_url, 60)
     sig = OnlinePosters._get(sig_url, 30)
     if not verify_signature(code, sig):
-        raise ValueError("signature invalide : mise à jour refusée (fichier pas fait par math_0235)")
+        raise ValueError("signature invalide : mise à jour refusée")
     me = os.path.abspath(__file__)
     tmp = me + ".nouveau"
     with open(tmp, "wb") as f:
@@ -3693,7 +3693,7 @@ def run_gui():
     log.tag_config("ok", foreground="#46d369")
     log.tag_config("err", foreground="#ff6b6b")
     tk.Label(root, text="Laisse cette fenêtre ouverte pour que le téléphone récupère les nouveautés.  "
-                        "fait par math_0235  —  version 1.0.%d" % BUILD, fg=DIM, bg=BG, font=("Segoe UI", 8)).pack(pady=(0, 10))
+                        "version 1.0.%d" % BUILD, fg=DIM, bg=BG, font=("Segoe UI", 8)).pack(pady=(0, 10))
 
     def ask_pair(req, name, ip):
         root.deiconify()

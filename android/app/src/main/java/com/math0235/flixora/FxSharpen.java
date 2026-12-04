@@ -85,6 +85,10 @@ public final class FxSharpen implements GlEffect {
             "  vec3 amp = sqrt(clamp(min(mn, 1.0 - mx) / max(mx, 0.0001), 0.0, 1.0));\n" +
             "  vec3 w = -amp * mix(0.08, 0.2, uSharp);\n" +
             "  vec3 o = (e + (a + b + d + g) * w) / (1.0 + 4.0 * w);\n" +
+            // couleurs un peu plus vives et noirs plus profonds, comme une vraie image HD (léger, pas « dégueulasse »)
+            "  float l = dot(o, vec3(0.2126, 0.7152, 0.0722));\n" +
+            "  o = mix(vec3(l), o, 1.07);\n" +
+            "  o = (o - 0.5) * 1.04 + 0.5;\n" +
             "  gl_FragColor = vec4(clamp(o, 0.0, 1.0), 1.0);\n" +
             "}\n";
 

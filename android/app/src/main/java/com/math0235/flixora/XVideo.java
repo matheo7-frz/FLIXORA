@@ -87,11 +87,20 @@ public class XVideo extends FrameLayout {
         }
     }
 
+    static boolean hdMode(Context c) { return Store.prefs(c).getBoolean("hd", true); }
+    static void setHdMode(Context c, boolean on) { Store.prefs(c).edit().putBoolean("hd", on).putBoolean("fx_ai", true).putInt("fx_fail", 0).apply(); }
+
+    /** hauteur annoncée par le PC (catalogue), pour améliorer aussi les vidéos lues sans être copiées */
+    int heightHint = 0;
+    public void setHeightHint(int h) { heightHint = h; }
+    boolean fxActive() { return fxOn; }
+    int sourceHeight() { return fxH; }
+
     void applyFx() {
         if (!fxOn || player == null) return;
         try {
-            float scale = fxH > 0 ? Math.min(2.25f, Math.max(1f, 1080f / fxH)) : 1f;
-            float strength = fxH <= 480 ? 1f : 0.6f;
+            float scale = Math.min(2.25f, Math.max(1f, 1080f / fxH));
+            float strength = fxH <= 480 ? 1f : 0.75f;
             java.util.ArrayList<androidx.media3.common.Effect> fx = new java.util.ArrayList<>();
             fx.add(new FxSharpen(scale, strength));
             player.setVideoEffects(fx);
@@ -100,6 +109,22 @@ public class XVideo extends FrameLayout {
             fxOn = false;
             log(getContext(), "IA image indisponible : " + e.getClass().getSimpleName());
         }
+    }
+
+    /** le mode HD a changé : on relance la vidéo au même endroit avec (ou sans) l'amélioration */
+    public void reloadQuality() {
+        if (lastUri == null || legacy != null) return;
+        int at = Math.max(lastPos, player != null ? (int) Math.max(0, player.getCurrentPosition()) : 0);
+        boolean was = player == null || player.getPlayWhenReady();
+        if (player != null) { player.release(); player = null; }
+        fxH = fileHeight(lastUri);
+        if (fxH <= 0) fxH = heightHint;
+        fxOn = fxAllowed() && hdMode(getContext()) && fxH > 0 && fxH < 1000;
+        create();
+        preparedSent = true;
+        prepareSource(lastUri, lastHeaders);
+        player.seekTo(at);
+        player.setPlayWhenReady(was);
     }
 
     /** l'IA d'image pose problème : on la coupe et on relance la vidéo au même endroit, sans elle */
@@ -312,7 +337,9 @@ public class XVideo extends FrameLayout {
             surface.setVisibility(View.VISIBLE);
         }
         fxH = fileHeight(uri);
-        boolean wantFx = fxAllowed() && fxH > 0 && fxH <= 720;
+        if (fxH <= 0) fxH = heightHint;          // lecture depuis le PC : le PC donne la hauteur dans le catalogue
+        // « HD 1080p » : toute vidéo sous 1080p est agrandie et rendue plus nette (fichier ou lecture depuis le PC)
+        boolean wantFx = fxAllowed() && hdMode(getContext()) && fxH > 0 && fxH < 1000;
         if ((mode != 0 || wantFx || fxOn) && player != null) { player.release(); player = null; }
         fxOn = wantFx;
         mode = 0;

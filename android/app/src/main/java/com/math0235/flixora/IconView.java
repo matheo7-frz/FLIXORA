@@ -12,7 +12,7 @@ import android.view.View;
 public class IconView extends View {
 
     static final int PLAY = 1, PAUSE = 2, BACK10 = 3, FWD10 = 4, VOLUME = 5, MUTE = 6, NEXT = 7,
-            EPISODES = 8, SUBS = 9, SPEED = 10, FULL = 11, FULL_EXIT = 12, BACK = 13, LOCK = 14, UNLOCK = 15, TIMER = 16;
+            EPISODES = 8, SUBS = 9, SPEED = 10, FULL = 11, FULL_EXIT = 12, BACK = 13, LOCK = 14, UNLOCK = 15, TIMER = 16, HD = 17;
 
     int type;
     final Paint stroke = new Paint(Paint.ANTI_ALIAS_FLAG);
@@ -162,6 +162,13 @@ public class IconView extends View {
                 c.drawLine(16 * u, 15 * u, 21 * u, 15 * u, stroke);
                 c.drawLine(21 * u, 15 * u, 16 * u, 20.5f * u, stroke);
                 c.drawLine(16 * u, 20.5f * u, 21 * u, 20.5f * u, stroke);
+                break;
+            }
+            case HD: {
+                stroke.setStrokeWidth(1.8f * u);
+                c.drawRoundRect(new RectF(2 * u, 5 * u, 22 * u, 19 * u), 2.5f * u, 2.5f * u, stroke);
+                text.setTextSize(8.6f * u);
+                c.drawText("HD", 12 * u, 15.1f * u, text);
                 break;
             }
             case BACK:

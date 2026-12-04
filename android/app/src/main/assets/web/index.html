@@ -660,6 +660,31 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 #dgate .dg-mail svg{width:22px;height:22px;fill:#fff}
 .mailf input{width:100%;box-sizing:border-box;background:#1b1b1d;border:1px solid #ffffff22;border-radius:10px;color:#fff;padding:12px;font-size:15px;margin:0 0 10px}
 .mailf .row{display:flex;gap:10px}.mailf .row .btn{flex:1}
+/* ================= look Netflix ================= */
+:root{--g:60,12,16;--gd:25,5,7}
+#glow{position:absolute;left:0;right:0;top:0;height:120vh;z-index:0;pointer-events:none;
+  background:linear-gradient(180deg,rgba(var(--g),.95) 0,rgba(var(--g),.55) 30%,rgba(var(--gd),.35) 55%,#000 85%);transition:background .9s ease}
+#glowImg{position:absolute;left:-15%;top:-10%;width:130%;height:75%;object-fit:cover;filter:blur(55px) saturate(1.7) brightness(.75);opacity:.55;
+  -webkit-mask-image:linear-gradient(#000 40%,#0000);mask-image:linear-gradient(#000 40%,#0000);transition:opacity .8s}
+#glowImg:not([src]){display:none}
+html.desktop #glow{display:none}
+.top10{padding-left:18px}
+#main{position:relative;z-index:1}
+header{background:linear-gradient(rgba(var(--gd),.85),#0000)}
+header.solid,.chips.solid{background:rgb(var(--gd));transition:background .4s}
+header .name.who{color:#fff;font-size:21px;font-weight:800;letter-spacing:0;text-shadow:none}
+.hero{box-shadow:0 18px 60px rgba(var(--g),.45),0 14px 40px #000a,0 0 0 1px #ffffff2e!important}
+.tile,.ct{border-radius:4px}
+.fx-f{position:absolute;top:5px;left:6px;z-index:2;font:900 17px/1 "Arial Black",Arial,sans-serif;color:#e50914;text-shadow:0 1px 3px #000c;transform:scaleY(1.15)}
+.fx-top{position:absolute;top:0;right:0;z-index:2;background:#e50914;color:#fff;font:900 12px/1 Arial,sans-serif;padding:3px 3px 4px;text-align:center;border-bottom-left-radius:2px}
+.fx-top small{display:block;font-size:6.5px;letter-spacing:.5px;margin-bottom:1px}
+.fx-new{position:absolute;left:50%;bottom:0;transform:translateX(-50%);z-index:2;background:#e50914;color:#fff;font-size:9.5px;font-weight:800;
+  padding:3px 7px;border-radius:3px 3px 0 0;white-space:nowrap}
+.tile .badge{top:auto;bottom:5px;right:5px}
+.row-title{font-size:18px;font-weight:800;margin:20px 14px 9px}
+.off-card{display:flex;gap:12px;align-items:center;margin:16px 14px 4px;padding:14px;border-radius:8px;background:#1f1f1fcc;border:1px solid #333}
+.off-card b{display:block;font-size:16px}.off-card small{color:var(--dim);font-size:12.5px;line-height:1.4}
+.off-ic svg{width:30px;height:30px;fill:#fff}
 </style>
 </head>
 <body>
@@ -668,7 +693,7 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 <svg width="0" height="0" style="position:absolute"><filter id="sharp"><feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -0.35 0 -0.35 2.4 -0.35 0 -0.35 0"/></filter></svg>
 <header id="hdr">
   <img class="logo" src="logo.png" alt="">
-  <span class="name">FLIXORA</span>
+  <span class="name" id="hdrName">FLIXORA</span>
   <span class="sp"></span>
   <button class="icon-btn upd-btn" id="updNowBtn" onclick="updNow()" aria-label="Mise à jour"><svg viewBox="0 0 24 24"><path d="M12 3a1 1 0 0 1 1 1v8.6l2.8-2.8 1.4 1.4L12 16.4l-5.2-5.2 1.4-1.4 2.8 2.8V4a1 1 0 0 1 1-1zM5 18h14v2H5z"/></svg><i class="upd-dot hidden" id="updDot"></i></button>
   <button class="icon-btn" id="syncBtn" onclick="doSync()" aria-label="Synchroniser"><svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 0 1 5.65 8.03l1.46 1.46A7.95 7.95 0 0 0 20 12a8 8 0 0 0-8-8zm0 14a6 6 0 0 1-5.65-8.03L4.89 8.51A7.95 7.95 0 0 0 4 12a8 8 0 0 0 8 8v3l4-4-4-4v3z"/></svg></button>
@@ -678,6 +703,7 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 <div class="chips" id="chips"><button data-t="series" onclick="setTab(tab==='series'?'home':'series')">Séries</button><button data-t="films" onclick="setTab(tab==='films'?'home':'films')">Films</button><button data-t="videos" onclick="setTab(tab==='videos'?'home':'videos')">Vidéos</button><button data-t="genre" onclick="openCats()">Catégories ▾</button></div>
 
 <div id="updBar" class="hidden"><span id="updTxt"></span><button class="btn red" id="updBtn" onclick="doUpdate()">Mettre à jour</button></div>
+<div id="glow"><img id="glowImg" alt=""></div>
 <main id="main"></main>
 
 <div id="syncBar" class="hidden">
@@ -696,7 +722,7 @@ html.desktop .confirm{align-items:center;justify-content:center}html.desktop .co
 
 <script>
 /* ======================================================================
-   FLIXORA — interface   (fait par math_0235)
+   FLIXORA — interface
    ====================================================================== */
 var IC = {
   mail:'<svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm8 7 8-5H4zm0 2L4 8v10h16V8z"/></svg>',
@@ -1101,7 +1127,9 @@ function tile(it, extra){
   var cls = 'tile' + (extra && extra.wide ? ' wide' : '');
   var h = '<button class="' + cls + '" onclick="' + (r ? "App.play('" + r.vid + "')" : "openDetail('" + it.id + "')") + '">';
   h += art(it.id, it.title);
-  if (isNew(it) && !r) h += '<span class="tag">NOUVEAU</span>';
+  h += '<span class="fx-f">F</span>';
+  if (!r && TOPS[it.id] && !(extra && extra.notop)) h += '<span class="fx-top"><small>TOP</small>10</span>';
+  if (isNew(it) && !r) h += '<span class="fx-new">' + (it.type === 'serie' ? 'Nouveaux épisodes' : 'Récemment ajouté') + '</span>';
   h += badge(it);
   if (!r && it.auto && S.imgs[it.id]) h += '<span class="cap">' + esc(it.title) + '</span>';
   if (r) {
@@ -1126,7 +1154,7 @@ function contTile(c){
 function contRow(){
   var cont = contList();
   if (!cont.length) return '';
-  return '<div class="row-title">Reprendre avec math_0235</div><div class="slider">' + cont.map(contTile).join('') + '</div>';
+  return '<div class="row-title">' + (DISCORD && DISCORD.name ? 'Reprendre avec ' + esc(DISCORD.name) : 'Reprendre la lecture') + '</div><div class="slider">' + cont.map(contTile).join('') + '</div>';
 }
 function contMenu(id){
   var it = findItem(id); if (!it) return;
@@ -1184,14 +1212,16 @@ function render(){
   if (tab === 'home') {
     if (!S.items.length) { stopHero(); m.innerHTML = '<div class="page-top"></div><div class="empty"><b>Rien pour l\'instant.</b><br><br>Mets des films et séries dans le dossier <b>« Mettez vos films et séries »</b> sur ton PC, puis appuie sur <span style="color:var(--red)">⟳</span> en haut.</div>'; return; }
     if (!$('heroBox')) { m.innerHTML = '<section class="hero" id="heroBox"></section><div class="rows" id="homeRows"></div>'; heroShow(hero.i); }
+    else if (hero.off !== isOffline()) heroShow(0);
     else heroResume();
+    hero.off = isOffline();
     $('homeRows').innerHTML = homeRows();
   } else {
     stopHero();
-    if (tab === 'series') m.innerHTML = gridPage('Séries', S.items.filter(function(i){ return i.type === 'serie'; }));
-    else if (tab === 'films') m.innerHTML = gridPage('Films', S.items.filter(isMovie));
-    else if (tab === 'videos') m.innerHTML = gridPage('Vidéos et musique', S.items.filter(isClip));
-    else if (tab === 'genre') m.innerHTML = gridPage(genreFilter, S.items.filter(function(i){ return genresOf(i).indexOf(genreFilter) >= 0; }));
+    if (tab === 'series') m.innerHTML = gridPage('Séries', sorted(avail(S.items).filter(function(i){ return i.type === 'serie'; })));
+    else if (tab === 'films') m.innerHTML = gridPage('Films', sorted(avail(S.items).filter(isMovie)));
+    else if (tab === 'videos') m.innerHTML = gridPage('Vidéos et musique', sorted(avail(S.items).filter(isClip)));
+    else if (tab === 'genre') m.innerHTML = gridPage(GENRE_NAMES[genreFilter] || genreFilter, sorted(avail(S.items).filter(function(i){ return genresOf(i).indexOf(genreFilter) >= 0; })));
     else if (tab === 'new') m.innerHTML = newPage();
     else if (tab === 'search') { m.innerHTML = searchPage(); doSearch(); }
     else if (tab === 'me') m.innerHTML = mePage();
@@ -1238,28 +1268,112 @@ window.onWake = function(state, text){
 /* « Vidéos » et « Musique » : tes vidéos perso et ta musique, lues comme des vidéos */
 function isClip(i){ return i.kind === 'video' || i.kind === 'music'; }
 function isMovie(i){ return i.type === 'film' && !isClip(i); }
+/* ---------- rangement façon Netflix */
+var TOPS = {};
+function natCmp(a, b){ return norm(a.title).localeCompare(norm(b.title), 'fr', {numeric: true}); }
+function sorted(list){ return list.slice().sort(natCmp); }
+/* saga : « Deadpool », « Deadpool 2 », « Deadpool 3 » ont la même clé */
+function sagaKey(it){
+  var w = norm(it.title).split(' ').filter(function(x){ return x && !/^\d+$/.test(x) && ['the','le','la','les','l'].indexOf(x) < 0; });
+  return w.slice(0, Math.min(2, w.length)).join(' ');
+}
+function sagas(list){
+  var g = {}; list.forEach(function(it){ var k = sagaKey(it); if (k) (g[k] = g[k] || []).push(it); });
+  var out = []; Object.keys(g).sort().forEach(function(k){ if (g[k].length >= 2) out = out.concat(sorted(g[k])); });
+  return out;
+}
+var GENRE_NAMES = {'Action': 'Films et séries d\'action', 'Comédie': 'Comédies', 'Drame': 'Drames', 'Horreur': 'Frissons et horreur',
+  'Animation': 'Animation', 'Famille': 'À regarder en famille', 'Thriller': 'Thrillers', 'Aventure': 'Aventures',
+  'Science-Fiction': 'Science-fiction', 'Science-fiction': 'Science-fiction', 'Crime': 'Polars', 'Policier': 'Polars', 'Mystère': 'Mystères',
+  'Romance': 'Romances', 'Fantastique': 'Fantastique', 'Documentaire': 'Documentaires'};
+/* pas de réseau (ou PC injoignable) : comme Netflix, seuls les téléchargements */
+function isOffline(){ return !window.DESKTOP && (navigator.onLine === false || (!!linkErr && !/code/i.test(linkErr))); }
+function avail(list){ return isOffline() ? list.filter(function(i){ return itemLocalState(i) !== 'none'; }) : list; }
+function lastWatched(){
+  var best = null, bt = 0;
+  S.items.forEach(function(it){ it.videos.forEach(function(v){ var p = prog(v.id); if (p && p.t > bt) { bt = p.t; best = it; } }); });
+  return best;
+}
+function topRow(title, list){
+  if (list.length < 3) return '';
+  return '<div class="row-title">' + esc(title) + '</div><div class="slider top10">' +
+    list.map(function(it, i){ return '<div class="top"><span class="num">' + (i + 1) + '</span>' + tile(it, {notop: 1}) + '</div>'; }).join('') + '</div>';
+}
+function offlineCard(){
+  return '<div class="off-card"><span class="off-ic">' + IC.dl + '</span><span><b>Tu es hors ligne</b><small>Tes téléchargements marchent sans réseau. ' +
+    'Avec du réseau (Wi-Fi ou 4G/5G) et Tailscale allumé, tout FLIXORA revient.</small></span></div>';
+}
 function homeRows(){
-  var h = linkCard();
+  var items = avail(S.items);
+  var off = isOffline();
+  var h = off ? offlineCard() : linkCard();
+  if (off) {
+    h += row('Tes téléchargements', sorted(items));
+    if (!items.length) h += '<div class="empty">Rien n\'est téléchargé sur ce téléphone pour l\'instant.<br>Avec du réseau, ouvre un film et appuie sur <b>Télécharger</b>.</div>';
+    return h + '<div style="height:20px"></div>';
+  }
   h += contRow();
   h += row('Ma liste', myList.map(findItem).filter(Boolean));
-  // Top 10 : ce que tu regardes le plus, puis les derniers ajouts
+  // Top 10 : ce qui est le plus regardé, puis les derniers ajouts
   var score = function(it){ var n = 0; it.videos.forEach(function(v){ if (prog(v.id)) n++; }); return n * 1e10 + (it.added || 0); };
-  var top = S.items.slice().sort(function(a, b){ return score(b) - score(a); }).slice(0, 10);
-  if (top.length >= 3) {
-    h += '<div class="row-title">Top 10 sur FLIXORA</div><div class="slider top10">' +
-      top.map(function(it, i){ return '<div class="top"><span class="num">' + (i + 1) + '</span>' + tile(it) + '</div>'; }).join('') + '</div>';
+  var series = items.filter(function(i){ return i.type === 'serie'; }), films = items.filter(isMovie);
+  var topS = series.slice().sort(function(a, b){ return score(b) - score(a); }).slice(0, 10);
+  var topF = films.slice().sort(function(a, b){ return score(b) - score(a); }).slice(0, 10);
+  TOPS = {}; topS.slice(0, 3).concat(topF.slice(0, 3)).forEach(function(it){ TOPS[it.id] = 1; });
+  h += topRow('Top 10 des séries sur FLIXORA', topS);
+  h += row('Nouveautés sur FLIXORA', items.slice().sort(function(a, b){ return (b.added||0) - (a.added||0); }).slice(0, 15));
+  var lw = lastWatched();
+  if (lw) {
+    var g = genresOf(lw);
+    var like = items.filter(function(i){ return i !== lw && genresOf(i).some(function(x){ return g.indexOf(x) >= 0; }); });
+    if (like.length >= 2) h += row('Parce que tu as regardé ' + lw.title, sorted(like).slice(0, 15));
   }
-  h += row('Nouveautés', S.items.slice().sort(function(a, b){ return (b.added||0) - (a.added||0); }).slice(0, 15));
-  h += row('Séries', S.items.filter(function(i){ return i.type === 'serie'; }));
-  h += row('Films', S.items.filter(isMovie));
-  h += row('Vidéos', S.items.filter(function(i){ return i.kind === 'video'; }));
-  h += row('Musique', S.items.filter(function(i){ return i.kind === 'music'; }));
-  allGenres().slice(0, 6).forEach(function(g){
-    var list = S.items.filter(function(i){ return genresOf(i).indexOf(g) >= 0; });
-    if (list.length >= 2) h += row(g, list);
+  h += topRow('Top 10 des films sur FLIXORA', topF);
+  h += row('Sagas et suites', sagas(films));
+  var used = {};
+  allGenres().slice(0, 8).forEach(function(g){
+    var name = GENRE_NAMES[g] || g; if (used[name]) return; used[name] = 1;
+    var list = items.filter(function(i){ return !isClip(i) && genresOf(i).indexOf(g) >= 0; });
+    if (list.length >= 2) h += row(name, sorted(list));
   });
-  h += row('Disponibles sans réseau', S.items.filter(function(i){ return itemLocalState(i) !== 'none'; }));
+  h += row('Séries', sorted(series));
+  h += row('Films', sorted(films));
+  h += row('Vidéos', sorted(items.filter(function(i){ return i.kind === 'video'; })));
+  h += row('Musique', sorted(items.filter(function(i){ return i.kind === 'music'; })));
+  h += row('Téléchargés sur ton téléphone', sorted(items.filter(function(i){ return itemLocalState(i) !== 'none'; })));
   return h + '<div style="height:20px"></div>';
+}
+
+/* ---------- reflet : la couleur de l'affiche du haut colore tout le haut de la page, comme Netflix */
+var glowCache = {};
+function setGlow(rgb){
+  var r = document.documentElement.style;
+  r.setProperty('--g', rgb[0] + ',' + rgb[1] + ',' + rgb[2]);
+  r.setProperty('--gd', Math.round(rgb[0] * .42) + ',' + Math.round(rgb[1] * .42) + ',' + Math.round(rgb[2] * .42));
+}
+function glowFrom(src){
+  var gi = $('glowImg');
+  if (gi) { if (src) { gi.src = src; gi.style.opacity = ''; } else gi.style.opacity = '0'; }
+  if (!src) { setGlow([60, 12, 16]); return; }
+  if (glowCache[src]) { setGlow(glowCache[src]); return; }
+  var im = new Image(); im.crossOrigin = 'anonymous';
+  im.onload = function(){
+    try {
+      var c = document.createElement('canvas'); c.width = 24; c.height = 36;
+      var x = c.getContext('2d'); x.drawImage(im, 0, 0, 24, 36);
+      var d = x.getImageData(0, 0, 24, 36).data, r = 0, g = 0, b = 0, w = 0;
+      for (var i = 0; i < d.length; i += 4) {
+        var mx = Math.max(d[i], d[i+1], d[i+2]), mn = Math.min(d[i], d[i+1], d[i+2]);
+        var k = (mx - mn) / 255 * (mx / 255) + .02;            // les couleurs vives comptent plus
+        r += d[i] * k; g += d[i+1] * k; b += d[i+2] * k; w += k;
+      }
+      var c3 = [r / w, g / w, b / w], m = Math.max(c3[0], c3[1], c3[2], 1), f = Math.min(1.6, 150 / m);
+      c3 = c3.map(function(v){ return Math.round(Math.min(255, v * f)); });
+      glowCache[src] = c3; setGlow(c3);
+    } catch(e) { setGlow([60, 12, 16]); }
+  };
+  im.onerror = function(){ setGlow([60, 12, 16]); };
+  im.src = src;
 }
 
 /* ---------- héros : toutes les bandes-annonces, chacune son tour */
@@ -1273,10 +1387,12 @@ function heroList(){
 function heroShow(i){
   var box = $('heroBox'); if (!box) return;
   clearTimeout(hero.timer);
-  hero.list = heroList();
-  if (!hero.list.length) return;
+  hero.list = avail(heroList());
+  if (!hero.list.length) { box.innerHTML = ''; box.style.display = 'none'; return; }
+  box.style.display = '';
   hero.i = ((i % hero.list.length) + hero.list.length) % hero.list.length;
   var it = hero.list[hero.i];
+  glowFrom(S.imgs[it.id]);
   var h = (S.imgs[it.id] ? '<img class="bgblur" src="' + esc(S.imgs[it.id]) + '" alt=""><img class="bgimg" src="' + esc(S.imgs[it.id]) + '">' : '<div class="ph" style="' + phColor(it.id) + '"></div>');
   var playVid = it.trailer && canAutoplay();
   if (playVid) h += '<video class="trail" src="' + esc(it.trailer) + '" autoplay playsinline preload="auto"' + (hero.muted ? ' muted' : '') + '></video>' +
@@ -1397,7 +1513,7 @@ function mePage(){
     (DISCORD ? '<button onclick="discordLogout()"><span class="mi">' + (DISCORD.kind === 'email' ? IC.mail : DISCORD_IC) + '</span><span>Se déconnecter<small>' + esc(DISCORD.name) + (DISCORD.kind === 'email' ? ' · ' + esc(DISCORD.email || '') : '') + '</small></span>' + IC.chev + '</button>' : '') + '</div>';
   h += contRow();
   h += row('Ma liste', myList.map(findItem).filter(Boolean));
-  return h + '<div class="foot">fait par math_0235</div><div style="height:20px"></div>';
+  return h + '<div style="height:20px"></div>';
 }
 
 /* ---------- catégories */
@@ -1590,7 +1706,7 @@ function settingsHtml(){
   h += '<h3>Stockage du téléphone</h3><div class="box"><div class="stor"><i style="width:' + usedPct + '%"></i></div>' +
     '<div style="font-size:13px;color:var(--dim)">FLIXORA : ' + size(st.used || 0) + ' • Libre : ' + size(st.free || 0) + '</div>' +
     '<div style="height:12px"></div><button class="btn grey wide" onclick="askDeleteAll()">' + IC.trash + 'Tout retirer du téléphone</button></div>';
-  h += '<div class="foot"><img src="logo.png" style="width:44px;height:44px;border-radius:50%;margin:0 auto 8px">FLIXORA ' + esc(App.appVersion ? App.appVersion() : '1.0') + '<br>fait par math_0235<br><br><button class="btn grey" onclick="checkUpd(true)">Rechercher une mise à jour</button></div></div>';
+  h += '<div class="foot"><img src="logo.png" style="width:44px;height:44px;border-radius:50%;margin:0 auto 8px">FLIXORA ' + esc(App.appVersion ? App.appVersion() : '1.0') + '<br><br><button class="btn grey" onclick="checkUpd(true)">Rechercher une mise à jour</button></div></div>';
   return h;
 }
 function toggleAuto(b){ S.auto = !S.auto; b.classList.toggle('on', S.auto); App.setAuto(S.auto); }
@@ -1773,6 +1889,8 @@ function earnTickets(){
 }
 
 function applyLook(){
+  var hn = $('hdrName');
+  if (hn && !window.DESKTOP) { hn.textContent = DISCORD && DISCORD.name ? 'Pour ' + DISCORD.name : 'FLIXORA'; hn.classList.toggle('who', !!(DISCORD && DISCORD.name)); }
   FUN.theme = 'rouge'; FUN.fx = {}; FUN.avatar = 'logo';
   var th = THEMES.rouge;
   document.documentElement.style.setProperty('--red', th.c);
@@ -1787,7 +1905,7 @@ var DISCORD_IC = '<svg viewBox="0 0 24 24" style="fill:#5865F2"><path d="M20.3 4
 var DISCORD = null;
 try { DISCORD = JSON.parse(App.discordInfo ? App.discordInfo() || 'null' : 'null'); } catch(e) {}
 function ppSrc(){ return DISCORD && DISCORD.avatar ? DISCORD.avatar : 'logo.png'; }
-function ppName(){ return DISCORD ? (DISCORD.name || 'math_0235') : 'math_0235'; }
+function ppName(){ return DISCORD && DISCORD.name ? DISCORD.name : 'Moi'; }
 /* photo de profil (Discord ou logo) avec son cadre */
 function ppHtml(cls){
   var deco = DISCORD && DISCORD.deco && FUN.deco !== false ? '<img class="pp-deco" src="' + DISCORD.deco + '" alt="">' : '';
@@ -1814,7 +1932,7 @@ function discordGate(){
     '<p>Connecte-toi avec Discord ou avec un e-mail. Chaque personne a ses propres films en cours, sa liste et ses tickets.</p>' +
     '<button class="dg-btn" onclick="App.discordLogin()"><svg viewBox="0 0 24 24"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.4C.6 9 0 13.6.3 18.1a19.9 19.9 0 0 0 6 3l1.3-2a12.8 12.8 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12 0l.5.4-2 1 1.3 2a19.8 19.8 0 0 0 6-3c.4-5.2-.7-9.8-3.6-13.7zM8.7 15.4c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm6.6 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>Se connecter avec Discord</button>' +
     '<button class="dg-mail" onclick="mailForm()">' + IC.mail + 'Se connecter avec un e-mail</button>' +
-    '<small>fait par math_0235</small></div>';
+    '</div>';
   document.body.appendChild(g);
 }
 /* connexion avec un e-mail (sans Discord) : pseudo, mot de passe, puis photo et bannière au choix */
@@ -2291,6 +2409,8 @@ function onScroll(){
   $('hdr').classList.toggle('solid', solid); $('chips').classList.toggle('solid', solid);
 }
 window.addEventListener('scroll', onScroll, {passive: true});
+window.addEventListener('online', function(){ if (tab === 'home') render(); });
+window.addEventListener('offline', function(){ if (tab === 'home') render(); });
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !(window.WebPlayer && WebPlayer.isOpen())) goBack(); });
 
 function refreshAll(){

@@ -69,7 +69,7 @@ jobs:
           tag_name: v1.0.${{ github.run_number }}
           name: FLIXORA 1.0.${{ github.run_number }}
           body: |
-            FLIXORA 1.0.${{ github.run_number }} — fait par math_0235
+            FLIXORA 1.0.${{ github.run_number }}
             Téléphone : FLIXORA.apk
             PC : FLIXORA_PC.pyw (signé, vérifié par le programme avant chaque mise à jour)
           files: |

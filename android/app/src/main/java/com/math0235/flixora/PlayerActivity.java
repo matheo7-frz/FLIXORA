@@ -53,7 +53,7 @@ public class PlayerActivity extends Activity {
     LinearLayout bottom;
     TextView titleView, remainView, centerMsg, seekHint, countdown, subText;
     IconView playBtn;
-    View speedBtn, nextBtn, epBtn, subsBtn, lockOverlay, nextCard, nextFill;
+    View speedBtn, hdBtn, nextBtn, epBtn, subsBtn, lockOverlay, nextCard, nextFill;
     TextView speedText, sleepText;
     long sleepAt = 0; boolean sleepEndEp = false;
     boolean locked = false, nextShown = false, creditsChosen = false;
@@ -130,6 +130,7 @@ public class PlayerActivity extends Activity {
         b.addView(t);
         if (type == IconView.SPEED) speedText = t;
         if (type == IconView.TIMER) sleepText = t;
+        if (type == IconView.HD) hdText = t;
         b.setOnClickListener(l);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-2, dp(44));
         lp.setMargins(dp(4), 0, dp(4), 0);
@@ -312,6 +313,8 @@ public class PlayerActivity extends Activity {
         rowScroll.addView(row, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
         speedBtn = textButton(IconView.SPEED, "Vitesse (1x)", new View.OnClickListener() { public void onClick(View v) { showSpeed(); } });
         row.addView(speedBtn);
+        hdBtn = textButton(IconView.HD, "Qualité", new View.OnClickListener() { public void onClick(View v) { showQuality(); } });
+        row.addView(hdBtn);
         row.addView(textButton(IconView.LOCK, "Verrouiller", new View.OnClickListener() { public void onClick(View v) { setLocked(true); } }));
         epBtn = textButton(IconView.EPISODES, "Épisodes", new View.OnClickListener() { public void onClick(View v) { showEpisodes(); } });
         row.addView(epBtn);
@@ -424,6 +427,7 @@ public class PlayerActivity extends Activity {
                 prepared = true;
                 centerMsg.setVisibility(View.GONE);
                 applySpeed();
+                updateHdLabel();
                 long pos = trailerMode ? 0 : Store.savedPosition(PlayerActivity.this, id);
                 if (resumeAt > 0) { pos = resumeAt; resumeAt = -1; }
                 int dur = video.getDuration();
@@ -631,6 +635,7 @@ public class PlayerActivity extends Activity {
         nextBtn.setVisibility(nextEp != null ? View.VISIBLE : View.GONE);
         epBtn.setVisibility(isFilm ? View.GONE : View.VISIBLE);
 
+        video.setHeightHint(entry.optInt("q", 0));
         File local = forceRemote ? null : Store.localMedia(this, entry);
         fromLocal = local != null;
         if (local != null) {
@@ -662,6 +667,7 @@ public class PlayerActivity extends Activity {
     void loadTrailer(String url, String title) {
         trailerMode = true;
         id = "";
+        video.setHeightHint(0);
         setTitleLine(title == null ? "" : title, "Bande-annonce");
         nextBtn.setVisibility(View.GONE);
         epBtn.setVisibility(View.GONE);
@@ -1065,6 +1071,45 @@ public class PlayerActivity extends Activity {
             t.setPadding(0, dp(10), 0, 0);
             list.addView(t);
         }
+    }
+
+    TextView hdText;
+
+    void updateHdLabel() {
+        if (hdText == null) return;
+        int src = video.sourceHeight();
+        boolean on = XVideo.hdMode(this);
+        hdText.setText(on ? (src > 0 && src >= 1000 ? (src >= 2000 ? "4K" : "1080p") : "HD 1080p") : (src > 0 ? src + "p" : "Originale"));
+    }
+
+    /** qualité façon Netflix : « HD 1080p » agrandit et rend plus net ce qui est en dessous de 1080p */
+    void showQuality() {
+        LinearLayout list = openPanel("Qualité de l'image");
+        final int src = video.sourceHeight();
+        final boolean on = XVideo.hdMode(this);
+        String orig = src > 0 ? src + "p" : "taille du fichier";
+        choice(list, "HD 1080p · image améliorée" + (src > 0 && src < 1000 ? "  (" + src + "p → 1080p)" : ""), on, new View.OnClickListener() {
+            public void onClick(View v) { setHd(true); }
+        });
+        choice(list, "Originale · " + orig, !on, new View.OnClickListener() {
+            public void onClick(View v) { setHd(false); }
+        });
+        TextView note = label(src >= 1000 ? "Cette vidéo est déjà en " + (src >= 2000 ? "4K" : "1080p") + " : elle est affichée telle quelle."
+                : "HD 1080p : l'image est agrandie et les détails sont renforcés pendant la lecture, sans halo. Le fichier n'est pas modifié.", 12, false);
+        note.setTextColor(0xFFA3A3A3);
+        note.setPadding(dp(4), dp(10), dp(4), 0);
+        list.addView(note);
+    }
+
+    void setHd(boolean on) {
+        closePanel();
+        if (on == XVideo.hdMode(this)) return;
+        XVideo.setHdMode(this, on);
+        video.reloadQuality();
+        updateHdLabel();
+        seekHint.setText(on ? "HD 1080p" : "Qualité originale");
+        seekHint.setVisibility(View.VISIBLE);
+        h.postDelayed(new Runnable() { public void run() { seekHint.setVisibility(View.GONE); } }, 1200);
     }
 
     void showSpeed() {
