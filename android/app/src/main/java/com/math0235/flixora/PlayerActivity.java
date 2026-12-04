@@ -69,6 +69,10 @@ public class PlayerActivity extends Activity {
     JSONObject[] found;
     boolean prepared = false, dragging = false, controlsShown = true, ended = false;
     boolean trailerMode = false, zoomed = false;
+    // bandes noires incrustées dans le fichier (mesurées pendant la lecture) : on les enlève sans couper l'image
+    float barT = 0, barB = 0, barL = 0, barR = 0;
+    int barChecks = 0;
+    final Runnable barCheck = new Runnable() { public void run() { checkBars(); } };
     float speed = 1f;
     long lastSave = 0;
     int countdownLeft = 0;
@@ -391,6 +395,12 @@ public class PlayerActivity extends Activity {
                 return true;
             }
         });
+        // l'écran tourne ou change de taille : on recalcule le cadrage
+        root.addOnLayoutChangeListener(new View.OnLayoutChangeListener() {
+            public void onLayoutChange(View v, int l, int t, int r, int b, int ol, int ot, int or, int ob) {
+                if (r - l != or - ol || b - t != ob - ot) h.post(new Runnable() { public void run() { applyZoom(); } });
+            }
+        });
         pinch = new android.view.ScaleGestureDetector(this, new android.view.ScaleGestureDetector.SimpleOnScaleGestureListener() {
             @Override
             public void onScaleEnd(android.view.ScaleGestureDetector d) { }
@@ -434,7 +444,10 @@ public class PlayerActivity extends Activity {
                 if (pos > 5000 && (dur <= 0 || pos < dur - 20000)) video.seekTo((int) pos);
                 video.start();
                 playBtn.setType(IconView.PAUSE);
-                if (zoomed) applyZoom();
+                applyZoom();
+                barChecks = 0;
+                h.removeCallbacks(barCheck);
+                h.postDelayed(barCheck, 2500);
                 scheduleHide();
                 // le son ne passe pas sur ce téléphone : le PC le répare tout de suite (si on est relié)
                 h.postDelayed(new Runnable() { public void run() {
@@ -602,6 +615,9 @@ public class PlayerActivity extends Activity {
 
     void load(String newId) {
         prepared = false;
+        barT = barB = barL = barR = 0;
+        h.removeCallbacks(barCheck);
+        if (video != null) { video.setScaleX(1f); video.setScaleY(1f); }
         retries = 0; lastPos = 0; forceRemote = false; resumeAt = -1; fixTried = false;
         ended = false;
         trailerMode = false;
@@ -811,19 +827,40 @@ public class PlayerActivity extends Activity {
         h.postDelayed(hideHint, 900);
     }
 
-    /** remplit tout l'écran (coupe un peu les bords) ou affiche la vidéo entière */
+    /** plusieurs mesures (une scène sombre fausserait la première) : on garde les bandes les plus fines vues */
+    void checkBars() {
+        if (mp == null || trailerMode || isFinishing()) return;
+        if (!Store.prefs(this).getBoolean("auto_bars", true)) return;
+        video.detectBars(new XVideo.Bars() {
+            public void onBars(float t, float b, float l, float r) {
+                // bandes symétriques seulement (une vraie image sombre d'un côté n'est pas une bande)
+                float tb = Math.abs(t - b) < 0.03f ? Math.min(t, b) : 0, lr = Math.abs(l - r) < 0.03f ? Math.min(l, r) : 0;
+                if (tb < 0.02f) tb = 0;
+                if (lr < 0.02f) lr = 0;
+                boolean first = barChecks == 1;
+                float nt = first ? tb : Math.min(barT, tb), nl = first ? lr : Math.min(barL, lr);
+                if (Math.abs(nt - barT) > 0.004f || Math.abs(nl - barL) > 0.004f) {
+                    barT = barB = nt; barL = barR = nl;
+                    applyZoom();
+                }
+            }
+        });
+        barChecks++;
+        if (barChecks < 6) h.postDelayed(barCheck, barChecks < 3 ? 6000 : 30000);
+    }
+
+    /** image entière sans les bandes noires incrustées ; en pinçant : remplit tout l'écran (coupe un peu les bords) */
     void applyZoom() {
         float sc = 1f;
-        if (zoomed && mp != null) {
-            try {
-                float vw = mp.getVideoWidth(), vh = mp.getVideoHeight();
-                float W = root.getWidth(), H = root.getHeight();
-                if (vw > 0 && vh > 0 && W > 0 && H > 0) {
-                    float fit = Math.min(W / vw, H / vh), cover = Math.max(W / vw, H / vh);
-                    sc = cover / fit;
-                }
-            } catch (Exception ignored) { }
-        }
+        try {
+            float W = root.getWidth(), H = root.getHeight();
+            float sw = video.shownW(), sh = video.shownH();
+            if (W > 0 && H > 0 && sw > 0 && sh > 0) {
+                float cw = sw * (1 - barL - barR), ch = sh * (1 - barT - barB);   // partie utile du film à l'écran
+                float fit = Math.min(W / cw, H / ch), cover = Math.max(W / cw, H / ch);
+                sc = Math.max(1f, zoomed ? cover : fit);
+            }
+        } catch (Exception ignored) { }
         video.setScaleX(sc);
         video.setScaleY(sc);
     }
@@ -1093,6 +1130,15 @@ public class PlayerActivity extends Activity {
         });
         choice(list, "Originale · " + orig, !on, new View.OnClickListener() {
             public void onClick(View v) { setHd(false); }
+        });
+        final boolean bars = Store.prefs(this).getBoolean("auto_bars", true);
+        choice(list, "Agrandir et enlever les bandes noires" + (bars && (barT > 0 || barL > 0) ? "  (bandes retirées)" : ""), bars, new View.OnClickListener() {
+            public void onClick(View v) {
+                Store.prefs(PlayerActivity.this).edit().putBoolean("auto_bars", !bars).apply();
+                closePanel();
+                if (bars) { barT = barB = barL = barR = 0; applyZoom(); toastHint("Image d'origine"); }
+                else { barChecks = 0; h.removeCallbacks(barCheck); h.post(barCheck); toastHint("Bandes noires retirées"); }
+            }
         });
         TextView note = label(src >= 1000 ? "Cette vidéo est déjà en " + (src >= 2000 ? "4K" : "1080p") + " : elle est affichée telle quelle."
                 : "HD 1080p : l'image est agrandie et les détails sont renforcés pendant la lecture, sans halo. Le fichier n'est pas modifié.", 12, false);

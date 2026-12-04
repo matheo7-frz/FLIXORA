@@ -3,6 +3,7 @@ package com.math0235.flixora;
 import android.content.Context;
 import android.net.Uri;
 import android.view.SurfaceView;
+import android.os.Build;
 import android.view.View;
 import android.widget.FrameLayout;
 
@@ -550,6 +551,45 @@ public class XVideo extends FrameLayout {
 
     public boolean subtitlesOff() {
         return player == null || player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);
+    }
+
+    /** taille de l'image à l'écran (sans zoom) */
+    int shownW() { return surface.getLayoutParams().width > 0 ? surface.getLayoutParams().width : getWidth(); }
+    int shownH() { return surface.getLayoutParams().height > 0 ? surface.getLayoutParams().height : getHeight(); }
+
+    public interface Bars { void onBars(float top, float bottom, float left, float right); }
+
+    /** mesure les bandes noires incrustées dans le film (part de l'image en haut, bas, gauche, droite) */
+    public void detectBars(final Bars cb) {
+        if (Build.VERSION.SDK_INT < 24 || surface.getWidth() <= 0 || surface.getHeight() <= 0) return;
+        try {
+            final int bw = 192, bh = Math.max(32, Math.round(192f * surface.getHeight() / surface.getWidth()));
+            final android.graphics.Bitmap bmp = android.graphics.Bitmap.createBitmap(bw, bh, android.graphics.Bitmap.Config.ARGB_8888);
+            android.view.PixelCopy.request(surface, bmp, new android.view.PixelCopy.OnPixelCopyFinishedListener() {
+                public void onPixelCopyFinished(int res) {
+                    if (res != android.view.PixelCopy.SUCCESS) return;
+                    int[] px = new int[bw * bh];
+                    bmp.getPixels(px, 0, bw, 0, 0, bw, bh);
+                    int top = 0, bot = 0, lef = 0, rig = 0;
+                    while (top < bh / 2 && dark(px, bw, bh, top, true)) top++;
+                    while (bot < bh / 2 && dark(px, bw, bh, bh - 1 - bot, true)) bot++;
+                    while (lef < bw / 2 && dark(px, bw, bh, lef, false)) lef++;
+                    while (rig < bw / 2 && dark(px, bw, bh, bw - 1 - rig, false)) rig++;
+                    if (top >= bh / 2 || lef >= bw / 2) return;          // image toute noire : on réessaiera
+                    cb.onBars(top / (float) bh, bot / (float) bh, lef / (float) bw, rig / (float) bw);
+                }
+            }, new android.os.Handler(android.os.Looper.getMainLooper()));
+        } catch (Throwable ignored) { }
+    }
+
+    static boolean dark(int[] px, int w, int h, int idx, boolean row) {
+        int n = row ? w : h, bright = 0;
+        for (int i = 0; i < n; i++) {
+            int c = row ? px[idx * w + i] : px[i * w + idx];
+            int l = (((c >> 16) & 255) * 3 + ((c >> 8) & 255) * 6 + (c & 255)) / 10;
+            if (l > 28) bright++;
+        }
+        return bright <= n / 50;
     }
 
     // ---- l'image garde ses proportions (bandes noires) et prend toute la place possible
