@@ -1603,18 +1603,56 @@ var query = '';
 function searchPage(){
   return '<div class="page-top"></div><div class="searchbar">' + IC.search + '<input id="q" placeholder="Rechercher un film, une série, un genre…" value="' + esc(query) + '" oninput="query=this.value;doSearch()"></div><div id="sres"></div>';
 }
+/* recherche tolérante : mots dans n'importe quel ordre, petites fautes de frappe acceptées */
+function near(a, b){                     // a ressemble à b (au plus 1 faute pour 4-7 lettres, 2 au-delà)
+  if (a === b) return true;
+  var max = a.length >= 8 ? 2 : a.length >= 4 ? 1 : 0;
+  if (!max || Math.abs(a.length - b.length) > max) return false;
+  var prev = [], cur, i, j;
+  for (j = 0; j <= b.length; j++) prev[j] = j;
+  for (i = 1; i <= a.length; i++) {
+    cur = [i];
+    for (j = 1; j <= b.length; j++) cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
+    prev = cur;
+  }
+  return prev[b.length] <= max;
+}
+function wordHit(w, text){
+  var words = text.split(' ');
+  for (var i = 0; i < words.length; i++) {
+    if (words[i].indexOf(w) === 0) return 2;                         // début de mot
+    if (near(w, words[i]) || (w.length >= 4 && near(w, words[i].slice(0, w.length)))) return 1;
+  }
+  return text.indexOf(w) >= 0 ? 1 : 0;
+}
+function searchScore(it, words, q){
+  var t = norm(it.title), g = norm(genresOf(it).join(' ')), sc = 0;
+  if (t === q) return 1000;
+  var tc = t.replace(/ /g, ''), qc = q.replace(/ /g, '');
+  if (qc.length >= 3 && tc.indexOf(qc) >= 0) return tc.indexOf(qc) === 0 ? 400 : 200;   // « spiderman » = « Spider-Man »
+  if (t.indexOf(q) === 0) sc += 300;
+  else if (t.indexOf(q) >= 0) sc += 150;
+  for (var i = 0; i < words.length; i++) {
+    var h = wordHit(words[i], t);
+    if (h) { sc += h * 20; continue; }
+    if (wordHit(words[i], g)) { sc += 8; continue; }
+    if (it.videos.some(function(v){ return v !== it && wordHit(words[i], norm(v.title)); })) { sc += 5; continue; }
+    return 0;                                                          // chaque mot doit trouver quelque chose
+  }
+  return sc;
+}
 function doSearch(){
   var box = $('sres'); if (!box) return;
   var q = norm(query);
   if (!q) {
-    box.innerHTML = '<div class="row-title">Tout sur FLIXORA</div>' + S.items.map(sresRow).join('');
+    box.innerHTML = '<div class="row-title">Tout sur FLIXORA</div>' + sorted(S.items).map(sresRow).join('');
     return;
   }
-  var res = S.items.filter(function(it){
-    if (norm(it.title).indexOf(q) >= 0) return true;
-    if (genresOf(it).some(function(g){ return norm(g).indexOf(q) >= 0; })) return true;
-    return it.videos.some(function(v){ return v !== it && norm(v.title).indexOf(q) >= 0; });
-  });
+  var words = q.split(' ').filter(Boolean);
+  var res = S.items.map(function(it){ return {it: it, s: searchScore(it, words, q)}; })
+    .filter(function(r){ return r.s > 0; })
+    .sort(function(a, b){ return b.s - a.s || natCmp(a.it, b.it); })
+    .map(function(r){ return r.it; });
   box.innerHTML = res.length ? '<div class="row-title">Résultats</div><div class="grid">' + res.map(function(it){ return tile(it); }).join('') + '</div>'
     : '<div class="empty">Aucun résultat pour « ' + esc(query) + ' ».</div>';
 }

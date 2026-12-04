@@ -172,11 +172,17 @@ def make_desktop_shortcut(folder):
 
 def load_config():
     cfg = {}
-    try:
-        with open(CONFIG_FILE, "r", encoding="utf-8") as f:
-            cfg = json.load(f)
-    except Exception:
-        pass
+    # fichier abîmé (coupure de courant…) : on reprend la copie de secours, pour ne perdre ni clés ni invités
+    for path in (CONFIG_FILE, CONFIG_FILE + ".bak"):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                cfg = json.load(f)
+            if isinstance(cfg, dict) and cfg:
+                break
+        except Exception:
+            cfg = {}
+    if not isinstance(cfg, dict):
+        cfg = {}
     cfg.setdefault("folder", default_folder())
     # ancienne version : dossier créé dans OneDrive. S'il est encore vide, on le sort de OneDrive.
     old = cfg["folder"]
@@ -203,12 +209,39 @@ def load_config():
     return cfg
 
 
+_CFG_LOCK = threading.Lock()
+_SEND_LOCK = threading.Lock()
+
+
 def save_config(cfg):
-    try:
-        with open(CONFIG_FILE, "w", encoding="utf-8") as f:
-            json.dump(cfg, f, indent=2, ensure_ascii=False)
-    except Exception:
-        pass
+    """écriture sûre : fichier temporaire puis remplacement d'un coup (jamais de fichier à moitié écrit),
+    une écriture à la fois, et une copie de secours de la dernière version correcte"""
+    with _CFG_LOCK:
+        for _try in range(3):
+            try:
+                data = json.dumps(cfg, indent=2, ensure_ascii=False)
+                break
+            except RuntimeError:          # réglages modifiés pendant la copie par un autre fil : on recommence
+                time.sleep(0.02)
+        else:
+            return
+        tmp = CONFIG_FILE + ".tmp"
+        try:
+            with open(tmp, "w", encoding="utf-8") as f:
+                f.write(data)
+                f.flush()
+                os.fsync(f.fileno())
+            if os.path.isfile(CONFIG_FILE):
+                try:
+                    shutil.copyfile(CONFIG_FILE, CONFIG_FILE + ".bak")
+                except Exception:
+                    pass
+            os.replace(tmp, CONFIG_FILE)
+        except Exception:
+            try:
+                os.remove(tmp)
+            except Exception:
+                pass
 
 
 def prepare_folder(folder):
@@ -1493,6 +1526,22 @@ class Library:
 
 # ----------------------------------------------------------------- serveur HTTP
 _BARS = {}
+_BARS_FILE = None
+
+
+def _bars_file():
+    return os.path.join(os.path.dirname(os.path.abspath(CONFIG_FILE)), "flixora_bandes.json")
+
+
+def _bars_load():
+    global _BARS_FILE
+    if _BARS_FILE is None:
+        _BARS_FILE = _bars_file()
+        try:
+            with open(_BARS_FILE, "r", encoding="utf-8") as f:
+                _BARS.update(json.load(f))
+        except Exception:
+            pass
 
 
 def detect_bars(path):
@@ -1501,6 +1550,7 @@ def detect_bars(path):
         key = "%s|%d" % (path, os.path.getsize(path))
     except OSError:
         return {"t": 0, "b": 0, "l": 0, "r": 0}
+    _bars_load()
     if key in _BARS:
         return _BARS[key]
     ff = find_tool("ffmpeg")
@@ -1535,6 +1585,13 @@ def detect_bars(path):
                "l": round(min(l, r_), 4) if abs(l - r_) < 0.03 and min(l, r_) >= 0.02 else 0,
                "r": round(min(l, r_), 4) if abs(l - r_) < 0.03 and min(l, r_) >= 0.02 else 0}
     _BARS[key] = out
+    try:
+        tmp = _BARS_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(dict(_BARS), f)
+        os.replace(tmp, _BARS_FILE)
+    except Exception:
+        pass
     return out
 
 
@@ -1575,10 +1632,15 @@ def discord_profile(token):
             "color": color, "deco": deco, "user": u.get("username", "")}
 
 
+_FAILS = {}          # adresse → [nombre d'essais ratés, depuis quand]
+_FAILS_LOCK = threading.Lock()
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.1"
     server_version = "FLIXORA"
     app = None  # FlixoraServer
+    timeout = 300        # connexion muette (téléphone qui perd le réseau) : libérée au bout de 5 min
 
     def log_message(self, *args):
         pass
@@ -1595,6 +1657,25 @@ class Handler(BaseHTTPRequestHandler):
         code = self.headers.get("X-Code") or (query.get("c") or [""])[0]
         if not code:
             return False
+        ip = self.client_address[0]
+        now = time.time()
+        with _FAILS_LOCK:
+            f = _FAILS.get(ip)
+            if f and now - f[1] > 600:
+                _FAILS.pop(ip, None)
+                f = None
+            if f and f[0] >= 10:
+                return False             # trop d'essais ratés : cette adresse attend 10 minutes
+        ok = self._check_code(code)
+        if not ok:
+            with _FAILS_LOCK:
+                f = _FAILS.setdefault(ip, [0, now])
+                f[0] += 1
+                if f[0] == 10:
+                    self.app.event("Trop de codes faux depuis %s : bloqué 10 minutes" % ip)
+        return ok
+
+    def _check_code(self, code):
         if code == self.app.cfg["code"]:
             return True
         k = (self.app.cfg.get("keys") or {}).get(code)
@@ -2085,7 +2166,7 @@ class Handler(BaseHTTPRequestHandler):
                     if e:
                         end = min(int(e), size - 1)
                 status = 206
-        if start >= size:
+        if start >= size or end < start:
             self.send_response(416)
             self.send_header("Content-Range", "bytes */%d" % size)
             self.send_header("Content-Length", "0")
@@ -2099,13 +2180,17 @@ class Handler(BaseHTTPRequestHandler):
         if status == 206:
             self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, size))
         self.end_headers()
-        self.app.sending[path] = self.app.sending.get(path, 0) + 1
+        with _SEND_LOCK:
+            self.app.sending[path] = self.app.sending.get(path, 0) + 1
         try:
             return self._send_file_body(path, start, length, label)
         finally:
-            self.app.sending[path] -= 1
-            if self.app.sending[path] <= 0:
-                del self.app.sending[path]
+            with _SEND_LOCK:
+                n = self.app.sending.get(path, 1) - 1
+                if n <= 0:
+                    self.app.sending.pop(path, None)
+                else:
+                    self.app.sending[path] = n
 
     def _send_file_body(self, path, start, length, label):
         if label and start == 0:

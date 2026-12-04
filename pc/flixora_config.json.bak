@@ -1,0 +1,13 @@
+{
+  "folder": "/tmp/fxtest/home/Mettez vos films et séries",
+  "code": "0976",
+  "keys": {
+    "0976": {
+      "who": "Téléphones déjà reliés",
+      "t": 1796393601.1485386,
+      "kind": "pair"
+    }
+  },
+  "upscale": false,
+  "restaure_originaux": true
+}
