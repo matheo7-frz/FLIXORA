@@ -776,6 +776,7 @@ if (window.DESKTOP && !window.App) (function(){
     var x = new XMLHttpRequest();
     x.open(method, url, false);
     x.setRequestHeader('X-Code', CODE);
+    if (DESKTOP.acc) { x.setRequestHeader('X-Account', DESKTOP.acc); x.setRequestHeader('X-Account-Name', encodeURIComponent(DESKTOP.who || 'PC')); x.setRequestHeader('X-Phone', 'PC Windows'); }
     if (body !== undefined) x.setRequestHeader('Content-Type', 'application/json');
     try { x.send(body === undefined ? null : JSON.stringify(body)); return JSON.parse(x.responseText || 'null'); } catch(e) { return null; }
   }
@@ -1973,6 +1974,7 @@ function applyLook(){
 var DISCORD_IC = '<svg viewBox="0 0 24 24" style="fill:#5865F2"><path d="M20.3 4.4A19.6 19.6 0 0 0 15.4 3l-.6 1.3a18 18 0 0 0-5.6 0L8.6 3a19.5 19.5 0 0 0-4.9 1.4A20 20 0 0 0 .2 17.9a19.7 19.7 0 0 0 6 3l1.3-2a12.7 12.7 0 0 1-2-1l.5-.4a14 14 0 0 0 12 0l.5.4c-.6.4-1.3.7-2 1l1.3 2a19.6 19.6 0 0 0 6-3A20 20 0 0 0 20.3 4.4zM8 15.3c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4zm8 0c-1.2 0-2.1-1.1-2.1-2.4s.9-2.4 2.1-2.4 2.2 1.1 2.1 2.4c0 1.3-.9 2.4-2.1 2.4z"/></svg>';
 var DISCORD = null;
 try { DISCORD = JSON.parse(App.discordInfo ? App.discordInfo() || 'null' : 'null'); } catch(e) {}
+if (window.DESKTOP && !DISCORD && DESKTOP.who) DISCORD = {name: DESKTOP.who, kind: 'pc'};
 function ppSrc(){ return DISCORD && DISCORD.avatar ? DISCORD.avatar : 'logo.png'; }
 function ppName(){ return DISCORD && DISCORD.name ? DISCORD.name : 'Moi'; }
 /* photo de profil (Discord ou logo) avec son cadre */

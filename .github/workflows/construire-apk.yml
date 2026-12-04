@@ -80,3 +80,22 @@ jobs:
             FLIXORA.apk
             FLIXORA_PC.pyw
             FLIXORA_PC.pyw.sig
+
+  windows:
+    needs: construire
+    if: github.repository == 'matheo7-frz/FLIXORA'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Construire FLIXORA.exe (appli PC pour les invités)
+        shell: pwsh
+        run: |
+          $fw = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fw\csc.exe" /nologo /target:winexe /optimize+ /out:FLIXORA.exe /win32icon:pc\flixora.ico `
+            /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:"$fw\System.Web.Extensions.dll" pc\client\FlixoraPC.cs
+          if (!(Test-Path FLIXORA.exe)) { exit 1 }
+      - name: Ajouter à la version
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          files: FLIXORA.exe

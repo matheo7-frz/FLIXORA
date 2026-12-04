@@ -1562,6 +1562,29 @@ class Handler(BaseHTTPRequestHandler):
                     out["code"] = p["key"]
                     out["hosts"] = all_hosts()
                 return self._send_json(out)
+            if path in ("/app", "/app/") and (query.get("k") or [""])[0]:
+                # FLIXORA pour PC (FLIXORA.exe) : l'interface Netflix, avec la clé de l'invité
+                k = (query.get("k") or [""])[0]
+                keys = self.app.cfg.get("keys") or {}
+                if k != self.app.cfg["code"] and k not in keys:
+                    return self._send_json({"error": "code"}, 403)
+                who = (keys.get(k) or {}).get("who") or "Moi"
+                if k in keys:
+                    keys[k]["phone"] = "PC Windows"
+                    keys[k]["last"] = time.time()
+                    keys[k]["ip"] = client
+                html, _ = web_files()
+                acc = "9" + str(int(hashlib.sha256(k.encode()).hexdigest()[:14], 16))[:17]
+                inject = ('<script>window.DESKTOP={code:%s,name:%s,who:%s,acc:%s};</script>' % (
+                    json.dumps(k), json.dumps(socket.gethostname()), json.dumps(who), json.dumps(acc))).encode("utf-8")
+                html = html.replace(b"<head>", b"<head>" + inject, 1)
+                self.send_response(200)
+                self.send_header("Content-Type", "text/html; charset=utf-8")
+                self.send_header("Content-Length", str(len(html)))
+                self.send_header("Cache-Control", "no-store")
+                self.end_headers()
+                self.wfile.write(html)
+                return
             if path in ("/", "/app", "/app/"):
                 # l'appli pour regarder sur le PC a été retirée : on regarde sur le téléphone
                 page = ("<html><body style='background:#000;color:#fff;font-family:Segoe UI,sans-serif;text-align:center;padding-top:20vh'>"
@@ -3835,7 +3858,7 @@ def run_gui():
 
     def invite_code(who="Invité"):
         import base64
-        hosts = [h for h in all_hosts() if not h.startswith(local_ip())]
+        hosts = all_hosts()
         data = json.dumps({"h": hosts, "c": server.new_key(who, "invite"), "n": socket.gethostname()}, separators=(",", ":"))
         root.after(300, refresh_guests)
         return "FLIXORA-" + base64.urlsafe_b64encode(data.encode("utf-8")).decode().rstrip("=")
@@ -3855,7 +3878,7 @@ def run_gui():
         for i, s_ in enumerate(("La personne installe Tailscale sur son téléphone et crée un compte.",
                                 "Dans la console Tailscale, partage ce PC avec elle (Share). Elle ne voit que ce PC.",
                                 "Envoie-lui le code d'invitation ci-dessous.",
-                                "Dans FLIXORA sur son téléphone : « J'ai un code d'invitation », puis coller.")):
+                                "Téléphone : FLIXORA → « J'ai un code d'invitation » → coller.  PC : lancer FLIXORA.exe → coller le code.")):
             r = tk.Frame(steps, bg=PANEL)
             r.pack(fill="x", pady=3)
             tk.Label(r, text=str(i + 1), fg="white", bg=RED, font=(FS, 9), width=2).pack(side="left", anchor="n")
@@ -3891,6 +3914,8 @@ def run_gui():
         crow.pack(anchor="w", padx=24, pady=4)
         cb = button(crow, "Créer et copier le code", copy, "primary")
         button(crow, "Partager ce PC dans Tailscale", lambda: __import__("webbrowser").open("https://login.tailscale.com/admin/machines"))
+        button(crow, "Lien FLIXORA.exe", lambda: (root.clipboard_clear(), root.clipboard_append(
+            "https://github.com/%s/releases/latest/download/FLIXORA.exe" % REPO), server.event("✓ Lien de FLIXORA.exe copié")))
         button(crow, "Fermer", w.destroy, "ghost")
 
     b = section(p, "Inviter quelqu'un", "Donne l'accès à une personne qui n'habite pas chez toi. Elle reste connectée jusqu'à ce que tu la retires.")
