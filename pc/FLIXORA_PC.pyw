@@ -3304,14 +3304,20 @@ class Enhancer:
 # ----------------------------------------------------------------- interface
 def run_gui():
     import tkinter as tk
-    from tkinter import filedialog
+    from tkinter import filedialog, messagebox
 
-    BG, PANEL, RED, TXT, DIM = "#0b0b0b", "#171717", "#e50914", "#f5f5f5", "#9a9a9a"
+    # ------------------------------------------------------------------ thème
+    BG, SIDE, PANEL, PANEL2, LINE = "#0e0e10", "#141416", "#1a1a1d", "#222226", "#2c2c31"
+    RED, RED2, TXT, DIM, MUTED, OK, WARN, ERR = "#e50914", "#b20710", "#f2f2f3", "#a1a1aa", "#6b6b74", "#3ecf6e", "#f5a524", "#ff5d5d"
+    F = "Segoe UI" if IS_WIN else "Inter"
+    FS = "Segoe UI Semibold" if IS_WIN else "Inter Semi Bold"
+    MONO = "Consolas" if IS_WIN else "DejaVu Sans Mono"
+
     root = tk.Tk()
-    root.title("FLIXORA — PC")
+    root.title("FLIXORA Server")
     root.configure(bg=BG)
-    root.geometry("620x900")
-    root.minsize(480, 520)
+    root.geometry("1080x700")
+    root.minsize(900, 600)
     logo_path = os.path.join(BASE, "logo.png")
     if os.path.isfile(logo_path):
         try:
@@ -3322,82 +3328,441 @@ def run_gui():
 
     log_queue = queue.Queue()
     pair_queue = queue.Queue()
-    stats_var = tk.StringVar(value="Analyse du dossier…")
-    n_films, n_series, n_eps = tk.StringVar(value="…"), tk.StringVar(value="…"), tk.StringVar(value="…")
+    update_queue = queue.Queue()
+    restart_queue = queue.Queue()
+    folder_queue = queue.Queue()
+    n_films, n_series, n_eps, n_dev = (tk.StringVar(value="—") for _ in range(4))
 
     def on_stats(f, s_, e):
-        stats_var.set("%d film(s)   •   %d série(s)   •   %d épisode(s)" % (f, s_, e))
         n_films.set(str(f)); n_series.set(str(s_)); n_eps.set(str(e))
     server = FlixoraServer(on_event=log_queue.put, on_stats=lambda f, s_, e: root.after(0, on_stats, f, s_, e))
     server.on_pair = lambda req, name, ip: pair_queue.put((req, name, ip))
-    folder_queue = queue.Queue()
     server.on_pick_folder = lambda: folder_queue.put(1)
 
-    head = tk.Frame(root, bg=BG)
-    head.pack(fill="x", padx=22, pady=(18, 6))
+    def ago(t):
+        s = int(time.time() - (t or 0))
+        return "à l'instant" if s < 60 else "il y a %d min" % (s // 60) if s < 3600 else \
+            "il y a %d h" % (s // 3600) if s < 86400 else "il y a %d j" % (s // 86400)
+
+    # ------------------------------------------------------------------ composants
+    def button(parent, text, cmd, kind="secondary", side="left", padx=(0, 8)):
+        colors = {"primary": (RED, RED2, "white"), "secondary": (PANEL2, "#2f2f35", TXT),
+                  "danger": (PANEL2, "#3a1517", ERR), "ghost": (PANEL, PANEL2, DIM)}[kind]
+        b = tk.Label(parent, text=text, bg=colors[0], fg=colors[2], font=(FS, 10), padx=16, pady=7, cursor="hand2")
+        b.bind("<Enter>", lambda e: b.config(bg=colors[1]))
+        b.bind("<Leave>", lambda e: b.config(bg=colors[0]))
+        b.bind("<Button-1>", lambda e: cmd())
+        if side:
+            b.pack(side=side, padx=padx)
+        return b
+
+    def section(parent, title, subtitle=None):
+        f = tk.Frame(parent, bg=PANEL, highlightbackground=LINE, highlightthickness=1)
+        f.pack(fill="x", pady=(0, 14))
+        tk.Label(f, text=title, fg=TXT, bg=PANEL, font=(FS, 11)).pack(anchor="w", padx=18, pady=(14, 0))
+        if subtitle:
+            tk.Label(f, text=subtitle, fg=DIM, bg=PANEL, font=(F, 9), justify="left", wraplength=700).pack(anchor="w", padx=18, pady=(2, 0))
+        body = tk.Frame(f, bg=PANEL)
+        body.pack(fill="x", padx=18, pady=(10, 16))
+        return body
+
+    def kv(parent, key, var=None, text=None, color=TXT, mono=False):
+        r = tk.Frame(parent, bg=PANEL)
+        r.pack(fill="x", pady=3)
+        tk.Label(r, text=key, fg=DIM, bg=PANEL, font=(F, 10), width=22, anchor="w").pack(side="left")
+        l = tk.Label(r, textvariable=var, text=text, fg=color, bg=PANEL, font=(MONO if mono else F, 10), anchor="w", justify="left", wraplength=560)
+        l.pack(side="left", fill="x")
+        return l
+
+    # ------------------------------------------------------------------ structure
+    side = tk.Frame(root, bg=SIDE, width=228)
+    side.pack(side="left", fill="y")
+    side.pack_propagate(False)
+    tk.Frame(root, bg=LINE, width=1).pack(side="left", fill="y")
+    main = tk.Frame(root, bg=BG)
+    main.pack(side="left", fill="both", expand=True)
+
+    brand = tk.Frame(side, bg=SIDE)
+    brand.pack(fill="x", padx=20, pady=(22, 26))
     small_logo = None
     if os.path.isfile(logo_path):
         try:
-            small_logo = tk.PhotoImage(file=logo_path).subsample(8, 8)
-            tk.Label(head, image=small_logo, bg=BG).pack(side="left", padx=(0, 12))
+            small_logo = tk.PhotoImage(file=logo_path).subsample(12, 12)
+            tk.Label(brand, image=small_logo, bg=SIDE).pack(side="left", padx=(0, 10))
         except Exception:
             pass
-    tk.Label(head, text="FLIXORA", fg=RED, bg=BG,
-             font=("Segoe UI Black", 26, "bold")).pack(side="left")
-    tk.Label(head, text=" PC", fg=TXT, bg=BG, font=("Segoe UI Black", 26, "bold")).pack(side="left")
-    live = tk.Label(head, text="●  En ligne", fg="#46d369", bg="#10251a", font=("Segoe UI", 9, "bold"), padx=10, pady=3)
-    live.pack(side="right", pady=(10, 0))
-    tk.Label(head, text="v1.0.%s" % BUILD, fg=DIM, bg="#1f1f1f", font=("Segoe UI", 9, "bold"), padx=8, pady=3).pack(
-        side="right", padx=8, pady=(10, 0))
+    bt = tk.Frame(brand, bg=SIDE)
+    bt.pack(side="left")
+    tk.Label(bt, text="FLIXORA", fg=RED, bg=SIDE, font=(F + (" Black" if IS_WIN else ""), 15, "bold")).pack(anchor="w")
+    tk.Label(bt, text="Serveur multimédia", fg=MUTED, bg=SIDE, font=(F, 9)).pack(anchor="w")
 
-    # chiffres de ta collection
-    tiles = tk.Frame(root, bg=BG)
-    tiles.pack(fill="x", padx=22, pady=(8, 4))
-    for i, (var, lab) in enumerate(((n_films, "FILMS"), (n_series, "SÉRIES"), (n_eps, "ÉPISODES"))):
-        t = tk.Frame(tiles, bg=PANEL)
-        t.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 6, 0))
-        tiles.grid_columnconfigure(i, weight=1)
-        tk.Label(t, textvariable=var, fg=TXT, bg=PANEL, font=("Segoe UI Black", 22, "bold")).pack(anchor="w", padx=14, pady=(10, 0))
-        tk.Label(t, text=lab, fg=DIM, bg=PANEL, font=("Segoe UI", 8, "bold")).pack(anchor="w", padx=14, pady=(0, 10))
+    nav = tk.Frame(side, bg=SIDE)
+    nav.pack(fill="x")
+    foot = tk.Frame(side, bg=SIDE)
+    foot.pack(side="bottom", fill="x", padx=20, pady=18)
+    status_lbl = tk.Label(foot, text="●  Serveur actif", fg=OK, bg=SIDE, font=(FS, 9), anchor="w")
+    status_lbl.pack(fill="x")
+    tk.Label(foot, text="Port %d  ·  Version 1.0.%s" % (PORT, BUILD), fg=MUTED, bg=SIDE, font=(F, 8), anchor="w").pack(fill="x", pady=(3, 0))
 
-    # état du téléphone
-    phone = tk.Frame(root, bg=PANEL)
-    phone.pack(fill="x", padx=22, pady=(6, 0))
-    tk.Label(phone, text="📱", bg=PANEL, fg=TXT, font=("Segoe UI Emoji", 18)).pack(side="left", padx=(14, 8), pady=10)
-    phone_box = tk.Frame(phone, bg=PANEL)
-    phone_box.pack(side="left", fill="x", expand=True, pady=8)
-    phone_var = tk.StringVar(value="Ton téléphone ne s'est pas encore connecté.")
-    phone_sub = tk.StringVar(value="Ouvre FLIXORA sur le téléphone (même Wi-Fi ou Tailscale).")
-    phone_lbl = tk.Label(phone_box, textvariable=phone_var, fg=TXT, bg=PANEL, font=("Segoe UI", 10, "bold"), anchor="w")
-    phone_lbl.pack(fill="x")
-    tk.Label(phone_box, textvariable=phone_sub, fg=DIM, bg=PANEL, font=("Segoe UI", 9), anchor="w").pack(fill="x")
-
-    def refresh_phone():
-        lp = server.last_phone
-        sending = len(server.sending)
-        if sending:
-            phone_var.set("Copie en cours vers le téléphone…")
-            phone_sub.set("%d vidéo(s) en train de partir" % sending)
-            phone_lbl.config(fg="#46d369")
-        elif server.phones or lp:
-            def when(t):
-                ago = int(time.time() - t)
-                return "à l'instant" if ago < 60 else "il y a %d min" % (ago // 60) if ago < 3600 else \
-                    "il y a %d h" % (ago // 3600) if ago < 86400 else "il y a %d j" % (ago // 86400)
-            ph = sorted(server.phones.items(), key=lambda kv: -kv[1][0])
-            n = len(ph) or 1
-            last = ph[0][1][0] if ph else lp[0]
-            phone_var.set("✓ %d téléphone%s relié%s — dernier contact %s" % (n, "s" if n > 1 else "", "s" if n > 1 else "", when(last)))
-            phone_sub.set("   ".join("• %s (%s%s)" % (k, when(v[0]), ", de loin" if len(v) > 2 and v[2] else "") for k, v in ph[:4])
-                          or "Tout ce que tu mets dans ton dossier se copie tout seul sur le téléphone.")
-            phone_lbl.config(fg="#46d369" if time.time() - last < 900 else TXT)
-        root.after(2000, refresh_phone)
-    root.after(1500, refresh_phone)
-
-    upd_frame = tk.Frame(root, bg="#2a0a0c", highlightbackground=RED, highlightthickness=1)
+    # bandeau de mise à jour (en haut du contenu)
+    upd_frame = tk.Frame(main, bg="#24110f", highlightbackground="#5a1c1a", highlightthickness=1)
     upd_var = tk.StringVar()
-    tk.Label(upd_frame, textvariable=upd_var, fg=TXT, bg="#2a0a0c", font=("Segoe UI", 10, "bold"),
-             wraplength=360, justify="left").pack(side="left", padx=12, pady=8)
+    tk.Label(upd_frame, textvariable=upd_var, fg=TXT, bg="#24110f", font=(F, 10)).pack(side="left", padx=16, pady=9)
+    head_anchor = tk.Frame(main, bg=BG, height=1)
+    head_anchor.pack(fill="x")
+
+    pages, nav_items = {}, {}
+    current = {"p": None}
+
+    def page(key, label, title, subtitle):
+        outer = tk.Frame(main, bg=BG)
+        canvas = tk.Canvas(outer, bg=BG, highlightthickness=0, bd=0)
+        sb = tk.Scrollbar(outer, orient="vertical", command=canvas.yview, width=10, bg=BG, troughcolor=BG, bd=0, relief="flat")
+        inner = tk.Frame(canvas, bg=BG)
+        win = canvas.create_window((0, 0), window=inner, anchor="nw")
+        inner.bind("<Configure>", lambda e: canvas.configure(scrollregion=canvas.bbox("all")))
+        canvas.bind("<Configure>", lambda e: canvas.itemconfigure(win, width=e.width))
+        canvas.configure(yscrollcommand=sb.set)
+        canvas.pack(side="left", fill="both", expand=True)
+        sb.pack(side="right", fill="y")
+        outer._canvas = canvas
+        hdr = tk.Frame(inner, bg=BG)
+        hdr.pack(fill="x", padx=34, pady=(28, 18))
+        tk.Label(hdr, text=title, fg=TXT, bg=BG, font=(FS, 20)).pack(anchor="w")
+        tk.Label(hdr, text=subtitle, fg=DIM, bg=BG, font=(F, 10)).pack(anchor="w", pady=(4, 0))
+        body = tk.Frame(inner, bg=BG)
+        body.pack(fill="both", expand=True, padx=34, pady=(0, 24))
+        pages[key] = outer
+
+        item = tk.Frame(nav, bg=SIDE, cursor="hand2")
+        item.pack(fill="x", pady=1)
+        bar = tk.Frame(item, bg=SIDE, width=3)
+        bar.pack(side="left", fill="y")
+        lab = tk.Label(item, text=label, fg=DIM, bg=SIDE, font=(F, 10), anchor="w", padx=17, pady=9)
+        lab.pack(side="left", fill="x", expand=True)
+        nav_items[key] = (item, bar, lab)
+        for w in (item, lab):
+            w.bind("<Button-1>", lambda e, k=key: show(k))
+            w.bind("<Enter>", lambda e, k=key: current["p"] != k and (item.config(bg=PANEL), lab.config(bg=PANEL)))
+            w.bind("<Leave>", lambda e, k=key: current["p"] != k and (item.config(bg=SIDE), lab.config(bg=SIDE)))
+        return body
+
+    def show(key):
+        if current["p"]:
+            pages[current["p"]].pack_forget()
+            it, bar, lab = nav_items[current["p"]]
+            it.config(bg=SIDE); bar.config(bg=SIDE); lab.config(bg=SIDE, fg=DIM, font=(F, 10))
+        current["p"] = key
+        pages[key].pack(fill="both", expand=True)
+        it, bar, lab = nav_items[key]
+        it.config(bg=PANEL); bar.config(bg=RED); lab.config(bg=PANEL, fg=TXT, font=(FS, 10))
+
+    def on_wheel(e):
+        p = current["p"]
+        if p:
+            pages[p]._canvas.yview_scroll(int(-e.delta / 120) if e.delta else (-1 if e.num == 4 else 1), "units")
+    root.bind_all("<MouseWheel>", on_wheel)
+    root.bind_all("<Button-4>", on_wheel)
+    root.bind_all("<Button-5>", on_wheel)
+
+    # ================================================================== Vue d'ensemble
+    p = page("home", "Vue d'ensemble", "Vue d'ensemble", "État du serveur et de ta bibliothèque.")
+    tiles = tk.Frame(p, bg=BG)
+    tiles.pack(fill="x", pady=(0, 14))
+    for i, (var, lab) in enumerate(((n_films, "Films"), (n_series, "Séries"), (n_eps, "Épisodes"), (n_dev, "Appareils reliés"))):
+        t = tk.Frame(tiles, bg=PANEL, highlightbackground=LINE, highlightthickness=1)
+        t.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 10, 0))
+        tiles.grid_columnconfigure(i, weight=1, uniform="t")
+        tk.Label(t, text=lab, fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w", padx=16, pady=(14, 0))
+        tk.Label(t, textvariable=var, fg=TXT, bg=PANEL, font=(FS, 24)).pack(anchor="w", padx=16, pady=(0, 14))
+
+    st = section(p, "État")
+    lan_var, ts_var, folder_var, dev_var = tk.StringVar(), tk.StringVar(), tk.StringVar(value=server.cfg["folder"]), tk.StringVar()
+    kv(st, "Réseau local", lan_var, mono=True)
+    ts_lbl = kv(st, "Accès à distance", ts_var)
+    kv(st, "Dossier de la bibliothèque", folder_var)
+    dev_lbl = kv(st, "Dernière activité", dev_var)
+
+    recent = section(p, "Activité récente")
+    mini_log = tk.Text(recent, bg=PANEL, fg=DIM, relief="flat", font=(MONO, 9), height=8, bd=0, state="disabled", wrap="none", highlightthickness=0)
+    mini_log.pack(fill="x")
+
+    # ================================================================== Bibliothèque
+    p = page("lib", "Bibliothèque", "Bibliothèque", "Le dossier où tu ranges tes films, séries et vidéos.")
+    b = section(p, "Dossier", "Chaque film dans le dossier, chaque série dans un sous-dossier. "
+                             "FLIXORA récupère les affiches et les infos automatiquement.")
+    tk.Label(b, textvariable=folder_var, fg=TXT, bg=PANEL2, font=(MONO, 10), anchor="w", padx=12, pady=9).pack(fill="x", pady=(0, 12))
+    row = tk.Frame(b, bg=PANEL)
+    row.pack(fill="x")
+
+    def open_folder():
+        pth = server.cfg["folder"]
+        prepare_folder(pth)
+        if IS_WIN:
+            os.startfile(pth)
+        else:
+            subprocess.Popen(["xdg-open", pth])
+
+    def change_folder():
+        pth = filedialog.askdirectory(initialdir=server.cfg["folder"], title="Choisir le dossier de la bibliothèque")
+        if pth:
+            server.cfg["folder"] = os.path.normpath(pth)
+            save_config(server.cfg)
+            folder_var.set(server.cfg["folder"])
+            server.library.scan()
+            server.refresh_stats()
+            server.event("Nouveau dossier : " + server.cfg["folder"])
+
+    def rescan():
+        server.library.online.forget_misses()
+        server.library.scan()
+        server.refresh_stats()
+        server.event("Bibliothèque analysée à nouveau")
+    button(row, "Ouvrir le dossier", open_folder, "primary")
+    button(row, "Changer de dossier", change_folder)
+    button(row, "Analyser à nouveau", rescan)
+
+    b = section(p, "Contenu")
+    kv(b, "Films", n_films)
+    kv(b, "Séries", n_series)
+    kv(b, "Épisodes", n_eps)
+
+    # ================================================================== Appareils
+    p = page("dev", "Appareils", "Appareils", "Les téléphones reliés à ce serveur.")
+    b = section(p, "Relier un téléphone",
+                "Sur le téléphone, connecté au même Wi-Fi : FLIXORA → Relier. Une demande s'affiche ici, il suffit de l'accepter. "
+                "Chaque appareil reçoit sa propre clé : il reste connecté, même si le code ci-dessous change.")
+    code_row = tk.Frame(b, bg=PANEL)
+    code_row.pack(fill="x", pady=(0, 12))
+    tk.Label(code_row, text="Adresse", fg=DIM, bg=PANEL, font=(F, 9)).grid(row=0, column=0, sticky="w")
+    tk.Label(code_row, text="Code de liaison", fg=DIM, bg=PANEL, font=(F, 9)).grid(row=0, column=1, sticky="w", padx=(40, 0))
+    tk.Label(code_row, text="%s:%d" % (local_ip(), PORT), fg=TXT, bg=PANEL, font=(MONO, 14)).grid(row=1, column=0, sticky="w")
+    code_lbl = tk.Label(code_row, text=server.cfg["code"], fg=TXT, bg=PANEL, font=(MONO, 14, "bold"))
+    code_lbl.grid(row=1, column=1, sticky="w", padx=(40, 0))
+    row = tk.Frame(b, bg=PANEL)
+    row.pack(fill="x")
+
+    def new_code():
+        server.cfg["code"] = "%04d" % random.randint(0, 9999)
+        save_config(server.cfg)
+        code_lbl.config(text=server.cfg["code"])
+        server.event("Nouveau code de liaison. Les appareils déjà reliés restent connectés.")
+
+    def kick_all():
+        if not messagebox.askyesno("FLIXORA Server", "Déconnecter tous les appareils (reliés et invités) ?\n"
+                                   "Chacun devra être relié ou invité à nouveau.", icon="warning"):
+            return
+        server.cfg["code"] = "%04d" % random.randint(0, 9999)
+        server.cfg["keys"] = {}
+        save_config(server.cfg)
+        code_lbl.config(text=server.cfg["code"])
+        server.event("Tous les appareils ont été déconnectés.")
+    button(row, "Nouveau code", new_code)
+    button(row, "Déconnecter tous les appareils", kick_all, "danger")
+
+    b = section(p, "Appareils récents")
+    dev_box = tk.Frame(b, bg=PANEL)
+    dev_box.pack(fill="x")
+
+    def refresh_devices():
+        for w in dev_box.winfo_children():
+            w.destroy()
+        ph = sorted(server.phones.items(), key=lambda kv_: -kv_[1][0])
+        n_dev.set(str(len(ph)))
+        if not ph:
+            tk.Label(dev_box, text="Aucun appareil pour l'instant.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
+        for name, v in ph:
+            r = tk.Frame(dev_box, bg=PANEL)
+            r.pack(fill="x", pady=4)
+            fresh = time.time() - v[0] < 900
+            tk.Label(r, text="●", fg=OK if fresh else MUTED, bg=PANEL, font=(F, 9)).pack(side="left")
+            tk.Label(r, text=name, fg=TXT, bg=PANEL, font=(FS, 10)).pack(side="left", padx=(8, 0))
+            tk.Label(r, text=("À distance" if len(v) > 2 and v[2] else "Réseau local") + "  ·  " + ago(v[0]),
+                     fg=DIM, bg=PANEL, font=(F, 9)).pack(side="right")
+
+    # ================================================================== Accès à distance
+    p = page("remote", "Accès à distance", "Accès à distance", "Regarder hors de chez toi grâce à Tailscale, sans ouvrir de port.")
+    b = section(p, "Tailscale")
+    remote_lbl = tk.Label(b, text="", fg=TXT, bg=PANEL, font=(F, 10), justify="left", wraplength=680, anchor="w")
+    remote_lbl.pack(fill="x", pady=(0, 12))
+    rb = tk.Frame(b, bg=PANEL)
+    rb.pack(fill="x")
+
+    def refresh_remote():
+        ts = tailscale_ip()
+        if ts:
+            remote_lbl.config(text="Connecté  ·  %s:%d\nLes appareils autorisés peuvent regarder depuis n'importe quel réseau tant que ce PC est allumé." % (ts, PORT), fg=OK)
+            ts_var.set("Actif (Tailscale %s)" % ts)
+            ts_lbl.config(fg=OK)
+        else:
+            remote_lbl.config(text="Non connecté. Installe Tailscale et connecte-toi avec le même compte sur ce PC et sur le téléphone.", fg=WARN)
+            ts_var.set("Inactif")
+            ts_lbl.config(fg=WARN)
+
+    def auto_tailscale():
+        if IS_WIN and not tailscale_installed() and not server.cfg.get("ts_auto_done"):
+            server.cfg["ts_auto_done"] = True
+            save_config(server.cfg)
+
+            def run():
+                install_tailscale(lambda m: log_queue.put(time.strftime("%H:%M:%S  ") + m))
+                root.after(0, refresh_remote)
+            threading.Thread(target=run, daemon=True).start()
+    root.after(4000, auto_tailscale)
+    button(rb, "Installer Tailscale", lambda: threading.Thread(target=lambda: (install_tailscale(
+        lambda m: log_queue.put(time.strftime("%H:%M:%S  ") + m)), root.after(0, refresh_remote)), daemon=True).start())
+    button(rb, "Console Tailscale", lambda: __import__("webbrowser").open("https://login.tailscale.com/admin/machines"))
+    button(rb, "Actualiser", refresh_remote)
+
+    def invite_code():
+        import base64
+        hosts = [h for h in all_hosts() if not h.startswith(local_ip())]
+        data = json.dumps({"h": hosts, "c": server.new_key("Invité à distance"), "n": socket.gethostname()}, separators=(",", ":"))
+        return "FLIXORA-" + base64.urlsafe_b64encode(data.encode("utf-8")).decode().rstrip("=")
+
+    def open_invite():
+        w = tk.Toplevel(root)
+        w.title("Inviter un appareil")
+        w.configure(bg=PANEL)
+        w.geometry("600x500")
+        w.transient(root)
+        tk.Label(w, text="Inviter un appareil distant", fg=TXT, bg=PANEL, font=(FS, 15)).pack(anchor="w", padx=24, pady=(22, 4))
+        if not tailscale_ip():
+            tk.Label(w, text="Tailscale n'est pas connecté sur ce PC. Connecte-le avant d'envoyer l'invitation.",
+                     fg=WARN, bg=PANEL, font=(F, 10), wraplength=550, justify="left").pack(anchor="w", padx=24, pady=(4, 0))
+        steps = tk.Frame(w, bg=PANEL)
+        steps.pack(fill="x", padx=24, pady=10)
+        for i, s_ in enumerate(("La personne installe Tailscale sur son téléphone et crée un compte.",
+                                "Dans la console Tailscale, partage ce PC avec elle (Share). Elle ne voit que ce PC.",
+                                "Envoie-lui le code d'invitation ci-dessous.",
+                                "Dans FLIXORA sur son téléphone : « J'ai un code d'invitation », puis coller.")):
+            r = tk.Frame(steps, bg=PANEL)
+            r.pack(fill="x", pady=3)
+            tk.Label(r, text=str(i + 1), fg="white", bg=RED, font=(FS, 9), width=2).pack(side="left", anchor="n")
+            tk.Label(r, text=s_, fg=TXT, bg=PANEL, font=(F, 10), wraplength=500, justify="left").pack(side="left", padx=10)
+        tk.Label(w, text="L'accès est permanent. Pour le retirer : Appareils → Déconnecter tous les appareils.",
+                 fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w", padx=24)
+        code = invite_code()
+        box = tk.Text(w, height=4, wrap="char", bg=BG, fg=TXT, relief="flat", font=(MONO, 10), padx=10, pady=8)
+        box.insert("1.0", code)
+        box.configure(state="disabled")
+        box.pack(fill="x", padx=24, pady=(12, 10))
+
+        def copy():
+            root.clipboard_clear()
+            root.clipboard_append(code)
+            server.event("✓ Code d'invitation copié")
+            cb.config(text="Copié")
+        crow = tk.Frame(w, bg=PANEL)
+        crow.pack(anchor="w", padx=24, pady=4)
+        cb = button(crow, "Copier le code", copy, "primary")
+        button(crow, "Partager ce PC dans Tailscale", lambda: __import__("webbrowser").open("https://login.tailscale.com/admin/machines"))
+        button(crow, "Fermer", w.destroy, "ghost")
+
+    b = section(p, "Inviter quelqu'un", "Donne l'accès à une personne qui n'habite pas chez toi. Elle reste connectée jusqu'à ce que tu la retires.")
+    button(b, "Créer une invitation", open_invite, "primary")
+    refresh_remote()
+
+    # ================================================================== Comptes
+    p = page("acc", "Comptes", "Comptes", "Chaque personne se connecte sur son téléphone (Discord ou e-mail) et a sa propre progression.")
+    b = section(p, "Comptes")
+    acc_box = tk.Frame(b, bg=PANEL)
+    acc_box.pack(fill="x")
+    b = section(p, "Tickets", "Règle le nombre de tickets d'un compte. Le téléphone le reçoit à sa prochaine synchronisation.")
+    trow = tk.Frame(b, bg=PANEL)
+    trow.pack(fill="x")
+    who_var = tk.StringVar()
+    who_menu = tk.OptionMenu(trow, who_var, "")
+    who_menu.config(bg=PANEL2, fg=TXT, activebackground=LINE, activeforeground=TXT, relief="flat",
+                    highlightthickness=0, font=(F, 10), bd=0, padx=10, pady=5)
+    who_menu["menu"].config(bg=PANEL2, fg=TXT, activebackground=RED, bd=0)
+    who_menu.pack(side="left")
+    tick_var = tk.StringVar(value=str((server.cfg.get("tickets_cmd") or {}).get("value", "")))
+    tk.Entry(trow, textvariable=tick_var, width=9, bg=PANEL2, fg=TXT, insertbackground=TXT, relief="flat", highlightthickness=0, bd=0,
+             font=(F, 11), justify="center").pack(side="left", padx=10, ipady=6)
+    acc_ids = {}
+
+    def acc_label(acc):
+        a = server.accounts.get(acc) or {}
+        return (a.get("name") or "Compte " + acc[-4:]) + ("  (propriétaire)" if acc == server.cfg.get("owner_acc") else "")
+
+    def refresh_accounts():
+        for w in acc_box.winfo_children():
+            w.destroy()
+        accs = sorted(server.accounts.items(), key=lambda kv_: -(kv_[1].get("last") or 0))
+        if not accs:
+            tk.Label(acc_box, text="Aucun compte pour l'instant.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
+        for i, (acc, a) in enumerate(accs):
+            if i:
+                tk.Frame(acc_box, bg=LINE, height=1).pack(fill="x", pady=6)
+            r = tk.Frame(acc_box, bg=PANEL)
+            r.pack(fill="x")
+            blocked = a.get("blocked")
+            info = tk.Frame(r, bg=PANEL)
+            info.pack(side="left")
+            tk.Label(info, text=acc_label(acc), fg=ERR if blocked else TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w")
+            tk.Label(info, text="%s%s  ·  %s  ·  %s tickets%s" % ("E-mail  ·  " if a.get("mail") else "", a.get("phone", "?"), ago(a.get("last")),
+                                                              a.get("tickets") if a.get("tickets") is not None else "?", "  ·  Bloqué" if blocked else ""),
+                     fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
+            if acc != server.cfg.get("owner_acc"):
+                def toggle(acc=acc):
+                    server.accounts[acc]["blocked"] = not server.accounts[acc].get("blocked")
+                    server.save_accounts()
+                    server.event(("Compte bloqué : " if server.accounts[acc]["blocked"] else "Compte débloqué : ") + acc_label(acc))
+                    refresh_accounts()
+                button(r, "Débloquer" if blocked else "Bloquer", toggle, "secondary" if blocked else "danger", side="right", padx=(8, 0))
+                if a.get("mail") and a.get("key"):
+                    def reset(acc=acc):
+                        server.accounts[acc].pop("key", None)
+                        server.save_accounts()
+                        server.event("Mot de passe réinitialisé pour %s : le prochain utilisé deviendra le nouveau" % acc_label(acc))
+                        refresh_accounts()
+                    button(r, "Réinitialiser le mot de passe", reset, side="right", padx=(8, 0))
+        menu = who_menu["menu"]
+        menu.delete(0, "end")
+        acc_ids.clear()
+        for acc, a in accs or [("", {})]:
+            lab = acc_label(acc) if acc else "Ton compte"
+            acc_ids[lab] = acc
+            menu.add_command(label=lab, command=lambda l=lab: who_var.set(l))
+        if who_var.get() not in acc_ids:
+            who_var.set(next(iter(acc_ids)))
+    refresh_accounts()
+
+    def set_tickets():
+        try:
+            n = max(0, min(10 ** 7, int(tick_var.get().strip())))
+        except ValueError:
+            server.event("Tickets : entre un nombre (ex : 500)")
+            return
+        server.set_tickets(acc_ids.get(who_var.get(), ""), n)
+        server.event("✓ Tickets de %s réglés sur %d" % (who_var.get(), n))
+    button(trow, "Appliquer", set_tickets, "primary")
+
+    # ================================================================== Journal
+    p = page("log", "Journal", "Journal", "Tout ce que fait le serveur, en direct.")
+    log = tk.Text(p, bg=PANEL, fg=TXT, relief="flat", font=(MONO, 9), height=30, bd=0, padx=14, pady=12, state="disabled",
+                  highlightbackground=LINE, highlightthickness=1)
+    log.pack(fill="both", expand=True)
+    for t_ in (log, mini_log):
+        t_.tag_config("ok", foreground=OK)
+        t_.tag_config("err", foreground=ERR)
+
+    # ================================================================== Paramètres
+    p = page("set", "Paramètres", "Paramètres", "Démarrage et mises à jour.")
+    if IS_WIN:
+        b = section(p, "Démarrage")
+        auto_var = tk.BooleanVar(value=os.path.isfile(startup_file()))
+        tk.Checkbutton(b, text="Lancer FLIXORA Server au démarrage de Windows", variable=auto_var,
+                       command=lambda: set_startup(auto_var.get()), bg=PANEL, fg=TXT, selectcolor=PANEL2,
+                       activebackground=PANEL, activeforeground=TXT, font=(F, 10), bd=0, highlightthickness=0).pack(anchor="w")
+    b = section(p, "Mises à jour", "Les mises à jour sont vérifiées toutes les 2 minutes et installées automatiquement (fichiers signés).")
+    kv(b, "Version installée", text="1.0.%s" % BUILD)
+    upd_state = kv(b, "État", text="À jour", color=OK)
+    tk.Frame(b, bg=PANEL, height=8).pack()
+    button(b, "Rechercher maintenant", lambda: look_for_update(once=True))
+
+    # ------------------------------------------------------------------ mises à jour
     upd_info = {}
 
     def do_update():
@@ -3416,22 +3781,15 @@ def run_gui():
         threading.Thread(target=run, daemon=True).start()
 
     def auto_update():
-        # toute seule : on attend la fin d'un envoi vers le téléphone, et une réparation au plus 15 min
-        # (une longue réparation reprend toute seule après le redémarrage)
         waited = time.time() - auto_update.__dict__.setdefault("since", time.time())
         if server.sending or (server.upscaler and server.upscaler.jobs and waited < 15 * 60):
             root.after(60 * 1000, auto_update)
             return
         auto_update.since = time.time()
         do_update()
+    button(upd_frame, "Mettre à jour", do_update, "primary", side="right", padx=(0, 10))
 
-    upd_btn = tk.Button(upd_frame, text="Mettre à jour", command=do_update, relief="flat", cursor="hand2",
-                        bg=RED, fg="white", activebackground="#b20710", activeforeground="white",
-                        font=("Segoe UI", 10, "bold"), padx=12, pady=4, bd=0)
-    upd_btn.pack(side="right", padx=10)
-    restart_queue = queue.Queue()
-
-    def look_for_update():
+    def look_for_update(once=False):
         def run():
             try:
                 r = check_update()
@@ -3440,329 +3798,82 @@ def run_gui():
             if r:
                 upd_info.update({"build": r[0], "code": r[1], "sig": r[2]})
                 update_queue.put(r[0])
+            elif once:
+                log_queue.put(time.strftime("%H:%M:%S  ") + "✓ FLIXORA Server est à jour")
         threading.Thread(target=run, daemon=True).start()
-        root.after(2 * 60 * 1000, look_for_update)      # toutes les 2 min
+        if not once:
+            root.after(2 * 60 * 1000, look_for_update)
 
-    update_queue = queue.Queue()
-
-    def card(title):
-        f = tk.Frame(root, bg=PANEL)
-        f.pack(fill="x", padx=22, pady=6)
-        tk.Label(f, text=title, fg=DIM, bg=PANEL, font=("Segoe UI", 9, "bold")).pack(
-            anchor="w", padx=14, pady=(10, 0))
-        return f
-
-    c1 = card("RELIER UN TÉLÉPHONE")
-    tk.Label(c1, text="Ouvre FLIXORA sur ton téléphone (même Wi-Fi) et appuie sur « Relier ».\n"
-                      "Tu n'auras plus qu'à cliquer sur « Accepter » ici.",
-             fg=TXT, bg=PANEL, font=("Segoe UI", 10), justify="left").pack(anchor="w", padx=14, pady=(4, 4))
-    row = tk.Frame(c1, bg=PANEL)
-    row.pack(fill="x", padx=14, pady=(0, 10))
-    tk.Label(row, text="Si besoin, à la main :  adresse", fg=DIM, bg=PANEL,
-             font=("Segoe UI", 9)).pack(side="left")
-    tk.Label(row, text=local_ip(), fg=TXT, bg=PANEL, font=("Consolas", 10, "bold")).pack(side="left", padx=(6, 14))
-    tk.Label(row, text="code", fg=DIM, bg=PANEL, font=("Segoe UI", 9)).pack(side="left")
-    code_lbl = tk.Label(row, text=server.cfg["code"], fg=RED, bg=PANEL, font=("Consolas", 10, "bold"))
-    code_lbl.pack(side="left", padx=6)
-
-    c2 = card("TON DOSSIER : METS TOUT ICI (films, séries, vidéos)")
-    folder_var = tk.StringVar(value=server.cfg["folder"])
-    tk.Label(c2, textvariable=folder_var, fg=TXT, bg=PANEL, font=("Segoe UI", 10),
-             wraplength=480, justify="left").pack(anchor="w", padx=14, pady=(4, 2))
-    btns = tk.Frame(c2, bg=PANEL)
-    btns.pack(fill="x", padx=14, pady=(8, 12))
-
-    def mkbtn(parent, text, cmd, primary=False):
-        b = tk.Button(parent, text=text, command=cmd, relief="flat", cursor="hand2",
-                      bg=RED if primary else "#2a2a2a", fg="white",
-                      activebackground="#b20710", activeforeground="white",
-                      font=("Segoe UI", 10, "bold"), padx=12, pady=5, bd=0)
-        b.pack(side="left", padx=(0, 8))
-        return b
-
-    def open_folder():
-        p = server.cfg["folder"]
-        prepare_folder(p)
-        if IS_WIN:
-            os.startfile(p)
-        else:
-            subprocess.Popen(["xdg-open", p])
-
-    def change_folder():
-        p = filedialog.askdirectory(initialdir=server.cfg["folder"],
-                                    title="Choisis le dossier où tu mets tes films et séries")
-        if p:
-            server.cfg["folder"] = os.path.normpath(p)
-            save_config(server.cfg)
-            folder_var.set(server.cfg["folder"])
-            server.library.scan()
-            server.refresh_stats()
-            server.event("Nouveau dossier : " + server.cfg["folder"])
-
-    def rescan():
-        server.library.online.forget_misses()
-        server.library.scan()
-        server.refresh_stats()
-        server.event("Dossier relu")
-
-    def new_code():
-        # change seulement le code pour relier de NOUVEAUX téléphones : ceux déjà reliés et les invités restent connectés
-        server.cfg["code"] = "%04d" % random.randint(0, 9999)
-        save_config(server.cfg)
-        code_lbl.config(text=server.cfg["code"])
-        server.event("Nouveau code. Les téléphones déjà reliés et les invités restent connectés.")
-
-    def kick_all():
-        from tkinter import messagebox
-        if not messagebox.askyesno("FLIXORA", "Déconnecter TOUS les téléphones (toi, ta famille et les invités) ?\n"
-                                   "Chacun devra être relié ou réinvité."):
-            return
-        server.cfg["code"] = "%04d" % random.randint(0, 9999)
-        server.cfg["keys"] = {}
-        save_config(server.cfg)
-        code_lbl.config(text=server.cfg["code"])
-        server.event("Tous les téléphones ont été déconnectés.")
-
-    c4 = card("REGARDER LOIN DE CHEZ TOI (école, chez un pote…)")
-    remote_var = tk.StringVar()
-    remote_lbl = tk.Label(c4, textvariable=remote_var, fg=TXT, bg=PANEL, font=("Segoe UI", 10),
-                          justify="left", wraplength=480)
-    remote_lbl.pack(anchor="w", padx=14, pady=(4, 4))
-    rb = tk.Frame(c4, bg=PANEL)
-    rb.pack(fill="x", padx=14, pady=(0, 10))
-
-    def refresh_remote():
-        ts = tailscale_ip()
-        if ts:
-            remote_var.set("✓ Actif avec Tailscale (%s). Ton téléphone peut regarder tes films de partout "
-                           "tant que ce PC est allumé." % ts)
-            remote_lbl.config(fg="#46d369")
-        else:
-            remote_var.set("Installe Tailscale (gratuit) sur ce PC et sur ton téléphone, avec le même compte. "
-                           "Ensuite FLIXORA marche de partout, pas seulement sur ton Wi-Fi.")
-            remote_lbl.config(fg=TXT)
-
-    def open_ts():
-        import webbrowser
-        webbrowser.open("https://tailscale.com/download")
-
-    refresh_remote()
-
-    def auto_tailscale():
-        # une seule fois : installer Tailscale tout seul s'il manque
-        if IS_WIN and not tailscale_installed() and not server.cfg.get("ts_auto_done"):
-            server.cfg["ts_auto_done"] = True
-            save_config(server.cfg)
-
-            def run():
-                install_tailscale(lambda m: log_queue.put(time.strftime("%H:%M:%S  ") + m))
-                root.after(0, refresh_remote)
-            threading.Thread(target=run, daemon=True).start()
-    root.after(4000, auto_tailscale)
-
-    mkbtn(rb, "Installer Tailscale", lambda: threading.Thread(target=lambda: (install_tailscale(
-        lambda m: log_queue.put(time.strftime("%H:%M:%S  ") + m)), root.after(0, refresh_remote)), daemon=True).start())
-    mkbtn(rb, "Page Tailscale", open_ts)
-
-    def setup_wake():
-        prepare_wake()
-        log_queue.put(time.strftime("%H:%M:%S  ") + "Réveil à distance : accepte la fenêtre de Windows. "
-                      "Il reste à activer « Wake on LAN » dans le BIOS (voir le mode d'emploi).")
-    mkbtn(rb, "Vérifier", refresh_remote)
-    mkbtn(btns, "📂  Dossier", open_folder)
-    mkbtn(btns, "Changer", change_folder)
-    mkbtn(btns, "Relire", rescan)
-    mkbtn(btns, "Nouveau code", new_code)
-    mkbtn(btns, "Déconnecter tout le monde", kick_all)
-
-    # tickets du compte (envoyés au téléphone à la prochaine synchro)
-    # ---- COMPTES : chaque personne de la famille se connecte avec Discord sur son téléphone
-    c6 = card("COMPTES  (chaque personne se connecte avec Discord)")
-    acc_box = tk.Frame(c6, bg=PANEL)
-    acc_box.pack(fill="x", padx=14, pady=(6, 4))
-    trow = tk.Frame(c6, bg=PANEL)
-    trow.pack(fill="x", padx=14, pady=(4, 12))
-    tk.Label(trow, text="Tickets de", fg=TXT, bg=PANEL, font=("Segoe UI", 10)).pack(side="left")
-    who_var = tk.StringVar()
-    who_menu = tk.OptionMenu(trow, who_var, "")
-    who_menu.config(bg="#2a2a2a", fg=TXT, activebackground="#3a3a3a", activeforeground=TXT, relief="flat",
-                    highlightthickness=0, font=("Segoe UI", 10))
-    who_menu.pack(side="left", padx=8)
-    tick_var = tk.StringVar(value=str((server.cfg.get("tickets_cmd") or {}).get("value", "")))
-    tk.Entry(trow, textvariable=tick_var, width=8, bg="#2a2a2a", fg=TXT, insertbackground=TXT, relief="flat",
-             font=("Segoe UI", 12, "bold"), justify="center").pack(side="left", padx=6, ipady=4)
-    acc_ids = {}
-
-    def acc_label(acc):
-        a = server.accounts.get(acc) or {}
-        return (a.get("name") or "Compte " + acc[-4:]) + ("  (toi)" if acc == server.cfg.get("owner_acc") else "")
-
-    def refresh_accounts():
-        for w in acc_box.winfo_children():
-            w.destroy()
-        accs = sorted(server.accounts.items(), key=lambda kv: -(kv[1].get("last") or 0))
-        if not accs:
-            tk.Label(acc_box, text="Aucun compte pour l'instant : sur chaque téléphone, FLIXORA demande de se connecter avec Discord.",
-                     fg=DIM, bg=PANEL, font=("Segoe UI", 9), anchor="w", justify="left", wraplength=560).pack(fill="x")
-        for acc, a in accs:
-            row = tk.Frame(acc_box, bg=PANEL)
-            row.pack(fill="x", pady=2)
-            ago = int(time.time() - (a.get("last") or 0))
-            when = "à l'instant" if ago < 60 else "il y a %d min" % (ago // 60) if ago < 3600 else \
-                "il y a %d h" % (ago // 3600) if ago < 86400 else "il y a %d j" % (ago // 86400)
-            blocked = a.get("blocked")
-            tk.Label(row, text=("⛔ " if blocked else "● ") + acc_label(acc) + ("  ✉" if a.get("mail") else ""), fg="#ff6b6b" if blocked else "#46d369",
-                     bg=PANEL, font=("Segoe UI", 10, "bold")).pack(side="left")
-            tk.Label(row, text="   %s · %s · %s tickets" % (a.get("phone", "?"), when,
-                                                         a.get("tickets") if a.get("tickets") is not None else "?"),
-                     fg=DIM, bg=PANEL, font=("Segoe UI", 9)).pack(side="left")
-            if acc != server.cfg.get("owner_acc"):
-                def toggle(acc=acc):
-                    server.accounts[acc]["blocked"] = not server.accounts[acc].get("blocked")
-                    server.save_accounts()
-                    server.event(("Compte bloqué : " if server.accounts[acc]["blocked"] else "Compte débloqué : ") + acc_label(acc))
-                    refresh_accounts()
-                mkbtn(row, "Débloquer" if blocked else "Bloquer", toggle).pack(side="right")
-                if a.get("mail") and a.get("key"):
-                    def reset(acc=acc):
-                        server.accounts[acc].pop("key", None)
-                        server.save_accounts()
-                        server.event("Mot de passe oublié pour %s : le prochain mot de passe utilisé deviendra le nouveau" % acc_label(acc))
-                        refresh_accounts()
-                    mkbtn(row, "Mot de passe oublié", reset).pack(side="right", padx=4)
-        # menu des tickets
-        menu = who_menu["menu"]
-        menu.delete(0, "end")
-        acc_ids.clear()
-        for acc, a in accs or [("", {})]:
-            lab = acc_label(acc) if acc else "ton compte"
-            acc_ids[lab] = acc
-            menu.add_command(label=lab, command=lambda l=lab: who_var.set(l))
-        if who_var.get() not in acc_ids:
-            who_var.set(next(iter(acc_ids)))
-    refresh_accounts()
-
-    def accounts_tick():
-        if len(server.accounts) != getattr(accounts_tick, "n", -1) or int(time.time()) % 30 < 3:
-            accounts_tick.n = len(server.accounts)
-            refresh_accounts()
-        root.after(3000, accounts_tick)
-    root.after(3000, accounts_tick)
-
-    def set_tickets():
-        try:
-            n = max(0, min(10 ** 7, int(tick_var.get().strip())))
-        except ValueError:
-            server.event("Tickets : écris un nombre (ex : 500)")
-            return
-        acc = acc_ids.get(who_var.get(), "")
-        server.set_tickets(acc, n)
-        server.event("✓ Tickets de %s réglés sur %d : son téléphone les reçoit à sa prochaine synchro." % (who_var.get(), n))
-    mkbtn(trow, "Mettre", set_tickets, True)
-
-    # ---- inviter un téléphone de loin (ex : tes parents à la mer)
-    def invite_code():
-        import base64
-        hosts = [h for h in all_hosts() if not h.startswith(local_ip())]
-        # chaque invitation a sa propre clé permanente : la personne reste connectée pour toujours
-        data = json.dumps({"h": hosts, "c": server.new_key("Invité de loin"), "n": socket.gethostname()}, separators=(",", ":"))
-        return "FLIXORA-" + base64.urlsafe_b64encode(data.encode("utf-8")).decode().rstrip("=")
-
-    def open_invite():
-        w = tk.Toplevel(root)
-        w.title("Inviter un téléphone de loin")
-        w.configure(bg=BG)
-        w.geometry("560x470")
-        tk.Label(w, text="Inviter un téléphone de loin", fg=TXT, bg=BG, font=("Segoe UI", 15, "bold")).pack(anchor="w", padx=20, pady=(18, 6))
-        if not tailscale_ip():
-            tk.Label(w, text="⚠ Tailscale n'est pas connecté sur ce PC : ouvre Tailscale et connecte-toi d'abord.",
-                     fg="#ff6b6b", bg=BG, font=("Segoe UI", 10, "bold"), wraplength=510, justify="left").pack(anchor="w", padx=20, pady=4)
-        steps = ("1.  La personne installe Tailscale sur son téléphone (Play Store) et crée un compte gratuit.\n"
-                 "2.  Toi : clique « Partager mon PC dans Tailscale », choisis ce PC → « Share » → envoie le lien d'invitation. "
-                 "Elle l'ouvre et accepte : elle voit seulement ce PC, rien d'autre chez toi.\n"
-                 "3.  Envoie-lui le code ci-dessous (Discord, WhatsApp…).\n"
-                 "4.  Sur son téléphone : FLIXORA → se connecter avec Discord → « J'ai un code d'invitation » → coller.\n"
-                 "C'est tout : elle regarde de partout, tant que ton PC est allumé avec FLIXORA PC ouvert.\n"
-                 "Elle reste connectée pour toujours, même si tu changes le code. Pour retirer tout le monde : « Déconnecter tout le monde ».")
-        tk.Label(w, text=steps, fg=TXT, bg=BG, font=("Segoe UI", 10), wraplength=515, justify="left").pack(anchor="w", padx=20, pady=6)
-        brow = tk.Frame(w, bg=BG)
-        brow.pack(anchor="w", padx=20, pady=6)
-        mkbtn(brow, "Partager mon PC dans Tailscale", lambda: __import__("webbrowser").open("https://login.tailscale.com/admin/machines"))
-        code = invite_code()
-        box = tk.Text(w, height=4, wrap="char", bg="#1e1e1e", fg="#46d369", relief="flat", font=("Consolas", 10))
-        box.insert("1.0", code)
-        box.configure(state="disabled")
-        box.pack(fill="x", padx=20, pady=(10, 6))
-
-        def copy():
-            root.clipboard_clear()
-            root.clipboard_append(code)
-            server.event("✓ Code d'invitation copié : colle-le dans un message pour la personne")
-        crow = tk.Frame(w, bg=BG)
-        crow.pack(anchor="w", padx=20, pady=6)
-        mkbtn(crow, "Copier le code", copy, True)
-        mkbtn(crow, "Fermer", w.destroy)
-    irow = tk.Frame(c6, bg=PANEL)
-    irow.pack(fill="x", padx=14, pady=(0, 12))
-    mkbtn(irow, "Inviter un téléphone de loin", open_invite, True)
-    tk.Label(irow, text="(ta famille, même à la mer)", fg=DIM, bg=PANEL, font=("Segoe UI", 9)).pack(side="left")
-
-    # (carte « Qualité » retirée : tes vidéos restent comme tu les as mises ;
-    #  seul le son illisible par le téléphone est réparé, sans toucher à l'image)
-
-    if IS_WIN:
-        c3 = tk.Frame(root, bg=BG)
-        c3.pack(fill="x", padx=22, pady=(2, 0))
-        auto_var = tk.BooleanVar(value=os.path.isfile(startup_file()))
-        tk.Checkbutton(c3, text="Lancer FLIXORA PC au démarrage de Windows", variable=auto_var,
-                       command=lambda: set_startup(auto_var.get()), bg=BG, fg=TXT,
-                       selectcolor=PANEL, activebackground=BG, activeforeground=TXT,
-                       font=("Segoe UI", 10)).pack(anchor="w")
-
-    tk.Label(root, text="ACTIVITÉ", fg=DIM, bg=BG, font=("Segoe UI", 9, "bold")).pack(
-        anchor="w", padx=22, pady=(10, 2))
-    log = tk.Text(root, bg=PANEL, fg=TXT, relief="flat", font=("Consolas", 9),
-                  height=10, bd=0, padx=10, pady=8, state="disabled")
-    log.pack(fill="both", expand=True, padx=22, pady=(0, 8))
-    log.tag_config("ok", foreground="#46d369")
-    log.tag_config("err", foreground="#ff6b6b")
-    tk.Label(root, text="Laisse cette fenêtre ouverte pour que le téléphone récupère les nouveautés.  "
-                        "version 1.0.%d" % BUILD, fg=DIM, bg=BG, font=("Segoe UI", 8)).pack(pady=(0, 10))
-
+    # ------------------------------------------------------------------ demande de liaison
     def ask_pair(req, name, ip):
         root.deiconify()
         root.lift()
         win = tk.Toplevel(root)
-        win.title("FLIXORA")
+        win.title("FLIXORA Server")
         win.configure(bg=PANEL)
         win.resizable(False, False)
         win.attributes("-topmost", True)
-        tk.Label(win, text="Relier ce téléphone ?", fg=TXT, bg=PANEL,
-                 font=("Segoe UI", 15, "bold")).pack(padx=30, pady=(22, 6))
-        tk.Label(win, text="%s\n(%s)" % (name, ip), fg=DIM, bg=PANEL,
-                 font=("Segoe UI", 11)).pack(padx=30)
+        tk.Label(win, text="Nouvelle demande de connexion", fg=TXT, bg=PANEL, font=(FS, 14)).pack(anchor="w", padx=28, pady=(24, 4))
+        tk.Label(win, text="Un appareil veut accéder à ta bibliothèque.", fg=DIM, bg=PANEL, font=(F, 10)).pack(anchor="w", padx=28)
+        card = tk.Frame(win, bg=PANEL2)
+        card.pack(fill="x", padx=28, pady=16)
+        tk.Label(card, text=name, fg=TXT, bg=PANEL2, font=(FS, 11)).pack(anchor="w", padx=14, pady=(10, 0))
+        tk.Label(card, text=ip, fg=DIM, bg=PANEL2, font=(MONO, 9)).pack(anchor="w", padx=14, pady=(0, 10))
         bf = tk.Frame(win, bg=PANEL)
-        bf.pack(pady=20)
+        bf.pack(fill="x", padx=28, pady=(0, 22))
 
         def answer(ok):
             server.answer_pair(req, ok)
             win.destroy()
-        mkbtn(bf, "  Accepter  ", lambda: answer(True), True)
-        mkbtn(bf, "Refuser", lambda: answer(False))
+            if ok:
+                root.after(1500, refresh_devices)
+        button(bf, "Refuser", lambda: answer(False), side="right", padx=(8, 0))
+        button(bf, "Accepter", lambda: answer(True), "primary", side="right", padx=(8, 0))
         win.protocol("WM_DELETE_WINDOW", lambda: answer(False))
         win.update_idletasks()
         x = root.winfo_x() + (root.winfo_width() - win.winfo_width()) // 2
-        y = root.winfo_y() + 120
-        win.geometry("+%d+%d" % (max(0, x), max(0, y)))
+        y = root.winfo_y() + 160
+        win.geometry("420x250+%d+%d" % (max(0, x), max(0, y)))
         win.focus_force()
         root.bell()
 
+    # ------------------------------------------------------------------ rafraîchissement
+    def tick():
+        lan_var.set("%s:%d" % (local_ip(), PORT))
+        if server.sending:
+            dev_var.set("Envoi en cours vers un téléphone (%d fichier%s)" % (len(server.sending), "s" if len(server.sending) > 1 else ""))
+            dev_lbl.config(fg=OK)
+        elif server.phones:
+            name, v = max(server.phones.items(), key=lambda kv_: kv_[1][0])
+            dev_var.set("%s  ·  %s" % (name, ago(v[0])))
+            dev_lbl.config(fg=OK if time.time() - v[0] < 900 else TXT)
+        else:
+            dev_var.set("Aucun appareil pour l'instant")
+            dev_lbl.config(fg=MUTED)
+        if int(time.time()) % 10 < 2:
+            refresh_devices()
+        if len(server.accounts) != getattr(tick, "n", -1) or int(time.time()) % 30 < 2:
+            tick.n = len(server.accounts)
+            refresh_accounts()
+        root.after(2000, tick)
+
+    def write_log(widget, line, tag, keep=None):
+        widget.config(state="normal")
+        widget.insert("end", line + "\n", tag)
+        if keep:
+            n = int(widget.index("end-1c").split(".")[0])
+            if n > keep:
+                widget.delete("1.0", "%d.0" % (n - keep))
+        widget.see("end")
+        widget.config(state="disabled")
+
     def pump():
         while not update_queue.empty():
-            b = update_queue.get()
-            upd_var.set("Mise à jour FLIXORA PC 1.0.%d : installation automatique…" % b)
+            bnum = update_queue.get()
+            upd_var.set("Nouvelle version 1.0.%d : installation automatique…" % bnum)
+            upd_state.config(text="Version 1.0.%d disponible" % bnum, fg=WARN)
             if not upd_frame.winfo_ismapped():
-                upd_frame.pack(fill="x", padx=22, pady=(0, 6), after=head)
+                upd_frame.pack(fill="x", padx=34, pady=(14, 0), before=head_anchor)
             auto_update()
         if not restart_queue.empty():
             restart_queue.get()
@@ -3777,7 +3888,7 @@ def run_gui():
         while not folder_queue.empty():
             folder_queue.get()
             root.attributes("-topmost", True)
-            d = filedialog.askdirectory(parent=root, title="Dossier où mettre les vidéos améliorées",
+            d = filedialog.askdirectory(parent=root, title="Dossier des vidéos améliorées",
                                         initialdir=server.cfg.get("enhance_out") or server.cfg["folder"])
             root.attributes("-topmost", False)
             if d:
@@ -3787,23 +3898,24 @@ def run_gui():
             ask_pair(*pair_queue.get())
         while not log_queue.empty():
             line = log_queue.get()
-            log.config(state="normal")
             low = line.lower()
             tag = "ok" if "✓" in line else "err" if any(w in low for w in ("impossible", "erreur", "refus", "introuvable")) else ""
-            log.insert("end", line + "\n", tag)
-            log.see("end")
-            log.config(state="disabled")
+            write_log(log, line, tag)
+            write_log(mini_log, line, tag, keep=8)
         root.after(300, pump)
 
+    show("home")
     try:
         server.start()
-        server.event("FLIXORA PC prêt — port %d" % PORT)
+        server.event("FLIXORA Server démarré sur le port %d" % PORT)
     except OSError as e:
-        server.event("Impossible de démarrer : %s (FLIXORA PC est peut-être déjà ouvert)" % e)
+        status_lbl.config(text="●  Serveur arrêté", fg=ERR)
+        server.event("Impossible de démarrer : %s (FLIXORA est peut-être déjà ouvert)" % e)
+    refresh_devices()
+    tick()
     pump()
     root.after(3000, look_for_update)
     root.after(2500, make_app_shortcuts)
-
     root.mainloop()
 
 

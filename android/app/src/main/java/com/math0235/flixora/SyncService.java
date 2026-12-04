@@ -203,7 +203,7 @@ public class SyncService extends Service {
             Store.syncWithPc(c, base, code);
 
             // téléchargements intelligents : épisode fini -> supprimé, le suivant arrive
-            if (Store.prefs(c).getBoolean("smart", true)) smartDownloads(c, merged);
+            if (Store.prefs(c).getBoolean("smart_v2", false)) smartDownloads(c, merged);
 
             // ------- images
             phase = "images";

@@ -414,10 +414,10 @@ public class MainActivity extends Activity {
         }
 
         @JavascriptInterface
-        public boolean getSmart() { return Store.prefs(MainActivity.this).getBoolean("smart", true); }
+        public boolean getSmart() { return Store.prefs(MainActivity.this).getBoolean("smart_v2", false); }
 
         @JavascriptInterface
-        public void setSmart(boolean v) { Store.prefs(MainActivity.this).edit().putBoolean("smart", v).apply(); }
+        public void setSmart(boolean v) { Store.prefs(MainActivity.this).edit().putBoolean("smart_v2", v).apply(); }
 
         @JavascriptInterface
         public void setAuto(boolean v) {

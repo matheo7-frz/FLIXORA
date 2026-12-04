@@ -1704,7 +1704,7 @@ function settingsHtml(){
   h += '</div>' + connectBox().replace('padding:0 18px 30px', 'padding:0 18px') + '<div class="form" style="padding-top:0">';
   h += '<h3>Copie</h3><div class="box"><div class="switch"><p>Tout télécharger automatiquement<br><small>Désactivé : rien ne se télécharge tout seul, tu choisis avec le bouton « Télécharger » sur chaque film ou épisode, comme Netflix. Activé : tous les films et épisodes arrivent sur le téléphone dès qu'il est sur le même Wi-Fi que le PC.</small></p>' +
     '<button class="tog' + (S.auto ? ' on' : '') + '" onclick="toggleAuto(this)"></button></div>' +
-    '<div class="switch" style="margin-top:14px"><p>Téléchargements intelligents<br><small>Quand tu as fini un épisode, il est supprimé du téléphone et le suivant se télécharge. Ton stockage reste léger.</small></p>' +
+    '<div class="switch" style="margin-top:14px"><p>Téléchargements intelligents<br><small>Désactivé par défaut. Activé : quand tu as fini un épisode téléchargé, il est supprimé et le suivant se télécharge tout seul.</small></p>' +
     '<button class="tog' + (App.getSmart && App.getSmart() ? ' on' : '') + '" onclick="this.classList.toggle(\'on\');App.setSmart(this.classList.contains(\'on\'))"></button></div></div>';
   h += '<h3>Stockage du téléphone</h3><div class="box"><div class="stor"><i style="width:' + usedPct + '%"></i></div>' +
     '<div style="font-size:13px;color:var(--dim)">FLIXORA : ' + size(st.used || 0) + ' • Libre : ' + size(st.free || 0) + '</div>' +
