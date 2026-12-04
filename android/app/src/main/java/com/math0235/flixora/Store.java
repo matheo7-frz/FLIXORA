@@ -451,17 +451,60 @@ public class Store {
                 Net.postJson(base + "/api/store/fun", code, fun, 6000);
             }
         } catch (Exception ignored) { }
+        syncMyList(c, base, code);
+    }
+
+    /** « Ma liste » : changée sur ce téléphone → on l'envoie ; sinon on prend celle du compte (téléphone, PC…) */
+    static void syncMyList(Context c, String base, String code) {
         try {
-            Object remote = Net.getAny(base + "/api/store/mylist", code, 4000);
-            JSONArray pcList = remote instanceof JSONArray ? (JSONArray) remote : new JSONArray();
-            JSONArray mine = new JSONArray(prefs(c).getString("myList", "[]"));
-            Set<String> seen = new HashSet<>();
-            JSONArray out = new JSONArray();
-            for (int i = 0; i < mine.length(); i++) if (seen.add(mine.optString(i))) out.put(mine.optString(i));
-            for (int i = 0; i < pcList.length(); i++) if (seen.add(pcList.optString(i))) out.put(pcList.optString(i));
-            prefs(c).edit().putString("myList", out.toString()).apply();
-            Net.postJson(base + "/api/store/mylist", code, out.toString(), 6000);
+            SharedPreferences p = prefs(c);
+            boolean dirty = p.getBoolean("myList_dirty", false);
+            if (!p.getBoolean("myList_synced", false)) {
+                // 1re fois : on réunit les deux listes, sans rien perdre
+                Object remote = Net.getAny(base + "/api/store/mylist", code, 4000);
+                JSONArray pcList = remote instanceof JSONArray ? (JSONArray) remote : new JSONArray();
+                JSONArray mine = new JSONArray(p.getString("myList", "[]"));
+                Set<String> seen = new HashSet<>();
+                JSONArray out = new JSONArray();
+                for (int i = 0; i < mine.length(); i++) if (seen.add(mine.optString(i))) out.put(mine.optString(i));
+                for (int i = 0; i < pcList.length(); i++) if (seen.add(pcList.optString(i))) out.put(pcList.optString(i));
+                Net.postJson(base + "/api/store/mylist", code, out.toString(), 6000);
+                p.edit().putString("myList", out.toString()).putBoolean("myList_synced", true).putBoolean("myList_dirty", false).apply();
+            } else if (dirty) {
+                Net.postJson(base + "/api/store/mylist", code, p.getString("myList", "[]"), 6000);
+                p.edit().putBoolean("myList_dirty", false).apply();
+            } else {
+                Object remote = Net.getAny(base + "/api/store/mylist", code, 4000);
+                if (remote instanceof JSONArray) p.edit().putString("myList", remote.toString()).apply();
+            }
         } catch (Exception ignored) { }
+    }
+
+    /** au retour dans l'appli : ce qui a été regardé ailleurs avec le même compte (PC, autre téléphone) */
+    static void pullFromPcAsync(final Context c, final Runnable done) {
+        final String base = baseUrl(c), code = code(c);
+        if (base.isEmpty() || account().isEmpty()) return;
+        new Thread(new Runnable() { public void run() {
+            boolean changed = false;
+            try {
+                Object remote = Net.getAny(base + "/api/store/progress", code, 3000);
+                if (remote instanceof JSONObject) {
+                    JSONObject pc = (JSONObject) remote, mine = allProgress(c);
+                    SharedPreferences.Editor ed = progressPrefs(c).edit();
+                    Iterator<String> it = pc.keys();
+                    while (it.hasNext()) {
+                        String k = it.next();
+                        JSONObject r = pc.optJSONObject(k), l = mine.optJSONObject(k);
+                        if (r != null && (l == null || r.optLong("t") > l.optLong("t"))) { ed.putString(k, r.toString()); changed = true; }
+                    }
+                    ed.apply();
+                }
+                String before = prefs(c).getString("myList", "[]");
+                syncMyList(c, base, code);
+                if (!before.equals(prefs(c).getString("myList", "[]"))) changed = true;
+            } catch (Exception ignored) { }
+            if (changed && done != null) done.run();
+        } }).start();
     }
 
     /** envoie vite la progression au PC (sans bloquer), si on le joint */

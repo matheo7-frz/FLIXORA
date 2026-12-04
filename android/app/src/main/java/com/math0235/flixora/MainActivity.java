@@ -185,6 +185,8 @@ public class MainActivity extends Activity {
         web.onResume();
         if (!firstResume) js("window.onAppResume && onAppResume()");
         firstResume = false;
+        // même compte sur le PC ou un autre téléphone : « Reprendre » et « Ma liste » à jour tout de suite
+        Store.pullFromPcAsync(this, new Runnable() { public void run() { js("window.onAppResume && onAppResume()"); } });
         autoSync.run();
         syncH.postDelayed(updCheck, 20000);
     }
@@ -810,7 +812,14 @@ public class MainActivity extends Activity {
         public String getMyList() { return Store.prefs(MainActivity.this).getString("myList", "[]"); }
 
         @JavascriptInterface
-        public void setMyList(String json) { Store.prefs(MainActivity.this).edit().putString("myList", json).apply(); }
+        public void setMyList(String json) {
+            Store.prefs(MainActivity.this).edit().putString("myList", json).putBoolean("myList_dirty", true).apply();
+            // envoyée tout de suite au compte : elle apparaît aussi sur le PC
+            new Thread(new Runnable() { public void run() {
+                String base = Store.baseUrl(MainActivity.this);
+                if (!base.isEmpty()) Store.syncMyList(MainActivity.this, base, Store.code(MainActivity.this));
+            } }).start();
+        }
 
         @JavascriptInterface
         public boolean isMetered() { return Store.metered(MainActivity.this); }

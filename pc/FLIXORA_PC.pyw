@@ -211,6 +211,7 @@ def load_config():
 
 _CFG_LOCK = threading.Lock()
 _SEND_LOCK = threading.Lock()
+_STORE_LOCK = threading.Lock()
 
 
 def save_config(cfg):
@@ -3182,6 +3183,30 @@ class FlixoraServer:
     def store_set(self, key, data, acc=""):
         if key not in self.STORE_KEYS:
             return
+        if key == "progress" and isinstance(data, dict):
+            # même compte sur téléphone et PC : chaque film garde la position la plus récente, d'où qu'elle vienne
+            with _STORE_LOCK:
+                cur = self.store_get("progress", acc)
+                if not isinstance(cur, dict):
+                    cur = {}
+                for vid, v in data.items():
+                    old = cur.get(vid)
+                    if not isinstance(v, dict):
+                        continue
+                    if not isinstance(old, dict) or (v.get("t") or 0) >= (old.get("t") or 0):
+                        cur[vid] = v
+                data = cur
+                self._store_write(key, data, acc)
+            return
+        with _STORE_LOCK:
+            self._store_write(key, data, acc)
+        if key == "fun" and acc and isinstance(data, dict):
+            a = self.accounts.get(acc)
+            if a is not None and a.get("tickets") != data.get("tickets"):
+                a["tickets"] = data.get("tickets")
+                self.save_accounts()
+
+    def _store_write(self, key, data, acc):
         try:
             path = self._store_path(key, acc)
             tmp = path + ".tmp"
@@ -3190,11 +3215,6 @@ class FlixoraServer:
             os.replace(tmp, path)
         except Exception:
             pass
-        if key == "fun" and acc and isinstance(data, dict):
-            a = self.accounts.get(acc)
-            if a is not None and a.get("tickets") != data.get("tickets"):
-                a["tickets"] = data.get("tickets")
-                self.save_accounts()
 
     # ---- comptes (connexion Discord sur chaque téléphone)
     def account_blocked(self, acc):

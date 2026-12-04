@@ -877,6 +877,19 @@ if (window.DESKTOP && !window.App) (function(){
     }
   };
   window.__desktopProgress = function(){ return progress; };
+  /* même compte sur le téléphone : on récupère ce qu'il a regardé, comme Netflix */
+  function pullAccount(){
+    if (document.hidden) return;
+    var r = req('GET', '/api/store/progress'), ch = false;
+    if (r && typeof r === 'object') for (var k in r) {
+      if (!progress[k] || (r[k].t || 0) > (progress[k].t || 0)) { progress[k] = r[k]; ch = true; }
+    }
+    var l = req('GET', '/api/store/mylist');
+    if (Array.isArray(l) && JSON.stringify(l) !== JSON.stringify(myList)) ch = true;
+    if (ch && !document.getElementById('wpv') && window.refreshAll) refreshAll();   // jamais pendant un film
+  }
+  setInterval(pullAccount, 20000);
+  window.addEventListener('focus', function(){ setTimeout(pullAccount, 300); });
   document.documentElement.classList.add('desktop');
 })();
 
@@ -2680,6 +2693,7 @@ document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !(wi
 
 function refreshAll(){
   load();
+  try { myList = JSON.parse(App.getMyList ? App.getMyList() : '[]') || []; } catch(e) {}
   var focused = document.activeElement && document.activeElement.tagName === 'INPUT';
   if (!focused) { render(); refreshSheet(); }
   else if (tab === 'search') doSearch();
