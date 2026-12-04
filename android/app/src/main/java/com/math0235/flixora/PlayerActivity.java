@@ -53,7 +53,7 @@ public class PlayerActivity extends Activity {
     LinearLayout bottom;
     TextView titleView, remainView, centerMsg, seekHint, countdown, subText;
     IconView playBtn;
-    View speedBtn, hdBtn, nextBtn, epBtn, subsBtn, lockOverlay, nextCard, nextFill;
+    View speedBtn, hdBtn, fitBtn, nextBtn, epBtn, subsBtn, lockOverlay, nextCard, nextFill;
     TextView speedText, sleepText;
     long sleepAt = 0; boolean sleepEndEp = false;
     boolean locked = false, nextShown = false, creditsChosen = false;
@@ -320,6 +320,8 @@ public class PlayerActivity extends Activity {
         row.addView(speedBtn);
         hdBtn = textButton(IconView.HD, "Qualité", new View.OnClickListener() { public void onClick(View v) { showQuality(); } });
         row.addView(hdBtn);
+        fitBtn = textButton(IconView.ASPECT, "Taille", new View.OnClickListener() { public void onClick(View v) { showFit(); } });
+        row.addView(fitBtn);
         row.addView(textButton(IconView.LOCK, "Verrouiller", new View.OnClickListener() { public void onClick(View v) { setLocked(true); } }));
         epBtn = textButton(IconView.EPISODES, "Épisodes", new View.OnClickListener() { public void onClick(View v) { showEpisodes(); } });
         row.addView(epBtn);
@@ -889,7 +891,20 @@ public class PlayerActivity extends Activity {
             if (W > 0 && H > 0 && sw > 0 && sh > 0) {
                 float cw = sw * (1 - barL - barR), ch = sh * (1 - barT - barB);   // partie utile du film à l'écran
                 float fit = Math.min(W / cw, H / ch), cover = Math.max(W / cw, H / ch);
-                sc = Math.max(1f, zoomed ? cover : fit);
+                String mode = zoomed ? "fill" : fitMode();
+                float sx, sy;
+                switch (mode) {
+                    case "orig": sx = sy = 1f; break;
+                    case "fill": sx = sy = Math.max(1f, cover); break;
+                    case "stretch": sx = W / cw; sy = H / ch; break;
+                    case "z110": sx = sy = Math.max(1f, fit) * 1.10f; break;
+                    case "z125": sx = sy = Math.max(1f, fit) * 1.25f; break;
+                    case "z150": sx = sy = Math.max(1f, fit) * 1.50f; break;
+                    default: sx = sy = Math.max(1f, fit);       // « auto » : image entière, sans les bandes noires
+                }
+                video.setScaleX(sx);
+                video.setScaleY(sy);
+                return;
             }
         } catch (Exception ignored) { }
         video.setScaleX(sc);
@@ -1162,15 +1177,6 @@ public class PlayerActivity extends Activity {
         choice(list, "Originale · " + orig, !on, new View.OnClickListener() {
             public void onClick(View v) { setHd(false); }
         });
-        final boolean bars = Store.prefs(this).getBoolean("auto_bars", true);
-        choice(list, "Agrandir et enlever les bandes noires" + (bars && (barT > 0 || barL > 0) ? "  (bandes retirées)" : ""), bars, new View.OnClickListener() {
-            public void onClick(View v) {
-                Store.prefs(PlayerActivity.this).edit().putBoolean("auto_bars", !bars).apply();
-                closePanel();
-                if (bars) { barT = barB = barL = barR = 0; applyZoom(); toastHint("Image d'origine"); }
-                else { barChecks = 0; barsFromPc = false; h.removeCallbacks(barCheck); loadBars(id); h.post(barCheck); toastHint("Bandes noires retirées"); }
-            }
-        });
         TextView note = label(src >= 1000 ? "Cette vidéo est déjà en " + (src >= 2000 ? "4K" : "1080p") + " : elle est affichée telle quelle."
                 : "HD 1080p : l'image est agrandie et les détails sont renforcés pendant la lecture, sans halo. Le fichier n'est pas modifié.", 12, false);
         note.setTextColor(0xFFA3A3A3);
@@ -1187,6 +1193,37 @@ public class PlayerActivity extends Activity {
         seekHint.setText(on ? "HD 1080p" : "Qualité originale");
         seekHint.setVisibility(View.VISIBLE);
         h.postDelayed(new Runnable() { public void run() { seekHint.setVisibility(View.GONE); } }, 1200);
+    }
+
+    String fitMode() { return Store.prefs(this).getString("fit_mode", "auto"); }
+
+    /** taille de l'image, comme sur VLC (choix gardé pour les prochains films) */
+    void showFit() {
+        LinearLayout list = openPanel("Taille de l'image");
+        String cur = zoomed ? "fill" : fitMode();
+        String[][] modes = {
+            {"auto", "Auto · image entière, sans bandes noires"},
+            {"fill", "Remplir l'écran · coupe un peu les bords"},
+            {"z110", "Zoom 110 %"},
+            {"z125", "Zoom 125 %"},
+            {"z150", "Zoom 150 %"},
+            {"stretch", "Étirer · remplit tout, sans rien couper"},
+            {"orig", "Original · comme le fichier, avec ses bandes"}};
+        for (final String[] m : modes) {
+            choice(list, m[1], m[0].equals(cur), new View.OnClickListener() {
+                public void onClick(View v) {
+                    Store.prefs(PlayerActivity.this).edit().putString("fit_mode", m[0]).apply();
+                    zoomed = false;
+                    closePanel();
+                    applyZoom();
+                    toastHint(m[1].split(" · ")[0]);
+                }
+            });
+        }
+        TextView note = label("Astuce : écarte deux doigts sur la vidéo pour remplir l'écran, pince pour revenir.", 12, false);
+        note.setTextColor(0xFFA3A3A3);
+        note.setPadding(dp(4), dp(10), dp(4), 0);
+        list.addView(note);
     }
 
     void showSpeed() {
