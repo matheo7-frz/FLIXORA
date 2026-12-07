@@ -671,6 +671,17 @@ html{overflow-x:clip}
 html.desktop #glow{display:none}
 .top10{padding-left:18px;padding-top:16px}
 .slider{overflow-y:hidden;overscroll-behavior-x:contain}
+.sl-wrap{position:relative}
+.sl-btn{display:none}
+html.desktop .sl-btn{display:flex;position:absolute;top:0;bottom:6px;width:4%;min-width:44px;z-index:5;align-items:center;justify-content:center;
+  background:rgba(20,20,20,.55);border:0;color:#fff;cursor:pointer;opacity:0;transition:opacity .2s,background .2s}
+html.desktop .sl-btn.l{left:0;border-radius:0 4px 4px 0}html.desktop .sl-btn.r{right:0;border-radius:4px 0 0 4px}
+html.desktop .sl-wrap:hover .sl-btn{opacity:1}
+html.desktop .sl-btn:hover{background:rgba(20,20,20,.8)}
+html.desktop .sl-btn svg{width:34px;height:34px;fill:#fff;transition:transform .15s}html.desktop .sl-btn:hover svg{transform:scale(1.25)}
+html.desktop .sl-wrap.at-start .sl-btn.l,html.desktop .sl-wrap.at-end .sl-btn.r{opacity:0!important;pointer-events:none}
+html.desktop .slider.dragging{cursor:grabbing;scroll-snap-type:none}
+html.desktop .slider.dragging *{pointer-events:none}
 .top{overflow:visible}
 html:not(.desktop) .top{width:auto;max-width:none}
 html:not(.desktop) .top .num{flex:0 0 auto}
@@ -1351,6 +1362,42 @@ window.onWake = function(state, text){
 /* « Vidéos » et « Musique » : tes vidéos perso et ta musique, lues comme des vidéos */
 function isClip(i){ return i.kind === 'video' || i.kind === 'music'; }
 function isMovie(i){ return i.type === 'film' && !isClip(i); }
+/* ---------- PC : flèches ‹ › au bord des rangées (comme Netflix) + glisser à la souris */
+function rowArrows(){
+  if (!window.DESKTOP && !document.documentElement.classList.contains('desktop')) return;
+  document.querySelectorAll('.slider').forEach(function(sl){
+    if (sl.__arrows) return;
+    sl.__arrows = true;
+    var wrap = document.createElement('div'); wrap.className = 'sl-wrap';
+    sl.parentNode.insertBefore(wrap, sl); wrap.appendChild(sl);
+    ['l', 'r'].forEach(function(side){
+      var b = document.createElement('button');
+      b.className = 'sl-btn ' + side; b.setAttribute('aria-label', side === 'l' ? 'Précédents' : 'Suivants');
+      b.innerHTML = '<svg viewBox="0 0 24 24"><path d="' + (side === 'l' ? 'M15.4 4.6 8 12l7.4 7.4 1.4-1.4L10.8 12l6-6z' : 'M8.6 4.6 16 12l-7.4 7.4-1.4-1.4 6-6-6-6z') + '"/></svg>';
+      b.onclick = function(e){ e.stopPropagation(); sl.scrollBy({left: (side === 'l' ? -1 : 1) * sl.clientWidth * 0.85, behavior: 'smooth'}); };
+      wrap.appendChild(b);
+    });
+    function upd(){
+      wrap.classList.toggle('at-start', sl.scrollLeft < 8);
+      wrap.classList.toggle('at-end', sl.scrollLeft + sl.clientWidth >= sl.scrollWidth - 8);
+    }
+    sl.addEventListener('scroll', upd, {passive: true});
+    setTimeout(upd, 50);
+    // glisser avec la souris (clic maintenu)
+    var down = false, sx = 0, sl0 = 0, moved = false;
+    sl.addEventListener('mousedown', function(e){ if (e.button) return; down = true; moved = false; sx = e.clientX; sl0 = sl.scrollLeft; });
+    window.addEventListener('mousemove', function(e){
+      if (!down) return;
+      var dx = e.clientX - sx;
+      if (Math.abs(dx) > 6) { moved = true; sl.classList.add('dragging'); }
+      if (moved) sl.scrollLeft = sl0 - dx;
+    });
+    window.addEventListener('mouseup', function(){ down = false; setTimeout(function(){ sl.classList.remove('dragging'); }, 0); });
+    sl.addEventListener('click', function(e){ if (moved) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+  });
+}
+if (window.MutationObserver) new MutationObserver(function(){ rowArrows(); }).observe(document.documentElement, {childList: true, subtree: true});
+
 /* ---------- rangement façon Netflix */
 var TOPS = {};
 function natCmp(a, b){ return norm(a.title).localeCompare(norm(b.title), 'fr', {numeric: true}); }
