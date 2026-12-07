@@ -23,6 +23,7 @@ namespace Flixora
         [STAThread]
         static void Main()
         {
+            try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { }   // TLS 1.2 pour l'adresse https
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MainForm());
@@ -279,7 +280,7 @@ namespace Flixora
                 title.Text = "Bibliothèque de " + c.Name;
                 RefreshTsButton();
                 SetStatus(TailscaleExe() == null
-                    ? "Serveur introuvable. Si tu n'habites pas chez " + c.Name + ", installe Tailscale (bouton ci-dessous)."
+                    ? "Serveur introuvable. Le PC de " + c.Name + " est peut-être éteint. Sinon, demande-lui une nouvelle invitation (avec l'accès par Internet)."
                     : "Serveur introuvable. Vérifie que Tailscale est connecté et que le PC de " + c.Name + " est allumé.", true);
                 mainBtn.Text = "Réessayer";
                 mainBtn.Enabled = true;
@@ -298,7 +299,7 @@ namespace Flixora
             c.Hosts.Insert(0, host);
             c.Save();
             SetStatus("Ouverture de FLIXORA…", false);
-            string url = "http://" + host + "/app?k=" + Uri.EscapeDataString(c.Key);
+            string url = Url(host) + "/app?k=" + Uri.EscapeDataString(c.Key);
             if (OpenWindow(url)) { Close(); return; }
             mainBtn.Text = "Réessayer";
             mainBtn.Enabled = true;
@@ -340,12 +341,15 @@ namespace Flixora
             lock (lk) { return result ?? (wrongCode ? "CODE" : null); }
         }
 
+        /// « 192.168.1.20:8787 » → http://… ; l'adresse Internet (https://….ts.net) telle quelle
+        static string Url(string host) { return host.StartsWith("http://") || host.StartsWith("https://") ? host.TrimEnd('/') : "http://" + host; }
+
         /// 1 = connecté, 2 = le serveur répond mais refuse la clé, 0 = pas de réponse
         static int Ping(string host, string key)
         {
             try
             {
-                HttpWebRequest r = (HttpWebRequest)WebRequest.Create("http://" + host + "/api/ping");
+                HttpWebRequest r = (HttpWebRequest)WebRequest.Create(Url(host) + "/api/ping");
                 r.Timeout = 8000;
                 r.ReadWriteTimeout = 8000;
                 r.Headers["X-Code"] = key;

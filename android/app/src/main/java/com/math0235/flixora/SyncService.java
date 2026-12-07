@@ -174,7 +174,7 @@ public class SyncService extends Service {
                 boolean wrongCode = false;
                 for (String h : Store.searchHosts(c)) {
                     try {
-                        JSONObject ping = Net.getJson("http://" + h + "/api/ping", code, h.startsWith("100.") || h.indexOf('.') < 0 || h.contains(".ts.net") ? 7000 : 4000);
+                        JSONObject ping = Net.getJson(Store.url(h) + "/api/ping", code, h.startsWith("100.") || h.indexOf('.') < 0 || h.contains(".ts.net") || h.startsWith("https") ? 8000 : 4000);
                         if (ping.optBoolean("ok")) { newHost = h; break; }
                         wrongCode = true;          // le PC répond, mais il ne connaît plus ce code
                     } catch (Exception ignored) { }
@@ -212,7 +212,7 @@ public class SyncService extends Service {
                 String lan = hs != null && hs.length() > 0 ? hs.optString(0) : "";
                 if (!lan.isEmpty() && !lan.startsWith("100.")) {
                     try {
-                        if (Net.getJson("http://" + lan + "/api/ping", code, 1500).optBoolean("ok")) {
+                        if (Net.getJson(Store.url(lan) + "/api/ping", code, 1500).optBoolean("ok")) {
                             Store.setServer(c, lan, code);
                             base = Store.baseUrl(c);
                         }

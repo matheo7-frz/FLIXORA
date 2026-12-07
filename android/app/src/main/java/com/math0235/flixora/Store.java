@@ -28,6 +28,12 @@ public class Store {
     }
 
     /** identifiant Discord du compte connecté sur ce téléphone ("" si personne) */
+    /** adresse complète d'un PC : « 192.168.1.20:8787 » → http://… ; l'adresse Internet (https://….ts.net) telle quelle */
+    static String url(String h) {
+        if (h == null) return "";
+        return h.startsWith("http://") || h.startsWith("https://") ? h.replaceAll("/+$", "") : "http://" + h;
+    }
+
     static String account() {
         Context c = app;
         return c == null ? "" : c.getSharedPreferences("flixora", Context.MODE_PRIVATE).getString("acc_id", "");
@@ -142,7 +148,7 @@ public class Store {
     }
 
     static boolean hasRemote(Context c) {
-        for (String h : hosts(c)) if (h.startsWith("100.")) return true;
+        for (String h : hosts(c)) if (h.startsWith("100.") || h.startsWith("https://")) return true;
         return false;
     }
 
@@ -159,7 +165,7 @@ public class Store {
         String h = host(c);
         if (h.isEmpty()) return "";
         if (!h.contains(":")) h = h + ":8787";
-        return "http://" + h;
+        return url(h);
     }
 
     /** éléments que l'utilisateur a supprimés du téléphone : on ne les re-télécharge pas tout seul */

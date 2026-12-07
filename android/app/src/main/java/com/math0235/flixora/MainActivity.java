@@ -459,13 +459,13 @@ public class MainActivity extends Activity {
                 if (!h.contains(":")) h = h + ":8787";
                 String phone = (Build.MANUFACTURER + " " + Build.MODEL).trim();
                 try {
-                    JSONObject r = Net.getJson("http://" + h + "/api/pair?name=" + android.net.Uri.encode(phone), "", 4000);
+                    JSONObject r = Net.getJson(Store.url(h) + "/api/pair?name=" + android.net.Uri.encode(phone), "", 4000);
                     String req = r.optString("req");
                     js("onPair('wait'," + q("Clique sur « Accepter » sur ton PC…") + ")");
                     long end = System.currentTimeMillis() + 90000;
                     while (System.currentTimeMillis() < end) {
                         Thread.sleep(1000);
-                        JSONObject st = Net.getJson("http://" + h + "/api/pair/status?req=" + req, "", 4000);
+                        JSONObject st = Net.getJson(Store.url(h) + "/api/pair/status?req=" + req, "", 4000);
                         String state = st.optString("state");
                         if ("ok".equals(state)) {
                             Store.setServer(MainActivity.this, h, st.optString("code"));
@@ -506,7 +506,7 @@ public class MainActivity extends Activity {
                             + "Téléphone : installe FLIXORA (https://github.com/matheo7-frz/FLIXORA/releases/latest/download/FLIXORA.apk), "
                             + "ouvre-le puis « J'ai un code d'invitation » et colle le code.\n"
                             + "PC : lance FLIXORA.exe (https://github.com/matheo7-frz/FLIXORA/releases/latest/download/FLIXORA.exe) et colle le code.\n"
-                            + "Pas chez moi ? Installe Tailscale et accepte mon partage.\n\n" + code;
+                            + (r.optBoolean("internet") ? "Marche de partout, avec du réseau.\n\n" : "Pas chez moi ? Installe Tailscale et accepte mon partage.\n\n") + code;
                     js("window.onInvites && onInvites()");
                     ui.post(new Runnable() { public void run() {
                         Intent i = new Intent(Intent.ACTION_SEND).setType("text/plain").putExtra(Intent.EXTRA_TEXT, msg);
@@ -589,7 +589,7 @@ public class MainActivity extends Activity {
                 for (int k = 0; k < hs.length(); k++) {
                     String h = hs.optString(k);
                     try {
-                        JSONObject o = Net.getJson("http://" + h + "/api/ping", code, 7000);
+                        JSONObject o = Net.getJson(Store.url(h) + "/api/ping", code, 7000);
                         if (!o.optBoolean("ok")) continue;
                         Store.setServer(MainActivity.this, h, code);
                         Store.setHosts(MainActivity.this, o.optJSONArray("hosts"));
@@ -612,7 +612,7 @@ public class MainActivity extends Activity {
                 String h = host.trim();
                 if (!h.contains(":")) h = h + ":8787";
                 try {
-                    JSONObject o = Net.getJson("http://" + h + "/api/ping", code.trim(), 4000);
+                    JSONObject o = Net.getJson(Store.url(h) + "/api/ping", code.trim(), 4000);
                     if (!o.optBoolean("ok")) {
                         js("onConnect(false," + q("Mauvais code. Regarde le code affiché sur le PC.") + ")");
                         return;
@@ -791,7 +791,7 @@ public class MainActivity extends Activity {
                 while (System.currentTimeMillis() < end) {
                     for (String h : Store.hosts(c)) {
                         try {
-                            if (Net.getJson("http://" + h + "/api/ping", code, 2500).optBoolean("ok")) {
+                            if (Net.getJson(Store.url(h) + "/api/ping", code, 2500).optBoolean("ok")) {
                                 Store.setServer(c, h, code);
                                 js("onWake('ok'," + q("Ton PC est allumé !") + ")");
                                 sync();

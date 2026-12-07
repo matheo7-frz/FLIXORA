@@ -9,3 +9,6 @@ pc/flixora_config.json
 *.keystore
 *.pem
 secrets/
+pc/flixora_config.json.*
+pc/flixora_bandes.json
+*.tmp

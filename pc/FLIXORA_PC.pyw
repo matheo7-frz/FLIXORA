@@ -382,6 +382,74 @@ def tailscale_dns():
     return name
 
 
+PUBLIC_PORT = PORT + 2      # porte réservée à Internet (Tailscale Funnel) : règles strictes, jamais « local »
+PUBLIC_URL = ""             # https://….ts.net quand l'accès par Internet est activé
+
+
+def tailscale_exe():
+    exe = shutil.which("tailscale")
+    if not exe and IS_WIN:
+        cand = os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Tailscale", "tailscale.exe")
+        exe = cand if os.path.isfile(cand) else None
+    return exe
+
+
+def funnel_start(log=None):
+    """ouvre FLIXORA sur Internet avec Tailscale Funnel : adresse https fixe, sans Tailscale chez les invités.
+    Renvoie (adresse, lien à ouvrir pour autoriser Funnel la 1re fois)."""
+    global PUBLIC_URL
+    exe = tailscale_exe()
+    if not exe:
+        return "", ""
+    try:
+        r = subprocess.run([exe, "funnel", "--bg", "--yes", "http://127.0.0.1:%d" % PUBLIC_PORT],
+                           capture_output=True, text=True, timeout=30, creationflags=NO_WINDOW)
+        out = (r.stdout or "") + (r.stderr or "")
+    except subprocess.TimeoutExpired as e:
+        out = ((e.stdout or b"") if isinstance(e.stdout, bytes) else (e.stdout or "").encode()).decode("utf-8", "ignore")
+    except Exception as e:
+        out = str(e)
+    m = re.search(r"https://login\.tailscale\.com/\S+", out)
+    if m and "funnel" in out.lower() and "enable" in out.lower():
+        return "", m.group(0)
+    url = funnel_url()
+    if url:
+        PUBLIC_URL = url
+    elif log:
+        log("Accès par Internet : %s" % out.strip()[:160])
+    return url, (m.group(0) if m else "")
+
+
+def funnel_url():
+    """adresse https de FLIXORA sur Internet si Funnel est actif vers la porte Internet"""
+    exe = tailscale_exe()
+    if not exe:
+        return ""
+    try:
+        st = json.loads(subprocess.run([exe, "funnel", "status", "--json"], capture_output=True, text=True,
+                                       timeout=8, creationflags=NO_WINDOW).stdout or "{}")
+        on = any(v for v in (st.get("AllowFunnel") or {}).values())
+        if on and str(PUBLIC_PORT) in json.dumps(st.get("Web") or {}):
+            for hp in (st.get("AllowFunnel") or {}):
+                host = hp.split(":")[0]
+                if host:
+                    return "https://" + host
+    except Exception:
+        pass
+    return ""
+
+
+def funnel_stop():
+    global PUBLIC_URL
+    exe = tailscale_exe()
+    if exe:
+        try:
+            subprocess.run([exe, "funnel", "--https=443", "off"], capture_output=True, timeout=15, creationflags=NO_WINDOW)
+        except Exception:
+            pass
+    PUBLIC_URL = ""
+
+
 def all_hosts():
     """toutes les adresses où le téléphone peut joindre le PC (Wi-Fi, puis à distance)"""
     hosts = ["%s:%d" % (local_ip(), PORT)]
@@ -391,6 +459,8 @@ def all_hosts():
     dns = tailscale_dns()
     if dns:
         hosts.append("%s:%d" % (dns, PORT))
+    if PUBLIC_URL:
+        hosts.append(PUBLIC_URL)          # par Internet : marche de partout, sans Tailscale
     return hosts
 
 
@@ -1462,38 +1532,24 @@ class Library:
                 seasons = self._episodes_from_files(files, 1)
                 items.append(self._serie(show, seasons, None, "loose/" + show.lower()))
 
-            # le même film en plusieurs exemplaires (copie améliorée, doublon…) : un seul dans l'appli
+            # le même film en plusieurs exemplaires (même titre exact et même année) : un seul dans l'appli.
+            # Rien n'est JAMAIS déplacé ni supprimé : les autres exemplaires restent dans ton dossier.
+            # (Plus de rapprochement « presque pareil » : « C'est quoi cette mamie » ≠ « C'est quoi cette famille ».)
             best = {}
             for it in items:
                 if it["type"] != "film" or it.get("kind"):
                     continue
-                k = re.sub(r"\s+(?:1|i|one|partie 1|part 1)$", "", norm(it["title"]))   # « Deadpool 1 » = « Deadpool »
-                # faute de frappe (« deadoopl 2 » = « deadpool 2 ») : même film si presque pareil et mêmes chiffres
-                if k not in best:
-                    import difflib
-                    digits = re.findall(r"\d+", k)
-                    for other in list(best.keys()):
-                        if isinstance(other, str) and re.findall(r"\d+", other) == digits and len(k) >= 5 \
-                                and difflib.SequenceMatcher(None, k, other).ratio() >= 0.8:
-                            k = other
-                            break
+                k = (re.sub(r"\s+(?:1|i|one|partie 1|part 1)$", "", norm(it["title"])), it.get("year") or 0)
                 cur = best.get(k)
                 if cur is None:
                     best[k] = it
-                    continue
-                if it.get("year") and cur.get("year") and it["year"] != cur["year"]:
-                    # même titre mais années différentes (ex : un remake) : deux films distincts
-                    best[(k, it["year"])] = best.get((k, it["year"]), it)
                     continue
                 def score(x):
                     p = self.media.get(x["id"], "")
                     return (1 if COPY_TAG.search(os.path.splitext(os.path.basename(p))[0]) else 0, x.get("size", 0))
                 best[k] = it if score(it) > score(cur) else cur
             keep = set(id(v) for v in best.values())
-            dups = [self.media.get(it["id"]) for it in items if it["type"] == "film" and not it.get("kind") and id(it) not in keep]
             items = [it for it in items if it["type"] != "film" or it.get("kind") or id(it) in keep]
-            if dups:
-                threading.Thread(target=self._trash_dups, args=([d for d in dups if d],), daemon=True).start()
 
             items.sort(key=lambda it: it.get("added", 0), reverse=True)
             if not getattr(self, "_wake", None):
@@ -1505,18 +1561,8 @@ class Library:
             return self.catalog
 
     def _trash_dups(self, paths):
-        """les exemplaires en trop vont dans la Corbeille (récupérables si besoin)"""
-        time.sleep(3)
-        done = 0
-        for p in paths:
-            if not os.path.isfile(p) or p in self.server.sending:
-                continue
-            if send_to_trash(p):
-                done += 1
-                self.server.event("Doublon mis à la Corbeille : %s" % os.path.basename(p))
-        if done:
-            self.scan()
-            self.server.refresh_stats()
+        """désactivé : FLIXORA ne met plus jamais de fichier à la Corbeille"""
+        return
 
     def stats(self):
         films = sum(1 for i in self.catalog["items"] if i["type"] == "film" and not i.get("kind"))
@@ -1642,6 +1688,14 @@ class Handler(BaseHTTPRequestHandler):
     server_version = "FLIXORA"
     app = None  # FlixoraServer
     timeout = 300        # connexion muette (téléphone qui perd le réseau) : libérée au bout de 5 min
+    public = False       # vrai pour la porte Internet (Funnel)
+
+    def _ip(self):
+        """vraie adresse de la personne (derrière Funnel, Tailscale la transmet dans X-Forwarded-For)"""
+        if self.public:
+            fwd = (self.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+            return fwd or "internet"
+        return self.client_address[0]
 
     def log_message(self, *args):
         pass
@@ -1658,7 +1712,7 @@ class Handler(BaseHTTPRequestHandler):
         code = self.headers.get("X-Code") or (query.get("c") or [""])[0]
         if not code:
             return False
-        ip = self.client_address[0]
+        ip = self._ip()
         now = time.time()
         with _FAILS_LOCK:
             f = _FAILS.get(ip)
@@ -1677,6 +1731,11 @@ class Handler(BaseHTTPRequestHandler):
         return ok
 
     def _check_code(self, code):
+        if self.public and code == self.app.cfg["code"]:
+            return False          # par Internet : jamais le code à 4 chiffres, seulement les clés longues
+        return self._check_code2(code)
+
+    def _check_code2(self, code):
         if code == self.app.cfg["code"]:
             return True
         k = (self.app.cfg.get("keys") or {}).get(code)
@@ -1724,9 +1783,11 @@ class Handler(BaseHTTPRequestHandler):
         url = urllib.parse.urlparse(self.path)
         path = urllib.parse.unquote(url.path)
         query = urllib.parse.parse_qs(url.query)
-        client = self.client_address[0]
+        client = self._ip()
         self._stream = None
         try:
+            if path in ("/api/pair", "/api/pair/status") and self.public:
+                return self._send_json({"error": "Relier marche seulement sur le Wi-Fi de la maison"}, 403)
             if path == "/api/pair":
                 # un téléphone demande à se relier : le PC doit accepter
                 name = (query.get("name") or ["Téléphone"])[0][:60]
@@ -1820,7 +1881,7 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json({"error": "blocked"}, 423)
             if path.startswith("/api/store/"):
                 return self._send_json(self.app.store_get(path[len("/api/store/"):], acc))
-            local = client in ("127.0.0.1", "::1")
+            local = client in ("127.0.0.1", "::1") and not self.public
             up = self.app.upscaler
             if path == "/api/catalog" and query.get("fast"):
                 cat = self.app.library.catalog if self.app.library.catalog.get("items") else self.app.library.scan()
@@ -1912,7 +1973,7 @@ class Handler(BaseHTTPRequestHandler):
         path = urllib.parse.unquote(url.path)
         if path.startswith("/api/enhance/"):
             q = urllib.parse.parse_qs(url.query)
-            if self.client_address[0] not in ("127.0.0.1", "::1") or not self._authorized(q):
+            if self.public or self.client_address[0] not in ("127.0.0.1", "::1") or not self._authorized(q):
                 return self._send_json({"error": "code"}, 403)
             return self._enhance(path[len("/api/enhance/"):], q)
         if path == "/api/relay":
@@ -1953,7 +2014,7 @@ class Handler(BaseHTTPRequestHandler):
                 who = re.sub(r"[\x00-\x1f]", "", str(body.get("who") or "")).strip()[:40] or "Invité"
                 code = self.app.invite_code(who)
                 self.app.event("✓ Invitation créée depuis le téléphone pour %s" % who)
-                return self._send_json({"code": code, "who": who})
+                return self._send_json({"code": code, "who": who, "internet": bool(PUBLIC_URL)})
             who = self.app.revoke_invite(str(body.get("id") or ""))
             if who:
                 self.app.event("Accès retiré depuis le téléphone : " + who)
@@ -3132,6 +3193,11 @@ class Upscaler:
                 pass
 
 
+class PublicHandler(Handler):
+    """porte Internet (Tailscale Funnel) : mêmes films, règles strictes"""
+    public = True
+
+
 class FlixoraServer:
     def __init__(self, on_event=None, on_stats=None):
         self.cfg = load_config()
@@ -3375,6 +3441,20 @@ class FlixoraServer:
         self.httpd = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
         self.httpd.daemon_threads = True
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
+        try:
+            # porte Internet : seulement sur l'ordinateur lui-même (127.0.0.1), Tailscale Funnel la publie en https
+            self.httpd_public = ThreadingHTTPServer(("127.0.0.1", PUBLIC_PORT), PublicHandler)
+            self.httpd_public.daemon_threads = True
+            threading.Thread(target=self.httpd_public.serve_forever, daemon=True).start()
+        except OSError as e:
+            self.event("Porte Internet indisponible : %s" % e)
+        if self.cfg.get("funnel"):
+            def _fun():
+                url, _ = funnel_start(self.event)
+                if url:
+                    self.event("✓ Accès par Internet actif : %s" % url)
+                    self.library.scan()
+            threading.Thread(target=_fun, daemon=True).start()
         threading.Thread(target=self._discovery, daemon=True).start()
         threading.Thread(target=ensure_remote_firewall, args=(self.cfg, self.event), daemon=True).start()
         # à chaque démarrage, on réessaie les affiches qui n'avaient pas été trouvées
@@ -4180,10 +4260,13 @@ def run_gui():
                      fg=WARN, bg=PANEL, font=(F, 10), wraplength=550, justify="left").pack(anchor="w", padx=24, pady=(4, 0))
         steps = tk.Frame(w, bg=PANEL)
         steps.pack(fill="x", padx=24, pady=10)
-        for i, s_ in enumerate(("La personne installe Tailscale sur son téléphone et crée un compte.",
-                                "Dans la console Tailscale, partage ce PC avec elle (Share). Elle ne voit que ce PC.",
-                                "Envoie-lui le code d'invitation ci-dessous.",
-                                "Téléphone : FLIXORA → « J'ai un code d'invitation » → coller.  PC : lancer FLIXORA.exe → coller le code.")):
+        steps_list = (("Envoie-lui le code d'invitation ci-dessous (accès par Internet actif : rien d'autre à installer).",)
+                      if PUBLIC_URL else
+                      ("La personne installe Tailscale sur son téléphone et crée un compte.",
+                       "Dans la console Tailscale, partage ce PC avec elle (Share). Elle ne voit que ce PC.",
+                       "Envoie-lui le code d'invitation ci-dessous.  (Plus simple : active « Accès par Internet ».)"))
+        for i, s_ in enumerate(steps_list + (
+                                "Téléphone : FLIXORA → « J'ai un code d'invitation » → coller.  PC : lancer FLIXORA.exe → coller le code.",)):
             r = tk.Frame(steps, bg=PANEL)
             r.pack(fill="x", pady=3)
             tk.Label(r, text=str(i + 1), fg="white", bg=RED, font=(FS, 9), width=2).pack(side="left", anchor="n")
@@ -4222,6 +4305,58 @@ def run_gui():
         button(crow, "Lien FLIXORA.exe", lambda: (root.clipboard_clear(), root.clipboard_append(
             "https://github.com/%s/releases/latest/download/FLIXORA.exe" % REPO), server.event("✓ Lien de FLIXORA.exe copié")))
         button(crow, "Fermer", w.destroy, "ghost")
+
+    # ---- accès par Internet (Tailscale Funnel) : tes invités n'ont rien à installer à part FLIXORA
+    b = section(p, "Accès par Internet (recommandé pour les invités)",
+                "Donne à ton serveur une adresse https fixe. Tes invités (Couvin, Chimay, n'importe où) regardent sans installer Tailscale. "
+                "Seules les clés d'invitation marchent par cette porte : pas le code à 4 chiffres, pas « Relier ».")
+    fun_lbl = tk.Label(b, text="", fg=TXT, bg=PANEL, font=(F, 10), justify="left", wraplength=680, anchor="w")
+    fun_lbl.pack(fill="x", pady=(0, 12))
+    frow = tk.Frame(b, bg=PANEL)
+    frow.pack(fill="x")
+
+    def refresh_funnel():
+        if PUBLIC_URL:
+            fun_lbl.config(text="Actif  ·  %s\nLes nouvelles invitations contiennent cette adresse. Les téléphones déjà reliés l'apprennent tout seuls." % PUBLIC_URL, fg=OK)
+            fun_btn.config(text="Désactiver")
+        else:
+            fun_lbl.config(text="Désactivé." if tailscale_installed() or not IS_WIN else "Installe d'abord Tailscale sur ce PC (section ci-dessus).", fg=DIM)
+            fun_btn.config(text="Activer l'accès par Internet")
+
+    def toggle_funnel():
+        if PUBLIC_URL:
+            if not messagebox.askyesno("FLIXORA Server", "Couper l'accès par Internet ?\nLes invités devront passer par Tailscale."):
+                return
+            funnel_stop()
+            server.cfg["funnel"] = False
+            save_config(server.cfg)
+            server.event("Accès par Internet coupé")
+            refresh_funnel()
+            return
+        fun_lbl.config(text="Activation…", fg=DIM)
+
+        def run():
+            url, link = funnel_start(lambda m: log_queue.put(time.strftime("%H:%M:%S  ") + m))
+
+            def done():
+                if url:
+                    server.cfg["funnel"] = True
+                    save_config(server.cfg)
+                    server.library.scan()
+                    server.event("✓ Accès par Internet actif : " + url)
+                elif link:
+                    __import__("webbrowser").open(link)
+                    messagebox.showinfo("FLIXORA Server", "Une page Tailscale vient de s'ouvrir.\n\n"
+                                        "Clique sur le bouton pour autoriser Funnel (une seule fois), puis reviens ici "
+                                        "et clique encore sur « Activer l'accès par Internet ».")
+                else:
+                    messagebox.showerror("FLIXORA Server", "Impossible d'activer l'accès par Internet.\n"
+                                         "Vérifie que Tailscale est installé et connecté sur ce PC (le Journal donne le détail).")
+                refresh_funnel()
+            root.after(0, done)
+        threading.Thread(target=run, daemon=True).start()
+    fun_btn = button(frow, "Activer l'accès par Internet", toggle_funnel, "primary")
+    refresh_funnel()
 
     b = section(p, "Inviter quelqu'un", "Donne l'accès à une personne qui n'habite pas chez toi. Elle reste connectée jusqu'à ce que tu la retires.")
     button(b, "Créer une invitation", open_invite, "primary")
@@ -4594,6 +4729,7 @@ def run_gui():
             refresh_disk()
         if int(now) % 10 < 2:
             refresh_guests()
+            refresh_funnel()
         lan_var.set("%s:%d" % (local_ip(), PORT))
         if server.sending:
             dev_var.set("Envoi en cours vers un téléphone (%d fichier%s)" % (len(server.sending), "s" if len(server.sending) > 1 else ""))
