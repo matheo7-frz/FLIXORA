@@ -1273,8 +1273,24 @@ class Library:
                 pass
         return d
 
+    def extra_roots(self):
+        """dossiers en plus (disque externe, Google Drive, MEGA…) : [(étiquette, chemin)]"""
+        out = []
+        for f in self.server.cfg.get("extra_folders") or []:
+            f = os.path.normpath(str(f))
+            out.append(("+" + hashlib.sha1(f.lower().encode()).hexdigest()[:6], f))
+        return out
+
     def rel(self, path):
-        return os.path.relpath(path, self.folder)
+        ap = os.path.abspath(path)
+        for tag, root in self.extra_roots():
+            r = os.path.abspath(root)
+            if ap == r or ap.startswith(r.rstrip("\\/") + os.sep):
+                return tag + "/" + os.path.relpath(ap, r)
+        try:
+            return os.path.relpath(path, self.folder)
+        except ValueError:          # autre lecteur (G:, D:…) sans être dans la liste
+            return "+" + hashlib.sha1(ap.lower().encode()).hexdigest()[:6] + "/" + os.path.basename(ap)
 
     def _img(self, item_id, path, video=None, online=None):
         """enregistre l'image d'un élément et renvoie sa version (ou '')
@@ -1531,6 +1547,23 @@ class Library:
 
             for name in sorted(os.listdir(folder), key=natural_key):
                 handle(os.path.join(folder, name), name)
+            # dossiers en plus : s'il est débranché ou hors ligne, ses films sont juste cachés (jamais supprimés)
+            for tag, root in self.extra_roots():
+                try:
+                    names = sorted(os.listdir(root), key=natural_key)
+                except OSError:
+                    continue
+                for name in names:
+                    try:
+                        handle(os.path.join(root, name), name)
+                    except OSError:
+                        pass
+
+            for dav, tg, files in self.server.dav.sources():
+                try:
+                    self._scan_dav(dav, tg, files, items)
+                except Exception as e:
+                    self.server.event("Site %s : lecture impossible (%s)" % (dav.get("name") or "", str(e)[:60]))
 
             for show, files in loose_series.items():
                 seasons = self._episodes_from_files(files, 1)
@@ -1558,11 +1591,136 @@ class Library:
             items.sort(key=lambda it: it.get("added", 0), reverse=True)
             if not getattr(self, "_wake", None):
                 self._wake = wake_info()
+            self.local_items = items
             self.catalog = {"app": APP_NAME, "name": socket.gethostname(), "hosts": all_hosts(),
                             "wake": self._wake, "relay": self.server.cfg.get("relay", ""),
                             "tickets": self.server.cfg.get("tickets_cmd"),
-                            "time": int(time.time()), "items": items}
+                            "time": int(time.time()), "items": items + self.server.peers.items()}
             return self.catalog
+
+    def _dav_entry(self, prefix, d, tg, rel, size, t):
+        vid = make_id(prefix, tg + "/" + rel)
+        self.media[vid] = self.server.dav.file_url(d, rel)
+        return vid, {"size": size, "ext": os.path.splitext(rel)[1].lower().lstrip("."), "added": t or 0}
+
+    def _scan_dav(self, d, tg, files, items):
+        """fichiers d'un site WebDAV → films et séries (mêmes règles que le dossier du PC, version simple)"""
+        imgs = {f[0].lower(): f[0] for f in files if not is_video(f[0]) and not is_audio(f[0])}
+
+        def dav_img(rel_dir, stem=None):
+            for n in ([stem] if stem else []) + POSTER_NAMES:
+                for ext in (".jpg", ".jpeg", ".png", ".webp"):
+                    k = ((rel_dir + "/") if rel_dir else "") + n + ext
+                    if k.lower() in imgs:
+                        return imgs[k.lower()]
+            return None
+
+        def put_img(item_id, rel_img, video_url, online):
+            if rel_img:
+                local = os.path.join(self.cache_dir, "dav_" + item_id + os.path.splitext(rel_img)[1].lower())
+                if not os.path.isfile(local):
+                    try:
+                        sp = urllib.parse.urlsplit(self.server.dav.file_url(d, rel_img, False))
+                        req = urllib.request.Request(urllib.parse.urlunsplit(sp), headers={
+                            "Authorization": DavSites._auth(d.get("user", ""), d.get("pwd", ""))})
+                        with urllib.request.urlopen(req, timeout=20) as r:
+                            data = r.read(8 * 1024 * 1024)
+                        with open(local, "wb") as fh:
+                            fh.write(data)
+                    except Exception:
+                        local = None
+                return self._img(item_id, local, video_url, online)
+            return self._img(item_id, None, video_url, online)
+
+        groups, loose = {}, []
+        for rel, size, t in files:
+            name = rel.rsplit("/", 1)[-1]
+            if not is_video(name):
+                continue
+            parts = rel.split("/")
+            hint = None
+            if len(parts) > 1 and parts[0].lower() in ("films", "film", "movies"):
+                hint, parts = "film", parts[1:]
+            elif len(parts) > 1 and parts[0].lower() in ("séries", "series", "série", "serie", "séries tv"):
+                hint, parts = "serie", parts[1:]
+            if len(parts) == 1:
+                loose.append((rel, size, t, hint))
+            else:
+                groups.setdefault((hint, rel[: len(rel) - len("/".join(parts))] + parts[0]), []).append((rel, size, t))
+
+        def add_film(rel, size, t, title_from=None, img_dir=None):
+            vid, info = self._dav_entry("f", d, tg, rel, size, t)
+            stem = os.path.splitext(rel.rsplit("/", 1)[-1])[0]
+            title, year = clean_title(title_from or stem)
+            it = {"id": vid, "type": "film", "title": title, "year": year}
+            it.update(info)
+            rdir = rel.rsplit("/", 1)[0] if "/" in rel else ""
+            it["img"] = put_img(vid, dav_img(rdir, stem) or (dav_img(img_dir) if img_dir else None),
+                                self.media[vid], ("film", title, year))
+            it["trailer"] = self.online.trailer("film", title, year)
+            self._add_info(it, "film", title, year)
+            it["auto"] = not it["img"] or it["img"].startswith("auto")
+            items.append(it)
+
+        def add_serie(name, key, eps_files, img_dir):
+            seasons = {}
+            for i, (rel, size, t) in enumerate(sorted(eps_files, key=lambda f: natural_key(f[0]))):
+                stem = os.path.splitext(rel.rsplit("/", 1)[-1])[0]
+                s_, e, title = parse_episode(stem, i + 1)
+                if s_ is None:
+                    parent = rel.rsplit("/", 2)[-2] if rel.count("/") >= 2 else ""
+                    s_ = season_number(parent, 1) if SEASON.search(parent or "") else 1
+                vid, info = self._dav_entry("e", d, tg, rel, size, t)
+                ep = {"id": vid, "n": e, "title": title or ("Épisode %d" % e)}
+                ep.update(info)
+                ep["img"] = put_img(vid, None, self.media[vid], None)
+                seasons.setdefault(s_, []).append(ep)
+            sid = make_id("s", tg + "/" + key)
+            title, year = clean_title(name)
+            out = []
+            for n in sorted(seasons):
+                out.append({"n": n, "name": "Saison %d" % n, "episodes": sorted(seasons[n], key=lambda e: (e["n"], e["title"]))})
+            first = out[0]["episodes"][0]["id"] if out and out[0]["episodes"] else None
+            it = {"id": sid, "type": "serie", "title": title, "year": year, "seasons": out,
+                  "added": max([0] + [e["added"] for se in out for e in se["episodes"]]), "folder": ""}
+            it["img"] = put_img(sid, dav_img(img_dir), self.media.get(first), ("serie", title, year))
+            it["trailer"] = self.online.trailer("serie", title, year)
+            self._add_info(it, "serie", title, year)
+            it["auto"] = not it["img"] or it["img"].startswith("auto")
+            items.append(it)
+
+        loose_series = {}
+        for rel, size, t, hint in loose:
+            stem = os.path.splitext(rel.rsplit("/", 1)[-1])[0]
+            m = SXE.search(stem)
+            show = tidy(JUNK.sub("", stem[: m.start()].replace("_", " ").replace(".", " "))) if m else ""
+            if show or hint == "serie":
+                loose_series.setdefault(show or clean_title(stem)[0], []).append((rel, size, t))
+            else:
+                add_film(rel, size, t)
+        for show, eps in loose_series.items():
+            add_serie(show, "loose/" + show.lower(), eps, None)
+
+        for (hint, top), vids in groups.items():
+            name = top.rsplit("/", 1)[-1]
+            main = [v for v in vids if not re.search(r"(sample|trailer|bande[ ._-]?annonce|teaser|extrait)", v[0], re.I)] or vids
+            stems = [os.path.splitext(v[0].rsplit("/", 1)[-1])[0] for v in main]
+            episodic = any(SXE.search(x) or XE.search(x) or EP.search(x) for x in stems)
+            if hint == "serie" or (episodic and hint != "film") or (len(main) > 1 and hint != "film" and
+                                                                     max(v[1] for v in main) < 0.7 * sum(v[1] for v in main)):
+                add_serie(name, top, main, top)
+            elif hint == "film" and len(main) > 1 and max(v[1] for v in main) < 0.7 * sum(v[1] for v in main):
+                for v in main:
+                    add_film(*v)
+            else:
+                big = max(main, key=lambda v: v[1])
+                add_film(big[0], big[1], big[2], name, top)
+
+    def merge_peers(self):
+        """les films des autres serveurs ont changé : on refait le catalogue sans relire le disque"""
+        with self.lock:
+            if self.catalog.get("items") is not None and hasattr(self, "local_items"):
+                self.catalog = dict(self.catalog, items=self.local_items + self.server.peers.items(), time=int(time.time()))
 
     def _trash_dups(self, paths):
         """désactivé : FLIXORA ne met plus jamais de fichier à la Corbeille"""
@@ -1711,6 +1869,66 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header("Content-Length", str(len(data)))
         self.end_headers()
         self.wfile.write(data)
+
+    def _proxy(self, peer, rpath, qs, stat_vid=None, client=""):
+        """relaie une image ou une vidéo d'un autre FLIXORA Server (avance/retour rapide compris)"""
+        qs = list(qs) + [("c", peer["key"])]
+        url = peer["url"].rstrip("/") + rpath + "?" + urllib.parse.urlencode(qs)
+        return self._proxy_url(url, stat_vid, client, {"X-Code": peer["key"]})
+
+    def _proxy_url(self, url, stat_vid=None, client="", extra=None):
+        h = {"User-Agent": "FLIXORA"}
+        h.update(extra or {})
+        sp = urllib.parse.urlsplit(url)
+        if sp.username is not None:          # identifiant du site de stockage : envoyé en en-tête, pas dans l'adresse
+            h["Authorization"] = DavSites._auth(urllib.parse.unquote(sp.username), urllib.parse.unquote(sp.password or ""))
+            url = urllib.parse.urlunsplit((sp.scheme, sp.hostname + (":%d" % sp.port if sp.port else ""), sp.path, sp.query, ""))
+        if self.headers.get("Range"):
+            h["Range"] = self.headers["Range"]
+        try:
+            resp = urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=30)
+            status = resp.status
+        except urllib.error.HTTPError as e:
+            resp, status = e, e.code
+        except Exception:
+            return self._send_json({"error": "Le serveur ou le site de stockage ne répond pas"}, 502)
+        st = None
+        if stat_vid:
+            key = (client, stat_vid)
+            st = self.app.streams.get(key) or {"vid": stat_vid, "ip": client, "who": self.app.who_is(client),
+                                                "since": time.time(), "last": time.time(), "bytes": 0}
+            self.app.streams[key] = st
+        try:
+            self.send_response(status)
+            ctype = resp.headers.get("Content-Type") or ""
+            if stat_vid and (not ctype or "octet-stream" in ctype or "binary" in ctype):
+                ext = os.path.splitext(urllib.parse.urlsplit(url).path)[1].lower()
+                ctype = {".mkv": "video/x-matroska", ".webm": "video/webm", ".avi": "video/x-msvideo",
+                         ".mov": "video/quicktime", ".mp3": "audio/mpeg"}.get(ext, "video/mp4")
+            if ctype:
+                self.send_header("Content-Type", ctype)
+            for k in ("Content-Length", "Content-Range", "Cache-Control"):
+                if resp.headers.get(k):
+                    self.send_header(k, resp.headers[k])
+            self.send_header("Accept-Ranges", resp.headers.get("Accept-Ranges") or "bytes")
+            if not resp.headers.get("Content-Length"):
+                self.send_header("Connection", "close")
+                self.close_connection = True
+            self.end_headers()
+            while True:
+                chunk = resp.read(256 * 1024)
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                self.app.tx_bytes += len(chunk)
+                if st is not None:
+                    st["bytes"] += len(chunk)
+                    st["last"] = time.time()
+        finally:
+            try:
+                resp.close()
+            except Exception:
+                pass
 
     def _authorized(self, query):
         code = self.headers.get("X-Code") or (query.get("c") or [""])[0]
@@ -1895,6 +2113,9 @@ class Handler(BaseHTTPRequestHandler):
             up = self.app.upscaler
             if path == "/api/catalog" and query.get("fast"):
                 cat = self.app.library.catalog if self.app.library.catalog.get("items") else self.app.library.scan()
+                if query.get("nopeers"):
+                    # un autre FLIXORA Server demande nos films : seulement les nôtres (pas de boucle entre serveurs)
+                    cat = dict(cat, items=getattr(self.app.library, "local_items", cat.get("items", [])))
                 return self._send_json(cat if local or not up else up.phone_catalog(cat))
             if path.startswith("/api/crop/"):
                 # bandes noires incrustées dans le fichier : le téléphone agrandit l'image pour les enlever
@@ -1945,6 +2166,14 @@ class Handler(BaseHTTPRequestHandler):
                     out["tickets"] = self.app.tickets_for(acc)
                     out["owner"] = acc == self.app.cfg.get("owner_acc")   # seul le propriétaire peut inviter
                 return self._send_json(out)
+            for pre in ("/media/", "/img/", "/api/crop/", "/api/probe/", "/live/"):
+                if path.startswith(pre):
+                    rest = path[len(pre):]
+                    peer, orig = self.app.peers.find(rest.split("/", 1)[0])
+                    if peer:
+                        tail = rest[len(rest.split("/", 1)[0]):]
+                        qs = [(k, v) for k, vs in query.items() for v in vs if k != "c"]
+                        return self._proxy(peer, pre + urllib.parse.quote(orig) + tail, qs, rest.split("/", 1)[0] if pre == "/media/" else None, client)
             if path.startswith("/media/"):
                 vid = path[len("/media/"):]
                 if up:
@@ -1953,6 +2182,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not p:
                     self.app.library.scan()
                     p = self.app.library.media.get(vid)
+                if p and p.startswith(("http://", "https://")):
+                    return self._proxy_url(p, vid, client)          # film rangé sur un site de stockage
                 if not p or not os.path.isfile(p):
                     return self._send_json({"error": "introuvable"}, 404)
                 if not local and up and up.phone_file(vid):
@@ -2638,7 +2869,11 @@ class Upscaler:
         done = self._load_done()
         todo = []
         changed = False
+        main_root = os.path.abspath(lib.folder).rstrip("\\/") + os.sep
         for vid, path in list(lib.media.items()):
+            # seulement le dossier principal : jamais les dossiers en plus, les sites ni les autres serveurs
+            if path.startswith(("http://", "https://")) or not os.path.abspath(path).startswith(main_root):
+                continue
             try:
                 st = os.stat(path)
             except OSError:
@@ -3125,6 +3360,12 @@ class Upscaler:
         while path in self.server.sending:
             time.sleep(5)
         lib = self.server.library
+        if not os.path.abspath(path).startswith(os.path.abspath(lib.folder).rstrip("\\/") + os.sep):
+            try:
+                os.remove(tmp)      # hors du dossier principal : on ne remplace jamais le film
+            except OSError:
+                pass
+            return None
         old_rel = lib.rel(path).replace("\\", "/")
         dest_orig = os.path.join(self.originals_dir(), old_rel)
         with self.lock:
@@ -3203,6 +3444,291 @@ class Upscaler:
                 pass
 
 
+class DavSites:
+    """sites de stockage en ligne gratuits (WebDAV : Koofr, InfiniCLOUD, pCloud, Yandex…) = bibliothèques en plus.
+    Les films restent sur le site ; FLIXORA lit la liste en arrière-plan et relaie la vidéo."""
+
+    def __init__(self, server):
+        self.server = server
+        self.cache = {}           # étiquette → {"files": [(chemin, taille, date)], "ok", "err", "t"}
+        self.lock = threading.Lock()
+
+    def list(self):
+        return [d for d in (self.server.cfg.get("dav") or []) if isinstance(d, dict) and d.get("url")]
+
+    @staticmethod
+    def tag(d):
+        return "@" + hashlib.sha1((d["url"].rstrip("/") + "|" + d.get("user", "")).lower().encode()).hexdigest()[:6]
+
+    @staticmethod
+    def _auth(user, pwd):
+        import base64
+        return "Basic " + base64.b64encode(("%s:%s" % (user, pwd)).encode("utf-8")).decode()
+
+    @classmethod
+    def propfind(cls, url, user, pwd, timeout=25):
+        import xml.etree.ElementTree as ET
+        body = (b'<?xml version="1.0" encoding="utf-8"?><d:propfind xmlns:d="DAV:"><d:prop>'
+                b'<d:resourcetype/><d:getcontentlength/><d:getlastmodified/></d:prop></d:propfind>')
+        req = urllib.request.Request(url, data=body, method="PROPFIND",
+                                     headers={"Depth": "1", "Content-Type": "application/xml; charset=utf-8",
+                                              "Authorization": cls._auth(user, pwd), "User-Agent": "FLIXORA"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            root = ET.fromstring(r.read())
+        out = []
+        for resp in root.iter("{DAV:}response"):
+            href = resp.findtext("{DAV:}href") or ""
+            is_dir = resp.find(".//{DAV:}collection") is not None
+            size = resp.findtext(".//{DAV:}getcontentlength") or "0"
+            mod = resp.findtext(".//{DAV:}getlastmodified") or ""
+            try:
+                import email.utils
+                t = int(email.utils.parsedate_to_datetime(mod).timestamp()) if mod else 0
+            except Exception:
+                t = 0
+            out.append((urllib.parse.unquote(urllib.parse.urlsplit(href).path), is_dir, int(size or 0), t))
+        return out
+
+    @classmethod
+    def walk(cls, d, max_dirs=400):
+        """tous les fichiers vidéo du site : [(chemin relatif, taille, date)]"""
+        base = d["url"].rstrip("/") + "/"
+        base_path = urllib.parse.unquote(urllib.parse.urlsplit(base).path)
+        todo, seen, files = [base_path], set(), []
+        while todo and len(seen) < max_dirs:
+            cur = todo.pop(0)
+            if cur in seen:
+                continue
+            seen.add(cur)
+            url = urllib.parse.urlunsplit(urllib.parse.urlsplit(base)[:2] + (urllib.parse.quote(cur), "", ""))
+            for path, is_dir, size, t in cls.propfind(url, d.get("user", ""), d.get("pwd", "")):
+                if path.rstrip("/") == cur.rstrip("/") or not path.startswith(base_path):
+                    continue
+                rel = path[len(base_path):].strip("/")
+                name = rel.rsplit("/", 1)[-1]
+                if not rel or name.startswith("."):
+                    continue
+                if is_dir:
+                    if rel.count("/") < 5:
+                        todo.append(path if path.endswith("/") else path + "/")
+                elif is_video(name) or is_audio(name) or os.path.splitext(name)[1].lower() in (".jpg", ".jpeg", ".png", ".webp"):
+                    files.append((rel, size, t))
+        return files
+
+    def file_url(self, d, rel, with_login=True):
+        sp = urllib.parse.urlsplit(d["url"].rstrip("/") + "/")
+        netloc = sp.netloc
+        if with_login and d.get("user"):
+            netloc = "%s:%s@%s" % (urllib.parse.quote(d["user"], safe=""), urllib.parse.quote(d.get("pwd", ""), safe=""), netloc)
+        base_path = urllib.parse.quote(urllib.parse.unquote(sp.path))      # « Mes films » → « Mes%20films »
+        return urllib.parse.urlunsplit((sp.scheme, netloc, base_path + urllib.parse.quote(rel), "", ""))
+
+    def refresh(self):
+        changed = False
+        for d in self.list():
+            tg = self.tag(d)
+            try:
+                files = sorted(self.walk(d))
+                with self.lock:
+                    old = self.cache.get(tg, {})
+                    if old.get("files") != files:
+                        changed = True
+                    self.cache[tg] = {"files": files, "ok": True, "err": "", "t": time.time()}
+            except Exception as e:
+                with self.lock:
+                    old = self.cache.get(tg, {})
+                    # site injoignable : on garde la dernière liste (les films ne disparaissent pas)
+                    self.cache[tg] = dict(old, ok=False, err=str(e)[:90])
+        valid = set(self.tag(d) for d in self.list())
+        with self.lock:
+            for k in [k for k in self.cache if k not in valid]:
+                self.cache.pop(k)
+                changed = True
+        if changed:
+            threading.Thread(target=lambda: (self.server.library.scan(), self.server.refresh_stats()), daemon=True).start()
+        return changed
+
+    def loop(self):
+        while True:
+            try:
+                if self.list():
+                    self.refresh()
+            except Exception:
+                pass
+            time.sleep(600)
+
+    def sources(self):
+        with self.lock:
+            return [(d, self.tag(d), list(self.cache.get(self.tag(d), {}).get("files", []))) for d in self.list()]
+
+    def status(self):
+        out = []
+        for d in self.list():
+            c = self.cache.get(self.tag(d), {})
+            out.append({"name": d.get("name") or urllib.parse.urlsplit(d["url"]).netloc, "url": d["url"],
+                        "user": d.get("user", ""), "ok": c.get("ok", False), "wait": not c,
+                        "n": sum(1 for f in c.get("files", []) if is_video(f[0].rsplit("/", 1)[-1])),
+                        "err": c.get("err", "")})
+        return out
+
+    @classmethod
+    def test(cls, url, user, pwd):
+        url = (url or "").strip()
+        if not url.lower().startswith(("https://", "http://")):
+            raise ValueError("L'adresse doit commencer par https:// (c'est l'adresse WebDAV donnée par le site).")
+        try:
+            cls.propfind(url.rstrip("/") + "/", user, pwd, timeout=15)
+        except urllib.error.HTTPError as e:
+            if e.code in (401, 403):
+                raise ValueError("Identifiant ou mot de passe refusé. Certains sites demandent un mot de passe "
+                                 "d'application spécial pour WebDAV (Koofr, Yandex) : crée-le dans leurs réglages.")
+            raise ValueError("Le site répond « erreur %d » : vérifie l'adresse WebDAV." % e.code)
+        except Exception as e:
+            raise ValueError("Impossible de joindre le site : %s" % str(e)[:80])
+
+
+class Peers:
+    """autres FLIXORA Server : leurs films s'ajoutent à cette bibliothèque (ils restent sur leur PC)"""
+    SEP = "~"
+
+    def __init__(self, server):
+        self.server = server
+        self.cache = {}          # préfixe → {"items": [...], "ok": bool, "t": …, "err": ""}
+        self.lock = threading.Lock()
+
+    def list(self):
+        return [p for p in (self.server.cfg.get("peers") or []) if isinstance(p, dict) and p.get("url") and p.get("key")]
+
+    @staticmethod
+    def prefix(p):
+        return "s" + hashlib.sha1(p["key"].encode()).hexdigest()[:6]
+
+    def find(self, any_id):
+        """« s1a2b3~f12 » → (serveur, « f12 »)"""
+        if self.SEP not in any_id or not any_id.startswith("s"):
+            return None, None
+        pfx, orig = any_id.split(self.SEP, 1)
+        for p in self.list():
+            if self.prefix(p) == pfx:
+                return p, orig
+        return None, None
+
+    def fetch(self, p, timeout=20):
+        req = urllib.request.Request(p["url"].rstrip("/") + "/api/catalog?fast=1&nopeers=1",
+                                     headers={"X-Code": p["key"], "User-Agent": "FLIXORA"})
+        with urllib.request.urlopen(req, timeout=timeout) as r:
+            return json.loads(r.read().decode("utf-8"))
+
+    def refresh(self):
+        changed = False
+        for p in self.list():
+            pfx = self.prefix(p)
+            try:
+                try:
+                    cat = self.fetch(p)
+                except Exception:
+                    cat = None
+                    for h in p.get("hosts") or []:          # l'adresse a changé : on essaie les autres
+                        url = h.rstrip("/") if h.startswith("http") else "http://" + h
+                        if url == p["url"]:
+                            continue
+                        try:
+                            cat = self.fetch(dict(p, url=url), timeout=10)
+                            p["url"] = url
+                            save_config(self.server.cfg)
+                            break
+                        except Exception:
+                            pass
+                    if cat is None:
+                        raise
+                items = []
+                for it in cat.get("items") or []:
+                    it = json.loads(json.dumps(it))
+                    it["id"] = pfx + self.SEP + it["id"]
+                    it["server"] = p.get("name") or cat.get("name") or "Autre serveur"
+                    for se in it.get("seasons") or []:
+                        for e in se.get("episodes") or []:
+                            e["id"] = pfx + self.SEP + e["id"]
+                    items.append(it)
+                with self.lock:
+                    old = self.cache.get(pfx, {})
+                    if not old.get("ok") or len(old.get("items", [])) != len(items) or \
+                            json.dumps(old.get("items"), sort_keys=True) != json.dumps(items, sort_keys=True):
+                        changed = True
+                    self.cache[pfx] = {"items": items, "ok": True, "t": time.time(), "err": "", "name": cat.get("name", "")}
+            except Exception as e:
+                with self.lock:
+                    old = self.cache.get(pfx, {})
+                    # serveur éteint : on garde ses films affichés 10 min, puis on les cache (ils reviendront)
+                    keep = old.get("items", []) if time.time() - old.get("t", 0) < 600 else []
+                    if old.get("ok") or (old.get("items") and not keep):
+                        changed = True
+                    self.cache[pfx] = dict(old, ok=False, err=str(e)[:80], items=keep)
+        valid = set(self.prefix(p) for p in self.list())
+        with self.lock:
+            for k in [k for k in self.cache if k not in valid]:
+                self.cache.pop(k, None)
+                changed = True
+        if changed:
+            self.server.library.merge_peers()
+            self.server.refresh_stats()
+        return changed
+
+    def loop(self):
+        while True:
+            try:
+                if self.list():
+                    self.refresh()
+            except Exception:
+                pass
+            time.sleep(90)
+
+    def items(self):
+        with self.lock:
+            out = []
+            for v in self.cache.values():
+                out += v.get("items", [])
+            return out
+
+    def status(self):
+        out = []
+        for p in self.list():
+            c = self.cache.get(self.prefix(p), {})
+            out.append({"name": p.get("name") or c.get("name") or "Autre serveur", "url": p["url"],
+                        "ok": c.get("ok", False), "n": len(c.get("items", [])), "err": c.get("err", ""),
+                        "pfx": self.prefix(p)})
+        return out
+
+    @staticmethod
+    def from_invite(code):
+        """code « FLIXORA-… » créé sur l'autre FLIXORA Server → (adresse qui répond, clé, nom)"""
+        import base64
+        m = re.search(r"FLIXORA-([A-Za-z0-9_\-]+)", code or "")
+        if not m:
+            raise ValueError("Ce n'est pas un code d'invitation FLIXORA (il commence par FLIXORA-).")
+        b = m.group(1)
+        data = json.loads(base64.urlsafe_b64decode(b + "=" * (-len(b) % 4)).decode("utf-8"))
+        key, hosts = data.get("c", ""), data.get("h") or []
+        mine = set(all_hosts())
+        tried = []
+        for h in hosts:
+            if h in mine:
+                raise ValueError("C'est une invitation de CE PC : crée-la sur l'autre PC.")
+            url = h.rstrip("/") if h.startswith("http") else "http://" + h
+            try:
+                req = urllib.request.Request(url + "/api/ping", headers={"X-Code": key})
+                with urllib.request.urlopen(req, timeout=6) as r:
+                    o = json.loads(r.read().decode("utf-8"))
+                if o.get("ok"):
+                    return {"url": url, "key": key, "hosts": hosts,
+                            "name": data.get("n") or o.get("name") or "Autre serveur"}
+                tried.append(h + " (code refusé)")
+            except Exception:
+                tried.append(h)
+        raise ValueError("L'autre serveur ne répond pas. Il doit être allumé avec FLIXORA Server ouvert "
+                         "(même Wi-Fi, Tailscale ou accès par Internet).")
+
+
 class PublicHandler(Handler):
     """porte Internet (Tailscale Funnel) : mêmes films, règles strictes"""
     public = True
@@ -3234,6 +3760,8 @@ class FlixoraServer:
         self.phones = dict(self.cfg.get("phones") or {})   # nom → [dernier contact, adresse]
         # statistiques en direct (tableau de bord)
         self.started = time.time()
+        self.peers = Peers(self)
+        self.dav = DavSites(self)
         self.tx_bytes = 0                 # octets envoyés depuis le démarrage
         self.streams = {}                 # (ip, vidéo) → {"vid", "ip", "who", "since", "last", "bytes"}
         self.accounts = dict(self.cfg.get("accounts") or {})  # id Discord → nom, téléphone, dernier contact
@@ -3469,6 +3997,8 @@ class FlixoraServer:
                     self.library.scan()
             threading.Thread(target=_fun, daemon=True).start()
         threading.Thread(target=self._discovery, daemon=True).start()
+        threading.Thread(target=self.peers.loop, daemon=True).start()
+        threading.Thread(target=self.dav.loop, daemon=True).start()
         threading.Thread(target=ensure_remote_firewall, args=(self.cfg, self.event), daemon=True).start()
         # à chaque démarrage, on réessaie les affiches qui n'avaient pas été trouvées
         self.library.online.forget_misses()
@@ -4618,6 +5148,196 @@ def run_gui():
         t_.tag_config("err", foreground=ERR)
 
     # ================================================================== Paramètres
+    # ================================================================== Stockage
+    p = page("store", "Stockage", "Stockage et autres serveurs",
+             "Mets tes films ailleurs que sur ce PC : ils apparaissent quand même dans FLIXORA.")
+    b = section(p, "Autres serveurs FLIXORA",
+                "Un autre PC (chez toi ou ailleurs) avec FLIXORA Server garde ses films sur son disque. "
+                "Ici, ils s'ajoutent à ta bibliothèque : téléphones et FLIXORA.exe voient tout au même endroit.\n"
+                "Sur l'autre PC : Invités → Inviter → copie le code FLIXORA-…, puis colle-le ici.")
+    peers_box = tk.Frame(b, bg=PANEL)
+    peers_box.pack(fill="x")
+    prow = tk.Frame(b, bg=PANEL)
+    prow.pack(fill="x", pady=(10, 0))
+    peer_entry = tk.Entry(prow, bg=PANEL2, fg=TXT, insertbackground=TXT, relief="flat", font=(MONO, 10))
+    peer_entry.pack(side="left", fill="x", expand=True, ipady=7, padx=(0, 8))
+    peer_msg = tk.Label(b, text="", fg=DIM, bg=PANEL, font=(F, 9), anchor="w", justify="left", wraplength=680)
+    peer_msg.pack(fill="x", pady=(6, 0))
+
+    def refresh_peers():
+        for w in peers_box.winfo_children():
+            w.destroy()
+        st = server.peers.status()
+        if not st:
+            tk.Label(peers_box, text="Aucun autre serveur pour l'instant.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
+        for it in st:
+            r = tk.Frame(peers_box, bg=PANEL2)
+            r.pack(fill="x", pady=2)
+            tk.Label(r, text="●", fg=OK if it["ok"] else ERR, bg=PANEL2, font=(F, 10)).pack(side="left", padx=(10, 6), pady=8)
+            tk.Label(r, text=it["name"], fg=TXT, bg=PANEL2, font=(FS, 10)).pack(side="left")
+            tk.Label(r, text=("  %d titres" % it["n"]) if it["ok"] else "  hors ligne (ses films reviendront quand il sera allumé)",
+                     fg=DIM, bg=PANEL2, font=(F, 9)).pack(side="left")
+            button(r, "Retirer", lambda u=it["url"]: remove_peer(u), "danger", side="right", padx=(0, 6))
+
+    def add_peer():
+        code = peer_entry.get().strip()
+        peer_msg.config(text="Connexion à l'autre serveur…", fg=DIM)
+
+        def run():
+            try:
+                np_ = Peers.from_invite(code)
+                lst = [x for x in (server.cfg.get("peers") or []) if x.get("key") != np_["key"]]
+                server.cfg["peers"] = lst + [np_]
+                save_config(server.cfg)
+                server.peers.refresh()
+                root.after(0, lambda: (peer_entry.delete(0, "end"), refresh_peers(),
+                                       peer_msg.config(text="✓ « %s » ajouté. Ses films arrivent dans l'appli." % np_["name"], fg=OK)))
+                server.event("Autre serveur ajouté : " + np_["name"])
+            except Exception as e:
+                root.after(0, lambda m=str(e): peer_msg.config(text=m, fg=ERR))
+        threading.Thread(target=run, daemon=True).start()
+
+    def remove_peer(url):
+        server.cfg["peers"] = [x for x in (server.cfg.get("peers") or []) if x.get("url") != url]
+        save_config(server.cfg)
+        threading.Thread(target=server.peers.refresh, daemon=True).start()
+        root.after(600, refresh_peers)
+    button(prow, "Ajouter un autre serveur", add_peer, "primary", padx=0)
+
+    b = section(p, "Sites de stockage gratuits (WebDAV)",
+                "Mets tes films sur un site gratuit et colle son adresse WebDAV ici : il devient une bibliothèque en plus. "
+                "Rien n'est stocké sur ton PC. Exemples gratuits : Koofr (10 Go) https://app.koofr.net/dav/Koofr · "
+                "InfiniCLOUD (20 Go) · pCloud https://webdav.pcloud.com (selon la région : ewebdav.pcloud.com) · "
+                "Yandex Disk https://webdav.yandex.com. Garde tes dossiers privés sur le site (pas de lien public).")
+    dav_box = tk.Frame(b, bg=PANEL)
+    dav_box.pack(fill="x")
+    form = tk.Frame(b, bg=PANEL)
+    form.pack(fill="x", pady=(10, 0))
+    dav_vars = {}
+    for dk, dl, dm in (("url", "Adresse WebDAV (https://…)", ""), ("user", "Identifiant / e-mail", ""),
+                       ("pwd", "Mot de passe", "•"), ("name", "Nom affiché (facultatif)", "")):
+        r = tk.Frame(form, bg=PANEL)
+        r.pack(fill="x", pady=2)
+        tk.Label(r, text=dl, fg=DIM, bg=PANEL, font=(F, 9), width=26, anchor="w").pack(side="left")
+        de = tk.Entry(r, bg=PANEL2, fg=TXT, insertbackground=TXT, relief="flat", font=(F, 10), show=dm)
+        de.pack(side="left", fill="x", expand=True, ipady=5)
+        dav_vars[dk] = de
+    dav_msg = tk.Label(b, text="", fg=DIM, bg=PANEL, font=(F, 9), anchor="w", justify="left", wraplength=680)
+    dav_msg.pack(fill="x", pady=(6, 0))
+
+    def refresh_dav():
+        for w in dav_box.winfo_children():
+            w.destroy()
+        st = server.dav.status()
+        if not st:
+            tk.Label(dav_box, text="Aucun site pour l'instant.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
+        for it in st:
+            r = tk.Frame(dav_box, bg=PANEL2)
+            r.pack(fill="x", pady=2)
+            col = DIM if it["wait"] else (OK if it["ok"] else ERR)
+            tk.Label(r, text="●", fg=col, bg=PANEL2, font=(F, 10)).pack(side="left", padx=(10, 6), pady=8)
+            tk.Label(r, text=it["name"], fg=TXT, bg=PANEL2, font=(FS, 10)).pack(side="left")
+            txt = "  lecture de la liste…" if it["wait"] else ("  %d vidéos" % it["n"]) if it["ok"] else \
+                "  injoignable (ses films restent affichés) — " + it["err"][:50]
+            tk.Label(r, text=txt, fg=DIM, bg=PANEL2, font=(F, 9)).pack(side="left")
+            button(r, "Retirer", lambda u=it["url"], us=it["user"]: remove_dav(u, us), "danger", side="right", padx=(0, 6))
+
+    def add_dav():
+        url, user, pwd = dav_vars["url"].get().strip(), dav_vars["user"].get().strip(), dav_vars["pwd"].get()
+        name = dav_vars["name"].get().strip()
+        dav_msg.config(text="Connexion au site…", fg=DIM)
+
+        def run():
+            try:
+                DavSites.test(url, user, pwd)
+                d = {"url": url.rstrip("/"), "user": user, "pwd": pwd,
+                     "name": name or urllib.parse.urlsplit(url).hostname or "Site"}
+                lst = [x for x in (server.cfg.get("dav") or [])
+                       if not (x.get("url") == d["url"] and x.get("user") == user)]
+                server.cfg["dav"] = lst + [d]
+                save_config(server.cfg)
+                server.event("Site de stockage ajouté : " + d["name"])
+                root.after(0, lambda: ([dav_vars[k].delete(0, "end") for k in dav_vars], refresh_dav(),
+                                       dav_msg.config(text="✓ Connecté. FLIXORA lit la liste des films…", fg=OK)))
+                server.dav.refresh()
+                root.after(0, refresh_dav)
+            except Exception as e:
+                root.after(0, lambda m=str(e): dav_msg.config(text=m, fg=ERR))
+        threading.Thread(target=run, daemon=True).start()
+
+    def remove_dav(url, user):
+        server.cfg["dav"] = [x for x in (server.cfg.get("dav") or []) if not (x.get("url") == url and x.get("user", "") == user)]
+        save_config(server.cfg)
+        threading.Thread(target=server.dav.refresh, daemon=True).start()
+        root.after(800, refresh_dav)
+    tk.Frame(b, bg=PANEL, height=6).pack()
+    bb = tk.Frame(b, bg=PANEL)
+    bb.pack(fill="x")
+    button(bb, "Ajouter le site", add_dav, "primary")
+    button(bb, "Actualiser la liste", lambda: threading.Thread(
+        target=lambda: (server.dav.refresh(), root.after(0, refresh_dav)), daemon=True).start())
+
+    b = section(p, "Dossiers en plus",
+                "Disque externe, clé USB, ou un stockage en ligne gratuit monté comme un disque "
+                "(Google Drive pour ordinateur en mode « Diffuser les fichiers », OneDrive « Fichiers à la demande »). "
+                "Les films restent en ligne et ne prennent pas la place de ton PC. "
+                "Si le dossier est débranché, ses films sont juste cachés : rien n'est jamais supprimé ni déplacé.")
+    extra_box = tk.Frame(b, bg=PANEL)
+    extra_box.pack(fill="x")
+
+    def refresh_extra():
+        for w in extra_box.winfo_children():
+            w.destroy()
+        lst = server.cfg.get("extra_folders") or []
+        if not lst:
+            tk.Label(extra_box, text="Aucun dossier en plus.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
+        for f in lst:
+            r = tk.Frame(extra_box, bg=PANEL2)
+            r.pack(fill="x", pady=2)
+            ok = os.path.isdir(f)
+            tk.Label(r, text="●", fg=OK if ok else ERR, bg=PANEL2, font=(F, 10)).pack(side="left", padx=(10, 6), pady=8)
+            tk.Label(r, text=f, fg=TXT, bg=PANEL2, font=(MONO, 9)).pack(side="left")
+            if not ok:
+                tk.Label(r, text="  introuvable", fg=DIM, bg=PANEL2, font=(F, 9)).pack(side="left")
+            button(r, "Retirer", lambda x=f: remove_extra(x), "danger", side="right", padx=(0, 6))
+
+    def rescan():
+        threading.Thread(target=lambda: (server.library.scan(), server.refresh_stats()), daemon=True).start()
+
+    def add_extra():
+        pth = filedialog.askdirectory(title="Choisir un dossier de films en plus")
+        if not pth:
+            return
+        pth = os.path.normpath(pth)
+        if os.path.abspath(pth).lower() == os.path.abspath(server.cfg["folder"]).lower():
+            return
+        lst = server.cfg.setdefault("extra_folders", [])
+        if pth not in lst:
+            lst.append(pth)
+            save_config(server.cfg)
+            server.event("Dossier en plus : " + pth)
+        refresh_extra()
+        rescan()
+
+    def remove_extra(f):
+        server.cfg["extra_folders"] = [x for x in (server.cfg.get("extra_folders") or []) if x != f]
+        save_config(server.cfg)
+        refresh_extra()
+        rescan()
+    tk.Frame(b, bg=PANEL, height=8).pack()
+    button(b, "Ajouter un dossier", add_extra, "primary")
+    refresh_peers()
+    refresh_extra()
+    refresh_dav()
+
+    def tick_store():
+        if current["p"] == "store":
+            refresh_peers()
+            refresh_extra()
+            refresh_dav()
+        root.after(30000, tick_store)
+    root.after(30000, tick_store)
+
     p = page("set", "Paramètres", "Paramètres", "Démarrage et mises à jour.")
     if IS_WIN:
         b = section(p, "Démarrage")
