@@ -170,6 +170,9 @@ def make_desktop_shortcut(folder):
         pass
 
 
+OWNER_DISCORD = "1579496942663114853"     # compte Discord de math_0235 : le seul propriétaire (inviter, gérer les accès)
+
+
 def load_config():
     cfg = {}
     # fichier abîmé (coupure de courant…) : on reprend la copie de secours, pour ne perdre ni clés ni invités
@@ -201,6 +204,7 @@ def load_config():
     cfg.setdefault("code", "%04d" % random.randint(0, 9999))
     # chaque téléphone relié ou invité a SA clé, qui ne change jamais : il reste connecté pour toujours
     # (même si tu changes le code du PC). Les téléphones déjà reliés avec le code actuel le gardent comme clé.
+    cfg["owner_acc"] = OWNER_DISCORD
     if not isinstance(cfg.get("keys"), dict):
         cfg["keys"] = {cfg["code"]: {"who": "Téléphones déjà reliés", "t": time.time()}}
     for _k, _v in cfg["keys"].items():
@@ -3238,16 +3242,19 @@ class FlixoraServer:
     STORE_KEYS = ("progress", "mylist", "fun")
 
     def _store_path(self, key, acc=""):
-        # le premier compte (le tien) garde les anciens fichiers ; les autres ont les leurs
-        if acc and acc != self.cfg.get("owner_acc"):
+        # chaque compte a son fichier ; sans compte : l'ancien fichier commun
+        if acc:
             return os.path.join(self.library.cache_dir, "appli_%s_%s.json" % (key, acc))
         return os.path.join(self.library.cache_dir, "appli_%s.json" % key)
 
     def store_get(self, key, acc=""):
         if key not in self.STORE_KEYS:
             return {}
+        path = self._store_path(key, acc)
+        if acc and acc == self.cfg.get("owner_acc") and not os.path.isfile(path):
+            path = self._store_path(key, "")          # le propriétaire reprend ses anciennes données
         try:
-            with open(self._store_path(key, acc), "r", encoding="utf-8") as f:
+            with open(path, "r", encoding="utf-8") as f:
                 return json.load(f)
         except Exception:
             return {} if key != "mylist" else []
@@ -4554,8 +4561,15 @@ def run_gui():
             info = tk.Frame(r, bg=PANEL)
             info.pack(side="left")
             tk.Label(info, text=acc_label(acc), fg=ERR if blocked else TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w")
-            tk.Label(info, text="%s%s  ·  %s  ·  %s tickets%s" % ("E-mail  ·  " if a.get("mail") else "", a.get("phone", "?"), ago(a.get("last")),
-                                                              a.get("tickets") if a.get("tickets") is not None else "?", "  ·  Bloqué" if blocked else ""),
+            try:
+                prog_ = server.store_get("progress", acc)
+                n_cours = sum(1 for v in (prog_ or {}).values() if isinstance(v, dict) and v.get("p", 0) > 0 and not v.get("w"))
+                n_vus = sum(1 for v in (prog_ or {}).values() if isinstance(v, dict) and v.get("w"))
+            except Exception:
+                n_cours = n_vus = 0
+            tk.Label(info, text="%s%s  ·  %s  ·  %d en cours, %d vus  ·  %s tickets%s" % (
+                "E-mail  ·  " if a.get("mail") else "", a.get("phone", "?"), ago(a.get("last")), n_cours, n_vus,
+                a.get("tickets") if a.get("tickets") is not None else "?", "  ·  Bloqué" if blocked else ""),
                      fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
             if acc != server.cfg.get("owner_acc"):
                 def toggle(acc=acc):
@@ -4565,15 +4579,7 @@ def run_gui():
                     refresh_accounts()
                 button(r, "Débloquer" if blocked else "Bloquer", toggle, "secondary" if blocked else "danger", side="right", padx=(8, 0))
 
-                def make_owner(acc=acc):
-                    if not messagebox.askyesno("FLIXORA Server", "Mettre %s propriétaire ?\nCe compte pourra inviter des gens, retirer des accès "
-                                               "et accepter les demandes de connexion depuis son téléphone." % acc_label(acc)):
-                        return
-                    server.cfg["owner_acc"] = acc
-                    save_config(server.cfg)
-                    server.event("✓ Nouveau propriétaire : " + acc_label(acc))
-                    refresh_accounts()
-                button(r, "Mettre propriétaire", make_owner, side="right", padx=(8, 0))
+
                 if a.get("mail") and a.get("key"):
                     def reset(acc=acc):
                         server.accounts[acc].pop("key", None)

@@ -523,9 +523,11 @@ public class Store {
                     while (it.hasNext()) {
                         String k = it.next();
                         JSONObject r = pc.optJSONObject(k), l = mine.optJSONObject(k);
-                        if (r != null && (l == null || r.optLong("t") > l.optLong("t"))) { ed.putString(k, r.toString()); changed = true; }
+                        if (r != null && (l == null || r.optLong("t") > l.optLong("t"))) { ed.putString(k, r.toString()); mine.put(k, r); changed = true; }
                     }
                     ed.apply();
+                    // et on envoie tout ce que ce téléphone a regardé (même hors ligne) : le PC l'a aussitôt
+                    Net.postJson(base + "/api/store/progress", code, mine.toString(), 6000);
                 }
                 String before = prefs(c).getString("myList", "[]");
                 syncMyList(c, base, code);

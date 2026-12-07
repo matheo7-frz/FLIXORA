@@ -73,6 +73,7 @@ public class PlayerActivity extends Activity {
     float barT = 0, barB = 0, barL = 0, barR = 0;
     int barChecks = 0;
     boolean barsFromPc = false;
+    long lastPush = 0;
     final Runnable barCheck = new Runnable() { public void run() { checkBars(); } };
     float speed = 1f;
     long lastSave = 0;
@@ -716,6 +717,8 @@ public class PlayerActivity extends Activity {
                 if (!trailerMode && now - lastSave > 5000 && pos > 0) {
                     lastSave = now;
                     Store.saveProgress(PlayerActivity.this, id, itemId, pos, dur);
+                    // toutes les 30 s : la position part sur le PC (même compte sur le PC = même endroit)
+                    if (now - lastPush > 30000) { lastPush = now; Store.pushProgressAsync(PlayerActivity.this); }
                 }
             }
             h.postDelayed(this, 500);
