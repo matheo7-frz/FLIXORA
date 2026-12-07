@@ -163,9 +163,17 @@ public class SyncService extends Service {
             phase = "connexion";
             message = "Connexion au PC…";
             index = 0; count = 0; currentTitle = ""; currentId = "";
+            // pas sur le Wi-Fi de la maison (4G/5G…) : directement l'adresse Internet du PC
+            if (!Store.onWifi(c) && !base.startsWith("https://")) {
+                java.util.List<String> order = Store.searchHosts(c);
+                if (!order.isEmpty() && order.get(0).startsWith("https://")) {
+                    Store.setServer(c, order.get(0), code);
+                    base = Store.baseUrl(c);
+                }
+            }
             JSONObject fresh;
             try {
-                fresh = Net.getJson(base + "/api/catalog", code, 4000);
+                fresh = Net.getJson(base + "/api/catalog", code, base.startsWith("https://") ? 9000 : 4000);
             } catch (Exception e) {
                 if ("CODE".equals(e.getMessage())) throw new Exception("Le PC a changé de code : relie-le à nouveau dans les réglages");
                 // on essaie les autres adresses du PC (Tailscale = de loin), puis on le cherche sur le Wi-Fi

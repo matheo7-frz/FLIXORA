@@ -109,6 +109,18 @@ public class Store {
             String g = name + ":8787";
             if (!out.contains(g)) out.add(g);
         }
+        // hors de la maison (4G/5G, autre Wi-Fi) : l'adresse Internet d'abord, sinon on perd du temps sur celle de la maison
+        final boolean home = onWifi(c);
+        final boolean vpn = vpnOn(c);
+        java.util.Collections.sort(out, new java.util.Comparator<String>() {
+            int rank(String h) {
+                boolean web = h.startsWith("https://"), ts = h.startsWith("100.") || h.contains(".ts.net:");
+                if (home) return web ? 1 : ts ? 2 : 0;         // maison : Wi-Fi, puis Internet, puis Tailscale
+                if (web) return 0;                              // dehors : Internet en premier
+                return ts ? (vpn ? 1 : 3) : 2;                  // puis Tailscale s'il est allumé, la maison en dernier
+            }
+            public int compare(String a, String b) { return rank(a) - rank(b); }
+        });
         return out;
     }
 
@@ -126,6 +138,9 @@ public class Store {
 
     /** message clair quand le PC est introuvable */
     static String notFoundMessage(Context c) {
+        boolean web = false;
+        for (String h : hosts(c)) if (h.startsWith("https://")) web = true;
+        if (web) return "PC injoignable : il est peut-être éteint, ou FLIXORA Server est fermé. Tes téléchargements marchent quand même.";
         if (onWifi(c)) return "PC introuvable : FLIXORA PC est-il ouvert ? (même Wi-Fi, ou Tailscale allumé sur le téléphone)";
         if (!vpnOn(c)) return "Tu n'es pas chez toi : allume Tailscale sur ton téléphone pour joindre ton PC";
         return "PC introuvable de loin : FLIXORA PC doit être ouvert et Tailscale connecté sur le PC";
