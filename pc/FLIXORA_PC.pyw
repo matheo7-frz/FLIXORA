@@ -1873,6 +1873,12 @@ class Handler(BaseHTTPRequestHandler):
                 out = {"app": APP_NAME, "name": socket.gethostname(), "ok": ok}
                 if ok:
                     out["hosts"] = all_hosts()
+                    code = self.headers.get("X-Code") or ""
+                    if not self.public and code == self.app.cfg["code"] and self.headers.get("X-Want-Key") == "1":
+                        # appareil relié avec l'ancien code commun : il reçoit sa clé à lui (marche aussi par Internet)
+                        who = (self.headers.get("X-Phone") or "Téléphone").strip()[:60]
+                        out["key"] = self.app.new_key(who, "pair")
+                        self.app.event("✓ Clé personnelle donnée à " + who)
                 return self._send_json(out)
             if not self._authorized(query):
                 return self._send_json({"error": "code"}, 403)

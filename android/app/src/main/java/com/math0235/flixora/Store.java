@@ -1,6 +1,7 @@
 package com.math0235.flixora;
 
 import android.content.Context;
+import android.os.Build;
 import android.content.SharedPreferences;
 
 import org.json.JSONArray;
@@ -428,6 +429,8 @@ public class Store {
      * puis renvoie le résultat au PC. Pareil pour « Ma liste ».
      */
     static void syncWithPc(Context c, String base, String code) {
+        upgradeKey(c, base, code);
+        code = code(c);
         try {
             Object remote = Net.getAny(base + "/api/store/progress", code, 4000);
             JSONObject pc = remote instanceof JSONObject ? (JSONObject) remote : new JSONObject();
@@ -458,6 +461,25 @@ public class Store {
             }
         } catch (Exception ignored) { }
         syncMyList(c, base, code);
+    }
+
+    /** téléphone relié avec l'ancien code à 4 chiffres : à la maison, le PC lui donne sa propre clé longue,
+     *  la seule acceptée par Internet (pour regarder à l'école, chez un pote…) */
+    static void upgradeKey(Context c, String base, String code) {
+        if (code == null || code.length() > 8 || base.startsWith("https://")) return;
+        try {
+            java.net.HttpURLConnection con = Net.open(base + "/api/ping", code, 5000);
+            con.setRequestProperty("X-Want-Key", "1");
+            con.setRequestProperty("X-Phone", Build.MANUFACTURER + " " + Build.MODEL);
+            java.io.InputStream in = con.getInputStream();
+            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+            byte[] buf = new byte[4096]; int n;
+            while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+            in.close();
+            JSONObject o = new JSONObject(new String(bo.toByteArray(), "UTF-8"));
+            String key = o.optString("key");
+            if (o.optBoolean("ok") && key.length() > 16) prefs(c).edit().putString("code", key).apply();
+        } catch (Exception ignored) { }
     }
 
     /** « Ma liste » : changée sur ce téléphone → on l'envoie ; sinon on prend celle du compte (téléphone, PC…) */
