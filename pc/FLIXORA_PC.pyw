@@ -3731,7 +3731,7 @@ class DavSites:
                     self.refresh()
             except Exception:
                 pass
-            time.sleep(600)
+            time.sleep(180)
 
     def sources(self):
         with self.lock:
@@ -5499,6 +5499,9 @@ def run_gui():
             if send_state["busy"]:
                 button(r, "Arrêter l'envoi", lambda: send_state.update(stop=True), "ghost", side="right", padx=(0, 6))
             button(r, "Envoyer des films (1080p)", lambda x=d: send_films(x), "primary", side="right", padx=(0, 6))
+            button(r, "Actualiser", lambda: threading.Thread(
+                target=lambda: (server.dav.refresh(), root.after(0, refresh_dav)), daemon=True).start(),
+                "secondary", side="right", padx=(0, 6))
 
     def add_dav():
         pr = sel["p"]
