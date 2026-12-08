@@ -1883,17 +1883,41 @@ class Handler(BaseHTTPRequestHandler):
         url = peer["url"].rstrip("/") + rpath + "?" + urllib.parse.urlencode(qs)
         return self._proxy_url(url, stat_vid, client, {"X-Code": peer["key"]})
 
+    _RANGE_NOTE = {}
+
     def _proxy_url(self, url, stat_vid=None, client="", extra=None):
+        """relaie une vidéo ou une image d'un site de stockage ou d'un autre FLIXORA Server.
+        Avance/retour rapide : on demande au site la partie voulue (Range). S'il renvoie le film depuis
+        le début, FLIXORA saute lui-même jusqu'au bon endroit au lieu de renvoyer le début."""
         h = {"User-Agent": "FLIXORA"}
         h.update(extra or {})
         sp = urllib.parse.urlsplit(url)
         if sp.username is not None:          # identifiant du site de stockage : envoyé en en-tête, pas dans l'adresse
             h["Authorization"] = DavSites._auth(urllib.parse.unquote(sp.username), urllib.parse.unquote(sp.password or ""))
             url = urllib.parse.urlunsplit((sp.scheme, sp.hostname + (":%d" % sp.port if sp.port else ""), sp.path, sp.query, ""))
-        if self.headers.get("Range"):
-            h["Range"] = self.headers["Range"]
+        host = urllib.parse.urlsplit(url).hostname or ""
+        want = self.headers.get("Range") or ""
+        m = re.match(r"bytes=(\d*)-(\d*)$", want.strip())
+        r_start = int(m.group(1)) if m and m.group(1) else 0
+        r_end = int(m.group(2)) if m and m.group(2) else None
+        if want:
+            h["Range"] = want
+
+        class KeepRange(urllib.request.HTTPRedirectHandler):
+            # le site peut rediriger vers son serveur de fichiers : on garde la partie demandée,
+            # et on n'envoie le mot de passe qu'au site lui-même
+            def redirect_request(self, req, fp, code, msg, headers, newurl):
+                new = super().redirect_request(req, fp, code, msg, headers, newurl)
+                if new is not None:
+                    if urllib.parse.urlsplit(newurl).hostname != host:
+                        new.headers.pop("Authorization", None)
+                        new.unredirected_hdrs.pop("Authorization", None)
+                    if want:
+                        new.headers["Range"] = want
+                return new
+        opener = urllib.request.build_opener(KeepRange)
         try:
-            resp = urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=30)
+            resp = opener.open(urllib.request.Request(url, headers=h), timeout=30)
             status = resp.status
         except urllib.error.HTTPError as e:
             resp, status = e, e.code
@@ -1906,31 +1930,66 @@ class Handler(BaseHTTPRequestHandler):
                                                 "since": time.time(), "last": time.time(), "bytes": 0}
             self.app.streams[key] = st
         try:
-            self.send_response(status)
+            try:
+                total = int(resp.headers.get("Content-Length") or 0)
+            except ValueError:
+                total = 0
+            skip, limit = 0, None
+            out_status, out_len, out_range = status, resp.headers.get("Content-Length"), resp.headers.get("Content-Range")
+            if want and status == 200 and m:
+                # le site a ignoré la demande de partie : on fabrique nous-mêmes la bonne réponse
+                if total and r_start < total:
+                    end = min(r_end if r_end is not None else total - 1, total - 1)
+                    skip, limit = r_start, end - r_start + 1
+                    out_status, out_len = 206, str(limit)
+                    out_range = "bytes %d-%d/%d" % (r_start, end, total)
+                if stat_vid and r_start > 0 and not Handler._RANGE_NOTE.get(host):
+                    Handler._RANGE_NOTE[host] = "slow"
+                    self.app.event("⚠ %s ne permet pas d'avancer directement dans les vidéos : FLIXORA saute "
+                                   "lui-même jusqu'au bon moment (plus lent sur un gros film)." % host)
+            elif want and status == 206 and stat_vid and r_start > 0 and not Handler._RANGE_NOTE.get(host):
+                Handler._RANGE_NOTE[host] = "ok"
+                self.app.event("✓ %s : avance rapide dans les vidéos OK" % host)
+            elif stat_vid and status >= 400:
+                self.app.event("⚠ %s a répondu « erreur %d » pour une vidéo" % (host, status))
+            while skip > 0:                     # on lit et on jette le début (seulement si le site l'impose)
+                b = resp.read(min(1024 * 1024, skip))
+                if not b:
+                    break
+                skip -= len(b)
+            self.send_response(out_status)
             ctype = resp.headers.get("Content-Type") or ""
-            if stat_vid and (not ctype or "octet-stream" in ctype or "binary" in ctype):
+            if stat_vid and (not ctype or "octet-stream" in ctype or "binary" in ctype or ctype.startswith("text/")):
                 ext = os.path.splitext(urllib.parse.urlsplit(url).path)[1].lower()
                 ctype = {".mkv": "video/x-matroska", ".webm": "video/webm", ".avi": "video/x-msvideo",
                          ".mov": "video/quicktime", ".mp3": "audio/mpeg"}.get(ext, "video/mp4")
             if ctype:
                 self.send_header("Content-Type", ctype)
-            for k in ("Content-Length", "Content-Range", "Cache-Control"):
-                if resp.headers.get(k):
-                    self.send_header(k, resp.headers[k])
-            self.send_header("Accept-Ranges", resp.headers.get("Accept-Ranges") or "bytes")
-            if not resp.headers.get("Content-Length"):
+            if out_len:
+                self.send_header("Content-Length", out_len)
+            if out_range:
+                self.send_header("Content-Range", out_range)
+            if resp.headers.get("Cache-Control"):
+                self.send_header("Cache-Control", resp.headers["Cache-Control"])
+            self.send_header("Accept-Ranges", "bytes")
+            if not out_len:
                 self.send_header("Connection", "close")
                 self.close_connection = True
             self.end_headers()
-            while True:
-                chunk = resp.read(256 * 1024)
+            left = limit
+            while left is None or left > 0:
+                chunk = resp.read(256 * 1024 if left is None else min(256 * 1024, left))
                 if not chunk:
                     break
+                if left is not None:
+                    left -= len(chunk)
                 self.wfile.write(chunk)
                 self.app.tx_bytes += len(chunk)
                 if st is not None:
                     st["bytes"] += len(chunk)
                     st["last"] = time.time()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass                                # le lecteur a avancé ailleurs : il a fermé cette demande
         finally:
             try:
                 resp.close()
