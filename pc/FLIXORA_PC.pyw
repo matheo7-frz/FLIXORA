@@ -3736,7 +3736,12 @@ class DavSites:
         stem = os.path.splitext(name)[0]
         mx = self.preset_of(d).get("max") or 0
         inf = video_info(src)
-        ok_as_is = (inf.get("h", 0) <= 1088 and inf.get("vc") in ("h264",) and name.lower().endswith(".mp4")
+        try:
+            with open(src, "rb") as fh:
+                well_made = self.mp4_layout(fh.read(512 * 1024)) == "ok"
+        except OSError:
+            well_made = False
+        ok_as_is = (well_made and inf.get("h", 0) <= 1088 and inf.get("vc") in ("h264",) and name.lower().endswith(".mp4")
                     and inf.get("ac", "aac") in ("aac", "mp3", "") and (not mx or os.path.getsize(src) < mx))
         m = SXE.search(stem)
         if m:
@@ -3788,9 +3793,166 @@ class DavSites:
                 changed = True
         if changed:
             threading.Thread(target=lambda: (self.server.library.scan(), self.server.refresh_stats()), daemon=True).start()
+        self._check_layouts()
         return changed
 
-    def loop(self):
+    # ------------------------------------------------------------------ vidéos « mal rangées »
+    # MP4 en morceaux (fragmenté) ou index à la fin : le téléphone ne connaît pas la durée et ne peut pas avancer.
+    # FLIXORA réorganise le fichier sans le réencoder (image et son identiques) et le remet à sa place.
+
+    def _fix_db_path(self):
+        return os.path.join(self.server.library.cache_dir, "rangement_sites.json")
+
+    def _fix_db(self):
+        try:
+            with open(self._fix_db_path(), "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {}
+
+    def _fix_save(self, db):
+        try:
+            tmp = self._fix_db_path() + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(db, f)
+            os.replace(tmp, self._fix_db_path())
+        except Exception:
+            pass
+
+    @staticmethod
+    def mp4_layout(head):
+        """lit les boîtes du début d'un MP4 : ok, fragmente, index_fin ou inconnu"""
+        import struct
+        pos, seen_mdat = 0, False
+        while pos + 8 <= len(head):
+            size, kind = struct.unpack(">I4s", head[pos:pos + 8])
+            hdr = 8
+            if size == 1 and pos + 16 <= len(head):
+                size = struct.unpack(">Q", head[pos + 8:pos + 16])[0]
+                hdr = 16
+            kind = kind.decode("latin-1")
+            if kind == "moov":
+                body = head[pos + hdr: pos + size]
+                if b"mvex" in body[:min(len(body), 4 * 1024 * 1024)]:
+                    return "fragmente"
+                return "index_fin" if seen_mdat else "ok"
+            if kind == "moof":
+                return "fragmente"
+            if kind == "mdat":
+                return "index_fin"       # les images avant l'index : il est à la fin
+            if size < 8:
+                return "inconnu"
+            pos += size
+        return "inconnu"
+
+    def _head(self, d, rel, n=512 * 1024):
+        r = self._req(d, rel, "GET", headers={"Range": "bytes=0-%d" % (n - 1)}, timeout=40)
+        try:
+            return r.read(n)
+        finally:
+            r.close()
+
+    def _check_layouts(self):
+        if getattr(self, "_fixing", False):
+            return
+        self._fixing = True
+        threading.Thread(target=self._fix_worker, daemon=True).start()
+
+    def _fix_worker(self):
+        try:
+            db = self._fix_db()
+            for d, tg, files in self.sources():
+                for rel, size, t in files:
+                    if not rel.lower().endswith((".mp4", ".m4v", ".mov")) or size < 1024 * 1024:
+                        continue
+                    key = "%s|%s|%d" % (tg, rel, size)
+                    if db.get(key) in ("ok", "repare", "echec2"):
+                        continue
+                    try:
+                        lay = self.mp4_layout(self._head(d, rel))
+                    except Exception:
+                        continue
+                    if lay in ("ok", "inconnu"):
+                        db[key] = "ok"
+                        self._fix_save(db)
+                        continue
+                    name = rel.rsplit("/", 1)[-1]
+                    why = "en morceaux" if lay == "fragmente" else "avec son index à la fin"
+                    self.server.event("☁ « %s » est %s : on ne peut pas y avancer. FLIXORA la réorganise "
+                                      "(même image, même son, rien n'est réencodé)…" % (name, why))
+                    try:
+                        new_size = self._repair(d, rel, size)
+                        db[key] = "repare"
+                        db["%s|%s|%d" % (tg, rel, new_size)] = "ok"
+                        self.server.event("✓ « %s » réparée sur %s : l'avance rapide marche." % (name, d.get("name") or "le site"))
+                    except Exception as e:
+                        db[key] = "echec2" if db.get(key) == "echec" else "echec"
+                        self.server.event("☁ « %s » : réparation impossible (%s). Le fichier sur le site n'a pas été touché."
+                                          % (name, str(e)[:90]))
+                    self._fix_save(db)
+            # la liste a changé (nouvelle taille) : on la relit
+        finally:
+            self._fixing = False
+
+    def _repair(self, d, rel, size):
+        ff = find_tool("ffmpeg")
+        if not ff:
+            raise RuntimeError("ffmpeg manque")
+        cache = self.server.library.cache_dir
+        free = shutil.disk_usage(cache).free
+        if free < size * 2.2:
+            raise RuntimeError("pas assez de place libre sur ton PC pour la réparer (%.1f Go nécessaires)" % (size * 2.2 / 1e9))
+        h = hashlib.sha1(rel.encode("utf-8")).hexdigest()[:10]
+        src, out = os.path.join(cache, "rep_%s_in.mp4" % h), os.path.join(cache, "rep_%s_out.mp4" % h)
+        try:
+            r = self._req(d, rel, "GET", timeout=120)          # 1) téléchargement
+            got = 0
+            with open(src, "wb") as f:
+                while True:
+                    b = r.read(1024 * 1024)
+                    if not b:
+                        break
+                    f.write(b)
+                    got += len(b)
+            r.close()
+            if got != size:
+                raise RuntimeError("téléchargement incomplet")
+            before = video_info(src).get("dur") or 0
+            # 2) réorganisation sans réencodage
+            res = subprocess.run([ff, "-y", "-loglevel", "error", "-i", src, "-map", "0:v", "-map", "0:a?", "-map", "0:s?",
+                                  "-c", "copy", "-c:s", "mov_text", "-movflags", "+faststart", out],
+                                 capture_output=True, text=True, creationflags=NO_WINDOW)
+            if res.returncode != 0 or not os.path.isfile(out):
+                res = subprocess.run([ff, "-y", "-loglevel", "error", "-i", src, "-map", "0:v", "-map", "0:a?",
+                                      "-c", "copy", "-movflags", "+faststart", out],
+                                     capture_output=True, text=True, creationflags=NO_WINDOW)
+            if res.returncode != 0 or not os.path.isfile(out):
+                raise RuntimeError("réorganisation impossible")
+            after = video_info(out).get("dur") or 0
+            if not after or (before and abs(after - before) > max(5, before * 0.01)):
+                raise RuntimeError("la copie ne fait pas la même durée")
+            with open(out, "rb") as f:
+                if self.mp4_layout(f.read(512 * 1024)) != "ok":
+                    raise RuntimeError("la copie n'est pas mieux rangée")
+            # 3) envoi sous un nom provisoire caché, vérification, puis remplacement
+            folder = rel.rsplit("/", 1)[0] + "/" if "/" in rel else ""
+            tmp_rel = folder + ".flixora_" + rel.rsplit("/", 1)[-1]
+            self.put(d, out, tmp_rel)
+            new_size = os.path.getsize(out)
+            listing = self.propfind(self.file_url(d, folder, False) if folder else d["url"].rstrip("/") + "/",
+                                    d.get("user", ""), d.get("pwd", ""))
+            if not any(p.rstrip("/").endswith("/" + tmp_rel.rsplit("/", 1)[-1]) and sz == new_size for p, _dir, sz, _t in listing):
+                raise RuntimeError("envoi de la copie pas vérifié")
+            dest = self.file_url(d, rel, False)
+            self._req(d, tmp_rel, "MOVE", headers={"Destination": dest, "Overwrite": "T"}, timeout=120).close()
+            return new_size
+        finally:
+            for x in (src, out):
+                try:
+                    os.remove(x)        # seulement les copies de travail sur ton PC
+                except OSError:
+                    pass
+
         while True:
             try:
                 if self.list():
