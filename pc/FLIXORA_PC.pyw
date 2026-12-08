@@ -5427,7 +5427,7 @@ def run_gui():
         for w in links.winfo_children():
             w.destroy()
         if pr.get("signup"):
-            button(links, "Créer un compte gratuit", lambda u=pr["signup"]: __import__("webbrowser").open(u), "ghost")
+            button(links, "Aller sur le site %s  ↗" % pr["name"], lambda u=pr["signup"]: __import__("webbrowser").open(u), "secondary")
         if pr.get("pwdpage"):
             button(links, "Ouvrir la page du mot de passe", lambda u=pr["pwdpage"]: __import__("webbrowser").open(u), "ghost")
         button(links, "Se connecter", add_dav, "primary", side="right", padx=0)
@@ -5437,6 +5437,8 @@ def run_gui():
         w = tk.Label(chips, text=t, bg=PANEL2, fg=TXT, font=(F, 10), padx=14, pady=7, cursor="hand2")
         w.pack(side="left", padx=(0, 6))
         w.bind("<Button-1>", lambda e, x=pr: pick_preset(x))
+        # double-clic sur un site : ouvre directement sa page
+        w.bind("<Double-Button-1>", lambda e, x=pr: x.get("signup") and __import__("webbrowser").open(x["signup"]))
         chip_w[pr["id"]] = w
 
     send_state = {"busy": False, "stop": False}
