@@ -1635,7 +1635,7 @@ class Library:
         groups, loose = {}, []
         for rel, size, t in files:
             name = rel.rsplit("/", 1)[-1]
-            if not is_video(name):
+            if not is_video(name) or size < 1024 * 1024:      # fichier vide ou envoi pas fini : ignoré
                 continue
             parts = rel.split("/")
             hint = None
