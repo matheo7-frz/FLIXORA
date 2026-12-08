@@ -5451,12 +5451,17 @@ def run_gui():
                 "Tes films y sont envoyés en 1080p, et ils ne prennent pas de place sur ton PC.")
     dav_box = tk.Frame(b, bg=PANEL)
     dav_box.pack(fill="x")
-    tk.Label(b, text="Ajouter un stockage", fg=TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w", pady=(14, 6))
-    chips = tk.Frame(b, bg=PANEL)
+    add_toggle = tk.Frame(b, bg=PANEL)
+    add_toggle.pack(fill="x")
+    addbox = tk.Frame(b, bg=PANEL)
+    addbox.pack(fill="x")
+    add_open = {"v": False}
+    tk.Label(addbox, text="Ajouter un stockage", fg=TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w", pady=(14, 6))
+    chips = tk.Frame(addbox, bg=PANEL)
     chips.pack(fill="x")
     sel = {"p": DAV_PRESETS[0]}
     chip_w = {}
-    form = tk.Frame(b, bg=PANEL)
+    form = tk.Frame(addbox, bg=PANEL)
     form.pack(fill="x", pady=(10, 0))
     help_lbl = tk.Label(form, text="", fg=DIM, bg=PANEL, font=(F, 9), justify="left", wraplength=680, anchor="w")
     help_lbl.pack(fill="x", pady=(0, 6))
@@ -5545,10 +5550,28 @@ def run_gui():
                 % (done, d.get("name")), fg=OK if done else ERR)))
         threading.Thread(target=run, daemon=True).start()
 
+    def show_add(v):
+        add_open["v"] = v
+        refresh_dav()
+
     def refresh_dav():
         for w in dav_box.winfo_children():
             w.destroy()
         st = server.dav.status()
+        # déjà connecté : la connexion est gardée, on cache le formulaire
+        for w in add_toggle.winfo_children():
+            w.destroy()
+        if st and not add_open["v"]:
+            addbox.pack_forget()
+            tk.Frame(add_toggle, bg=PANEL, height=8).pack()
+            button(add_toggle, "+ Ajouter un autre stockage", lambda: show_add(True), "ghost")
+            tk.Label(add_toggle, text="Connexion gardée : pas besoin de te reconnecter, même après avoir fermé FLIXORA.",
+                     fg=MUTED, bg=PANEL, font=(F, 9)).pack(side="left", padx=(6, 0))
+        else:
+            addbox.pack(fill="x", after=add_toggle)
+            if st:
+                tk.Frame(add_toggle, bg=PANEL, height=8).pack()
+                button(add_toggle, "Fermer", lambda: show_add(False), "ghost")
         if not st:
             tk.Label(dav_box, text="Aucun stockage en ligne pour l'instant.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
         for it in st:
@@ -5588,6 +5611,7 @@ def run_gui():
                 server.cfg["dav"] = lst + [d]
                 save_config(server.cfg)
                 server.event("Stockage en ligne ajouté : " + d["name"])
+                add_open["v"] = False
                 root.after(0, lambda: (dav_vars["pwd"].delete(0, "end"), dav_vars["user"].delete(0, "end"), refresh_dav(),
                                        dav_msg.config(text="✓ Connecté à %s. Clique « Envoyer des films (1080p) »." % d["name"], fg=OK)))
                 server.dav.refresh()
@@ -5657,12 +5681,13 @@ def run_gui():
     refresh_dav()
 
     def tick_store():
-        if current["p"] == "store":
+        if current["p"] == "store" or tick_store.__dict__.setdefault("first", True):
+            tick_store.first = False
             refresh_peers()
             refresh_extra()
             refresh_dav()
         root.after(30000, tick_store)
-    root.after(30000, tick_store)
+    root.after(4000, tick_store)
 
     p = page("set", "Paramètres", "Paramètres", "Démarrage et mises à jour.")
     if IS_WIN:
