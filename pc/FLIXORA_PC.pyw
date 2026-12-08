@@ -3444,6 +3444,92 @@ class Upscaler:
                 pass
 
 
+DAV_PRESETS = [
+    # nom, adresse WebDAV, espace gratuit, taille max d'un fichier (0 = pas de limite), aide pour se connecter
+    {"id": "koofr", "name": "Koofr", "url": "https://app.koofr.net/dav/Koofr", "free": "10 Go", "max": 0,
+     "user": "Ton e-mail Koofr", "pwd": "Mot de passe d'application",
+     "help": "Koofr demande un mot de passe spécial pour FLIXORA : Réglages → Mot de passe → « Générer un mot de passe d'application ».",
+     "signup": "https://app.koofr.net/signup", "pwdpage": "https://app.koofr.net/app/admin/preferences/password"},
+    {"id": "infini", "name": "InfiniCLOUD", "url": "", "free": "20 Go", "max": 0,
+     "user": "Ton identifiant InfiniCLOUD", "pwd": "Apps Password",
+     "help": "Sur « My Page » : active « Apps Connection ». Copie l'adresse WebDAV (…teracloud.jp/dav/), ton identifiant et l'Apps Password.",
+     "signup": "https://infini-cloud.net/en/", "pwdpage": "https://infini-cloud.net/en/modules/mypage/usage/"},
+    {"id": "yandex", "name": "Yandex Disk", "url": "https://webdav.yandex.com", "free": "5 Go", "max": 2 * 1000 ** 3,
+     "user": "Ton identifiant Yandex", "pwd": "Mot de passe d'application",
+     "help": "Yandex : Compte → Sécurité → Mots de passe d'application → « Fichiers (WebDAV) ». Fichiers limités à 2 Go : FLIXORA les réduit tout seul.",
+     "signup": "https://disk.yandex.com", "pwdpage": "https://id.yandex.com/security/app-passwords"},
+    {"id": "4shared", "name": "4shared", "url": "https://webdav.4shared.com", "free": "15 Go", "max": 2 * 1000 ** 3,
+     "user": "Ton e-mail 4shared", "pwd": "Ton mot de passe 4shared",
+     "help": "Fichiers limités à 2 Go : FLIXORA réduit tout seul les films trop gros (toujours en 1080p).",
+     "signup": "https://www.4shared.com", "pwdpage": ""},
+    {"id": "autre", "name": "Autre site", "url": "", "free": "", "max": 0,
+     "user": "Identifiant", "pwd": "Mot de passe",
+     "help": "N'importe quel site compatible WebDAV : colle son adresse https.", "signup": "", "pwdpage": ""},
+]
+
+
+def video_info(path):
+    """durée (s), largeur, hauteur, codec vidéo, codec audio"""
+    fp = find_tool("ffprobe")
+    if not fp:
+        return {}
+    try:
+        out = subprocess.run([fp, "-v", "error", "-show_entries", "format=duration:stream=codec_type,codec_name,width,height",
+                              "-of", "json", path], capture_output=True, text=True, timeout=60, creationflags=NO_WINDOW).stdout
+        d = json.loads(out or "{}")
+    except Exception:
+        return {}
+    v = next((x for x in d.get("streams", []) if x.get("codec_type") == "video"), {})
+    a = next((x for x in d.get("streams", []) if x.get("codec_type") == "audio"), {})
+    try:
+        dur = float((d.get("format") or {}).get("duration") or 0)
+    except ValueError:
+        dur = 0
+    return {"dur": dur, "w": int(v.get("width") or 0), "h": int(v.get("height") or 0),
+            "vc": v.get("codec_name", ""), "ac": a.get("codec_name", "")}
+
+
+def make_1080p(src, dst, max_bytes=0, on_progress=None, stop=None):
+    """copie en 1080p (H.264 + AAC, .mp4 lisible partout). L'original n'est jamais modifié.
+    max_bytes : le fichier doit tenir sous cette taille (sites limités à 2 Go)."""
+    ff = find_tool("ffmpeg")
+    if not ff:
+        raise RuntimeError("ffmpeg manque (Paramètres → Installer ffmpeg)")
+    inf = video_info(src)
+    dur = inf.get("dur") or 0
+    vf = "scale=-2:'min(1080,ih)':flags=lanczos"
+    cmd = [ff, "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-i", src,
+           "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast",
+           "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-movflags", "+faststart"]
+    if max_bytes and dur:
+        kbps = int((max_bytes * 0.93 * 8 / dur - 160000) / 1000)
+        kbps = max(600, min(kbps, 8000))
+        cmd += ["-b:v", "%dk" % kbps, "-maxrate", "%dk" % int(kbps * 1.3), "-bufsize", "%dk" % (kbps * 2)]
+    else:
+        cmd += ["-crf", "21", "-maxrate", "9000k", "-bufsize", "18000k"]
+    tmp = dst + ".part.mp4"
+    proc = subprocess.Popen(cmd + [tmp], stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True, creationflags=NO_WINDOW)
+    for line in proc.stdout:
+        if stop and stop():
+            proc.kill()
+            break
+        if line.startswith("out_time_us=") and dur and on_progress:
+            try:
+                on_progress(min(1.0, int(line.split("=")[1]) / 1e6 / dur))
+            except ValueError:
+                pass
+    err = proc.stderr.read()
+    proc.wait()
+    if proc.returncode != 0 or not os.path.isfile(tmp) or os.path.getsize(tmp) == 0:
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        raise RuntimeError("conversion 1080p impossible : " + (err or "arrêtée")[-120:])
+    os.replace(tmp, dst)
+    return dst
+
+
 class DavSites:
     """sites de stockage en ligne gratuits (WebDAV : Koofr, InfiniCLOUD, pCloud, Yandex…) = bibliothèques en plus.
     Les films restent sur le site ; FLIXORA lit la liste en arrière-plan et relaie la vidéo."""
@@ -3522,6 +3608,96 @@ class DavSites:
             netloc = "%s:%s@%s" % (urllib.parse.quote(d["user"], safe=""), urllib.parse.quote(d.get("pwd", ""), safe=""), netloc)
         base_path = urllib.parse.quote(urllib.parse.unquote(sp.path))      # « Mes films » → « Mes%20films »
         return urllib.parse.urlunsplit((sp.scheme, netloc, base_path + urllib.parse.quote(rel), "", ""))
+
+    def _req(self, d, rel, method, data=None, headers=None, timeout=60):
+        url = self.file_url(d, rel, False)
+        h = {"Authorization": self._auth(d.get("user", ""), d.get("pwd", "")), "User-Agent": "FLIXORA"}
+        h.update(headers or {})
+        return urllib.request.urlopen(urllib.request.Request(url, data=data, method=method, headers=h), timeout=timeout)
+
+    def mkdirs(self, d, rel_dir):
+        cur = ""
+        for part in [x for x in rel_dir.split("/") if x]:
+            cur += part + "/"
+            try:
+                self._req(d, cur, "MKCOL", timeout=30).close()
+            except urllib.error.HTTPError as e:
+                if e.code not in (405, 409, 301, 302):     # 405 = existe déjà
+                    raise
+
+    def put(self, d, local, rel, on_progress=None, stop=None):
+        """envoie un fichier sur le site (par morceaux, avec la progression)"""
+        size = os.path.getsize(local)
+        if "/" in rel:
+            self.mkdirs(d, rel.rsplit("/", 1)[0])
+
+        class Body:
+            def __init__(self, f):
+                self.f, self.done = f, 0
+
+            def read(self, n=-1):
+                if stop and stop():
+                    raise IOError("envoi arrêté")
+                b = self.f.read(1024 * 1024 if n is None or n < 0 else min(n, 1024 * 1024))
+                self.done += len(b)
+                if on_progress and size:
+                    on_progress(self.done / size)
+                return b
+
+            def __len__(self):
+                return size
+        with open(local, "rb") as f:
+            try:
+                self._req(d, rel, "PUT", data=Body(f), timeout=600,
+                          headers={"Content-Length": str(size), "Content-Type": "video/mp4"}).close()
+            except urllib.error.HTTPError as e:
+                if e.code == 507:
+                    raise RuntimeError("plus de place sur le site")
+                if e.code == 413:
+                    raise RuntimeError("fichier trop gros pour ce site")
+                raise RuntimeError("le site a refusé l'envoi (erreur %d)" % e.code)
+
+    @staticmethod
+    def preset_of(d):
+        for p in DAV_PRESETS:
+            if p["id"] == d.get("preset"):
+                return p
+        return DAV_PRESETS[-1]
+
+    def send_film(self, d, src, on_state, stop=None):
+        """met un film du PC sur le site, en 1080p maximum. L'original reste sur ton PC."""
+        name = os.path.basename(src)
+        stem = os.path.splitext(name)[0]
+        mx = self.preset_of(d).get("max") or 0
+        inf = video_info(src)
+        ok_as_is = (inf.get("h", 0) <= 1088 and inf.get("vc") in ("h264",) and name.lower().endswith(".mp4")
+                    and inf.get("ac", "aac") in ("aac", "mp3", "") and (not mx or os.path.getsize(src) < mx))
+        m = SXE.search(stem)
+        if m:
+            show = tidy(JUNK.sub("", stem[: m.start()].replace("_", " ").replace(".", " "))) or "Série"
+            rel = "Séries/%s/%s.mp4" % (show, stem)
+        else:
+            rel = "Films/%s.mp4" % stem
+        work = None
+        try:
+            if ok_as_is:
+                up = src
+            else:
+                work = os.path.join(self.server.library.cache_dir, "envoi_" + hashlib.sha1(src.encode("utf-8")).hexdigest()[:10] + ".mp4")
+                on_state("Conversion en 1080p", 0)
+                make_1080p(src, work, mx, lambda f: on_state("Conversion en 1080p", f), stop)
+                up = work
+                if mx and os.path.getsize(up) >= mx:
+                    raise RuntimeError("même réduit, le fichier dépasse la limite de %s par fichier" % self.preset_of(d)["name"])
+            on_state("Envoi sur %s" % (d.get("name") or "le site"), 0)
+            self.put(d, up, rel, lambda f: on_state("Envoi sur %s" % (d.get("name") or "le site"), f), stop)
+        finally:
+            if work:
+                try:
+                    os.remove(work)      # seulement la copie temporaire, jamais ton film
+                except OSError:
+                    pass
+        return rel
 
     def refresh(self):
         changed = False
@@ -5204,61 +5380,145 @@ def run_gui():
         root.after(600, refresh_peers)
     button(prow, "Ajouter un autre serveur", add_peer, "primary", padx=0)
 
-    b = section(p, "Sites de stockage gratuits (WebDAV)",
-                "Mets tes films sur un site gratuit et colle son adresse WebDAV ici : il devient une bibliothèque en plus. "
-                "Rien n'est stocké sur ton PC. Exemples gratuits : Koofr (10 Go) https://app.koofr.net/dav/Koofr · "
-                "InfiniCLOUD (20 Go) · pCloud https://webdav.pcloud.com (selon la région : ewebdav.pcloud.com) · "
-                "Yandex Disk https://webdav.yandex.com. Garde tes dossiers privés sur le site (pas de lien public).")
+    b = section(p, "Stockage en ligne gratuit",
+                "100 % gratuit, sans abonnement. Choisis un site, connecte-toi, et il devient une bibliothèque en plus. "
+                "Tes films y sont envoyés en 1080p, et ils ne prennent pas de place sur ton PC.")
     dav_box = tk.Frame(b, bg=PANEL)
     dav_box.pack(fill="x")
+    tk.Label(b, text="Ajouter un stockage", fg=TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w", pady=(14, 6))
+    chips = tk.Frame(b, bg=PANEL)
+    chips.pack(fill="x")
+    sel = {"p": DAV_PRESETS[0]}
+    chip_w = {}
     form = tk.Frame(b, bg=PANEL)
     form.pack(fill="x", pady=(10, 0))
-    dav_vars = {}
-    for dk, dl, dm in (("url", "Adresse WebDAV (https://…)", ""), ("user", "Identifiant / e-mail", ""),
-                       ("pwd", "Mot de passe", "•"), ("name", "Nom affiché (facultatif)", "")):
+    help_lbl = tk.Label(form, text="", fg=DIM, bg=PANEL, font=(F, 9), justify="left", wraplength=680, anchor="w")
+    help_lbl.pack(fill="x", pady=(0, 6))
+    dav_vars, dav_rows, dav_labels = {}, {}, {}
+    for dk, dm in (("url", ""), ("user", ""), ("pwd", "•"), ("name", "")):
         r = tk.Frame(form, bg=PANEL)
         r.pack(fill="x", pady=2)
-        tk.Label(r, text=dl, fg=DIM, bg=PANEL, font=(F, 9), width=26, anchor="w").pack(side="left")
+        dl = tk.Label(r, text="", fg=DIM, bg=PANEL, font=(F, 9), width=26, anchor="w")
+        dl.pack(side="left")
         de = tk.Entry(r, bg=PANEL2, fg=TXT, insertbackground=TXT, relief="flat", font=(F, 10), show=dm)
         de.pack(side="left", fill="x", expand=True, ipady=5)
-        dav_vars[dk] = de
+        dav_vars[dk], dav_rows[dk], dav_labels[dk] = de, r, dl
+    links = tk.Frame(form, bg=PANEL)
+    links.pack(fill="x", pady=(6, 0))
     dav_msg = tk.Label(b, text="", fg=DIM, bg=PANEL, font=(F, 9), anchor="w", justify="left", wraplength=680)
     dav_msg.pack(fill="x", pady=(6, 0))
+
+    def pick_preset(pr):
+        sel["p"] = pr
+        for pid, w in chip_w.items():
+            w.config(bg=RED if pid == pr["id"] else PANEL2, fg="white" if pid == pr["id"] else TXT)
+        help_lbl.config(text=pr["help"])
+        dav_labels["url"].config(text="Adresse WebDAV (https://…)")
+        dav_labels["user"].config(text=pr["user"])
+        dav_labels["pwd"].config(text=pr["pwd"])
+        dav_labels["name"].config(text="Nom affiché (facultatif)")
+        dav_vars["url"].delete(0, "end")
+        if pr["url"]:
+            dav_vars["url"].insert(0, pr["url"])
+            dav_rows["url"].pack_forget()            # adresse déjà réglée : il suffit de se connecter
+        else:
+            dav_rows["url"].pack(fill="x", pady=2, before=dav_rows["user"])
+        dav_rows["name"].pack_forget() if pr["id"] != "autre" else dav_rows["name"].pack(fill="x", pady=2)
+        for w in links.winfo_children():
+            w.destroy()
+        if pr.get("signup"):
+            button(links, "Créer un compte gratuit", lambda u=pr["signup"]: __import__("webbrowser").open(u), "ghost")
+        if pr.get("pwdpage"):
+            button(links, "Ouvrir la page du mot de passe", lambda u=pr["pwdpage"]: __import__("webbrowser").open(u), "ghost")
+        button(links, "Se connecter", add_dav, "primary", side="right", padx=0)
+
+    for pr in DAV_PRESETS:
+        t = pr["name"] + ("  ·  " + pr["free"] if pr["free"] else "")
+        w = tk.Label(chips, text=t, bg=PANEL2, fg=TXT, font=(F, 10), padx=14, pady=7, cursor="hand2")
+        w.pack(side="left", padx=(0, 6))
+        w.bind("<Button-1>", lambda e, x=pr: pick_preset(x))
+        chip_w[pr["id"]] = w
+
+    send_state = {"busy": False, "stop": False}
+
+    def send_films(d):
+        if send_state["busy"]:
+            dav_msg.config(text="Un envoi est déjà en cours.", fg=DIM)
+            return
+        files = filedialog.askopenfilenames(title="Films ou épisodes à mettre sur " + (d.get("name") or "le site"),
+                                            initialdir=server.cfg["folder"],
+                                            filetypes=[("Vidéos", " ".join("*" + x for x in sorted(VIDEO_EXT)))])
+        if not files:
+            return
+        send_state.update(busy=True, stop=False)
+        refresh_dav()
+
+        def run():
+            done = 0
+            for n, f in enumerate(files, 1):
+                if send_state["stop"]:
+                    break
+                nm = os.path.basename(f)
+
+                def st(what, frac, nm=nm, n=n):
+                    root.after(0, lambda: dav_msg.config(
+                        text="%d/%d  %s — %s %d %%" % (n, len(files), nm, what, int(frac * 100)), fg=DIM))
+                try:
+                    server.dav.send_film(d, f, st, lambda: send_state["stop"])
+                    done += 1
+                    server.event("☁ %s envoyé sur %s (1080p)" % (nm, d.get("name")))
+                except Exception as e:
+                    server.event("☁ %s : envoi impossible (%s)" % (nm, e))
+                    root.after(0, lambda m="%s : %s" % (nm, e): dav_msg.config(text=m, fg=ERR))
+            send_state["busy"] = False
+            server.dav.refresh()
+            root.after(0, lambda: (refresh_dav(), dav_msg.config(
+                text="✓ %d vidéo(s) sur %s. Les originaux restent sur ton PC : supprime-les toi-même si tu veux faire de la place."
+                % (done, d.get("name")), fg=OK if done else ERR)))
+        threading.Thread(target=run, daemon=True).start()
 
     def refresh_dav():
         for w in dav_box.winfo_children():
             w.destroy()
         st = server.dav.status()
         if not st:
-            tk.Label(dav_box, text="Aucun site pour l'instant.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
+            tk.Label(dav_box, text="Aucun stockage en ligne pour l'instant.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
         for it in st:
+            d = next((x for x in (server.cfg.get("dav") or []) if x.get("url") == it["url"] and x.get("user", "") == it["user"]), {})
             r = tk.Frame(dav_box, bg=PANEL2)
             r.pack(fill="x", pady=2)
             col = DIM if it["wait"] else (OK if it["ok"] else ERR)
             tk.Label(r, text="●", fg=col, bg=PANEL2, font=(F, 10)).pack(side="left", padx=(10, 6), pady=8)
             tk.Label(r, text=it["name"], fg=TXT, bg=PANEL2, font=(FS, 10)).pack(side="left")
-            txt = "  lecture de la liste…" if it["wait"] else ("  %d vidéos" % it["n"]) if it["ok"] else \
-                "  injoignable (ses films restent affichés) — " + it["err"][:50]
+            txt = "  lecture…" if it["wait"] else ("  %d vidéos" % it["n"]) if it["ok"] else \
+                "  injoignable — " + it["err"][:50]
             tk.Label(r, text=txt, fg=DIM, bg=PANEL2, font=(F, 9)).pack(side="left")
             button(r, "Retirer", lambda u=it["url"], us=it["user"]: remove_dav(u, us), "danger", side="right", padx=(0, 6))
+            if send_state["busy"]:
+                button(r, "Arrêter l'envoi", lambda: send_state.update(stop=True), "ghost", side="right", padx=(0, 6))
+            button(r, "Envoyer des films (1080p)", lambda x=d: send_films(x), "primary", side="right", padx=(0, 6))
 
     def add_dav():
+        pr = sel["p"]
         url, user, pwd = dav_vars["url"].get().strip(), dav_vars["user"].get().strip(), dav_vars["pwd"].get()
-        name = dav_vars["name"].get().strip()
-        dav_msg.config(text="Connexion au site…", fg=DIM)
+        name = dav_vars["name"].get().strip() if pr["id"] == "autre" else pr["name"]
+        if not user or not pwd:
+            dav_msg.config(text="Entre ton identifiant et ton mot de passe.", fg=ERR)
+            return
+        dav_msg.config(text="Connexion à %s…" % pr["name"], fg=DIM)
 
         def run():
             try:
                 DavSites.test(url, user, pwd)
-                d = {"url": url.rstrip("/"), "user": user, "pwd": pwd,
+                d = {"url": url.rstrip("/"), "user": user, "pwd": pwd, "preset": pr["id"],
                      "name": name or urllib.parse.urlsplit(url).hostname or "Site"}
                 lst = [x for x in (server.cfg.get("dav") or [])
                        if not (x.get("url") == d["url"] and x.get("user") == user)]
                 server.cfg["dav"] = lst + [d]
                 save_config(server.cfg)
-                server.event("Site de stockage ajouté : " + d["name"])
-                root.after(0, lambda: ([dav_vars[k].delete(0, "end") for k in dav_vars], refresh_dav(),
-                                       dav_msg.config(text="✓ Connecté. FLIXORA lit la liste des films…", fg=OK)))
+                server.event("Stockage en ligne ajouté : " + d["name"])
+                root.after(0, lambda: (dav_vars["pwd"].delete(0, "end"), dav_vars["user"].delete(0, "end"), refresh_dav(),
+                                       dav_msg.config(text="✓ Connecté à %s. Clique « Envoyer des films (1080p) »." % d["name"], fg=OK)))
                 server.dav.refresh()
                 root.after(0, refresh_dav)
             except Exception as e:
@@ -5270,12 +5530,7 @@ def run_gui():
         save_config(server.cfg)
         threading.Thread(target=server.dav.refresh, daemon=True).start()
         root.after(800, refresh_dav)
-    tk.Frame(b, bg=PANEL, height=6).pack()
-    bb = tk.Frame(b, bg=PANEL)
-    bb.pack(fill="x")
-    button(bb, "Ajouter le site", add_dav, "primary")
-    button(bb, "Actualiser la liste", lambda: threading.Thread(
-        target=lambda: (server.dav.refresh(), root.after(0, refresh_dav)), daemon=True).start())
+    pick_preset(DAV_PRESETS[0])
 
     b = section(p, "Dossiers en plus",
                 "Disque externe, clé USB, ou un stockage en ligne gratuit monté comme un disque "
