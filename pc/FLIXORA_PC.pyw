@@ -1607,17 +1607,24 @@ class Library:
         """fichiers d'un site WebDAV → films et séries (mêmes règles que le dossier du PC, version simple)"""
         imgs = {f[0].lower(): f[0] for f in files if not is_video(f[0]) and not is_audio(f[0])}
 
-        def dav_img(rel_dir, stem=None):
+        def dav_img(rel_dir, stem=None, any_name=False):
             for n in ([stem] if stem else []) + POSTER_NAMES:
                 for ext in (".jpg", ".jpeg", ".png", ".webp"):
                     k = ((rel_dir + "/") if rel_dir else "") + n + ext
                     if k.lower() in imgs:
                         return imgs[k.lower()]
+            if any_name and rel_dir:
+                # dossier d'un film ou d'une série : n'importe quelle image posée dedans = l'affiche
+                pre = rel_dir.lower() + "/"
+                inside = sorted(v for k, v in imgs.items() if k.startswith(pre) and "/" not in k[len(pre):])
+                if inside:
+                    return inside[0]
             return None
 
         def put_img(item_id, rel_img, video_url, online):
             if rel_img:
-                local = os.path.join(self.cache_dir, "dav_" + item_id + os.path.splitext(rel_img)[1].lower())
+                local = os.path.join(self.cache_dir, "dav_" + item_id + "_" + hashlib.sha1(rel_img.encode("utf-8")).hexdigest()[:6]
+                                     + os.path.splitext(rel_img)[1].lower())
                 if not os.path.isfile(local):
                     try:
                         sp = urllib.parse.urlsplit(self.server.dav.file_url(d, rel_img, False))
@@ -1655,7 +1662,7 @@ class Library:
             it = {"id": vid, "type": "film", "title": title, "year": year}
             it.update(info)
             rdir = rel.rsplit("/", 1)[0] if "/" in rel else ""
-            it["img"] = put_img(vid, dav_img(rdir, stem) or (dav_img(img_dir) if img_dir else None),
+            it["img"] = put_img(vid, dav_img(rdir, stem) or (dav_img(img_dir, any_name=True) if img_dir else None),
                                 self.media[vid], ("film", title, year))
             it["trailer"] = self.online.trailer("film", title, year)
             self._add_info(it, "film", title, year)
@@ -1683,7 +1690,7 @@ class Library:
             first = out[0]["episodes"][0]["id"] if out and out[0]["episodes"] else None
             it = {"id": sid, "type": "serie", "title": title, "year": year, "seasons": out,
                   "added": max([0] + [e["added"] for se in out for e in se["episodes"]]), "folder": ""}
-            it["img"] = put_img(sid, dav_img(img_dir), self.media.get(first), ("serie", title, year))
+            it["img"] = put_img(sid, dav_img(img_dir, any_name=True) if img_dir else None, self.media.get(first), ("serie", title, year))
             it["trailer"] = self.online.trailer("serie", title, year)
             self._add_info(it, "serie", title, year)
             it["auto"] = not it["img"] or it["img"].startswith("auto")
