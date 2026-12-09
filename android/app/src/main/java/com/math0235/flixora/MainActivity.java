@@ -483,45 +483,6 @@ public class MainActivity extends Activity {
             } }).start();
         }
 
-        /** propriétaire : le PC demande à Discord si c'est bien ton compte, et te relie sans clic */
-        boolean ownerPair(String h, String phone) {
-            android.content.SharedPreferences p = Store.prefs(MainActivity.this);
-            String tok = p.getString("discord_token", "");
-            if (tok.isEmpty() || p.getString("discord", "").isEmpty()) return false;
-            if (System.currentTimeMillis() - p.getLong("discord_token_t", 0) > 6L * 24 * 3600 * 1000) {
-                // preuve trop vieille : Discord en redonne une tout de suite (tu es déjà connecté)
-                final Object lock = new Object();
-                final boolean[] fin = {false};
-                ui.post(new Runnable() { public void run() {
-                    Discord.login(MainActivity.this, new Discord.Done() { public void done(String json, String err) {
-                        synchronized (lock) { fin[0] = true; lock.notifyAll(); }
-                    } });
-                } });
-                synchronized (lock) { long end = System.currentTimeMillis() + 30000;
-                    while (!fin[0] && System.currentTimeMillis() < end) try { lock.wait(1000); } catch (InterruptedException ignored) { } }
-                tok = p.getString("discord_token", "");
-            }
-            try {
-                js("onPair('wait'," + q("Vérification de ton Discord…") + ")");
-                java.net.HttpURLConnection con = Net.open(Store.url(h) + "/api/pair/owner?name=" + android.net.Uri.encode(phone), "", 6000, 30000);
-                con.setRequestProperty("X-Discord-Token", tok);
-                if (con.getResponseCode() != 200) { con.disconnect(); return false; }
-                java.io.InputStream in = con.getInputStream();
-                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
-                byte[] b = new byte[4096]; int n;
-                while ((n = in.read(b)) > 0) bo.write(b, 0, n);
-                in.close();
-                JSONObject st = new JSONObject(bo.toString("UTF-8"));
-                if (st.optString("code").isEmpty()) return false;
-                Store.setServer(MainActivity.this, h, st.optString("code"));
-                Store.setHosts(MainActivity.this, st.optJSONArray("hosts"));
-                Store.prefs(MainActivity.this).edit().putString("pcName", st.optString("name")).putBoolean("is_owner", true).apply();
-                js("onPair('ok'," + q("Relié à " + st.optString("name") + " avec ton Discord !") + ")");
-                sync();
-                return true;
-            } catch (Exception e) { return false; }
-        }
-
         /**
          * Relie le téléphone sans code : le PC affiche « Accepter ? ».
          * Répond à onPair(etat, message) : "wait", "ok" ou "no".
@@ -532,7 +493,6 @@ public class MainActivity extends Activity {
                 String h = host.trim();
                 if (!h.contains(":")) h = h + ":8787";
                 String phone = (Build.MANUFACTURER + " " + Build.MODEL).trim();
-                if (ownerPair(h, phone)) return;          // ton Discord : relié tout de suite, sans clic sur le PC
                 try {
                     JSONObject r = Net.getJson(Store.url(h) + "/api/pair?name=" + android.net.Uri.encode(phone), "", 4000);
                     String req = r.optString("req");
