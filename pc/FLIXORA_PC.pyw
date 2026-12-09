@@ -1604,6 +1604,9 @@ class Library:
         if not hasattr(self, "url_vids"):
             self.url_vids = {}
         self.url_vids[self.media[vid]] = vid
+        if not hasattr(self, "url_size"):
+            self.url_size = {}
+        self.url_size[self.media[vid]] = size
         return vid, {"size": size, "ext": os.path.splitext(rel)[1].lower().lstrip("."), "added": t or 0}
 
     def _scan_dav(self, d, tg, files, items):
@@ -1900,6 +1903,103 @@ class Handler(BaseHTTPRequestHandler):
         qs = list(qs) + [("c", peer["key"])]
         url = peer["url"].rstrip("/") + rpath + "?" + urllib.parse.urlencode(qs)
         return self._proxy_url(url, stat_vid, client, {"X-Code": peer["key"]})
+
+    def _serve_dav_fast(self, url, vid, client, total):
+        """film d'un site dont le début est gardé sur le PC : on envoie ce début tout de suite,
+        puis la suite arrive du site (le relais habituel) dans la même réponse"""
+        dav = self.app.dav
+        hp, tp = dav.head_paths(url, total)
+        H = min(dav.HEAD, total)
+        want = self.headers.get("Range") or ""
+        m = re.match(r"bytes=(\d*)-(\d*)$", want.strip())
+        if m and m.group(1):
+            start = int(m.group(1))
+            end = int(m.group(2)) if m.group(2) else total - 1
+        elif m and m.group(2):                      # « les N derniers octets »
+            start, end = max(0, total - int(m.group(2))), total - 1
+        else:
+            start, end = 0, total - 1
+        end = min(end, total - 1)
+        if start >= total:
+            self.send_response(416)
+            self.send_header("Content-Range", "bytes */%d" % total)
+            self.end_headers()
+            return
+        tail_ok = os.path.isfile(tp) and total > H
+        from_tail = tail_ok and start >= total - dav.TAIL
+        if start >= H and not from_tail:
+            return self._proxy_url(url, vid, client)      # au milieu du film : directement depuis le site
+        key = (client, vid)
+        st = self.app.streams.get(key) or {"vid": vid, "ip": client, "who": self.app.who_is(client),
+                                            "since": time.time(), "last": time.time(), "bytes": 0}
+        self.app.streams[key] = st
+        ext = os.path.splitext(urllib.parse.urlsplit(url).path)[1].lower()
+        self.send_response(206 if m else 200)
+        self.send_header("Content-Type", {".mkv": "video/x-matroska", ".webm": "video/webm", ".avi": "video/x-msvideo",
+                                          ".mov": "video/quicktime"}.get(ext, "video/mp4"))
+        self.send_header("Accept-Ranges", "bytes")
+        self.send_header("Content-Length", str(end - start + 1))
+        if m:
+            self.send_header("Content-Range", "bytes %d-%d/%d" % (start, end, total))
+        self.end_headers()
+
+        def out(b):
+            self.wfile.write(b)
+            self.app.tx_bytes += len(b)
+            st["bytes"] += len(b)
+            st["last"] = time.time()
+        try:
+            pos = start
+            src, base = (tp, total - dav.TAIL) if from_tail else (hp, 0)
+            local_end = min(end, base + os.path.getsize(src) - 1)
+            with open(src, "rb") as f:
+                f.seek(pos - base)
+                while pos <= local_end:
+                    b = f.read(min(256 * 1024, local_end - pos + 1))
+                    if not b:
+                        break
+                    out(b)
+                    pos += len(b)
+            if pos > end:
+                return
+            # la suite : demandée au site (la connexion s'ouvre pendant que le téléphone lit le début)
+            sp = urllib.parse.urlsplit(url)
+            h = {"User-Agent": "FLIXORA", "Range": "bytes=%d-%d" % (pos, end)}
+            if sp.username is not None:
+                h["Authorization"] = DavSites._auth(urllib.parse.unquote(sp.username), urllib.parse.unquote(sp.password or ""))
+            clean = urllib.parse.urlunsplit((sp.scheme, sp.hostname + (":%d" % sp.port if sp.port else ""), sp.path, sp.query, ""))
+            host = sp.hostname
+
+            class KeepRange(urllib.request.HTTPRedirectHandler):
+                def redirect_request(self, req, fp, code, msg, headers, newurl):
+                    new = super().redirect_request(req, fp, code, msg, headers, newurl)
+                    if new is not None:
+                        if urllib.parse.urlsplit(newurl).hostname != host:
+                            new.headers.pop("Authorization", None)
+                            new.unredirected_hdrs.pop("Authorization", None)
+                        new.headers["Range"] = h["Range"]
+                    return new
+            resp = urllib.request.build_opener(KeepRange).open(urllib.request.Request(clean, headers=h), timeout=30)
+            try:
+                skip = pos if resp.status == 200 else 0
+                while skip > 0:
+                    b = resp.read(min(1024 * 1024, skip))
+                    if not b:
+                        break
+                    skip -= len(b)
+                left = end - pos + 1
+                while left > 0:
+                    b = resp.read(min(256 * 1024, left))
+                    if not b:
+                        break
+                    out(b)
+                    left -= len(b)
+            finally:
+                resp.close()
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError):
+            pass
+        except Exception:
+            self.close_connection = True
 
     _RANGE_NOTE = {}
 
@@ -2266,6 +2366,9 @@ class Handler(BaseHTTPRequestHandler):
                     self.app.library.scan()
                     p = self.app.library.media.get(vid)
                 if p and p.startswith(("http://", "https://")):
+                    total = getattr(self.app.library, "url_size", {}).get(p, 0)
+                    if total and self.app.dav.head_ready(p, total):
+                        return self._serve_dav_fast(p, vid, client, total)   # début gardé sur le PC : démarrage immédiat
                     return self._proxy_url(p, vid, client)          # film rangé sur un site de stockage
                 if not p or not os.path.isfile(p):
                     return self._send_json({"error": "introuvable"}, 404)
@@ -3811,11 +3914,111 @@ class DavSites:
         if changed:
             threading.Thread(target=lambda: (self.server.library.scan(), self.server.refresh_stats()), daemon=True).start()
         self._check_layouts()
+        self.prefetch()
         return changed
 
     # ------------------------------------------------------------------ vidéos « mal rangées »
     # MP4 en morceaux (fragmenté) ou index à la fin : le téléphone ne connaît pas la durée et ne peut pas avancer.
     # FLIXORA réorganise le fichier sans le réencoder (image et son identiques) et le remet à sa place.
+
+    # ------------------------------------------------------------------ démarrage immédiat
+    # le PC garde le début (et la fin) de chaque film du site : la lecture démarre tout de suite,
+    # la suite arrive du site pendant que tu regardes le début
+    HEAD = 32 * 1024 * 1024
+    TAIL = 4 * 1024 * 1024
+    MAX_CACHE = 6 * 1024 ** 3
+
+    def _cache_dir(self):
+        d = os.path.join(self.server.library.cache_dir, "debuts_films")
+        os.makedirs(d, exist_ok=True)
+        return d
+
+    def head_paths(self, url, total):
+        k = hashlib.sha1(("%s|%d" % (urllib.parse.urlsplit(url)._replace(netloc=urllib.parse.urlsplit(url).hostname or "").geturl(), total)).encode("utf-8")).hexdigest()[:16]
+        d = self._cache_dir()
+        return os.path.join(d, k + ".debut"), os.path.join(d, k + ".fin")
+
+    def head_ready(self, url, total):
+        hp, _tp = self.head_paths(url, total)
+        try:
+            return os.path.getsize(hp) == min(self.HEAD, total)
+        except OSError:
+            return False
+
+    def _fetch_range(self, d, rel, start, length, dest):
+        r = self._req(d, rel, "GET", headers={"Range": "bytes=%d-%d" % (start, start + length - 1)}, timeout=60)
+        try:
+            skip = start if r.status == 200 else 0        # le site a ignoré la demande de partie
+            tmp = dest + ".part"
+            got = 0
+            with open(tmp, "wb") as f:
+                while skip > 0:
+                    b = r.read(min(1024 * 1024, skip))
+                    if not b:
+                        break
+                    skip -= len(b)
+                while got < length:
+                    b = r.read(min(1024 * 1024, length - got))
+                    if not b:
+                        break
+                    f.write(b)
+                    got += len(b)
+            if got == length:
+                os.replace(tmp, dest)
+            else:
+                os.remove(tmp)
+        finally:
+            r.close()
+
+    def _prefetch_worker(self):
+        try:
+            todo = []
+            for d, tg, files in self.sources():
+                for rel, size, t in files:
+                    if size < 1024 * 1024 or not is_video(rel.rsplit("/", 1)[-1]):
+                        continue
+                    todo.append((t, d, rel, size))
+            todo.sort(key=lambda x: -x[0])                 # les plus récents d'abord
+            keep = set()
+            for t, d, rel, size in todo:
+                url = self.file_url(d, rel)
+                hp, tp = self.head_paths(url, size)
+                keep.update((os.path.basename(hp), os.path.basename(tp)))
+                try:
+                    if not self.head_ready(url, size):
+                        self._fetch_range(d, rel, 0, min(self.HEAD, size), hp)
+                    if size > self.HEAD + self.TAIL and not os.path.isfile(tp):
+                        self._fetch_range(d, rel, size - self.TAIL, self.TAIL, tp)
+                except Exception:
+                    pass
+            # ménage : débuts de films qui ne sont plus sur le site, et place maximale
+            files = []
+            for n in os.listdir(self._cache_dir()):
+                fp = os.path.join(self._cache_dir(), n)
+                if n not in keep and not n.endswith(".part"):
+                    try:
+                        os.remove(fp)
+                    except OSError:
+                        pass
+                elif os.path.isfile(fp):
+                    files.append((os.path.getmtime(fp), os.path.getsize(fp), fp))
+            used = sum(f[1] for f in files)
+            for mt, sz, fp in sorted(files):
+                if used <= self.MAX_CACHE:
+                    break
+                try:
+                    os.remove(fp)
+                    used -= sz
+                except OSError:
+                    pass
+        finally:
+            self._prefetching = False
+
+    def prefetch(self):
+        if getattr(self, "_prefetching", False):
+            return
+        self._prefetching = True
+        threading.Thread(target=self._prefetch_worker, daemon=True).start()
 
     def _fix_db_path(self):
         return os.path.join(self.server.library.cache_dir, "rangement_sites.json")
