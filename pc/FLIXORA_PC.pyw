@@ -2428,6 +2428,26 @@ class Handler(BaseHTTPRequestHandler):
         client = self._ip()
         self._stream = None
         try:
+            if path == "/api/pair/owner":
+                # ton téléphone se relie tout seul : Discord confirme que c'est bien ton compte (aucun clic sur le PC)
+                token = self.headers.get("X-Discord-Token") or ""
+                if not re.match(r"^[A-Za-z0-9._-]{10,200}$", token):
+                    return self._send_json({"error": "jeton"}, 400)
+                try:
+                    uid = json.loads(urllib.request.urlopen(urllib.request.Request(
+                        "https://discord.com/api/users/@me",
+                        headers={"Authorization": "Bearer " + token, "User-Agent": "FLIXORA"}), timeout=15).read().decode("utf-8")).get("id", "")
+                except Exception:
+                    return self._send_json({"error": "Discord n'a pas confirmé ton compte : reconnecte-toi avec Discord."}, 403)
+                if uid != OWNER_DISCORD:
+                    self.app.event("Liaison directe refusée : ce compte Discord n'est pas le propriétaire")
+                    return self._send_json({"error": "Seul le propriétaire peut se relier sans accord du PC."}, 403)
+                name = (query.get("name") or ["Téléphone"])[0][:60]
+                k = self.app.new_key(name)
+                self.app.cfg["keys"][k]["acc_id"] = OWNER_DISCORD
+                save_config(self.app.cfg)
+                self.app.event("✓ Ton téléphone (%s) s'est relié avec ton Discord" % name)
+                return self._send_json({"code": k, "hosts": all_hosts(), "name": socket.gethostname()})
             if path in ("/api/pair", "/api/pair/status") and self.public:
                 return self._send_json({"error": "Relier marche seulement sur le Wi-Fi de la maison"}, 403)
             if path == "/api/pair":

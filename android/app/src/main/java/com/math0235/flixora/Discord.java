@@ -129,7 +129,9 @@ public class Discord {
             JSONObject o = new JSONObject().put("id", id).put("name", name).put("avatar", data)
                     .put("banner", banner).put("color", color).put("deco", deco).put("user", u.optString("username"));
             Store.switchAccount(c, id, name);
-            Store.prefs(c).edit().putString("discord", o.toString()).apply();
+            // la preuve Discord (valable une semaine) : ton PC la vérifie pour te relier sans clic
+            Store.prefs(c).edit().putString("discord", o.toString()).putString("discord_token", token)
+                    .putLong("discord_token_t", System.currentTimeMillis()).apply();
             cb.done(o.toString(), null);
         } catch (Exception e) {
             cb.done(null, "Connexion Discord impossible : " + e.getMessage());
