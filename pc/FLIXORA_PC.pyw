@@ -2538,7 +2538,13 @@ class Handler(BaseHTTPRequestHandler):
                 if query.get("nopeers"):
                     # un autre FLIXORA Server demande nos films : seulement les nôtres (pas de boucle entre serveurs)
                     cat = dict(cat, items=getattr(self.app.library, "local_items", cat.get("items", [])))
-                return self._send_json(cat if local or not up else up.phone_catalog(cat))
+                out = dict(cat if local or not up else up.phone_catalog(cat))
+                acc = self._account()
+                out["announces"] = self.app.cfg.get("announces") or []
+                if acc and not query.get("nopeers"):
+                    out["tickets"] = self.app.tickets_for(acc)
+                    out["owner"] = acc == self.app.cfg.get("owner_acc")   # la liste rapide dit aussi qui est le propriétaire
+                return self._send_json(out)
             if path.startswith("/api/crop/"):
                 # bandes noires incrustées dans le fichier : le téléphone agrandit l'image pour les enlever
                 if not self._authorized(query):

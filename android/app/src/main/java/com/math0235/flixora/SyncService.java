@@ -234,7 +234,7 @@ public class SyncService extends Service {
             JSONArray ann = fresh.optJSONArray("announces");
             merged.put("announces", ann != null ? ann : new JSONArray());
             notifyAnnounces(c, ann);
-            Store.prefs(c).edit().putBoolean("is_owner", fresh.optBoolean("owner")).apply();
+            if (fresh.has("owner")) Store.prefs(c).edit().putBoolean("is_owner", fresh.optBoolean("owner")).apply();
             Store.saveCatalog(c, merged);
             // tickets choisis dans FLIXORA PC
             JSONObject tk = fresh.optJSONObject("tickets");
