@@ -3953,6 +3953,7 @@ class DavSites:
                 except OSError:
                     pass
 
+    def loop(self):
         while True:
             try:
                 if self.list():
@@ -4508,6 +4509,12 @@ def check_update():
     raw = "https://raw.githubusercontent.com/%s/pc-update/" % REPO
     try:
         build = int(OnlinePosters._get(raw + "build.txt?t=%d" % int(time.time()), 10).decode().strip())
+        try:
+            with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "flixora_version_cassee.txt")) as f:
+                if int(f.read().strip() or 0) >= build:
+                    return None      # cette version ne démarrait pas chez toi : on attend la suivante
+        except (OSError, ValueError):
+            pass
         if build > BUILD:
             return build, raw + "FLIXORA_PC.pyw?b=%d" % build, raw + "FLIXORA_PC.pyw.sig?b=%d" % build
         return None
@@ -6069,4 +6076,47 @@ if __name__ == "__main__":
         while True:
             time.sleep(3600)
     else:
-        run_gui()
+        try:
+            run_gui()
+        except Exception:
+            # le serveur n'arrive pas à démarrer : on ne reste pas bloqué
+            import traceback
+            err = traceback.format_exc()
+            here = os.path.dirname(os.path.abspath(__file__))
+            try:
+                with open(os.path.join(here, "flixora_erreur.txt"), "a", encoding="utf-8") as f:
+                    f.write("\n=== %s — version %d ===\n%s" % (time.strftime("%d/%m/%Y %H:%M"), BUILD, err))
+            except Exception:
+                pass
+            fixed = False
+            try:
+                up = check_update()                       # 1) une version corrigée existe déjà ?
+                if up:
+                    apply_update(up[1], up[2])
+                    fixed = True
+            except Exception:
+                pass
+            ancien = os.path.abspath(__file__) + ".ancien"
+            if not fixed and "--secours" not in sys.argv and os.path.isfile(ancien):
+                try:                                      # 2) sinon : on revient à la version d'avant
+                    with open(os.path.join(here, "flixora_version_cassee.txt"), "w") as f:
+                        f.write(str(BUILD))
+                    shutil.copy2(ancien, os.path.abspath(__file__))
+                    fixed = True
+                except Exception:
+                    pass
+            if fixed:
+                exe = sys.executable
+                if IS_WIN and exe.lower().endswith("python.exe"):
+                    exe = exe[:-10] + "pythonw.exe"
+                subprocess.Popen([exe, os.path.abspath(__file__), "--attendre", "--secours"], creationflags=NO_WINDOW)
+                sys.exit(0)
+            try:
+                import tkinter
+                import tkinter.messagebox as mb
+                r = tkinter.Tk()
+                r.withdraw()
+                mb.showerror("FLIXORA Server", "FLIXORA Server n'arrive pas à démarrer.\n\n" + err.strip().splitlines()[-1]
+                             + "\n\nLe détail est dans flixora_erreur.txt, à côté du programme.")
+            except Exception:
+                pass

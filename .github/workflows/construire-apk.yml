@@ -20,6 +20,11 @@ jobs:
           node -e "const s=require('fs').readFileSync('android/app/src/main/assets/web/index.html','utf8');for(const m of s.matchAll(/<script>([\\s\\S]*?)<\\/script>/g)){new Function(m[1])};console.log('JS ok')"
           python3 -c "import ast;ast.parse(open('pc/FLIXORA_PC.pyw',encoding='utf-8').read());print('Python ok')"
 
+      - name: Lancer vraiment FLIXORA Server (s'il plante, rien n'est publié)
+        run: |
+          sudo apt-get install -y -qq xvfb python3-tk > /dev/null
+          xvfb-run -a timeout 120 python3 ci/essai_serveur.py pc/FLIXORA_PC.pyw
+
       - uses: actions/setup-java@v5
         with:
           distribution: temurin
