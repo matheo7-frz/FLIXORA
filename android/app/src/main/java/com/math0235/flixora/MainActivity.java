@@ -5,6 +5,7 @@ import android.app.Activity;
 import android.content.Intent;
 import android.content.Context;
 import android.content.pm.PackageManager;
+import android.net.Uri;
 import android.graphics.Color;
 import android.os.Build;
 import android.os.Bundle;
@@ -25,6 +26,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 
 import java.io.File;
+import java.io.InputStream;
 import java.util.List;
 
 public class MainActivity extends Activity {
@@ -104,7 +106,8 @@ public class MainActivity extends Activity {
         }
     }
 
-    static final int PICK_VIDEOS = 7, PICK_AVATAR = 8, PICK_BANNER = 9;
+    static final int PICK_VIDEOS = 7, PICK_AVATAR = 8, PICK_BANNER = 9, PICK_POSTER = 10;
+    String posterFor = "";
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -123,6 +126,34 @@ public class MainActivity extends Activity {
                         Toast.makeText(MainActivity.this, "Image impossible à utiliser", Toast.LENGTH_SHORT).show();
                     } });
                 }
+            } }).start();
+            return;
+        }
+        if (requestCode == PICK_POSTER) {
+            if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
+            final Uri img = data.getData();
+            final String iid = posterFor;
+            new Thread(new Runnable() { public void run() {
+                try {
+                    InputStream in = getContentResolver().openInputStream(img);
+                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                    byte[] b = new byte[65536];
+                    int n;
+                    while ((n = in.read(b)) > 0) { bo.write(b, 0, n); if (bo.size() > 20 * 1024 * 1024) break; }
+                    in.close();
+                    java.net.HttpURLConnection con = Net.open(Store.baseUrl(MainActivity.this) + "/api/manage/image?id=" + Uri.encode(iid),
+                            Store.code(MainActivity.this), 8000, 60000);
+                    con.setRequestMethod("POST");
+                    con.setDoOutput(true);
+                    con.setFixedLengthStreamingMode(bo.size());
+                    java.io.OutputStream out = con.getOutputStream();
+                    out.write(bo.toByteArray());
+                    out.close();
+                    int st = con.getResponseCode();
+                    con.disconnect();
+                    toast(st < 400 ? "Image changée sur le PC" : "Le PC a refusé l'image");
+                    if (st < 400) SyncService.start(MainActivity.this);
+                } catch (Exception e) { toast("PC injoignable"); }
             } }).start();
             return;
         }
@@ -639,6 +670,58 @@ public class MainActivity extends Activity {
                 i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION);
                 try { startActivityForResult(i, PICK_VIDEOS); }
                 catch (Exception e) { toast("Impossible d'ouvrir tes fichiers"); }
+            } });
+        }
+
+        // ------------------------------------------------ gérer la bibliothèque (seulement le propriétaire)
+        /** destinations : ton PC, tes clés USB → onDests(json) */
+        @JavascriptInterface
+        public void manageDests() {
+            new Thread(new Runnable() { public void run() {
+                try {
+                    JSONObject r = Net.getJson(Store.baseUrl(MainActivity.this) + "/api/manage/dests", Store.code(MainActivity.this), 6000);
+                    js("window.onDests && onDests(" + q(r.toString()) + ")");
+                } catch (Exception e) { js("window.onDests && onDests(null)"); }
+            } }).start();
+        }
+
+        /** créer un dossier, renommer… → onManage(id, réponse) */
+        @JavascriptInterface
+        public void managePost(final String what, final String json, final String id) {
+            new Thread(new Runnable() { public void run() {
+                String res;
+                try {
+                    java.net.HttpURLConnection con = Net.open(Store.baseUrl(MainActivity.this) + "/api/manage/" + what,
+                            Store.code(MainActivity.this), 8000, 60000);
+                    byte[] b = json.getBytes("UTF-8");
+                    con.setRequestMethod("POST");
+                    con.setDoOutput(true);
+                    con.setRequestProperty("Content-Type", "application/json");
+                    con.setFixedLengthStreamingMode(b.length);
+                    con.getOutputStream().write(b);
+                    int st = con.getResponseCode();
+                    InputStream rs = st >= 400 ? con.getErrorStream() : con.getInputStream();
+                    java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                    byte[] buf = new byte[4096];
+                    int n;
+                    if (rs != null) { while ((n = rs.read(buf)) > 0) bo.write(buf, 0, n); rs.close(); }
+                    res = bo.size() > 0 ? bo.toString("UTF-8") : "{}";
+                    if (st < 400) SyncService.start(MainActivity.this);
+                } catch (Exception e) { res = "{\"error\":\"PC injoignable\"}"; }
+                js("window.onManage && onManage(" + q(id) + "," + q(res) + ")");
+            } }).start();
+        }
+
+        /** choisir une image sur le téléphone : elle devient l'affiche du film ou de la série sur le PC */
+        @JavascriptInterface
+        public void pickPoster(final String itemId) {
+            posterFor = itemId;
+            ui.post(new Runnable() { public void run() {
+                Intent i = new Intent(Intent.ACTION_GET_CONTENT);
+                i.addCategory(Intent.CATEGORY_OPENABLE);
+                i.setType("image/*");
+                try { startActivityForResult(Intent.createChooser(i, "Choisir l'image"), PICK_POSTER); }
+                catch (Exception e) { toast("Impossible d'ouvrir tes images"); }
             } });
         }
 

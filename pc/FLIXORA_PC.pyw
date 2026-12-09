@@ -2451,6 +2451,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not self._authorized(query) or not self._is_owner():
                     return self._send_json({"error": "owner"}, 403)
                 return self._send_json({"pairs": self.app.pending_pairs()})
+            if path.startswith("/api/manage/"):
+                return self._manage(path[len("/api/manage/"):], query, "GET")
             if path == "/api/invites":
                 if not self._authorized(query) or not self._is_owner():
                     return self._send_json({"error": "owner"}, 403)
@@ -2635,6 +2637,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         url = urllib.parse.urlparse(self.path)
         path = urllib.parse.unquote(url.path)
+        if path.startswith("/api/manage/"):
+            return self._manage(path[len("/api/manage/"):], urllib.parse.parse_qs(url.query), "POST")
         if path.startswith("/api/enhance/"):
             q = urllib.parse.parse_qs(url.query)
             if self.public or self.client_address[0] not in ("127.0.0.1", "::1") or not self._authorized(q):
@@ -2712,6 +2716,225 @@ class Handler(BaseHTTPRequestHandler):
             self.app.store_set(path[len("/api/store/"):], data, acc)
             return self._send_json({"ok": True})
         return self._upload()
+
+    # ================================================================== gérer la bibliothèque depuis le téléphone
+    # (seulement le propriétaire : son Discord) — envoyer, créer un dossier, changer l'image, renommer.
+    # Tout reste DANS le dossier des films ou sur une clé USB ajoutée ; aucun film n'est jamais supprimé.
+
+    def _roots(self):
+        out = [("main", "Ce PC", self.app.cfg["folder"])]
+        meta = self.app.cfg.get("extra_meta") or {}
+        for i, f in enumerate(self.app.cfg.get("extra_folders") or []):
+            f = os.path.normpath(str(f))
+            if os.path.isdir(f):
+                lab = (meta.get(f) or {}).get("label") or os.path.basename(f) or f
+                out.append(("x%d" % i, "Clé %s (%s)" % (lab, os.path.splitdrive(f)[0] or f) if IS_WIN else lab, f))
+        return out
+
+    def _root_for(self, dest):
+        for k, name, r in self._roots():
+            if k == dest:
+                return r
+        return None
+
+    @staticmethod
+    def _inside(root, rel):
+        parts = [safe_name(x) for x in re.split(r"[\\/]+", rel or "")]
+        parts = [x for x in parts if x and x not in (".", "..")]
+        full = os.path.abspath(os.path.join(root, *parts)) if parts else os.path.abspath(root)
+        r = os.path.abspath(root)
+        if full != r and not full.startswith(r.rstrip("\\/") + os.sep):
+            return None
+        return full
+
+    def _owner_root_of(self, p):
+        for k, name, r in self._roots():
+            ra = os.path.abspath(r)
+            if os.path.abspath(p).startswith(ra.rstrip("\\/") + os.sep):
+                return ra
+        return None
+
+    def _item_place(self, iid):
+        """(dossier du titre ou None, fichier vidéo) pour un film / une série du PC ou d'une clé"""
+        lib = self.app.library
+        it = next((x for x in lib.catalog.get("items") or [] if x.get("id") == iid), None)
+        if not it:
+            return None, None, None
+        if it.get("type") == "serie":
+            eps = [e["id"] for se in it.get("seasons") or [] for e in se.get("episodes") or []]
+            p = lib.media.get(eps[0]) if eps else None
+            if not p or not os.path.isfile(p):
+                return it, None, None
+            d = os.path.dirname(p)
+            if SEASON.search(os.path.basename(d) or ""):
+                d = os.path.dirname(d)
+            return it, d, p
+        p = lib.media.get(iid)
+        if not p or not os.path.isfile(p):
+            return it, None, None
+        d = os.path.dirname(p)
+        vids = [n for n in os.listdir(d) if is_video(n)] if os.path.isdir(d) else []
+        own = len(vids) <= 3 and os.path.basename(d).lower() not in ("films", "film", "movies", "séries", "series") \
+            and os.path.abspath(d) not in [os.path.abspath(r) for _k, _n, r in self._roots()]
+        return it, (d if own else None), p
+
+    def _manage(self, what, query, method):
+        n = int(self.headers.get("Content-Length") or 0)
+        if not self._authorized(query) or not self._is_owner():
+            if n:
+                self.rfile.read(n)
+            return self._send_json({"error": "Seul le propriétaire peut faire ça."}, 403)
+        lib = self.app.library
+        q1 = lambda k, d="": (query.get(k) or [d])[0]
+
+        if what == "dests":
+            out = []
+            for k, name, r in self._roots():
+                try:
+                    free = shutil.disk_usage(r).free
+                except OSError:
+                    free = 0
+                out.append({"id": k, "name": name, "free": free})
+            return self._send_json({"dests": out})
+
+        if what == "up" and method == "GET":                  # où en est cet envoi ?
+            root = self._root_for(q1("dest", "main"))
+            full = self._inside(root, q1("path")) if root else None
+            if not full:
+                return self._send_json({"error": "destination"}, 400)
+            part = full + ".flixora-envoi"
+            return self._send_json({"have": os.path.getsize(part) if os.path.isfile(part) else 0})
+
+        if what == "up":                                       # un morceau de vidéo
+            root = self._root_for(q1("dest", "main"))
+            full = self._inside(root, q1("path")) if root else None
+            if not full or not is_video(full):
+                self.rfile.read(n)
+                return self._send_json({"error": "Ce n'est pas une vidéo ou la destination est introuvable."}, 400)
+            try:
+                off, total = int(q1("off", "0")), int(q1("total", "0"))
+            except ValueError:
+                off = total = -1
+            os.makedirs(os.path.dirname(full), exist_ok=True)
+            part = full + ".flixora-envoi"
+            have = os.path.getsize(part) if os.path.isfile(part) else 0
+            if off != have or total <= 0:
+                self.rfile.read(n)
+                return self._send_json({"error": "décalage", "have": have}, 409)
+            if off == 0:
+                try:
+                    if shutil.disk_usage(os.path.dirname(full)).free < total + 200 * 1024 * 1024:
+                        self.rfile.read(n)
+                        return self._send_json({"error": "Pas assez de place sur cette destination."}, 507)
+                except OSError:
+                    pass
+                self.app.event("Réception depuis ton téléphone : %s (%s)" % (os.path.basename(full), human_size(total)))
+            got = 0
+            with open(part, "ab") as f:
+                while got < n:
+                    b = self.rfile.read(min(1024 * 1024, n - got))
+                    if not b:
+                        break
+                    f.write(b)
+                    got += len(b)
+            have += got
+            if have < total:
+                return self._send_json({"have": have})
+            dest = full
+            stem, ext = os.path.splitext(full)
+            k = 2
+            while os.path.exists(dest):                        # jamais écraser un film existant
+                dest = "%s (%d)%s" % (stem, k, ext)
+                k += 1
+            os.replace(part, dest)
+            self.app.event("✓ Reçu : %s" % os.path.relpath(dest, root))
+            lib.scan()
+            self.app.refresh_stats()
+            vid = next((k_ for k_, v in lib.media.items() if os.path.abspath(v) == os.path.abspath(dest)), "")
+            return self._send_json({"have": have, "done": True, "id": vid})
+
+        body = {}
+        if what in ("mkdir", "rename"):
+            try:
+                body = json.loads(self.rfile.read(n).decode("utf-8") or "{}")
+            except ValueError:
+                body = {}
+
+        if what == "mkdir":
+            root = self._root_for(str(body.get("dest") or "main"))
+            full = self._inside(root, str(body.get("path") or "")) if root else None
+            if not full or full == os.path.abspath(root):
+                return self._send_json({"error": "Nom de dossier invalide."}, 400)
+            os.makedirs(full, exist_ok=True)
+            self.app.event("Dossier créé depuis le téléphone : %s" % os.path.relpath(full, root))
+            return self._send_json({"ok": True})
+
+        if what == "rename":
+            it, d, p = self._item_place(str(body.get("id") or ""))
+            new = safe_name(str(body.get("title") or ""))
+            if not it or not p:
+                return self._send_json({"error": "Seuls les titres de ton PC ou de ta clé USB peuvent être renommés."}, 400)
+            if not new:
+                return self._send_json({"error": "Écris un nom."}, 400)
+            if d:
+                target = os.path.join(os.path.dirname(d), new)
+                if os.path.abspath(target) == os.path.abspath(d):
+                    return self._send_json({"ok": True})
+                if os.path.exists(target):
+                    return self._send_json({"error": "Un dossier porte déjà ce nom."}, 409)
+                os.rename(d, target)
+            else:
+                stem, ext = os.path.splitext(p)
+                target = os.path.join(os.path.dirname(p), new + ext)
+                if os.path.exists(target):
+                    return self._send_json({"error": "Un fichier porte déjà ce nom."}, 409)
+                os.rename(p, target)
+                for ie in IMG_EXT:                              # son image suit le film
+                    if os.path.isfile(stem + ie):
+                        os.rename(stem + ie, os.path.join(os.path.dirname(p), new + ie))
+            self.app.event("Renommé depuis le téléphone : « %s » → « %s »" % (it.get("title"), new))
+            lib.scan()
+            self.app.refresh_stats()
+            return self._send_json({"ok": True})
+
+        if what == "image":
+            it, d, p = self._item_place(q1("id"))
+            data = self.rfile.read(n) if n else b""
+            if not it or not p:
+                return self._send_json({"error": "Seuls les titres de ton PC ou de ta clé USB peuvent avoir une image."}, 400)
+            ext = ".png" if data[:8] == b"\x89PNG\r\n\x1a\n" else ".webp" if data[8:12] == b"WEBP" else ".jpg" \
+                if data[:3] == b"\xff\xd8\xff" else None
+            if not ext or len(data) < 1000:
+                return self._send_json({"error": "Ce fichier n'est pas une image (JPG, PNG ou WEBP)."}, 400)
+            if d:
+                base_ = os.path.join(d, "affiche")
+                for ie in IMG_EXT:                              # l'ancienne affiche est gardée à côté, renommée
+                    for cand in (base_ + ie, base_ + ie.upper()):
+                        if os.path.isfile(cand):
+                            old = os.path.join(d, "affiche (ancienne)" + ie)
+                            if os.path.exists(old):
+                                os.remove(old)
+                            os.rename(cand, old)
+                target = base_ + ext
+            else:
+                stem = os.path.splitext(p)[0]
+                for ie in IMG_EXT:
+                    if os.path.isfile(stem + ie):
+                        old = stem + " (ancienne)" + ie
+                        if os.path.exists(old):
+                            os.remove(old)
+                        os.rename(stem + ie, old)
+                target = stem + ext
+            with open(target, "wb") as f:
+                f.write(data)
+            self.app.event("Nouvelle image pour « %s » (depuis le téléphone)" % it.get("title"))
+            lib.scan()
+            self.app.refresh_stats()
+            return self._send_json({"ok": True})
+
+        if n:
+            self.rfile.read(n)
+        return self._send_json({"error": "?"}, 404)
 
     def _upload(self):
         """envoi depuis le téléphone : désactivé, seul le PC choisit les films et séries"""

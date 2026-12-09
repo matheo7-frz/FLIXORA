@@ -805,6 +805,7 @@ var IC = {
   mail:'<svg viewBox="0 0 24 24"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zm8 7 8-5H4zm0 2L4 8v10h16V8z"/></svg>',
   user:'<svg viewBox="0 0 24 24"><path d="M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4.4 0-9 2.2-9 5v3h18v-3c0-2.8-4.6-5-9-5z"/></svg>',
   img:'<svg viewBox="0 0 24 24"><path d="M21 19V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2zM8.5 13.5l2.5 3 3.5-4.5 4.5 6H5z"/></svg>',
+  edit:'<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg>',
   play:'<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>',
   info:'<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/></svg>',
   dl:'<svg viewBox="0 0 24 24"><path d="M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z"/></svg>',
@@ -1839,6 +1840,7 @@ function mePage(){
   var h = profileCard();
   h += '<div class="menu">' +
     (DISCORD && DISCORD.kind !== 'pc' ? '' : '<button class="dc-btn" onclick="App.discordLogin()"><span class="mi">' + DISCORD_IC + '</span><span>Se connecter avec Discord<small>Ton pseudo et ta photo Discord dans FLIXORA</small></span>' + IC.chev + '</button>') +
+    (!window.DESKTOP && App.isOwner && App.isOwner() && App.manageDests ? '<button onclick="openSend()"><span class="mi">' + IC.dl.replace('M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z','M5 20h14v-2H5zm0-10h4v6h6v-6h4l-7-7z') + '</span><span>Gérer mes films et séries<small>Envoie des vidéos sur ton PC ou ta clé USB, crée une série</small></span>' + IC.chev + '</button>' : '') +
     (App.isOwner && App.isOwner() && App.listInvites ? '<button onclick="openInvites()"><span class="mi">' + IC.user + '</span><span>Inviter et gérer les accès<small>Invite quelqu\'un, vois tes invités, retire un accès</small></span>' + IC.chev + '</button>' : '') +
     (DISCORD && DISCORD.kind === 'email' && App.pickProfile ? '<button onclick="App.pickProfile(\'avatar\')"><span class="mi">' + IC.user + '</span><span>Changer ma photo de profil<small>Choisis une image dans ta galerie</small></span>' + IC.chev + '</button>' +
       '<button onclick="App.pickProfile(\'banner\')"><span class="mi">' + IC.img + '</span><span>Changer ma bannière<small>L\'image derrière ta photo</small></span>' + IC.chev + '</button>' : '') +
@@ -1955,6 +1957,10 @@ function detailHtml(id){
   h += '<button onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + 'Ma liste</button>';
   h += it.trailer ? '<button onclick="App.playTrailer(\'' + esc(it.trailer) + '\',\'' + esc(it.title).replace(/'/g, "\\'") + '\')">' + IC.film + 'Bande-annonce</button>'
                   : '<button onclick="App.youtubeTrailer(\'' + esc(it.title).replace(/'/g, "\\'") + '\')">' + IC.film + 'Bande-annonce</button>';
+  if (!window.DESKTOP && App.isOwner && App.isOwner() && App.pickPoster && it.kind !== 'music') {
+    h += '<button onclick="App.pickPoster(\'' + it.id + '\')">' + IC.img + 'Image</button>';
+    h += '<button onclick="askRename(\'' + it.id + '\')">' + IC.edit + 'Renommer</button>';
+  }
   if (it.type === 'film') {
     var p = prog(it.id);
     h += '<button onclick="App.restart(\'' + it.id + '\')">' + IC.restart + 'Du début</button>';
@@ -2082,17 +2088,57 @@ function askDeleteAll(){
 }
 
 /* ---------- envoyer des vidéos vers le PC */
-var send = {files: [], kind: 'film', serie: '', newSerie: '', season: 1};
-function openSend(){ return; }
-function openSendOld(){
+var send = {files: [], kind: 'film', serie: '', newSerie: '', season: 1, dest: 'main', dests: null};
+function openSend(){
+  if (!(App.isOwner && App.isOwner() && App.manageDests)) return;       // seulement ton Discord
   if (!S.host) { toast('Relie d\'abord ton PC'); openSettings(); return; }
-  send = {files: [], kind: 'film', serie: '', newSerie: '', season: 1};
+  send = {files: [], kind: 'film', serie: '', newSerie: '', season: 1, dest: 'main', dests: null};
   pushSheet({type: 'send'});
+  App.manageDests();
 }
+window.onDests = function(r){
+  send.dests = (r && JSON.parse(r).dests) || [];
+  if (send.dests.length && !send.dests.some(function(d){ return d.id === send.dest; })) send.dest = send.dests[0].id;
+  refreshSheet();
+};
+var manageCb = {};
+window.onManage = function(id, res){ var f = manageCb[id]; delete manageCb[id]; var o = {}; try { o = JSON.parse(res); } catch(e) {} if (f) f(o); };
+function manage(what, body, cb){ var id = 'm' + Date.now() + Math.random(); manageCb[id] = cb; App.managePost(what, JSON.stringify(body), id); }
+function askRename(id){
+  var it = findItem(id); if (!it) return;
+  var c = document.createElement('div'); c.className = 'confirm';
+  c.innerHTML = '<div class="in"><p>Renommer « ' + esc(it.title) + ' »</p><input id="rnIn" value="' + esc(it.title + (it.year ? ' (' + it.year + ')' : '')) + '" style="width:100%;margin:10px 0;padding:12px;border-radius:6px;border:1px solid #444;background:#222;color:#fff;font-size:16px">' +
+    '<div class="msg" id="rnMsg"></div><div class="btns"><button class="btn red wide" id="rnOk">Renommer</button><button class="btn grey wide" id="rnNo">Annuler</button></div></div>';
+  document.body.appendChild(c);
+  $('rnNo').onclick = function(){ c.remove(); };
+  $('rnOk').onclick = function(){
+    var v = $('rnIn').value.trim(); if (!v) return;
+    $('rnMsg').textContent = 'Renommage sur le PC…';
+    manage('rename', {id: id, title: v}, function(o){
+      if (o.ok) { c.remove(); toast('Renommé'); closeAllSheets(); setTimeout(refreshAll, 1500); }
+      else { $('rnMsg').className = 'msg err'; $('rnMsg').textContent = o.error || 'Impossible'; }
+    });
+  };
+}
+function newSerieFolder(){
+  var nm = (send.newSerie || '').trim();
+  if (!nm) { $('sendMsg').className = 'msg err'; $('sendMsg').textContent = 'Écris le nom de la série.'; return; }
+  manage('mkdir', {dest: send.dest, path: 'Séries/' + nm + '/Saison ' + send.season}, function(o){
+    $('sendMsg').className = 'msg ' + (o.ok ? 'ok' : 'err');
+    $('sendMsg').textContent = o.ok ? '✓ Dossier « ' + nm + ' / Saison ' + send.season + ' » créé. Choisis maintenant les épisodes.' : (o.error || 'Impossible');
+  });
+}
+function openSendOld(){ openSend(); }
 function sendHtml(){
   var series = S.items.filter(function(i){ return i.type === 'serie' && i.folder; });
-  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="form"><div style="font-size:26px;font-weight:900">Envoyer sur mon PC</div>' +
-    '<p style="color:var(--dim);font-size:14px;margin-top:6px;line-height:1.4">Choisis des vidéos sur ton téléphone : elles vont directement dans ton dossier « Mettez vos films et séries » du PC.</p>';
+  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="form"><div style="font-size:26px;font-weight:900">Gérer mes films et séries</div>' +
+    '<p style="color:var(--dim);font-size:14px;margin-top:6px;line-height:1.4">Envoie des vidéos de ton téléphone sur ton PC ou ta clé USB. Si le Wi-Fi coupe, l\'envoi reprend où il en était. Réservé à toi.</p>';
+  h += '<h3>Où les mettre ?</h3>';
+  if (!send.dests) h += '<div class="box" style="color:var(--dim)">Recherche de ton PC et de tes clés USB…</div>';
+  else if (!send.dests.length) h += '<div class="box" style="color:var(--dim)">PC injoignable.</div>';
+  else h += '<div class="radio">' + send.dests.map(function(d){
+    return '<button class="' + (send.dest === d.id ? 'on' : '') + '" onclick="send.dest=\'' + d.id + '\';refreshSheet()">' + esc(d.name) + '<small style="display:block;opacity:.7;font-size:11px">' + size(d.free) + ' libres</small></button>';
+  }).join('') + '</div>';
   h += '<div style="height:16px"></div><button class="btn red wide" onclick="App.pickVideos()">' + IC.dl.replace('M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z','M5 20h14v-2H5zm0-10h4v6h6v-6h4l-7-7z') + 'Choisir des vidéos</button>';
   if (!send.files.length) return h + '</div>';
   var tot = 0;
@@ -2104,7 +2150,8 @@ function sendHtml(){
     h += '<div class="box"><div class="field"><label>Quelle série ?</label><select onchange="send.serie=this.value;refreshSheet()">' +
       '<option value="">➕ Nouvelle série</option>' +
       series.map(function(i){ return '<option value="' + esc(i.folder) + '"' + (send.serie === i.folder ? ' selected' : '') + '>' + esc(i.title) + '</option>'; }).join('') + '</select></div>';
-    if (!send.serie) h += '<div class="field"><label>Nom de la nouvelle série</label><input id="sNew" placeholder="Ex : Stalk" value="' + esc(send.newSerie) + '" oninput="send.newSerie=this.value"></div>';
+    if (!send.serie) h += '<div class="field"><label>Nom de la nouvelle série</label><input id="sNew" placeholder="Ex : Stalk" value="' + esc(send.newSerie) + '" oninput="send.newSerie=this.value"></div>' +
+      '<button class="btn grey wide" style="margin:6px 0" onclick="newSerieFolder()">' + IC.plus + 'Créer le dossier de la série</button>';
     h += '<div class="field"><label>Saison</label><input id="sSeason" inputmode="numeric" value="' + send.season + '" oninput="send.season=parseInt(this.value)||1"></div></div>';
   }
   h += '<div style="height:16px"></div><button class="btn white wide" onclick="startSend()">Envoyer (' + size(tot) + ')</button><div id="sendMsg" class="msg"></div></div>';
@@ -2127,13 +2174,17 @@ function startSend(force){
       var it = S.items.filter(function(i){ return i.folder === serieFolder; })[0];
       if (it) (it.seasons || []).forEach(function(se){ if (se.n === send.season) se.episodes.forEach(function(e){ base = Math.max(base, e.n); }); });
     }
-    folder = serieFolder + '/Saison ' + send.season;
+    // série existante du PC : son dossier ; sinon Séries/<nom>
+    var known = send.serie && send.dest === 'main' && serieFolder.charAt(0) !== '+';
+    var sname = known ? serieFolder : ('Séries/' + (send.serie ? ((S.items.filter(function(i){ return i.folder === send.serie; })[0] || {}).title || serieFolder) : serieFolder));
+    folder = sname + '/Saison ' + send.season;
     send.files.forEach(function(f, i){
       var n = base + i + 1, pad = function(x){ return (x < 10 ? '0' : '') + x; };
-      jobs.push({uri: f.uri, size: f.size, folder: folder, name: 'S' + pad(send.season) + 'E' + pad(n) + ' - ' + f.name});
+      var nm = 'S' + pad(send.season) + 'E' + pad(n) + ' - ' + f.name;
+      jobs.push({uri: f.uri, size: f.size, folder: folder, name: nm, dest: send.dest, path: folder + '/' + nm});
     });
   } else {
-    send.files.forEach(function(f){ jobs.push({uri: f.uri, size: f.size, folder: '', name: f.name}); });
+    send.files.forEach(function(f){ jobs.push({uri: f.uri, size: f.size, folder: '', name: f.name, dest: send.dest, path: 'Films/' + f.name}); });
   }
   if (!force && App.isMetered && App.isMetered()) {
     var tot = 0; send.files.forEach(function(f){ tot += Math.max(0, f.size); });
@@ -2145,7 +2196,8 @@ function startSend(force){
     return;
   }
   App.upload(JSON.stringify(jobs));
-  toast('Envoi vers le PC…'); closeAllSheets(); render();
+  toast((send.dests || []).filter(function(d){ return d.id === send.dest; }).map(function(d){ return 'Envoi vers ' + d.name + '…'; })[0] || 'Envoi vers le PC…');
+  closeAllSheets(); render();
 }
 
 /* ---------- mises à jour */

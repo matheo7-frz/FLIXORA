@@ -124,7 +124,85 @@ public class UploadService extends Service {
         }
     }
 
+    /** envoi par morceaux de 8 Mo vers ton PC ou ta clé USB : si le Wi-Fi coupe, il reprend où il en était */
+    private String sendChunked(JSONObject job) throws Exception {
+        Uri uri = Uri.parse(job.optString("uri"));
+        long size = job.optLong("size", -1);
+        if (size <= 0) throw new Exception("taille inconnue");
+        String code = Store.code(this);
+        String q = "dest=" + Uri.encode(job.optString("dest", "main")) + "&path=" + Uri.encode(job.optString("path"));
+        String base = Store.baseUrl(this) + "/api/manage/up?" + q;
+        total = size;
+        long have = Net.getJson(base, code, 8000).optLong("have", 0);
+        byte[] buf = new byte[8 * 1024 * 1024];
+        int fails = 0;
+        InputStream in = null;
+        long pos = -1;
+        try {
+            while (have < size) {
+                if (stopAsked) throw new Exception("arrêté");
+                try {
+                    if (in == null || pos != have) {             // (ré)ouvrir le fichier au bon endroit
+                        if (in != null) in.close();
+                        in = getContentResolver().openInputStream(uri);
+                        if (in == null) throw new Exception("fichier illisible");
+                        long left = have;
+                        while (left > 0) { long k = in.skip(left); if (k <= 0) { if (in.read() < 0) break; k = 1; } left -= k; }
+                        pos = have;
+                    }
+                    int len = 0;
+                    while (len < buf.length && pos + len < size) {
+                        int r = in.read(buf, len, (int) Math.min(buf.length - len, size - pos - len));
+                        if (r < 0) break;
+                        len += r;
+                    }
+                    if (len == 0) throw new Exception("fichier plus court que prévu");
+                    HttpURLConnection con = Net.open(base + "&off=" + have + "&total=" + size, code, 8000, 120000);
+                    con.setRequestMethod("POST");
+                    con.setDoOutput(true);
+                    con.setFixedLengthStreamingMode(len);
+                    con.setRequestProperty("Content-Type", "application/octet-stream");
+                    OutputStream out = con.getOutputStream();
+                    out.write(buf, 0, len);
+                    out.close();
+                    int status = con.getResponseCode();
+                    InputStream rs = status >= 400 ? con.getErrorStream() : con.getInputStream();
+                    ByteArrayOutputStream bo = new ByteArrayOutputStream();
+                    byte[] small = new byte[4096];
+                    int n;
+                    if (rs != null) { while ((n = rs.read(small)) > 0) bo.write(small, 0, n); rs.close(); }
+                    con.disconnect();
+                    JSONObject r = new JSONObject(bo.size() > 0 ? bo.toString("UTF-8") : "{}");
+                    if (status == 409) { have = r.optLong("have", have); continue; }       // le PC dit où il en est
+                    if (status == 403) throw new IllegalStateException("réservé au propriétaire (ton Discord)");
+                    if (status >= 400) throw new IllegalStateException(r.optString("error", "erreur du PC"));
+                    pos += len;
+                    have = r.optLong("have", have + len);
+                    done = have;
+                    fails = 0;
+                    int pct = (int) (have * 100 / size);
+                    ((NotificationManager) getSystemService(NOTIFICATION_SERVICE))
+                            .notify(NOTIF_ID, notif(index + "/" + count + " · " + title + " · " + pct + "%", pct));
+                    if (r.optBoolean("done")) return r.optString("id");
+                } catch (IllegalStateException e) {
+                    throw new Exception(e.getMessage());
+                } catch (Exception e) {
+                    if (stopAsked) throw e;
+                    if (++fails > 30) throw new Exception("le PC ne répond plus");
+                    message = "Connexion coupée : reprise dans quelques secondes…";
+                    try { Thread.sleep(Math.min(30000, 2000L * fails)); } catch (InterruptedException ignored) { }
+                    try { have = Net.getJson(base, code, 8000).optLong("have", have); } catch (Exception ignored) { }
+                    pos = -1;
+                }
+            }
+        } finally {
+            if (in != null) try { in.close(); } catch (Exception ignored) { }
+        }
+        return "";
+    }
+
     private String send(JSONObject job) throws Exception {
+        if (job.has("dest")) return sendChunked(job);
         Uri uri = Uri.parse(job.optString("uri"));
         long size = job.optLong("size", -1);
         String url = Store.baseUrl(this) + "/api/upload?name=" + Uri.encode(job.optString("name"))
