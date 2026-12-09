@@ -1,9 +1,13 @@
 // FLIXORA pour PC : se connecte au serveur FLIXORA avec un code d'invitation,
-// puis ouvre l'interface (façon Netflix) dans sa propre fenêtre.
+// puis affiche l'interface (façon Netflix) DANS cette appli : pas de navigateur, pas de lien.
+// Le moteur d'affichage est WebView2, déjà présent dans Windows 10/11 ; ses 3 fichiers sont
+// rangés dans FLIXORA.exe et sortis dans %LOCALAPPDATA%\FLIXORA au premier lancement.
 using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Reflection;
+using System.Runtime.InteropServices;
 using System.Drawing;
 using System.IO;
 using System.Net;
@@ -24,6 +28,7 @@ namespace Flixora
         static void Main()
         {
             try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { }   // TLS 1.2 pour l'adresse https
+            Engine.Prepare();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MainForm());
@@ -300,6 +305,19 @@ namespace Flixora
             c.Save();
             SetStatus("Ouverture de FLIXORA…", false);
             string url = Url(host) + "/app?k=" + Uri.EscapeDataString(c.Key);
+            // 1) la vraie fenêtre FLIXORA ; 2) si le moteur Windows manque, l'ancienne méthode (Edge sans barre d'adresse)
+            if (Engine.Ready)
+            {
+                try
+                {
+                    Form w = Engine.CreateWindow(url, Icon);
+                    w.FormClosed += delegate { Application.Exit(); };
+                    Hide();
+                    w.Show();
+                    return;
+                }
+                catch { }
+            }
             if (OpenWindow(url)) { Close(); return; }
             mainBtn.Text = "Réessayer";
             mainBtn.Enabled = true;
@@ -394,6 +412,155 @@ namespace Flixora
                 catch { }
             }
             try { Process.Start(url); return true; } catch { return false; }
+        }
+    }
+
+    /// prépare le moteur d'affichage rangé dans FLIXORA.exe
+    static class Engine
+    {
+        public static bool Ready;
+        static string dir;
+
+        [DllImport("kernel32", CharSet = CharSet.Unicode, SetLastError = true)]
+        static extern IntPtr LoadLibrary(string path);
+
+        public static void Prepare()
+        {
+            try
+            {
+                Assembly me = Assembly.GetExecutingAssembly();
+                string stamp = File.GetLastWriteTimeUtc(me.Location).Ticks.ToString();
+                dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FLIXORA", "moteur", stamp);
+                Directory.CreateDirectory(dir);
+                string[,] files = { { "wv2.core", "Microsoft.Web.WebView2.Core.dll" },
+                                    { "wv2.winforms", "Microsoft.Web.WebView2.WinForms.dll" },
+                                    { "wv2.loader", "WebView2Loader.dll" } };
+                for (int i = 0; i < files.GetLength(0); i++)
+                {
+                    string target = Path.Combine(dir, files[i, 1]);
+                    using (Stream res = me.GetManifestResourceStream(files[i, 0]))
+                    {
+                        if (res == null) return;                     // FLIXORA.exe construit sans le moteur
+                        if (File.Exists(target) && new FileInfo(target).Length == res.Length) continue;
+                        using (FileStream f = File.Create(target)) res.CopyTo(f);
+                    }
+                }
+                if (LoadLibrary(Path.Combine(dir, "WebView2Loader.dll")) == IntPtr.Zero) return;
+                AppDomain.CurrentDomain.AssemblyResolve += delegate (object s, ResolveEventArgs e)
+                {
+                    string n = new AssemblyName(e.Name).Name;
+                    string p = Path.Combine(dir, n + ".dll");
+                    return (n.StartsWith("Microsoft.Web.WebView2") && File.Exists(p)) ? Assembly.LoadFrom(p) : null;
+                };
+                Ready = true;
+            }
+            catch { Ready = false; }
+        }
+
+        public static string DataDir
+        {
+            get { return Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FLIXORA", "Appli"); }
+        }
+
+        // méthode à part : les types du moteur ne sont chargés qu'ici, après Prepare()
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)]
+        public static Form CreateWindow(string url, Icon icon)
+        {
+            return new AppWindow(url, icon);
+        }
+    }
+
+    /// la fenêtre FLIXORA : l'appli affichée directement, sans barre d'adresse ni navigateur
+    class AppWindow : Form
+    {
+        readonly Microsoft.Web.WebView2.WinForms.WebView2 web;
+        readonly string url;
+        bool full;
+        FormWindowState oldState;
+        Label wait;
+
+        public AppWindow(string url, Icon icon)
+        {
+            this.url = url;
+            Text = "FLIXORA";
+            BackColor = Color.Black;
+            if (icon != null) Icon = icon;
+            StartPosition = FormStartPosition.CenterScreen;
+            Size = new Size(1280, 760);
+            MinimumSize = new Size(640, 420);
+            WindowState = FormWindowState.Maximized;
+
+            wait = new Label();
+            wait.Text = "FLIXORA";
+            wait.ForeColor = Color.FromArgb(229, 9, 20);
+            wait.BackColor = Color.Black;
+            wait.Font = new Font("Segoe UI", 34f, FontStyle.Bold);
+            wait.TextAlign = ContentAlignment.MiddleCenter;
+            wait.Dock = DockStyle.Fill;
+
+            web = new Microsoft.Web.WebView2.WinForms.WebView2();
+            web.Dock = DockStyle.Fill;
+            web.DefaultBackgroundColor = Color.Black;
+            web.Visible = false;
+            Controls.Add(web);
+            Controls.Add(wait);
+            Load += delegate { Start(); };
+        }
+
+        async void Start()
+        {
+            try
+            {
+                Directory.CreateDirectory(Engine.DataDir);
+                var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, Engine.DataDir,
+                    new Microsoft.Web.WebView2.Core.CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required"));
+                await web.EnsureCoreWebView2Async(env);
+                var core = web.CoreWebView2;
+                core.Settings.AreDevToolsEnabled = false;
+                core.Settings.IsStatusBarEnabled = false;
+                core.Settings.AreDefaultContextMenusEnabled = false;
+                core.Settings.IsPasswordAutosaveEnabled = false;
+                core.Settings.IsGeneralAutofillEnabled = false;
+                core.DocumentTitleChanged += delegate { Text = "FLIXORA"; };
+                core.ContainsFullScreenElementChanged += delegate { SetFull(core.ContainsFullScreenElement); };
+                core.WebMessageReceived += delegate (object s, Microsoft.Web.WebView2.Core.CoreWebView2WebMessageReceivedEventArgs e)
+                {
+                    string m = e.TryGetWebMessageAsString();
+                    if (m == "f11") SetFull(!full);
+                    else if (m == "esc" && full) SetFull(false);
+                };
+                // F11 = plein écran, Échap = sortir du plein écran
+                await core.AddScriptToExecuteOnDocumentCreatedAsync(
+                    "document.addEventListener('keydown',function(e){" +
+                    "if(e.key==='F11'){e.preventDefault();chrome.webview.postMessage('f11');}" +
+                    "else if(e.key==='Escape'&&!document.fullscreenElement){chrome.webview.postMessage('esc');}},true);");
+                core.NavigationCompleted += delegate { wait.Visible = false; web.Visible = true; };
+                core.Navigate(url);
+            }
+            catch (Exception ex)
+            {
+                wait.Font = new Font("Segoe UI", 12f);
+                wait.ForeColor = Color.FromArgb(242, 242, 243);
+                wait.Text = "FLIXORA n'a pas pu s'afficher.\n\nMets Windows à jour (le moteur d'affichage Microsoft Edge WebView2 manque),\npuis relance FLIXORA.\n\n" + ex.Message;
+            }
+        }
+
+        void SetFull(bool on)
+        {
+            if (on == full) return;
+            full = on;
+            if (on)
+            {
+                oldState = WindowState;
+                FormBorderStyle = FormBorderStyle.None;
+                WindowState = FormWindowState.Normal;      // nécessaire pour recouvrir la barre des tâches
+                WindowState = FormWindowState.Maximized;
+            }
+            else
+            {
+                FormBorderStyle = FormBorderStyle.Sizable;
+                WindowState = oldState == FormWindowState.Minimized ? FormWindowState.Maximized : oldState;
+            }
         }
     }
 }

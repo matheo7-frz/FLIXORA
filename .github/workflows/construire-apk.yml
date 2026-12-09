@@ -109,10 +109,25 @@ jobs:
       - name: Construire FLIXORA.exe (appli PC pour les invités)
         shell: pwsh
         run: |
+          # moteur d'affichage de Windows (WebView2) : rangé DANS FLIXORA.exe, pas de navigateur
+          $idx = Invoke-RestMethod https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/index.json
+          $ver = ($idx.versions | Where-Object { $_ -notmatch '-' })[-1]
+          Write-Host "WebView2 $ver"
+          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$ver/microsoft.web.webview2.$ver.nupkg" -OutFile wv2.zip
+          Expand-Archive wv2.zip -DestinationPath wv2
+          $lib = (Get-ChildItem wv2\lib -Directory | Where-Object { $_.Name -like 'net4*' } | Sort-Object Name | Select-Object -Last 1).FullName
+          $core = Join-Path $lib "Microsoft.Web.WebView2.Core.dll"
+          $wf = Join-Path $lib "Microsoft.Web.WebView2.WinForms.dll"
+          $loader = "wv2\runtimes\win-x64\native\WebView2Loader.dll"
+          foreach ($f in @($core, $wf, $loader)) { if (!(Test-Path $f)) { Write-Error "manque $f"; exit 1 } }
           $fw = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319"
-          & "$fw\csc.exe" /nologo /target:winexe /optimize+ /out:FLIXORA.exe /win32icon:pc\flixora.ico `
-            /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:"$fw\System.Web.Extensions.dll" pc\client\FlixoraPC.cs
+          & "$fw\csc.exe" /nologo /target:winexe /optimize+ /platform:x64 /out:FLIXORA.exe /win32icon:pc\flixora.ico `
+            /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:"$fw\System.Web.Extensions.dll" `
+            /r:"$core" /r:"$wf" `
+            /resource:"$core",wv2.core /resource:"$wf",wv2.winforms /resource:"$loader",wv2.loader `
+            pc\client\FlixoraPC.cs
           if (!(Test-Path FLIXORA.exe)) { exit 1 }
+          Write-Host ("FLIXORA.exe : {0:N0} octets" -f (Get-Item FLIXORA.exe).Length)
       - name: Ajouter à la version
         uses: softprops/action-gh-release@v2
         with:
