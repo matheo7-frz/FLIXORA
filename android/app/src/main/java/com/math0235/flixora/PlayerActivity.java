@@ -755,6 +755,11 @@ public class PlayerActivity extends Activity {
                     remainView.setText(fmt(dur - pos));
                     if (dur - pos <= 31000 && dur > 60000 && video.isPlaying()) showNextCard();
                     else if (dur - pos > 33000 && nextShown) hideNextCard();
+                    // série : « Passer l'intro » pendant le générique de début
+                    JSONArray intro = entry == null || trailerMode ? null : entry.optJSONArray("intro");
+                    if (intro != null && intro.length() == 2 && pos >= intro.optDouble(0) * 1000
+                            && pos < intro.optDouble(1) * 1000 - 1500 && !endShown) showSkip(intro.optDouble(1));
+                    else hideSkip();
                     // film : au générique de fin, « À regarder ensuite » comme Netflix
                     if (isFilmNow() && dur > 20 * 60000) {
                         int win = creditsWindow(dur);
@@ -1664,5 +1669,41 @@ public class PlayerActivity extends Activity {
         ended = true;
         video.stopPlayback();
         load(target);
+    }
+
+    // ================================================================== « Passer l'intro »
+    TextView skipBtn;
+    double skipTo;
+
+    void showSkip(double to) {
+        skipTo = to;
+        if (skipBtn == null) {
+            skipBtn = label("Passer l'intro", 16, true);
+            skipBtn.setShadowLayer(0, 0, 0, 0);
+            skipBtn.setGravity(Gravity.CENTER);
+            skipBtn.setPadding(dp(22), dp(12), dp(22), dp(12));
+            GradientDrawable d = new GradientDrawable();
+            d.setColor(0x99141414);
+            d.setStroke(dp(2), 0xE6FFFFFF);
+            d.setCornerRadius(dp(4));
+            skipBtn.setBackground(d);
+            skipBtn.setOnClickListener(new View.OnClickListener() { public void onClick(View v) {
+                video.seekTo((int) (skipTo * 1000));
+                hideSkip();
+            } });
+            FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+            lp.setMargins(0, 0, dp(28), dp(96));
+            root.addView(skipBtn, lp);
+            skipBtn.setAlpha(0f);
+        }
+        if (skipBtn.getVisibility() != View.VISIBLE || skipBtn.getAlpha() < 1f) {
+            skipBtn.setVisibility(View.VISIBLE);
+            skipBtn.bringToFront();
+            skipBtn.animate().alpha(1f).setDuration(250).start();
+        }
+    }
+
+    void hideSkip() {
+        if (skipBtn != null && skipBtn.getVisibility() == View.VISIBLE) skipBtn.setVisibility(View.GONE);
     }
 }

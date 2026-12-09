@@ -1242,6 +1242,174 @@ class OnlinePosters:
 
 
 # ----------------------------------------------------------------- catalogue
+class IntroFinder:
+    """« Passer l'intro » comme sur Netflix : on écoute le début des épisodes d'une saison
+    et on repère le passage qui revient à l'identique (le générique de début)."""
+    WIN = 0.25                      # une « note » toutes les 0,25 s
+    LOOK = 360                      # on écoute les 6 premières minutes
+
+    def __init__(self, server):
+        self.server = server
+        self.lock = threading.Lock()
+        self.db = None
+
+    def _path(self):
+        return os.path.join(self.server.library.cache_dir, "intros.json")
+
+    def load(self):
+        if self.db is None:
+            try:
+                with open(self._path(), "r", encoding="utf-8") as f:
+                    self.db = json.load(f)
+            except Exception:
+                self.db = {}
+        return self.db
+
+    def save(self):
+        try:
+            tmp = self._path() + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.db, f)
+            os.replace(tmp, self._path())
+        except Exception:
+            pass
+
+    def key(self, path):
+        try:
+            st = os.stat(path)
+            return "%s|%d|%d" % (path.lower(), st.st_size, int(st.st_mtime))
+        except OSError:
+            return None
+
+    def intro_of(self, path):
+        k = self.key(path)
+        v = self.load().get(k) if k else None
+        return v if isinstance(v, list) and len(v) == 2 else None
+
+    def signature(self, path):
+        """suite de « notes » : le son monte ou descend, dans les graves et dans les aigus"""
+        ff = find_tool("ffmpeg")
+        if not ff:
+            return None
+        import array
+        rate = 4000
+        try:
+            out = subprocess.run([ff, "-v", "error", "-t", str(self.LOOK), "-i", path, "-vn", "-ac", "1",
+                                  "-ar", str(rate), "-f", "s16le", "-"], capture_output=True, timeout=180,
+                                 creationflags=NO_WINDOW).stdout
+        except Exception:
+            return None
+        a = array.array("h")
+        a.frombytes(out[: len(out) // 2 * 2])
+        n = int(rate * self.WIN)
+        sig, prev = [], None
+        for i in range(0, len(a) - n, n):
+            w = a[i:i + n]
+            low = high = 0
+            last = 0
+            for j in range(0, n, 2):                       # graves ≈ moyenne, aigus ≈ différences
+                x = w[j]
+                low += abs(x + last)
+                high += abs(x - last)
+                last = x
+            cur = (low, high)
+            if prev is not None:
+                sig.append((1 if cur[0] > prev[0] else 0) | (2 if cur[1] > prev[1] else 0) |
+                           (4 if cur[0] + cur[1] < 2000 * n else 0))
+            prev = cur
+        return sig
+
+    def match(self, a, b):
+        """le plus long passage commun (≥ 15 s) : (début dans a, fin dans a, début dans b, fin dans b) en secondes"""
+        best = None
+        W, need = 24, 20                                   # 6 s de « notes », 20 sur 24 identiques
+        la, lb = len(a), len(b)
+        for off in range(-lb + W, la - W):
+            i0 = max(0, off)
+            j0 = i0 - off
+            ln = min(la - i0, lb - j0)
+            if ln < W or (best and ln <= best[1] - best[0]):
+                continue
+            eq = [1 if a[i0 + k] == b[j0 + k] else 0 for k in range(ln)]
+            run_s, cnt = None, sum(eq[:W])
+            for k in range(W, ln + 1):
+                good = cnt >= need
+                if good and run_s is None:
+                    run_s = k - W
+                if (not good or k == ln) and run_s is not None:
+                    end = k if good else k - 1
+                    if best is None or end - run_s > best[1] - best[0]:
+                        best = (i0 + run_s, i0 + end, j0 + run_s, j0 + end)
+                    run_s = None
+                if k < ln:
+                    cnt += eq[k] - eq[k - W]
+        if not best:
+            return None
+        # bords précis : on avance le début / recule la fin jusqu'à 3 « notes » identiques d'affilée
+        sa, ea, sb, eb = best
+        off = sa - sb
+
+        def same(i):
+            return 0 <= i < la and 0 <= i - off < lb and a[i] == b[i - off]
+        while sa < ea and not (same(sa) and same(sa + 1) and same(sa + 2)):
+            sa += 1
+        while ea > sa and not (same(ea - 1) and same(ea - 2) and same(ea - 3)):
+            ea -= 1
+        sa, ea = sa + 1, ea - 1                             # marge de sécurité d'un quart de seconde
+        if (ea - sa) * self.WIN < 15 or (ea - sa) * self.WIN > 150:
+            return None
+        return tuple(round(x * self.WIN, 1) for x in (sa, ea, sa - off, ea - off))
+
+    def work(self):
+        """cherche les intros des saisons pas encore écoutées (en fond, une saison à la fois)"""
+        lib = self.server.library
+        db = self.load()
+        for it in list(lib.catalog.get("items") or []):
+            if it.get("type") != "serie":
+                continue
+            for se in it.get("seasons") or []:
+                eps = [(e["id"], lib.media.get(e["id"])) for e in se.get("episodes") or []]
+                eps = [(v, p) for v, p in eps if p and os.path.isfile(p)]     # seulement PC et clés USB
+                if len(eps) < 2:
+                    continue
+                todo = [(v, p) for v, p in eps if self.key(p) not in db]
+                if not todo:
+                    continue
+                sigs = {}
+                for v, p in eps[:8]:
+                    sigs[v] = self.signature(p)
+                found = 0
+                for idx, (v, p) in enumerate(eps):
+                    if self.key(p) in db:
+                        continue
+                    res = None
+                    others = [x for x in eps[:8] if x[0] != v][:3]
+                    mine = sigs.get(v) or self.signature(p)
+                    for ov, op in others:
+                        other = sigs.get(ov) or self.signature(op)
+                        if mine and other:
+                            m = self.match(mine, other)
+                            if m and (res is None or m[1] - m[0] > res[1] - res[0]):
+                                res = [m[0], m[1]]
+                    db[self.key(p)] = res or "aucune"
+                    found += 1 if res else 0
+                self.save()
+                if found:
+                    self.server.event("« Passer l'intro » prêt pour %s (%s)" % (it.get("title"), se.get("name") or "saison"))
+                    lib.scan()
+                return True                                 # une saison à la fois, pour ne pas charger le PC
+        return False
+
+    def loop(self):
+        time.sleep(60)
+        while True:
+            try:
+                busy = self.work()
+            except Exception:
+                busy = False
+            time.sleep(5 if busy else 600)
+
+
 class Library:
     def __init__(self, server):
         self.server = server
@@ -1274,11 +1442,15 @@ class Library:
         return d
 
     def extra_roots(self):
-        """dossiers en plus (disque externe, Google Drive, MEGA…) : [(étiquette, chemin)]"""
+        """dossiers en plus (clé USB, disque externe…) : [(étiquette, chemin)].
+        L'étiquette suit la clé (numéro de série) : si Windows change sa lettre, les films gardent leur progression."""
         out = []
+        meta = self.server.cfg.get("extra_meta") or {}
         for f in self.server.cfg.get("extra_folders") or []:
             f = os.path.normpath(str(f))
-            out.append(("+" + hashlib.sha1(f.lower().encode()).hexdigest()[:6], f))
+            mt = meta.get(f) or {}
+            key = ("%s|%s" % (mt["serial"], mt.get("rel", ""))) if mt.get("serial") else f.lower()
+            out.append(("+" + hashlib.sha1(key.lower().encode()).hexdigest()[:6], f))
         return out
 
     def rel(self, path):
@@ -1595,6 +1767,17 @@ class Library:
             items.sort(key=lambda it: it.get("added", 0), reverse=True)
             if not getattr(self, "_wake", None):
                 self._wake = wake_info()
+            try:
+                intro = self.server.intros
+                for it in items:
+                    for se in it.get("seasons") or []:
+                        for e in se.get("episodes") or []:
+                            p_ = self.media.get(e["id"])
+                            iv = intro.intro_of(p_) if p_ and not p_.startswith(("http://", "https://")) else None
+                            if iv:
+                                e["intro"] = iv
+            except Exception:
+                pass
             self.local_items = items
             self.catalog = {"app": APP_NAME, "name": socket.gethostname(), "hosts": all_hosts(),
                             "wake": self._wake, "relay": self.server.cfg.get("relay", ""),
@@ -3766,6 +3949,110 @@ def make_1080p(src, dst, max_bytes=0, on_progress=None, stop=None):
     return dst
 
 
+class UsbDrives:
+    """clés USB et disques externes : retrouvés même si leur lettre change, ajoutés tout seuls
+    s'ils contiennent un dossier FLIXORA, et les films apparaissent / disparaissent dès qu'on branche."""
+
+    def __init__(self, server):
+        self.server = server
+        self.seen = None
+
+    @staticmethod
+    def drives():
+        """{lettre: (numéro de série, nom, amovible)} — Windows seulement"""
+        out = {}
+        if not IS_WIN:
+            return out
+        import ctypes
+        k32 = ctypes.windll.kernel32
+        k32.SetErrorMode(1)                                     # pas de fenêtre « insérez un disque »
+        mask = k32.GetLogicalDrives()
+        for i in range(26):
+            if not mask & (1 << i):
+                continue
+            root = "%s:\\" % chr(65 + i)
+            t = k32.GetDriveTypeW(root)
+            if t not in (2, 3):                                 # 2 = amovible, 3 = disque fixe (disque externe USB)
+                continue
+            name = ctypes.create_unicode_buffer(261)
+            serial = ctypes.c_uint32()
+            if not k32.GetVolumeInformationW(root, name, 261, ctypes.byref(serial), None, None, None, 0):
+                continue
+            out[root[0]] = ("%08X" % serial.value, name.value, t == 2)
+        return out
+
+    def describe(self, path):
+        """numéro de série + chemin sans la lettre, pour reconnaître la clé partout"""
+        d = self.drives()
+        letter = os.path.splitdrive(os.path.abspath(path))[0][:1].upper()
+        if letter in d:
+            rel = os.path.splitdrive(os.path.abspath(path))[1].strip("\\/")
+            return {"serial": d[letter][0], "label": d[letter][1], "rel": rel}
+        return None
+
+    def check(self):
+        cfg = self.server.cfg
+        d = self.drives()
+        if not IS_WIN:
+            return False
+        changed = False
+        lst = [os.path.normpath(str(f)) for f in (cfg.get("extra_folders") or [])]
+        meta = cfg.setdefault("extra_meta", {})
+        # 1) noter le numéro de série des dossiers déjà ajoutés
+        for f in lst:
+            if f not in meta and os.path.isdir(f):
+                mt = self.describe(f)
+                if mt:
+                    meta[f] = mt
+                    changed = True
+        # 2) clé branchée avec une autre lettre : on la retrouve
+        by_serial = {v[0]: k for k, v in d.items()}
+        for i, f in enumerate(list(lst)):
+            mt = meta.get(f)
+            if os.path.isdir(f) or not mt or mt.get("serial") not in by_serial:
+                continue
+            new = os.path.normpath("%s:\\%s" % (by_serial[mt["serial"]], mt.get("rel", "")))
+            if os.path.isdir(new) and new not in lst:
+                lst[i] = new
+                meta[new] = meta.pop(f)
+                changed = True
+                self.server.event("Clé « %s » retrouvée en %s" % (mt.get("label") or "USB", new[:2]))
+        # 3) clé ou disque externe avec un dossier FLIXORA : ajouté tout seul
+        known = set(m.get("serial") for m in meta.values())
+        for letter, (serial, label, removable) in d.items():
+            if serial in known or letter == os.path.splitdrive(os.path.abspath(cfg["folder"]))[0][:1].upper():
+                continue
+            for name in ("FLIXORA", "Flixora", "flixora", "Films et séries", "Films et series"):
+                cand = "%s:\\%s" % (letter, name)
+                if os.path.isdir(cand):
+                    cand = os.path.normpath(cand)
+                    lst.append(cand)
+                    meta[cand] = {"serial": serial, "label": label, "rel": name}
+                    known.add(serial)
+                    changed = True
+                    self.server.event("Clé « %s » branchée : son dossier %s est ajouté à FLIXORA" % (label or "USB", cand))
+                    break
+        if changed:
+            cfg["extra_folders"] = lst
+            save_config(cfg)
+        # 4) on branche / débranche : la bibliothèque est mise à jour tout de suite
+        present = tuple(sorted(f for f in lst if os.path.isdir(f)))
+        if self.seen is not None and present != self.seen:
+            changed = True
+        self.seen = present
+        return changed
+
+    def loop(self):
+        while True:
+            try:
+                if self.check():
+                    self.server.library.scan()
+                    self.server.refresh_stats()
+            except Exception:
+                pass
+            time.sleep(5)
+
+
 class LinkFilms:
     """films ajoutés par un lien : Google Drive (fichier d'origine, donc sa vraie qualité, 1080p…) ou lien direct.
     Rien n'est copié sur le PC : FLIXORA relaie le film, avec l'avance rapide."""
@@ -4576,6 +4863,8 @@ class FlixoraServer:
         self.peers = Peers(self)
         self.dav = DavSites(self)
         self.links = LinkFilms(self)
+        self.usb = UsbDrives(self)
+        self.intros = IntroFinder(self)
         self.tx_bytes = 0                 # octets envoyés depuis le démarrage
         self.streams = {}                 # (ip, vidéo) → {"vid", "ip", "who", "since", "last", "bytes"}
         self.accounts = dict(self.cfg.get("accounts") or {})  # id Discord → nom, téléphone, dernier contact
@@ -4814,6 +5103,8 @@ class FlixoraServer:
         threading.Thread(target=self.peers.loop, daemon=True).start()
         threading.Thread(target=self.dav.loop, daemon=True).start()
         threading.Thread(target=self.links.loop, daemon=True).start()
+        threading.Thread(target=self.usb.loop, daemon=True).start()
+        threading.Thread(target=self.intros.loop, daemon=True).start()
         threading.Thread(target=ensure_remote_firewall, args=(self.cfg, self.event), daemon=True).start()
         # à chaque démarrage, on réessaie les affiches qui n'avaient pas été trouvées
         self.library.online.forget_misses()
@@ -6124,11 +6415,11 @@ def run_gui():
         threading.Thread(target=server.dav.refresh, daemon=True).start()
         root.after(800, refresh_dav)
 
-    b = section(p, "Dossiers en plus",
-                "Disque externe, clé USB, ou un stockage en ligne gratuit monté comme un disque "
-                "(Google Drive pour ordinateur en mode « Diffuser les fichiers », OneDrive « Fichiers à la demande »). "
-                "Les films restent en ligne et ne prennent pas la place de ton PC. "
-                "Si le dossier est débranché, ses films sont juste cachés : rien n'est jamais supprimé ni déplacé.")
+    b = section(p, "Clé USB et dossiers en plus",
+                "Clé USB ou disque externe : crée un dossier FLIXORA dessus (avec Films et Séries dedans) et branche-la : "
+                "FLIXORA l'ajoute tout seul, et la retrouve même si Windows change sa lettre (E:, F:…). "
+                "Débranchée, ses films sont juste cachés et reviennent quand tu la rebranches : rien n'est jamais supprimé ni déplacé. "
+                "Tu peux aussi ajouter n'importe quel autre dossier.")
     extra_box = tk.Frame(b, bg=PANEL)
     extra_box.pack(fill="x")
 
@@ -6161,6 +6452,9 @@ def run_gui():
         lst = server.cfg.setdefault("extra_folders", [])
         if pth not in lst:
             lst.append(pth)
+            mt = server.usb.describe(pth)
+            if mt:
+                server.cfg.setdefault("extra_meta", {})[pth] = mt
             save_config(server.cfg)
             server.event("Dossier en plus : " + pth)
         refresh_extra()

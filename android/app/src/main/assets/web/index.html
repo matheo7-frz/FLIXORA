@@ -408,6 +408,8 @@ body.noel header .name{text-shadow:0 0 14px #d4a01788}
 .wpe-c em{position:absolute;left:0;right:0;bottom:0;padding:22px 8px 7px;font-style:normal;font-weight:700;font-size:13px;background:linear-gradient(#0000,#000d)}
 .wpe-c .bd{position:absolute;left:6px;top:6px;background:#e50914;font-size:10px;font-weight:900;padding:2px 6px;border-radius:2px}
 .wpe-c .pg{position:absolute;left:0;bottom:0;height:3px;background:#e50914}
+.wp-skip{position:absolute;right:44px;bottom:130px;z-index:4;display:none;background:#141414a6;border:2px solid #ffffffe6;border-radius:4px;padding:13px 26px;font-weight:800;font-size:18px;color:#fff;cursor:pointer;transition:background .15s}
+.wp-skip.on{display:block}.wp-skip:hover{background:#fff;color:#000}
 .wp-next{position:absolute;right:40px;bottom:120px;display:none;gap:12px;align-items:center}
 .wp-next.on{display:flex}
 .wp-cred{background:#0009;border:1px solid #fff9;border-radius:4px;padding:13px 20px;font-weight:700;font-size:16px}
@@ -1052,6 +1054,12 @@ var WebPlayer = (function(){
     var left = D() - T();
     if (!trailerMode && nextEp && left <= 31 && D() > 60 && !credits && !v.paused) showNext();
     else if (left > 33 && nextShown) hideNext();
+    var iv = (curE && !trailerMode) ? curE.intro : null, sk = $('wpSkip');
+    if (iv && T() >= iv[0] && T() < iv[1] - 1.5 && !endOn) {
+      if (!sk) { sk = document.createElement('button'); sk.id = 'wpSkip'; sk.className = 'wp-skip'; sk.textContent = "Passer l'intro"; el.appendChild(sk);
+        sk.onclick = function(e){ e.stopPropagation(); var x = (curE && curE.intro) ? curE.intro[1] : 0; if (x) setT(x); sk.classList.remove('on'); }; }
+      sk.classList.add('on');
+    } else if (sk) sk.classList.remove('on');
     if (isFilm() && D() > 1200) {
       var w = credWin(D());
       if (left <= w && !v.paused && !endOn && !endNo) showEnd();
@@ -1061,7 +1069,7 @@ var WebPlayer = (function(){
   function save(){ if (cur && !trailerMode && D() && App.saveProgress) App.saveProgress(cur, item.id, T() * 1000, D() * 1000); }
 
   /* ---- fin de film façon Netflix : la vidéo se range, « À regarder ensuite » apparaît */
-  var endOn = false, endNo = false, endT = null;
+  var endOn = false, endNo = false, endT = null, curE = null;
   function isFilm(){ return item && item.type === 'film' && !trailerMode; }
   function credWin(d){ return Math.max(90, Math.min(300, d * 0.04)); }
   function sagaKey(t){ return String(t || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[:\-–—.,!?']/g, ' ').replace(/\s+/g, ' ').trim()
@@ -1146,7 +1154,7 @@ var WebPlayer = (function(){
     if (!el) build();
     var f = findVideo(id); if (!f) { toast('Vidéo introuvable'); return; }
     if (cur) save();
-    hideEnd(); endNo = false;
+    hideEnd(); endNo = false; curE = f.e;
     el.classList.remove('trailer'); trailerMode = false; live = false; off = 0; ldur = 0; qsel = 0; forced = false; credits = false; srcH = (f.e.q || 0); if ($('wpQ')) $('wpQ').textContent = srcH >= 2000 ? '4K' : 'HD'; hideNext(); cur = id; item = f.it; nextEp = nextOf(f);
     var multi = (f.it.seasons || []).length > 1;
     $('wpTitle').innerHTML = '<b>' + esc(f.it.title) + '</b>' + (f.s ? '&nbsp; ' + (multi ? 'S' + f.s.n + ':' : '') + 'É' + f.e.n + '&nbsp; ' + esc(f.e.title) : '');
