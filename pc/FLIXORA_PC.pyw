@@ -1840,6 +1840,9 @@ class Library:
         if not hasattr(self, "url_size"):
             self.url_size = {}
         self.url_size[self.media[vid]] = size
+        if not hasattr(self, "url_mtime"):
+            self.url_mtime = {}
+        self.url_mtime[self.media[vid]] = t or 0
         return vid, {"size": size, "ext": os.path.splitext(rel)[1].lower().lstrip("."), "added": t or 0}
 
     def _scan_dav(self, d, tg, files, items):
@@ -2137,11 +2140,11 @@ class Handler(BaseHTTPRequestHandler):
         url = peer["url"].rstrip("/") + rpath + "?" + urllib.parse.urlencode(qs)
         return self._proxy_url(url, stat_vid, client, {"X-Code": peer["key"]})
 
-    def _serve_dav_fast(self, url, vid, client, total):
+    def _serve_dav_fast(self, url, vid, client, total, mt=0):
         """film d'un site dont le début est gardé sur le PC : on envoie ce début tout de suite,
         puis la suite arrive du site (le relais habituel) dans la même réponse"""
         dav = self.app.dav
-        hp, tp = dav.head_paths(url, total)
+        hp, tp = dav.head_paths(url, total, mt)
         H = min(dav.HEAD, total)
         want = self.headers.get("Range") or ""
         m = re.match(r"bytes=(\d*)-(\d*)$", want.strip())
@@ -2600,8 +2603,9 @@ class Handler(BaseHTTPRequestHandler):
                     p = self.app.library.media.get(vid)
                 if p and p.startswith(("http://", "https://")):
                     total = getattr(self.app.library, "url_size", {}).get(p, 0)
-                    if total and self.app.dav.head_ready(p, total):
-                        return self._serve_dav_fast(p, vid, client, total)   # début gardé sur le PC : démarrage immédiat
+                    mt = getattr(self.app.library, "url_mtime", {}).get(p, 0)
+                    if total and self.app.dav.head_ready(p, total, mt):
+                        return self._serve_dav_fast(p, vid, client, total, mt)   # début gardé sur le PC : démarrage immédiat
                     return self._proxy_url(p, vid, client)          # film rangé sur un site de stockage
                 if not p or not os.path.isfile(p):
                     return self._send_json({"error": "introuvable"}, 404)
@@ -4407,13 +4411,15 @@ class DavSites:
         os.makedirs(d, exist_ok=True)
         return d
 
-    def head_paths(self, url, total):
-        k = hashlib.sha1(("%s|%d" % (urllib.parse.urlsplit(url)._replace(netloc=urllib.parse.urlsplit(url).hostname or "").geturl(), total)).encode("utf-8")).hexdigest()[:16]
+    def head_paths(self, url, total, mt=0):
+        # adresse + taille + date : un film réparé (même taille, contenu réorganisé) n'utilise jamais l'ancien début
+        k = hashlib.sha1(("%s|%d|%d|v2" % (urllib.parse.urlsplit(url)._replace(netloc=urllib.parse.urlsplit(url).hostname or "").geturl(),
+                                           total, int(mt or 0))).encode("utf-8")).hexdigest()[:16]
         d = self._cache_dir()
         return os.path.join(d, k + ".debut"), os.path.join(d, k + ".fin")
 
-    def head_ready(self, url, total):
-        hp, _tp = self.head_paths(url, total)
+    def head_ready(self, url, total, mt=0):
+        hp, _tp = self.head_paths(url, total, mt)
         try:
             return os.path.getsize(hp) == min(self.HEAD, total)
         except OSError:
@@ -4444,6 +4450,27 @@ class DavSites:
         finally:
             r.close()
 
+    def _head_same(self, d, rel, hp):
+        """le début gardé correspond-il toujours au fichier du site ? (4 Ko au début et au milieu)"""
+        try:
+            with open(hp, "rb") as f:
+                a0 = f.read(4096)
+                f.seek(max(0, os.path.getsize(hp) // 2))
+                mid = f.tell()
+                a1 = f.read(4096)
+            for off, exp in ((0, a0), (mid, a1)):
+                r = self._req(d, rel, "GET", headers={"Range": "bytes=%d-%d" % (off, off + len(exp) - 1)}, timeout=30)
+                try:
+                    if r.status != 206:
+                        return True          # le site ne sait pas envoyer une partie : on ne peut pas vérifier
+                    if r.read(len(exp)) != exp:
+                        return False
+                finally:
+                    r.close()
+            return True
+        except Exception:
+            return True
+
     def _prefetch_worker(self):
         try:
             todo = []
@@ -4456,10 +4483,15 @@ class DavSites:
             keep = set()
             for t, d, rel, size in todo:
                 url = self.file_url(d, rel)
-                hp, tp = self.head_paths(url, size)
+                hp, tp = self.head_paths(url, size, t)
                 keep.update((os.path.basename(hp), os.path.basename(tp)))
                 try:
-                    if not self.head_ready(url, size):
+                    if self.head_ready(url, size, t) and not self._head_same(d, rel, hp):
+                        for fp_ in (hp, tp):
+                            if os.path.isfile(fp_):
+                                os.remove(fp_)
+                        self.server.event("Début gardé de « %s » mis à jour (le fichier a changé sur le site)" % rel.rsplit("/", 1)[-1])
+                    if not self.head_ready(url, size, t):
                         self._fetch_range(d, rel, 0, min(self.HEAD, size), hp)
                     if size > self.HEAD + self.TAIL and not os.path.isfile(tp):
                         self._fetch_range(d, rel, size - self.TAIL, self.TAIL, tp)
@@ -4640,6 +4672,15 @@ class DavSites:
                 raise RuntimeError("envoi de la copie pas vérifié")
             dest = self.file_url(d, rel, False)
             self._req(d, tmp_rel, "MOVE", headers={"Destination": dest, "Overwrite": "T"}, timeout=120).close()
+            # le début gardé sur le PC correspond à l'ancien fichier : on l'oublie
+            try:
+                for t_ in list(set([0] + [f[2] for dd, tg, fl in self.sources() for f in fl if f[0] == rel])):
+                    for sz in (size, new_size):
+                        for fp_ in self.head_paths(self.file_url(d, rel), sz, t_):
+                            if os.path.isfile(fp_):
+                                os.remove(fp_)
+            except Exception:
+                pass
             return new_size
         finally:
             for x in (src, out):
