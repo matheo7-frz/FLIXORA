@@ -2844,7 +2844,7 @@ class Handler(BaseHTTPRequestHandler):
         else:
             venc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p"]
         cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-ss", "%.2f" % t, "-i", ff_source(p), "-map", "0:v:0", "-map", "0:a:0?"] + vf + venc + [
-            "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "pipe:1"]
+            "-af", "aresample=async=1:first_pts=0,alimiter=limit=0.97:level=false", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "pipe:1"]
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
         except Exception:
@@ -3492,7 +3492,7 @@ class Upscaler:
         self.jobs[name + " (téléphone)"] = 0
         fmt = "format=nv12" if (self.turbo and self.hw == "h264_qsv") else "format=yuv420p"
         vf = "scale=-2:'min(1080,ih)':flags=lanczos," + fmt
-        tail = ["-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", "-f", "mp4", tmp]
+        tail = ["-af", "aresample=async=1:first_pts=0,alimiter=limit=0.97:level=false", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", "-f", "mp4", tmp]
         head = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf]
         soft = ["-c:v", "libx264", "-preset", "veryfast" if fast else "medium", "-crf", "20", "-profile:v", "high", "-level", "4.2"]
         dur = self.probe_dur(path)
@@ -3645,7 +3645,7 @@ class Upscaler:
                 f.write("file '%s'\n" % sg.replace("\\", "/").replace("'", "'\\''"))
         base = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst, "-i", src,
                 "-map", "0:v:0", "-map", "1:a?"]
-        tail = ["-c:v", "copy", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart", "-shortest", "-f", "mp4"]
+        tail = ["-c:v", "copy", "-af", "aresample=async=1:first_pts=0,alimiter=limit=0.97:level=false", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart", "-shortest", "-f", "mp4"]
         ok = subprocess.run(base + ["-map", "1:s?"] + tail + ["-c:s", "mov_text", tmp], capture_output=True, creationflags=NO_WINDOW).returncode == 0
         if not ok:
             ok = subprocess.run(base + tail + ["-sn", tmp], capture_output=True, creationflags=NO_WINDOW).returncode == 0
@@ -3721,7 +3721,7 @@ class Upscaler:
             video, label = self._video_args(info, need)
         self.server.event("Amélioration : %s (%s)…" % (name, label))
         base = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", source, "-map", "0:v:0", "-map", "0:a?"]
-        tail = ["-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart",
+        tail = ["-af", "aresample=async=1:first_pts=0,alimiter=limit=0.97:level=false", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart",
                 "-progress", "pipe:1", "-nostats", "-f", "mp4"]
         attempts = [base + ["-map", "0:s?"] + video + tail + ["-c:s", "mov_text", tmp], base + video + tail + ["-sn", tmp]]
         if "-c:v" in video and video[video.index("-c:v") + 1] not in ("libx264", "copy"):
@@ -3919,7 +3919,7 @@ def make_1080p(src, dst, max_bytes=0, on_progress=None, stop=None):
     vf = "scale=-2:'min(1080,ih)':flags=lanczos"
     cmd = [ff, "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-i", src,
            "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast",
-           "-pix_fmt", "yuv420p", "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-movflags", "+faststart"]
+           "-pix_fmt", "yuv420p", "-af", "aresample=async=1:first_pts=0,alimiter=limit=0.97:level=false", "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-movflags", "+faststart"]
     if max_bytes and dur:
         kbps = int((max_bytes * 0.93 * 8 / dur - 160000) / 1000)
         kbps = max(600, min(kbps, 8000))
@@ -5382,7 +5382,7 @@ class Enhancer:
             out = os.path.join(out_dir, "%s (FLIXORA).mp4" % stem)
         tmp = out + ".tmp"
         base = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a?", "-vf", ",".join(f)]
-        tail = ["-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", "-f", "mp4", tmp]
+        tail = ["-af", "aresample=async=1:first_pts=0,alimiter=limit=0.97:level=false", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", "-f", "mp4", tmp]
         soft = ["-c:v", "libx264", "-preset", "medium", "-crf", "18", "-tune", "film", "-profile:v", "high"]
         tries = []
         if copy_video:

@@ -154,7 +154,8 @@ public class XVideo extends FrameLayout {
     };
 
     void attachVoice() {
-        if (player == null || !Store.prefs(getContext()).getBoolean("voice_ai", true)) return;
+        // coupé par défaut : monter le son faisait grésiller les scènes fortes sur certains téléphones
+        if (player == null || !Store.prefs(getContext()).getBoolean("voice_ai", false)) { releaseVoice(); return; }
         try {
             int sid = player.getAudioSessionId();
             if (sid == 0 || (voice != null && sid == voiceSession)) return;
