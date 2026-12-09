@@ -380,6 +380,34 @@ body.noel header .name{text-shadow:0 0 14px #d4a01788}
 .wp-msg{position:absolute;left:0;right:0;top:50%;transform:translateY(-50%);text-align:center;font-size:18px;white-space:pre-line;padding:0 60px;display:none}
 .wp-hint{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:28px;font-weight:800;opacity:0;transition:opacity .2s;text-shadow:0 2px 10px #000}
 .wp-hint.on{opacity:1}
+#wpv{transition:left .5s ease,top .5s ease,width .5s ease,height .5s ease,box-shadow .5s}
+#wp.endon #wpv{left:2.4vw;top:4vh;width:42vw;height:42vh;border-radius:6px;box-shadow:0 10px 40px #000c;z-index:3;cursor:pointer}
+#wp.endon .wp-ui,#wp.endon .wp-next{display:none}
+#wp.endon{cursor:default}
+.wpe{position:absolute;inset:0;z-index:2;opacity:0;transition:opacity .5s;overflow:hidden;background:#000}
+.wpe.on{opacity:1}
+.wpe-art{position:absolute;right:0;top:0;width:62%;height:78%;background:center/cover no-repeat;opacity:.5;filter:saturate(1.1)}
+.wpe-shade{position:absolute;inset:0;background:linear-gradient(90deg,#000 38%,#000c 52%,#0000 80%),linear-gradient(0deg,#000 18%,#000e 34%,#0000 62%)}
+.wpe-info{position:absolute;left:47vw;top:6vh;right:4vw;max-width:640px}
+.wpe-info small{display:block;color:#b3b3b3;font-weight:800;letter-spacing:.16em;font-size:13px}
+.wpe-info h2{font-size:clamp(28px,3.4vw,52px);font-weight:900;margin:8px 0 6px;line-height:1.05;text-shadow:0 2px 12px #000}
+.wpe-info .m{color:#bcbcbc;font-size:16px;font-weight:600}.wpe-info .m b{color:#46d369}
+.wpe-info p{color:#ddd;font-size:15px;line-height:1.45;margin:12px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.wpe-b{display:flex;gap:12px;margin-top:20px}
+.wpe-play{position:relative;overflow:hidden;background:#9a9a9a;color:#000;border-radius:4px;padding:12px 30px;font-weight:800;font-size:18px}
+.wpe-play i{position:absolute;left:0;top:0;bottom:0;width:100%;background:#fff}
+.wpe-play span{position:relative;display:flex;align-items:center;gap:10px}.wpe-play svg{width:22px;height:22px;fill:#000;color:#000;filter:none}
+.wpe-cred{background:#6d6d6db3;color:#fff;border-radius:4px;padding:12px 24px;font-weight:700;font-size:17px}
+.wpe-play:hover,.wpe-cred:hover{filter:brightness(1.15)}
+.wpe-row{position:absolute;left:2.4vw;right:0;bottom:4vh}
+.wpe-row b{display:block;font-size:20px;margin:0 0 10px 2px}
+.wpe-list{display:flex;gap:8px;overflow-x:auto;padding:6px 2px 10px;scrollbar-width:none}.wpe-list::-webkit-scrollbar{display:none}
+.wpe-c{position:relative;flex:0 0 auto;width:clamp(120px,10vw,180px);aspect-ratio:2/3;border-radius:4px;overflow:hidden;background:#2a2a2a;cursor:pointer;transition:transform .2s}
+.wpe-c:hover{transform:scale(1.07);z-index:2;box-shadow:0 8px 24px #000c}
+.wpe-c img{width:100%;height:100%;object-fit:cover}
+.wpe-c em{position:absolute;left:0;right:0;bottom:0;padding:22px 8px 7px;font-style:normal;font-weight:700;font-size:13px;background:linear-gradient(#0000,#000d)}
+.wpe-c .bd{position:absolute;left:6px;top:6px;background:#e50914;font-size:10px;font-weight:900;padding:2px 6px;border-radius:2px}
+.wpe-c .pg{position:absolute;left:0;bottom:0;height:3px;background:#e50914}
 .wp-next{position:absolute;right:40px;bottom:120px;display:none;gap:12px;align-items:center}
 .wp-next.on{display:flex}
 .wp-cred{background:#0009;border:1px solid #fff9;border-radius:4px;padding:13px 20px;font-weight:700;font-size:16px}
@@ -958,7 +986,7 @@ var WebPlayer = (function(){
       document.addEventListener('mousemove', function(e){ if (!dragging) return; tip(e); showUi(); lastF = at(e); if (D()) { $('wpf').style.width = (lastF * 100) + '%'; if (!live) v.currentTime = lastF * D(); } });
       document.addEventListener('mouseup', function(){ if (dragging) { dragging = false; bar.classList.remove('drag'); if (live && D()) setT(lastF * D()); } });
     })();
-    v.onclick = toggle; v.ondblclick = full;
+    v.onclick = function(){ if (endOn) { endNo = true; hideEnd(); return; } toggle(); }; v.ondblclick = full;
     v.addEventListener('timeupdate', tick); v.addEventListener('play', function(){ $('wpPlay').innerHTML = I.pause; showUi(); });
     v.addEventListener('pause', function(){ $('wpPlay').innerHTML = I.play; showUi(true); save(); });
     v.addEventListener('ended', ended);
@@ -1024,14 +1052,87 @@ var WebPlayer = (function(){
     var left = D() - T();
     if (!trailerMode && nextEp && left <= 31 && D() > 60 && !credits && !v.paused) showNext();
     else if (left > 33 && nextShown) hideNext();
+    if (isFilm() && D() > 1200) {
+      var w = credWin(D());
+      if (left <= w && !v.paused && !endOn && !endNo) showEnd();
+      else if (left > w + 15 && endOn) { hideEnd(); endNo = false; }
+    }
   }
   function save(){ if (cur && !trailerMode && D() && App.saveProgress) App.saveProgress(cur, item.id, T() * 1000, D() * 1000); }
+
+  /* ---- fin de film façon Netflix : la vidéo se range, « À regarder ensuite » apparaît */
+  var endOn = false, endNo = false, endT = null;
+  function isFilm(){ return item && item.type === 'film' && !trailerMode; }
+  function credWin(d){ return Math.max(90, Math.min(300, d * 0.04)); }
+  function sagaKey(t){ return String(t || '').toLowerCase().replace(/\(.*?\)/g, ' ').replace(/[:\-–—.,!?']/g, ' ').replace(/\s+/g, ' ').trim()
+    .replace(/( (\d+|ii|iii|iv|v|vi|vii|viii|ix|x))+$/, '').replace(/ (partie|part|chapitre|chapter)$/, '').trim(); }
+  function sagaNum(t){ var m = String(t || '').toLowerCase().replace(/\(.*?\)/g, ' ').trim().match(/(\d+|ii|iii|iv|v|vi|vii|viii|ix|x)\s*$/);
+    if (!m) return 1; var r = ['', 'i', 'ii', 'iii', 'iv', 'v', 'vi', 'vii', 'viii', 'ix', 'x'].indexOf(m[1]); if (r > 0) return r;
+    var n = parseInt(m[1], 10); return n > 0 && n < 50 ? n : 1; }
+  function picks(){
+    var saga = sagaKey(item.title), num = sagaNum(item.title), gs = (item.genres || []).map(function(g){ return String(g).toLowerCase(); });
+    var out = S.items.filter(function(it){ return it.id !== item.id && (it.type === 'film' || it.type === 'serie') && it.kind !== 'music'; });
+    out.forEach(function(it){
+      var sc = 0;
+      if (saga && sagaKey(it.title) === saga) { var n = sagaNum(it.title); sc += n > num ? 1000 - (n - num) * 10 : 200; }
+      (it.genres || []).forEach(function(g){ if (gs.indexOf(String(g).toLowerCase()) >= 0) sc += 40; });
+      var p = it.type === 'film' ? prog(it.id) : null;
+      sc += it.type === 'film' ? (p && p.w ? -60 : 20) : 10;
+      if (S.imgs[it.id]) sc += 5;
+      it._sc = sc + Math.random() * 15;
+    });
+    out.sort(function(a, b){ return b._sc - a._sc; });
+    return out.slice(0, 12);
+  }
+  function showEnd(){
+    if (endOn || !isFilm()) return;
+    var l = picks(); if (!l.length) return;
+    endOn = true; hideNext();
+    var f = l[0], serie = f.type === 'serie';
+    var sagaNext = sagaKey(f.title) === sagaKey(item.title) && sagaNum(f.title) > sagaNum(item.title);
+    var meta = [];
+    if (f.year) meta.push(esc(f.year));
+    if ((f.genres || [])[0]) meta.push(esc(f.genres[0]));
+    if (serie) meta.push((f.seasons || []).length > 1 ? (f.seasons.length + ' saisons') : 'Série');
+    else if (f.minutes) meta.push(f.minutes >= 60 ? Math.floor(f.minutes / 60) + ' h ' + ('0' + f.minutes % 60).slice(-2) : f.minutes + ' min');
+    var box = $('wpEnd');
+    if (!box) { box = document.createElement('div'); box.id = 'wpEnd'; box.className = 'wpe'; el.insertBefore(box, el.firstChild); }
+    box.innerHTML = '<div class="wpe-art"' + (S.imgs[f.id] ? ' style="background-image:url(\'' + S.imgs[f.id] + '\')"' : '') + '></div><div class="wpe-shade"></div>' +
+      '<div class="wpe-info"><small>' + (sagaNext ? 'LA SUITE' : serie ? 'SÉRIE · À REGARDER ENSUITE' : 'À REGARDER ENSUITE') + '</small>' +
+      '<h2>' + esc(f.title) + '</h2><div class="m">' + meta.join(' &nbsp;·&nbsp; ') + '</div>' + (f.desc ? '<p>' + esc(f.desc) + '</p>' : '') +
+      '<div class="wpe-b"><button class="wpe-play" id="wpePlay"><i id="wpeFill"></i><span>' + I.play + (serie ? 'Regarder la série' : 'Lecture') + '</span></button>' +
+      '<button class="wpe-cred" id="wpeCred">Regarder le générique</button></div></div>' +
+      (l.length > 1 ? '<div class="wpe-row"><b>Plus de titres à découvrir</b><div class="wpe-list">' + l.slice(1).map(function(it, k){
+        var pc = it.type === 'film' ? pct(it.id) : 0;
+        return '<div class="wpe-c" data-k="' + (k + 1) + '">' + (S.imgs[it.id] ? '<img src="' + S.imgs[it.id] + '" alt="" loading="lazy">' : '') +
+          (it.type === 'serie' ? '<span class="bd">SÉRIE</span>' : '') + '<em>' + esc(it.title) + '</em>' + (pc ? '<i class="pg" style="width:' + pc + '%"></i>' : '') + '</div>';
+      }).join('') + '</div></div>' : '');
+    $('wpePlay').onclick = function(){ playPick(f); };
+    $('wpeCred').onclick = function(){ endNo = true; hideEnd(); };
+    [].forEach.call(box.querySelectorAll('.wpe-c'), function(c){ c.onclick = function(){ playPick(l[+c.dataset.k]); }; });
+    el.classList.add('endon'); el.classList.remove('ui');
+    requestAnimationFrame(function(){ box.classList.add('on'); });
+    var fill = $('wpeFill');
+    if (sagaNext) {      // la suite de la saga se lance toute seule, comme sur Netflix
+      fill.style.transition = 'none'; fill.style.width = '0';
+      setTimeout(function(){ fill.style.transition = 'width 15s linear'; fill.style.width = '100%'; }, 40);
+      clearTimeout(endT); endT = setTimeout(function(){ if (endOn) playPick(f); }, 15000);
+    }
+  }
+  function hideEnd(){ clearTimeout(endT); endOn = false; if (!el) return; el.classList.remove('endon'); var b = $('wpEnd'); if (b) { b.classList.remove('on'); b.innerHTML = ''; } }
+  function playPick(it){
+    var target = it.type === 'serie' ? (resumeOf(it) || {}).vid : it.id;
+    if (!target) return;
+    if (cur && D()) App.saveProgress(cur, item.id, D() * 1000, D() * 1000);
+    hideEnd(); cur = null; open(target);
+  }
   function showNext(){ if (nextShown) return; nextShown = true; $('wpNx').classList.add('on');
     var f = $('wpNfill'); f.style.transition = 'none'; f.style.width = '0'; setTimeout(function(){ f.style.transition = 'width 6s linear'; f.style.width = '100%'; }, 30);
     clearTimeout(showNext.t); showNext.t = setTimeout(function(){ if (nextShown && !credits) playNext(); }, 6000); }
   function hideNext(){ nextShown = false; clearTimeout(showNext.t); $('wpNx').classList.remove('on'); }
   function ended(){ if (trailerMode) { close(); return; }
     if (cur) App.saveProgress(cur, item.id, D() * 1000, D() * 1000);
+    if (isFilm()) { endNo = false; if (!endOn) showEnd(); if (endOn) return; }
     if (nextEp) playNext(); else close(); }
   function findVideo(id){
     for (var i = 0; i < S.items.length; i++) { var it = S.items[i];
@@ -1045,6 +1146,7 @@ var WebPlayer = (function(){
     if (!el) build();
     var f = findVideo(id); if (!f) { toast('Vidéo introuvable'); return; }
     if (cur) save();
+    hideEnd(); endNo = false;
     el.classList.remove('trailer'); trailerMode = false; live = false; off = 0; ldur = 0; qsel = 0; forced = false; credits = false; srcH = (f.e.q || 0); if ($('wpQ')) $('wpQ').textContent = srcH >= 2000 ? '4K' : 'HD'; hideNext(); cur = id; item = f.it; nextEp = nextOf(f);
     var multi = (f.it.seasons || []).length > 1;
     $('wpTitle').innerHTML = '<b>' + esc(f.it.title) + '</b>' + (f.s ? '&nbsp; ' + (multi ? 'S' + f.s.n + ':' : '') + 'É' + f.e.n + '&nbsp; ' + esc(f.e.title) : '');
@@ -1077,7 +1179,7 @@ var WebPlayer = (function(){
     el.classList.add('on'); stopHero(); v.src = url; v.play().catch(function(){}); msg('Chargement…'); showUi();
   }
   function playNext(){ if (!nextEp) return; var n = nextEp; if (cur && D() && D() - T() < 60) App.saveProgress(cur, item.id, D() * 1000, D() * 1000); else save(); cur = null; open(n.id); }
-  function close(){ if (!el) return; save(); v.pause(); v.removeAttribute('src'); v.load(); el.classList.remove('on'); panel(); if (document.fullscreenElement === el) document.exitFullscreen(); cur = null; refreshAll(); }
+  function close(){ if (!el) return; hideEnd(); save(); v.pause(); v.removeAttribute('src'); v.load(); el.classList.remove('on'); panel(); if (document.fullscreenElement === el) document.exitFullscreen(); cur = null; refreshAll(); }
   function panel(title, rows){
     var p = $('wpP');
     if (!title) { p.classList.remove('on'); return; }

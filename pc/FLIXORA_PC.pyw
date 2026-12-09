@@ -1559,6 +1559,10 @@ class Library:
                     except OSError:
                         pass
 
+            try:
+                self._scan_links(items)
+            except Exception as e:
+                self.server.event("Films par lien : lecture impossible (%s)" % str(e)[:60])
             for dav, tg, files in self.server.dav.sources():
                 try:
                     self._scan_dav(dav, tg, files, items)
@@ -1597,6 +1601,52 @@ class Library:
                             "tickets": self.server.cfg.get("tickets_cmd"),
                             "time": int(time.time()), "items": items + self.server.peers.items()}
             return self.catalog
+
+    def _scan_links(self, items):
+        """films et épisodes ajoutés par un lien"""
+        series = {}
+        for x in self.server.links.list():
+            url, total = x.get("direct") or x["url"], x.get("size") or 0
+            title_raw = x.get("title") or x.get("name") or "Film"
+            m = SXE.search(title_raw)
+            if not hasattr(self, "url_vids"):
+                self.url_vids, self.url_size = {}, {}
+            if m:
+                show = tidy(JUNK.sub("", title_raw[: m.start()].replace("_", " ").replace(".", " "))) or "Série"
+                series.setdefault(show, []).append((x, url, total, title_raw))
+                continue
+            vid = make_id("f", "lien/" + x["url"])
+            self.media[vid] = url
+            self.url_vids[url], self.url_size[url] = vid, total
+            title, year = clean_title(os.path.splitext(title_raw)[0] if title_raw.lower().endswith(tuple(VIDEO_EXT)) else title_raw)
+            it = {"id": vid, "type": "film", "title": title, "year": year, "size": total,
+                  "ext": os.path.splitext(x.get("name") or "")[1].lower().lstrip(".") or "mp4", "added": x.get("added", 0)}
+            it["img"] = self._img(vid, None, ff_source(url), ("film", title, year))
+            it["trailer"] = self.online.trailer("film", title, year)
+            self._add_info(it, "film", title, year)
+            it["auto"] = not it["img"] or it["img"].startswith("auto")
+            items.append(it)
+        for show, eps in series.items():
+            seasons = {}
+            for i, (x, url, total, title_raw) in enumerate(sorted(eps, key=lambda e: natural_key(e[3]))):
+                s_, e, et = parse_episode(os.path.splitext(title_raw)[0], i + 1)
+                vid = make_id("e", "lien/" + x["url"])
+                self.media[vid] = url
+                self.url_vids[url], self.url_size[url] = vid, total
+                ep = {"id": vid, "n": e, "title": et or ("Épisode %d" % e), "size": total, "ext": "mp4", "added": x.get("added", 0)}
+                ep["img"] = self._img(vid, None, ff_source(url), None)
+                seasons.setdefault(s_ or 1, []).append(ep)
+            sid = make_id("s", "lien/" + show.lower())
+            title, year = clean_title(show)
+            out = [{"n": n, "name": "Saison %d" % n, "episodes": sorted(seasons[n], key=lambda e: e["n"])} for n in sorted(seasons)]
+            it = {"id": sid, "type": "serie", "title": title, "year": year, "seasons": out, "folder": "",
+                  "added": max([0] + [e["added"] for se in out for e in se["episodes"]])}
+            first = out[0]["episodes"][0]["id"] if out and out[0]["episodes"] else None
+            it["img"] = self._img(sid, None, ff_source(self.media.get(first)) if first else None, ("serie", title, year))
+            it["trailer"] = self.online.trailer("serie", title, year)
+            self._add_info(it, "serie", title, year)
+            it["auto"] = not it["img"] or it["img"].startswith("auto")
+            items.append(it)
 
     def _dav_entry(self, prefix, d, tg, rel, size, t):
         vid = make_id(prefix, tg + "/" + rel)
@@ -1769,7 +1819,7 @@ def _bars_load():
 def ff_source(p):
     """film rangé sur un site de stockage : ffmpeg le lit à travers le relais de FLIXORA Server
     (connexion, redirections et avance rapide gérées), jamais directement sur le site."""
-    if not p or not p.startswith(("http://", "https://")) or "@" not in urllib.parse.urlsplit(p).netloc:
+    if not p or not p.startswith(("http://", "https://")) or p.startswith("http://127.0.0.1:"):
         return p
     app = Handler.app
     try:
@@ -3716,6 +3766,143 @@ def make_1080p(src, dst, max_bytes=0, on_progress=None, stop=None):
     return dst
 
 
+class LinkFilms:
+    """films ajoutés par un lien : Google Drive (fichier d'origine, donc sa vraie qualité, 1080p…) ou lien direct.
+    Rien n'est copié sur le PC : FLIXORA relaie le film, avec l'avance rapide."""
+
+    def __init__(self, server):
+        self.server = server
+
+    def list(self):
+        return [x for x in (self.server.cfg.get("links") or []) if isinstance(x, dict) and x.get("url")]
+
+    @staticmethod
+    def drive_id(url):
+        m = re.search(r"drive\.google\.com/(?:file/d/|open\?id=|uc\?(?:.*&)?id=)([\w-]{20,})", url or "") or \
+            re.search(r"drive\.usercontent\.google\.com/.*[?&]id=([\w-]{20,})", url or "")
+        return m.group(1) if m else None
+
+    @classmethod
+    def direct(cls, url):
+        """lien de partage → adresse du fichier d'origine (pas l'aperçu basse qualité de Google Drive)"""
+        did = cls.drive_id(url)
+        if did:
+            return "https://drive.usercontent.google.com/download?id=%s&export=download&confirm=t" % did
+        return url.strip()
+
+    @staticmethod
+    def _open(url, rng=None, timeout=30):
+        h = {"User-Agent": "Mozilla/5.0 FLIXORA"}
+        if rng:
+            h["Range"] = rng
+        return urllib.request.urlopen(urllib.request.Request(url, headers=h), timeout=timeout)
+
+    @classmethod
+    def check(cls, url):
+        """vérifie le lien : renvoie (adresse à lire, taille, nom du fichier)"""
+        url = (url or "").strip()
+        if not url.lower().startswith(("http://", "https://")):
+            raise ValueError("Colle un lien qui commence par https://")
+        target = cls.direct(url)
+        for _ in range(2):
+            try:
+                r = cls._open(target, "bytes=0-65535")
+            except urllib.error.HTTPError as e:
+                if e.code in (401, 403, 404):
+                    raise ValueError("Accès refusé. Sur Google Drive : Partager → « Tous les utilisateurs disposant du lien ».")
+                raise ValueError("Le site répond « erreur %d »." % e.code)
+            except Exception as e:
+                raise ValueError("Lien injoignable : %s" % str(e)[:70])
+            ctype = (r.headers.get("Content-Type") or "").lower()
+            head = r.read(65536)
+            r.close()
+            if "text/html" in ctype:
+                # Google Drive : page « impossible d'analyser ce fichier » → on suit le bouton « Télécharger quand même »
+                page = head.decode("utf-8", "ignore")
+                act = re.search(r'action="([^"]+)"', page)
+                inputs = dict(re.findall(r'name="([^"]+)" value="([^"]*)"', page))
+                if act and inputs.get("id"):
+                    target = act.group(1).replace("&amp;", "&") + "?" + urllib.parse.urlencode(inputs)
+                    continue
+                if cls.drive_id(url):
+                    raise ValueError("Google Drive refuse : partage le fichier avec « Tous les utilisateurs disposant du lien », "
+                                     "ou attends un peu (Google limite les téléchargements trop nombreux).")
+                raise ValueError("Ce lien ouvre une page web, pas un fichier vidéo. Il faut le lien direct du fichier.")
+            total = 0
+            cr = r.headers.get("Content-Range") or ""
+            if "/" in cr and cr.rsplit("/", 1)[1].isdigit():
+                total = int(cr.rsplit("/", 1)[1])
+            elif r.status == 200:
+                total = int(r.headers.get("Content-Length") or 0)
+            name = ""
+            cd = r.headers.get("Content-Disposition") or ""
+            m = re.search(r"filename\*=UTF-8''([^;]+)", cd) or re.search(r'filename="?([^";]+)', cd)
+            if m:
+                name = urllib.parse.unquote(m.group(1)).strip()
+            if not name:
+                name = urllib.parse.unquote(urllib.parse.urlsplit(target).path.rsplit("/", 1)[-1])
+            if total and total < 1024 * 1024:
+                raise ValueError("Ce fichier est trop petit pour être un film.")
+            return target, total, name
+        raise ValueError("Google Drive n'a pas donné le fichier.")
+
+    def head_names(self):
+        out = set()
+        for x in self.list():
+            if x.get("size"):
+                hp, tp = self.server.dav.head_paths(x["direct"], x["size"])
+                out.update((os.path.basename(hp), os.path.basename(tp)))
+        return out
+
+    def _fetch(self, url, start, length, dest):
+        r = self._open(url, "bytes=%d-%d" % (start, start + length - 1), 60)
+        try:
+            skip = start if r.status == 200 else 0
+            tmp, got = dest + ".part", 0
+            with open(tmp, "wb") as f:
+                while skip > 0:
+                    b = r.read(min(1024 * 1024, skip))
+                    if not b:
+                        break
+                    skip -= len(b)
+                while got < length:
+                    b = r.read(min(1024 * 1024, length - got))
+                    if not b:
+                        break
+                    f.write(b)
+                    got += len(b)
+            if got == length:
+                os.replace(tmp, dest)
+            else:
+                os.remove(tmp)
+        finally:
+            r.close()
+
+    def prefetch(self):
+        """garde le début (et la fin) de chaque film par lien : démarrage immédiat"""
+        dav = self.server.dav
+        for x in self.list():
+            total = x.get("size") or 0
+            if total < 1024 * 1024:
+                continue
+            hp, tp = dav.head_paths(x["direct"], total)
+            try:
+                if not dav.head_ready(x["direct"], total):
+                    self._fetch(x["direct"], 0, min(dav.HEAD, total), hp)
+                if total > dav.HEAD + dav.TAIL and not os.path.isfile(tp):
+                    self._fetch(x["direct"], total - dav.TAIL, dav.TAIL, tp)
+            except Exception:
+                pass
+
+    def loop(self):
+        while True:
+            try:
+                self.prefetch()
+            except Exception:
+                pass
+            time.sleep(300)
+
+
 class DavSites:
     """sites de stockage en ligne gratuits (WebDAV : Koofr, InfiniCLOUD, pCloud, Yandex…) = bibliothèques en plus.
     Les films restent sur le site ; FLIXORA lit la liste en arrière-plan et relaie la vidéo."""
@@ -3992,6 +4179,7 @@ class DavSites:
                 except Exception:
                     pass
             # ménage : débuts de films qui ne sont plus sur le site, et place maximale
+            keep.update(self.server.links.head_names())
             files = []
             for n in os.listdir(self._cache_dir()):
                 fp = os.path.join(self._cache_dir(), n)
@@ -4387,6 +4575,7 @@ class FlixoraServer:
         self.started = time.time()
         self.peers = Peers(self)
         self.dav = DavSites(self)
+        self.links = LinkFilms(self)
         self.tx_bytes = 0                 # octets envoyés depuis le démarrage
         self.streams = {}                 # (ip, vidéo) → {"vid", "ip", "who", "since", "last", "bytes"}
         self.accounts = dict(self.cfg.get("accounts") or {})  # id Discord → nom, téléphone, dernier contact
@@ -4624,6 +4813,7 @@ class FlixoraServer:
         threading.Thread(target=self._discovery, daemon=True).start()
         threading.Thread(target=self.peers.loop, daemon=True).start()
         threading.Thread(target=self.dav.loop, daemon=True).start()
+        threading.Thread(target=self.links.loop, daemon=True).start()
         threading.Thread(target=ensure_remote_firewall, args=(self.cfg, self.event), daemon=True).start()
         # à chaque démarrage, on réessaie les affiches qui n'avaient pas été trouvées
         self.library.online.forget_misses()
@@ -5835,186 +6025,104 @@ def run_gui():
         root.after(600, refresh_peers)
     button(prow, "Ajouter un autre serveur", add_peer, "primary", padx=0)
 
-    b = section(p, "Stockage en ligne gratuit",
-                "100 % gratuit, sans abonnement. Choisis un site, connecte-toi, et il devient une bibliothèque en plus. "
-                "Tes films y sont envoyés en 1080p, et ils ne prennent pas de place sur ton PC.")
-    dav_box = tk.Frame(b, bg=PANEL)
-    dav_box.pack(fill="x")
-    add_toggle = tk.Frame(b, bg=PANEL)
-    add_toggle.pack(fill="x")
-    addbox = tk.Frame(b, bg=PANEL)
-    addbox.pack(fill="x")
-    add_open = {"v": False}
-    tk.Label(addbox, text="Ajouter un stockage", fg=TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w", pady=(14, 6))
-    chips = tk.Frame(addbox, bg=PANEL)
-    chips.pack(fill="x")
-    sel = {"p": DAV_PRESETS[0]}
-    chip_w = {}
-    form = tk.Frame(addbox, bg=PANEL)
-    form.pack(fill="x", pady=(10, 0))
-    help_lbl = tk.Label(form, text="", fg=DIM, bg=PANEL, font=(F, 9), justify="left", wraplength=680, anchor="w")
-    help_lbl.pack(fill="x", pady=(0, 6))
-    dav_vars, dav_rows, dav_labels = {}, {}, {}
-    for dk, dm in (("url", ""), ("user", ""), ("pwd", "•"), ("name", "")):
-        r = tk.Frame(form, bg=PANEL)
+    # ------------------------------------------------ films par lien (Google Drive ou lien direct)
+    b = section(p, "Films par lien",
+                "Colle le lien d'un film : Google Drive (Partager → « Tous les utilisateurs disposant du lien ») "
+                "ou un lien direct vers un fichier .mp4 / .mkv. FLIXORA lit le fichier d'origine, dans sa vraie qualité "
+                "(1080p si le film est en 1080p), pas l'aperçu flou de Google Drive. Rien n'est copié sur ton PC.\n"
+                "Pour un épisode de série, mets S01E01 dans le titre (ex : « Lupin S01E01 »).")
+    link_box = tk.Frame(b, bg=PANEL)
+    link_box.pack(fill="x")
+    lf = tk.Frame(b, bg=PANEL)
+    lf.pack(fill="x", pady=(10, 0))
+    link_vars = {}
+    for lk, ll in (("url", "Lien du film (https://…)"), ("title", "Titre (facultatif)")):
+        r = tk.Frame(lf, bg=PANEL)
         r.pack(fill="x", pady=2)
-        dl = tk.Label(r, text="", fg=DIM, bg=PANEL, font=(F, 9), width=26, anchor="w")
-        dl.pack(side="left")
-        de = tk.Entry(r, bg=PANEL2, fg=TXT, insertbackground=TXT, relief="flat", font=(F, 10), show=dm)
-        de.pack(side="left", fill="x", expand=True, ipady=5)
-        dav_vars[dk], dav_rows[dk], dav_labels[dk] = de, r, dl
-    links = tk.Frame(form, bg=PANEL)
-    links.pack(fill="x", pady=(6, 0))
-    dav_msg = tk.Label(b, text="", fg=DIM, bg=PANEL, font=(F, 9), anchor="w", justify="left", wraplength=680)
-    dav_msg.pack(fill="x", pady=(6, 0))
+        tk.Label(r, text=ll, fg=DIM, bg=PANEL, font=(F, 9), width=26, anchor="w").pack(side="left")
+        le = tk.Entry(r, bg=PANEL2, fg=TXT, insertbackground=TXT, relief="flat", font=(F, 10))
+        le.pack(side="left", fill="x", expand=True, ipady=5)
+        link_vars[lk] = le
+    link_msg = tk.Label(b, text="", fg=DIM, bg=PANEL, font=(F, 9), anchor="w", justify="left", wraplength=680)
+    link_msg.pack(fill="x", pady=(6, 0))
 
-    def pick_preset(pr):
-        sel["p"] = pr
-        for pid, w in chip_w.items():
-            w.config(bg=RED if pid == pr["id"] else PANEL2, fg="white" if pid == pr["id"] else TXT)
-        help_lbl.config(text=pr["help"])
-        dav_labels["url"].config(text="Adresse WebDAV (https://…)")
-        dav_labels["user"].config(text=pr["user"])
-        dav_labels["pwd"].config(text=pr["pwd"])
-        dav_labels["name"].config(text="Nom affiché (facultatif)")
-        dav_vars["url"].delete(0, "end")
-        if pr["url"]:
-            dav_vars["url"].insert(0, pr["url"])
-            dav_rows["url"].pack_forget()            # adresse déjà réglée : il suffit de se connecter
-        else:
-            dav_rows["url"].pack(fill="x", pady=2, before=dav_rows["user"])
-        dav_rows["name"].pack_forget() if pr["id"] != "autre" else dav_rows["name"].pack(fill="x", pady=2)
-        for w in links.winfo_children():
+    def refresh_links():
+        for w in link_box.winfo_children():
             w.destroy()
-        if pr.get("signup"):
-            button(links, "Aller sur le site %s  ↗" % pr["name"], lambda u=pr["signup"]: __import__("webbrowser").open(u), "secondary")
-        if pr.get("pwdpage"):
-            button(links, "Ouvrir la page du mot de passe", lambda u=pr["pwdpage"]: __import__("webbrowser").open(u), "ghost")
-        button(links, "Se connecter", add_dav, "primary", side="right", padx=0)
-
-    for pr in DAV_PRESETS:
-        t = pr["name"] + ("  ·  " + pr["free"] if pr["free"] else "")
-        w = tk.Label(chips, text=t, bg=PANEL2, fg=TXT, font=(F, 10), padx=14, pady=7, cursor="hand2")
-        w.pack(side="left", padx=(0, 6))
-        w.bind("<Button-1>", lambda e, x=pr: pick_preset(x))
-        # double-clic sur un site : ouvre directement sa page
-        w.bind("<Double-Button-1>", lambda e, x=pr: x.get("signup") and __import__("webbrowser").open(x["signup"]))
-        chip_w[pr["id"]] = w
-
-    send_state = {"busy": False, "stop": False}
-
-    def send_films(d):
-        if send_state["busy"]:
-            dav_msg.config(text="Un envoi est déjà en cours.", fg=DIM)
-            return
-        files = filedialog.askopenfilenames(title="Films ou épisodes à mettre sur " + (d.get("name") or "le site"),
-                                            initialdir=server.cfg["folder"],
-                                            filetypes=[("Vidéos", " ".join("*" + x for x in sorted(VIDEO_EXT)))])
-        if not files:
-            return
-        send_state.update(busy=True, stop=False)
-        refresh_dav()
-
-        def run():
-            done = 0
-            for n, f in enumerate(files, 1):
-                if send_state["stop"]:
-                    break
-                nm = os.path.basename(f)
-
-                def st(what, frac, nm=nm, n=n):
-                    root.after(0, lambda: dav_msg.config(
-                        text="%d/%d  %s — %s %d %%" % (n, len(files), nm, what, int(frac * 100)), fg=DIM))
-                try:
-                    server.dav.send_film(d, f, st, lambda: send_state["stop"])
-                    done += 1
-                    server.event("☁ %s envoyé sur %s (1080p)" % (nm, d.get("name")))
-                except Exception as e:
-                    server.event("☁ %s : envoi impossible (%s)" % (nm, e))
-                    root.after(0, lambda m="%s : %s" % (nm, e): dav_msg.config(text=m, fg=ERR))
-            send_state["busy"] = False
-            server.dav.refresh()
-            root.after(0, lambda: (refresh_dav(), dav_msg.config(
-                text="✓ %d vidéo(s) sur %s. Les originaux restent sur ton PC : supprime-les toi-même si tu veux faire de la place."
-                % (done, d.get("name")), fg=OK if done else ERR)))
-        threading.Thread(target=run, daemon=True).start()
-
-    def show_add(v):
-        add_open["v"] = v
-        refresh_dav()
-
-    def refresh_dav():
-        for w in dav_box.winfo_children():
-            w.destroy()
-        st = server.dav.status()
-        # déjà connecté : la connexion est gardée, on cache le formulaire
-        for w in add_toggle.winfo_children():
-            w.destroy()
-        if st and not add_open["v"]:
-            addbox.pack_forget()
-            tk.Frame(add_toggle, bg=PANEL, height=8).pack()
-            button(add_toggle, "+ Ajouter un autre stockage", lambda: show_add(True), "ghost")
-            tk.Label(add_toggle, text="Connexion gardée : pas besoin de te reconnecter, même après avoir fermé FLIXORA.",
-                     fg=MUTED, bg=PANEL, font=(F, 9)).pack(side="left", padx=(6, 0))
-        else:
-            addbox.pack(fill="x", after=add_toggle)
-            if st:
-                tk.Frame(add_toggle, bg=PANEL, height=8).pack()
-                button(add_toggle, "Fermer", lambda: show_add(False), "ghost")
-        if not st:
-            tk.Label(dav_box, text="Aucun stockage en ligne pour l'instant.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
-        for it in st:
-            d = next((x for x in (server.cfg.get("dav") or []) if x.get("url") == it["url"] and x.get("user", "") == it["user"]), {})
-            r = tk.Frame(dav_box, bg=PANEL2)
+        lst = server.links.list()
+        if not lst:
+            tk.Label(link_box, text="Aucun film par lien pour l'instant.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
+        for x in lst:
+            r = tk.Frame(link_box, bg=PANEL2)
             r.pack(fill="x", pady=2)
-            col = DIM if it["wait"] else (OK if it["ok"] else ERR)
-            tk.Label(r, text="●", fg=col, bg=PANEL2, font=(F, 10)).pack(side="left", padx=(10, 6), pady=8)
-            tk.Label(r, text=it["name"], fg=TXT, bg=PANEL2, font=(FS, 10)).pack(side="left")
-            txt = "  lecture…" if it["wait"] else ("  %d vidéos" % it["n"]) if it["ok"] else \
-                "  injoignable — " + it["err"][:50]
-            tk.Label(r, text=txt, fg=DIM, bg=PANEL2, font=(F, 9)).pack(side="left")
-            button(r, "Retirer", lambda u=it["url"], us=it["user"]: remove_dav(u, us), "danger", side="right", padx=(0, 6))
-            if send_state["busy"]:
-                button(r, "Arrêter l'envoi", lambda: send_state.update(stop=True), "ghost", side="right", padx=(0, 6))
-            button(r, "Envoyer des films (1080p)", lambda x=d: send_films(x), "primary", side="right", padx=(0, 6))
-            button(r, "Actualiser", lambda: threading.Thread(
-                target=lambda: (server.dav.refresh(), root.after(0, refresh_dav)), daemon=True).start(),
-                "secondary", side="right", padx=(0, 6))
+            tk.Label(r, text="●", fg=OK, bg=PANEL2, font=(F, 10)).pack(side="left", padx=(10, 6), pady=8)
+            tk.Label(r, text=x.get("title") or x.get("name") or "Film", fg=TXT, bg=PANEL2, font=(FS, 10)).pack(side="left")
+            src = "Google Drive" if LinkFilms.drive_id(x["url"]) else urllib.parse.urlsplit(x["url"]).hostname or ""
+            sz = x.get("size") or 0
+            tk.Label(r, text="  %s · %s" % (src, ("%.1f Go" % (sz / 1e9)) if sz >= 1e9 else ("%d Mo" % (sz / 1e6))),
+                     fg=DIM, bg=PANEL2, font=(F, 9)).pack(side="left")
+            button(r, "Retirer", lambda u=x["url"]: remove_link(u), "danger", side="right", padx=(0, 6))
 
-    def add_dav():
-        pr = sel["p"]
-        url, user, pwd = dav_vars["url"].get().strip(), dav_vars["user"].get().strip(), dav_vars["pwd"].get()
-        name = dav_vars["name"].get().strip() if pr["id"] == "autre" else pr["name"]
-        if not user or not pwd:
-            dav_msg.config(text="Entre ton identifiant et ton mot de passe.", fg=ERR)
-            return
-        dav_msg.config(text="Connexion à %s…" % pr["name"], fg=DIM)
+    def add_link():
+        url, title = link_vars["url"].get().strip(), link_vars["title"].get().strip()
+        link_msg.config(text="Vérification du lien…", fg=DIM)
 
         def run():
             try:
-                DavSites.test(url, user, pwd)
-                d = {"url": url.rstrip("/"), "user": user, "pwd": pwd, "preset": pr["id"],
-                     "name": name or urllib.parse.urlsplit(url).hostname or "Site"}
-                lst = [x for x in (server.cfg.get("dav") or [])
-                       if not (x.get("url") == d["url"] and x.get("user") == user)]
-                server.cfg["dav"] = lst + [d]
+                direct, size, name = LinkFilms.check(url)
+                lst = [x for x in (server.cfg.get("links") or []) if x.get("url") != url]
+                lst.append({"url": url, "direct": direct, "size": size, "name": name,
+                            "title": title or os.path.splitext(name)[0] or "Film", "added": int(time.time())})
+                server.cfg["links"] = lst
                 save_config(server.cfg)
-                server.event("Stockage en ligne ajouté : " + d["name"])
-                add_open["v"] = False
-                root.after(0, lambda: (dav_vars["pwd"].delete(0, "end"), dav_vars["user"].delete(0, "end"), refresh_dav(),
-                                       dav_msg.config(text="✓ Connecté à %s. Clique « Envoyer des films (1080p) »." % d["name"], fg=OK)))
-                server.dav.refresh()
-                root.after(0, refresh_dav)
+                server.event("Film ajouté par lien : " + (title or name))
+                server.library.scan()
+                server.refresh_stats()
+                threading.Thread(target=server.links.prefetch, daemon=True).start()
+                root.after(0, lambda: ([link_vars[k].delete(0, "end") for k in link_vars], refresh_links(),
+                                       link_msg.config(text="✓ « %s » ajouté : il est dans l'appli (%s)." % (
+                                           title or name, ("%.1f Go" % (size / 1e9)) if size >= 1e9 else ("%d Mo" % (size / 1e6)) if size else "taille inconnue"), fg=OK)))
             except Exception as e:
-                root.after(0, lambda m=str(e): dav_msg.config(text=m, fg=ERR))
+                root.after(0, lambda m=str(e): link_msg.config(text=m, fg=ERR))
         threading.Thread(target=run, daemon=True).start()
+
+    def remove_link(url):
+        server.cfg["links"] = [x for x in (server.cfg.get("links") or []) if x.get("url") != url]
+        save_config(server.cfg)
+        threading.Thread(target=lambda: (server.library.scan(), server.refresh_stats()), daemon=True).start()
+        refresh_links()
+    tk.Frame(b, bg=PANEL, height=6).pack()
+    button(b, "Ajouter le film", add_link, "primary")
+    refresh_links()
+
+    # ------------------------------------------------ ancien stockage en ligne (retiré) : seulement « Retirer »
+    old_box_wrap = tk.Frame(p, bg=BG)
+    old_box_wrap.pack(fill="x")
+    dav_box = None
+
+    def refresh_dav():
+        for w in old_box_wrap.winfo_children():
+            w.destroy()
+        st = server.dav.status()
+        if not st:
+            return
+        ob = section(old_box_wrap, "Stockage en ligne (ancien)",
+                     "Le stockage en ligne a été retiré de FLIXORA (trop lent). Les films déjà dessus restent lisibles "
+                     "jusqu'à ce que tu cliques « Retirer ». Rien n'est effacé sur le site : retélécharge-les sur ton PC "
+                     "si tu veux les garder dans FLIXORA.")
+        for it in st:
+            r = tk.Frame(ob, bg=PANEL2)
+            r.pack(fill="x", pady=2)
+            tk.Label(r, text="●", fg=OK if it["ok"] else ERR, bg=PANEL2, font=(F, 10)).pack(side="left", padx=(10, 6), pady=8)
+            tk.Label(r, text=it["name"], fg=TXT, bg=PANEL2, font=(FS, 10)).pack(side="left")
+            tk.Label(r, text="  %d vidéos" % it["n"], fg=DIM, bg=PANEL2, font=(F, 9)).pack(side="left")
+            button(r, "Retirer", lambda u=it["url"], us=it["user"]: remove_dav(u, us), "danger", side="right", padx=(0, 6))
 
     def remove_dav(url, user):
         server.cfg["dav"] = [x for x in (server.cfg.get("dav") or []) if not (x.get("url") == url and x.get("user", "") == user)]
         save_config(server.cfg)
         threading.Thread(target=server.dav.refresh, daemon=True).start()
         root.after(800, refresh_dav)
-    pick_preset(DAV_PRESETS[0])
 
     b = section(p, "Dossiers en plus",
                 "Disque externe, clé USB, ou un stockage en ligne gratuit monté comme un disque "

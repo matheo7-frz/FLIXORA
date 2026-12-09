@@ -667,6 +667,8 @@ public class PlayerActivity extends Activity {
         trailerMode = false;
         creditsChosen = false;
         if (nextCard != null) hideNextCard();
+        if (endShown) hideEndPanel();
+        endDismissed = false;
         subText.setText("");
         countdown.setVisibility(View.GONE);
         h.removeCallbacks(countdownTick);
@@ -753,6 +755,12 @@ public class PlayerActivity extends Activity {
                     remainView.setText(fmt(dur - pos));
                     if (dur - pos <= 31000 && dur > 60000 && video.isPlaying()) showNextCard();
                     else if (dur - pos > 33000 && nextShown) hideNextCard();
+                    // film : au générique de fin, « À regarder ensuite » comme Netflix
+                    if (isFilmNow() && dur > 20 * 60000) {
+                        int win = creditsWindow(dur);
+                        if (dur - pos <= win && video.isPlaying() && !endShown && !endDismissed) showEndPanel();
+                        else if (dur - pos > win + 15000 && endShown) { hideEndPanel(); endDismissed = false; }
+                    }
                 }
                 long now = System.currentTimeMillis();
                 if (!trailerMode && now - lastSave > 5000 && pos > 0) {
@@ -1290,6 +1298,7 @@ public class PlayerActivity extends Activity {
         playBtn.setType(IconView.PLAY);
         showControls(true);
         if (sleepEndEp) { sleepNow(); return; }
+        if (isFilmNow()) { endDismissed = false; if (!endShown) showEndPanel(); return; }
         if (nextEp != null) {
             countdownLeft = 6;
             countdown.setVisibility(View.VISIBLE);
@@ -1372,5 +1381,288 @@ public class PlayerActivity extends Activity {
         super.onDestroy();
         open = Math.max(0, open - 1);
         h.removeCallbacksAndMessages(null);
+    }
+
+    // ================================================================== fin de film, façon Netflix
+    FrameLayout endPanel;
+    View endFill;
+    boolean endShown, endDismissed;
+
+    boolean isFilmNow() { return item != null && "film".equals(item.optString("type")) && !trailerMode; }
+
+    /** début du générique : 4 % du film, entre 1 min 30 et 5 min avant la fin */
+    int creditsWindow(int dur) { return Math.max(90000, Math.min(300000, (int) (dur * 0.04))); }
+
+    static String sagaKey(String t) {
+        String s = (t == null ? "" : t).toLowerCase(Locale.ROOT).replaceAll("\\(.*?\\)", " ")
+                .replaceAll("[:\\-–—.,!?']", " ").replaceAll("\\s+", " ").trim();
+        return s.replaceAll("( (\\d+|ii|iii|iv|v|vi|vii|viii|ix|x))+$", "").replaceAll(" (partie|part|chapitre|chapter)$", "").trim();
+    }
+
+    static int sagaNum(String t) {
+        String s = (t == null ? "" : t).toLowerCase(Locale.ROOT).replaceAll("\\(.*?\\)", " ").trim();
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+|ii|iii|iv|v|vi|vii|viii|ix|x)\\s*$").matcher(s);
+        if (!m.find()) return 1;
+        String g = m.group(1);
+        String[] rom = {"", "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"};
+        for (int i = 1; i < rom.length; i++) if (rom[i].equals(g)) return i;
+        try { int n = Integer.parseInt(g); return n > 0 && n < 50 ? n : 1; } catch (Exception e) { return 1; }
+    }
+
+    /** films à proposer : la suite de la saga d'abord, puis le même genre, puis ce que tu n'as pas vu */
+    List<JSONObject> pickNext() {
+        List<JSONObject> out = new ArrayList<>();
+        JSONArray items = catalog == null ? null : catalog.optJSONArray("items");
+        if (items == null || item == null) return out;
+        final String saga = sagaKey(item.optString("title"));
+        final int num = sagaNum(item.optString("title"));
+        java.util.Set<String> genres = new java.util.HashSet<>();
+        JSONArray g0 = item.optJSONArray("genres");
+        if (g0 != null) for (int i = 0; i < g0.length(); i++) genres.add(g0.optString(i).toLowerCase(Locale.ROOT));
+        final Map<String, Integer> score = new HashMap<>();
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject it = items.optJSONObject(i);
+            if (it == null || it.optString("id").equals(itemId)) continue;
+            String ty = it.optString("type");
+            if (!"film".equals(ty) && !"serie".equals(ty)) continue;
+            if ("music".equals(it.optString("kind"))) continue;
+            int sc = 0;
+            boolean same = !saga.isEmpty() && saga.equals(sagaKey(it.optString("title")));
+            if (same) { int n = sagaNum(it.optString("title")); sc += n > num ? 1000 - (n - num) * 10 : 200; }
+            JSONArray g = it.optJSONArray("genres");
+            if (g != null) for (int k = 0; k < g.length(); k++) if (genres.contains(g.optString(k).toLowerCase(Locale.ROOT))) sc += 40;
+            sc += "film".equals(ty) ? (Store.watched(this, it.optString("id")) ? -60 : 20) : 10;
+            sc += (int) (Math.random() * 15);                 // un peu de variété, comme Netflix
+            score.put(it.optString("id"), sc);
+            out.add(it);
+        }
+        java.util.Collections.sort(out, new java.util.Comparator<JSONObject>() {
+            public int compare(JSONObject a, JSONObject b) { return score.get(b.optString("id")) - score.get(a.optString("id")); }
+        });
+        return out.size() > 10 ? new ArrayList<>(out.subList(0, 10)) : out;
+    }
+
+    void setPoster(final android.widget.ImageView iv, final JSONObject it) {
+        final String pid = it.optString("id");
+        File f = Store.imageFile(this, pid, it.optString("img"));
+        if (f.isFile()) { iv.setImageURI(Uri.fromFile(f)); return; }
+        final String base = Store.baseUrl(this);
+        final String code = Store.code(this);
+        if (base.isEmpty()) return;
+        new Thread(new Runnable() { public void run() {
+            try {
+                java.net.HttpURLConnection con = Net.open(base + "/img/" + pid + "?c=" + Uri.encode(code), code, 6000);
+                final android.graphics.Bitmap b = android.graphics.BitmapFactory.decodeStream(con.getInputStream());
+                if (b != null) h.post(new Runnable() { public void run() { iv.setImageBitmap(b); } });
+            } catch (Exception ignored) { }
+        } }).start();
+    }
+
+    View endButton(String text, boolean primary, View.OnClickListener l) {
+        TextView b = label(text, 15, true);
+        b.setShadowLayer(0, 0, 0, 0);
+        b.setGravity(Gravity.CENTER);
+        b.setPadding(dp(22), 0, dp(22), 0);
+        GradientDrawable d = new GradientDrawable();
+        d.setCornerRadius(dp(4));
+        if (primary) { d.setColor(0xFFFFFFFF); b.setTextColor(0xFF000000); }
+        else { d.setColor(0x33FFFFFF); d.setStroke(dp(1), 0x66FFFFFF); }
+        b.setBackground(d);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    void showEndPanel() {
+        if (endShown || !isFilmNow()) return;
+        final List<JSONObject> picks = pickNext();
+        if (picks.isEmpty()) return;
+        endShown = true;
+        if (nextCard != null) hideNextCard();
+        showControls(false);
+        final JSONObject first = picks.get(0);
+        final boolean sagaNext = sagaKey(first.optString("title")).equals(sagaKey(item.optString("title")))
+                && sagaNum(first.optString("title")) > sagaNum(item.optString("title"));
+        float W = root.getWidth(), H = root.getHeight();
+        final float k = 0.44f;
+
+        // la vidéo se range en haut à gauche (le générique continue)
+        video.setPivotX(0);
+        video.setPivotY(0);
+        video.animate().scaleX(video.getScaleX() * k).scaleY(video.getScaleY() * k)
+                .translationX(dp(18)).translationY(dp(18)).setDuration(450).start();
+
+        endPanel = new FrameLayout(this);
+        endPanel.setAlpha(0f);
+        // grande image du titre proposé, fondue dans le noir (comme sur Netflix)
+        android.widget.ImageView art = new android.widget.ImageView(this);
+        art.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+        art.setAlpha(0.45f);
+        setPoster(art, first);
+        FrameLayout.LayoutParams ap = new FrameLayout.LayoutParams((int) (W * (1 - k)), (int) (H * 0.78f), Gravity.END | Gravity.TOP);
+        endPanel.addView(art, ap);
+        View shadeL = new View(this);
+        shadeL.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{0xFF000000, 0xCC000000, 0x22000000}));
+        endPanel.addView(shadeL, new FrameLayout.LayoutParams((int) (W * (1 - k)), (int) (H * 0.78f), Gravity.END | Gravity.TOP));
+        View shadeB = new View(this);
+        shadeB.setBackground(new GradientDrawable(GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xFF000000, 0xEE000000, 0x00000000}));
+        endPanel.addView(shadeB, new FrameLayout.LayoutParams(-1, (int) (H * 0.55f), Gravity.BOTTOM));
+        // toucher la petite vidéo = regarder le générique
+        View mini = new View(this);
+        mini.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { endDismissed = true; hideEndPanel(); } });
+        endPanel.addView(mini, new FrameLayout.LayoutParams((int) (W * k) + dp(18), (int) (H * k) + dp(18)));
+
+        // à droite : le film proposé
+        LinearLayout col = new LinearLayout(this);
+        col.setOrientation(LinearLayout.VERTICAL);
+        boolean firstSerie = "serie".equals(first.optString("type"));
+        TextView up = label(sagaNext ? "LA SUITE" : firstSerie ? "SÉRIE  ·  À REGARDER ENSUITE" : "À REGARDER ENSUITE", 12, true);
+        up.setTextColor(0xFFB3B3B3);
+        up.setLetterSpacing(0.15f);
+        col.addView(up);
+        TextView tt = label(first.optString("title"), 24, true);
+        tt.setMaxLines(2);
+        tt.setPadding(0, dp(4), 0, dp(2));
+        col.addView(tt);
+        StringBuilder meta = new StringBuilder();
+        if (!first.optString("year").isEmpty()) meta.append(first.optString("year"));
+        JSONArray gg = first.optJSONArray("genres");
+        if (gg != null && gg.length() > 0) meta.append(meta.length() > 0 ? "  ·  " : "").append(gg.optString(0));
+        if (first.optInt("minutes") > 0) meta.append(meta.length() > 0 ? "  ·  " : "").append(first.optInt("minutes") / 60 > 0
+                ? (first.optInt("minutes") / 60) + " h " + String.format(Locale.ROOT, "%02d", first.optInt("minutes") % 60) : first.optInt("minutes") + " min");
+        TextView mt = label(meta.toString(), 13, false);
+        mt.setTextColor(0xFFBBBBBB);
+        col.addView(mt);
+        if (!first.optString("desc").isEmpty()) {
+            TextView ds = label(first.optString("desc"), 13, false);
+            ds.setMaxLines(3);
+            ds.setEllipsize(android.text.TextUtils.TruncateAt.END);
+            ds.setPadding(0, dp(8), 0, 0);
+            col.addView(ds);
+        }
+        LinearLayout btns = new LinearLayout(this);
+        btns.setPadding(0, dp(14), 0, 0);
+        FrameLayout playB = new FrameLayout(this);
+        GradientDrawable pd = new GradientDrawable();
+        pd.setColor(0xFF9A9A9A);
+        pd.setCornerRadius(dp(4));
+        playB.setBackground(pd);
+        playB.setClipToOutline(true);
+        View fill = new View(this);
+        fill.setBackgroundColor(0xFFFFFFFF);
+        fill.setPivotX(0);
+        fill.setScaleX(sagaNext ? 0f : 1f);
+        playB.addView(fill, new FrameLayout.LayoutParams(-1, -1));
+        TextView pl = label(firstSerie ? "▶  Regarder la série" : "▶  Lecture", 15, true);
+        pl.setShadowLayer(0, 0, 0, 0);
+        pl.setTextColor(0xFF000000);
+        pl.setGravity(Gravity.CENTER);
+        playB.addView(pl, new FrameLayout.LayoutParams(-1, -1));
+        playB.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { playPick(first); } });
+        btns.addView(playB, new LinearLayout.LayoutParams(dp(firstSerie ? 200 : 150), dp(44)));
+        LinearLayout.LayoutParams gl = new LinearLayout.LayoutParams(-2, dp(44));
+        gl.setMargins(dp(10), 0, 0, 0);
+        btns.addView(endButton("Regarder le générique", false, new View.OnClickListener() {
+            public void onClick(View v) { endDismissed = true; hideEndPanel(); } }), gl);
+        col.addView(btns);
+        FrameLayout.LayoutParams cp = new FrameLayout.LayoutParams((int) (W - W * k - dp(70)), -2);
+        cp.leftMargin = (int) (W * k) + dp(46);
+        cp.topMargin = dp(26);
+        endPanel.addView(col, cp);
+
+        // en bas : une rangée d'autres films
+        if (picks.size() > 1) {
+            LinearLayout bottomBox = new LinearLayout(this);
+            bottomBox.setOrientation(LinearLayout.VERTICAL);
+            TextView more = label("Plus de titres à découvrir", 15, true);
+            more.setPadding(dp(18), 0, 0, dp(6));
+            bottomBox.addView(more);
+            android.widget.HorizontalScrollView hs = new android.widget.HorizontalScrollView(this);
+            hs.setHorizontalScrollBarEnabled(false);
+            LinearLayout row = new LinearLayout(this);
+            row.setPadding(dp(14), 0, dp(14), 0);
+            int ph = (int) Math.max(dp(90), Math.min(dp(150), H - H * k - dp(18) - dp(60)));
+            int pw = ph * 2 / 3;
+            for (int i = 1; i < picks.size(); i++) {
+                final JSONObject it = picks.get(i);
+                FrameLayout cardv = new FrameLayout(this);
+                GradientDrawable ib = new GradientDrawable();
+                ib.setColor(0xFF2A2A2A);
+                ib.setCornerRadius(dp(4));
+                cardv.setBackground(ib);
+                cardv.setClipToOutline(true);
+                android.widget.ImageView iv = new android.widget.ImageView(this);
+                iv.setScaleType(android.widget.ImageView.ScaleType.CENTER_CROP);
+                cardv.addView(iv, new FrameLayout.LayoutParams(-1, -1));
+                setPoster(iv, it);
+                if ("serie".equals(it.optString("type"))) {          // petit « SÉRIE » rouge, comme le N de Netflix
+                    TextView bd = label("SÉRIE", 9, true);
+                    bd.setShadowLayer(0, 0, 0, 0);
+                    bd.setPadding(dp(5), dp(2), dp(5), dp(2));
+                    bd.setBackgroundColor(0xFFE50914);
+                    FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
+                    bl.setMargins(dp(4), dp(4), 0, 0);
+                    cardv.addView(bd, bl);
+                }
+                cardv.setContentDescription(it.optString("title"));
+                cardv.setOnClickListener(new View.OnClickListener() { public void onClick(View v) { playPick(it); } });
+                LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(pw, ph);
+                ip.setMargins(dp(4), 0, dp(4), 0);
+                row.addView(cardv, ip);
+            }
+            hs.addView(row);
+            bottomBox.addView(hs);
+            FrameLayout.LayoutParams bp = new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM);
+            bp.bottomMargin = dp(16);
+            endPanel.addView(bottomBox, bp);
+        }
+        root.addView(endPanel, new FrameLayout.LayoutParams(-1, -1));
+        endPanel.animate().alpha(1f).setDuration(450).start();
+
+        // la suite de la saga se lance toute seule (comme Netflix)
+        endFill = fill;
+        if (sagaNext) {
+            fill.animate().scaleX(1f).setDuration(15000).setInterpolator(new android.view.animation.LinearInterpolator())
+                    .withEndAction(new Runnable() { public void run() { if (endShown && !isFinishing()) playPick(first); } }).start();
+        }
+    }
+
+    void hideEndPanel() {
+        if (endFill != null) endFill.animate().cancel();
+        endFill = null;
+        if (endPanel != null) { root.removeView(endPanel); endPanel = null; }
+        endShown = false;
+        video.animate().cancel();
+        video.setTranslationX(0);
+        video.setTranslationY(0);
+        video.setPivotX(root.getWidth() / 2f);
+        video.setPivotY(root.getHeight() / 2f);
+        applyZoom();
+    }
+
+    /** série : l'épisode où on en était (ou le premier pas encore vu) */
+    String startEpisode(JSONObject serie) {
+        JSONArray ss = serie.optJSONArray("seasons");
+        String first = null;
+        if (ss == null) return null;
+        for (int i = 0; i < ss.length(); i++) {
+            JSONArray eps = ss.optJSONObject(i).optJSONArray("episodes");
+            if (eps == null) continue;
+            for (int e = 0; e < eps.length(); e++) {
+                String eid = eps.optJSONObject(e).optString("id");
+                if (first == null) first = eid;
+                if (!Store.watched(this, eid)) return eid;
+            }
+        }
+        return first;
+    }
+
+    void playPick(JSONObject it) {
+        String target = "serie".equals(it.optString("type")) ? startEpisode(it) : it.optString("id");
+        if (target == null) return;
+        if (prepared && video.getDuration() > 0) Store.saveProgress(this, id, itemId, video.getDuration(), video.getDuration());
+        hideEndPanel();
+        ended = true;
+        video.stopPlayback();
+        load(target);
     }
 }

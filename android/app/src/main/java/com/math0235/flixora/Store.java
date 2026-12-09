@@ -421,6 +421,14 @@ public class Store {
         } catch (Exception ignored) { }
     }
 
+    /** film déjà regardé jusqu'au bout ? */
+    static boolean watched(Context c, String id) {
+        try {
+            String s = progressPrefs(c).getString(id, null);
+            return s != null && new JSONObject(s).optBoolean("w");
+        } catch (Exception e) { return false; }
+    }
+
     static long savedPosition(Context c, String id) {
         try {
             String s = progressPrefs(c).getString(id, null);
