@@ -2227,16 +2227,15 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_live(path[len("/live/"):], query)
             if path == "/api/catalog":
                 lib = self.app.library
-                # laisse quelques secondes pour trouver les nouvelles affiches sur internet
-                end = time.time() + 15
-                while True:
-                    before = lib.online.done
-                    cat = lib.scan()
-                    time.sleep(0.2)
-                    while lib.online.pending and time.time() < end:
-                        time.sleep(0.3)
-                    if lib.online.done == before or time.time() >= end:
-                        break
+                # 2 secondes au plus pour les nouvelles affiches : le téléphone ne doit jamais attendre
+                # (celles trouvées plus tard arrivent à la demande suivante)
+                end = time.time() + 2
+                before = lib.online.done
+                cat = lib.scan()
+                while lib.online.pending and time.time() < end:
+                    time.sleep(0.25)
+                if lib.online.done != before:
+                    cat = lib.scan()             # des affiches sont arrivées entre-temps
                 self.app.event("Catalogue envoyé au téléphone (%s)" % client)
                 self.app.last_phone = (time.time(), client)
                 self.app.see_phone(self.headers.get("X-Phone") or "", client, acc,

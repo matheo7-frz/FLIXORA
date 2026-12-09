@@ -173,7 +173,7 @@ public class SyncService extends Service {
             }
             JSONObject fresh;
             try {
-                fresh = Net.getJson(base + "/api/catalog", code, base.startsWith("https://") ? 9000 : 4000);
+                fresh = Net.getJson(base + "/api/catalog", code, base.startsWith("https://") ? 9000 : 4000, 45000);
             } catch (Exception e) {
                 if ("CODE".equals(e.getMessage())) throw new Exception("Le PC a changé de code : relie-le à nouveau dans les réglages");
                 // on essaie les autres adresses du PC (Tailscale = de loin), puis on le cherche sur le Wi-Fi
@@ -196,10 +196,12 @@ public class SyncService extends Service {
                 Store.setServer(c, newHost, code);
                 base = Store.baseUrl(c);
                 try {
-                    fresh = Net.getJson(base + "/api/catalog", code, 4000);
+                    fresh = Net.getJson(base + "/api/catalog?fast=1", code, 6000, 45000);
                 } catch (Exception e2) {
                     if ("CODE".equals(e2.getMessage())) throw new Exception("Le PC a changé de code : relie-le à nouveau dans les réglages");
-                    throw new Exception(Store.notFoundMessage(c));
+                    // le PC répond au ping mais la liste tarde : on réessaie une fois avant d'abandonner
+                    try { fresh = Net.getJson(base + "/api/catalog?fast=1", code, 6000, 60000); }
+                    catch (Exception e3) { throw new Exception(Store.notFoundMessage(c)); }
                 }
             }
             Store.setHosts(c, fresh.optJSONArray("hosts"));

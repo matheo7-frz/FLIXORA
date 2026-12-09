@@ -32,9 +32,13 @@ public class Net {
     }
 
     static HttpURLConnection open(String url, String code, int timeout) throws Exception {
+        return open(url, code, timeout, Math.max(timeout, 15000));
+    }
+
+    static HttpURLConnection open(String url, String code, int timeout, int readTimeout) throws Exception {
         HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
         con.setConnectTimeout(timeout);
-        con.setReadTimeout(Math.max(timeout, 15000));
+        con.setReadTimeout(readTimeout);
         con.setRequestProperty("X-Code", code);
         String acc = Store.account();
         if (!acc.isEmpty()) {
@@ -49,7 +53,12 @@ public class Net {
     }
 
     static JSONObject getJson(String url, String code, int timeout) throws Exception {
-        HttpURLConnection con = open(url, code, timeout);
+        return getJson(url, code, timeout, Math.max(timeout, 15000));
+    }
+
+    /** readTimeout : temps laissé au PC pour répondre une fois relié (la liste des films peut être longue) */
+    static JSONObject getJson(String url, String code, int timeout, int readTimeout) throws Exception {
+        HttpURLConnection con = open(url, code, timeout, readTimeout);
         int status = con.getResponseCode();
         InputStream in = status >= 400 ? con.getErrorStream() : con.getInputStream();
         ByteArrayOutputStream bo = new ByteArrayOutputStream();
