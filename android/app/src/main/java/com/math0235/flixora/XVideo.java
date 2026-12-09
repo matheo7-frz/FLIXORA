@@ -407,14 +407,36 @@ public class XVideo extends FrameLayout {
     public void pause() { if (legacy != null) legacy.pause(); else if (player != null) player.pause(); }
     public boolean isPlaying() { return legacy != null ? legacy.isPlaying() : player != null && player.isPlaying(); }
 
+    // ---- lecture « à partir de la minute demandée » : pour les fichiers sans index (durée inconnue),
+    // le PC envoie le film à partir du bon moment à chaque fois qu'on avance ou recule
+    String shiftBase;
+    Map<String, String> shiftHeaders;
+    int shiftOffset = 0, shiftDur = -1;
+    public int shiftWant = -1;
+
+    public boolean shifting() { return shiftBase != null; }
+    public boolean remote() { return lastUri != null && lastUri.getScheme() != null && lastUri.getScheme().startsWith("http"); }
+
+    public void enableShift(String base, int durMs, Map<String, String> headers) {
+        shiftBase = base;
+        shiftDur = durMs;
+        shiftHeaders = headers;
+    }
+
+    public void clearShift() { shiftBase = null; shiftOffset = 0; shiftDur = -1; }
+
     public int getCurrentPosition() {
-        if (legacy != null) return legacy.getCurrentPosition();
-        int p = player == null ? 0 : (int) Math.max(0, player.getCurrentPosition());
-        if (p > 0 && player != null && player.getPlaybackState() == Player.STATE_READY) lastPos = p;
-        return p;
+        int p;
+        if (legacy != null) p = legacy.getCurrentPosition();
+        else {
+            p = player == null ? 0 : (int) Math.max(0, player.getCurrentPosition());
+            if (p > 0 && player != null && player.getPlaybackState() == Player.STATE_READY) lastPos = p;
+        }
+        return shiftBase != null ? shiftOffset + p : p;
     }
 
     public int getDuration() {
+        if (shiftBase != null && shiftDur > 0) return shiftDur;
         if (legacy != null) return legacy.getDuration();
         if (player == null) return -1;
         long d = player.getDuration();
@@ -426,13 +448,21 @@ public class XVideo extends FrameLayout {
 
     public void seekTo(int ms) {
         ms = Math.max(0, ms);
+        if (shiftBase != null) {
+            if (shiftDur > 0) ms = Math.min(ms, Math.max(0, shiftDur - 1000));
+            shiftOffset = ms;
+            setVideoURI(Uri.parse(shiftBase + "&t=" + String.format(java.util.Locale.US, "%.1f", ms / 1000.0)), shiftHeaders);
+            start();
+            return;
+        }
         if (legacy != null) { legacy.seekTo(ms); return; }
         if (player == null) return;
         targetPos = ms;
         targetAt = System.currentTimeMillis();
         if (!player.isCurrentMediaItemSeekable() && ms > 0) {
-            // ce fichier n'a pas d'index : on ne change PAS de lecteur (l'autre perd le son),
-            // on continue la lecture et on prévient
+            // ce fichier n'a pas d'index : on ne change PAS de lecteur (l'autre perd le son) ;
+            // l'écran demande au PC de l'envoyer à partir du bon moment
+            shiftWant = ms;
             if (events != null) events.onSubtitle("");
             if (unseekable != null) unseekable.run();
             return;

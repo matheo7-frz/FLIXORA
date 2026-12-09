@@ -1326,7 +1326,7 @@ class Library:
                 times = (None,) if is_audio(video) else ("00:03:00", "00:00:20", "00:00:02")
                 for t in times:
                     subprocess.call(
-                        [self.ffmpeg, "-y", "-loglevel", "error"] + (["-ss", t] if t else []) + ["-i", video,
+                        [self.ffmpeg, "-y", "-loglevel", "error"] + (["-ss", t] if t else []) + ["-i", ff_source(video),
                          "-frames:v", "1", "-vf", "scale=640:-2", "-q:v", "4", thumb],
                         stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
                         creationflags=NO_WINDOW, timeout=60,
@@ -1601,6 +1601,9 @@ class Library:
     def _dav_entry(self, prefix, d, tg, rel, size, t):
         vid = make_id(prefix, tg + "/" + rel)
         self.media[vid] = self.server.dav.file_url(d, rel)
+        if not hasattr(self, "url_vids"):
+            self.url_vids = {}
+        self.url_vids[self.media[vid]] = vid
         return vid, {"size": size, "ext": os.path.splitext(rel)[1].lower().lstrip("."), "added": t or 0}
 
     def _scan_dav(self, d, tg, files, items):
@@ -1760,6 +1763,21 @@ def _bars_load():
             pass
 
 
+def ff_source(p):
+    """film rangé sur un site de stockage : ffmpeg le lit à travers le relais de FLIXORA Server
+    (connexion, redirections et avance rapide gérées), jamais directement sur le site."""
+    if not p or not p.startswith(("http://", "https://")) or "@" not in urllib.parse.urlsplit(p).netloc:
+        return p
+    app = Handler.app
+    try:
+        vid = app.library.url_vids.get(p)
+        if vid:
+            return "http://127.0.0.1:%d/media/%s?c=%s" % (PORT, vid, urllib.parse.quote(str(app.cfg.get("code", ""))))
+    except Exception:
+        pass
+    return p
+
+
 def detect_bars(path):
     """mesure les bandes noires (haut, bas, gauche, droite, en part de l'image) avec ffmpeg cropdetect, à 3 moments du film"""
     try:
@@ -1776,7 +1794,7 @@ def detect_bars(path):
     best, size = None, None
     for t in ("15", "120", "600", "1500"):
         try:
-            r = subprocess.run([ff, "-hide_banner", "-ss", t, "-i", path, "-t", "4", "-map", "0:v:0",
+            r = subprocess.run([ff, "-hide_banner", "-ss", t, "-i", ff_source(path), "-t", "4", "-map", "0:v:0",
                                 "-vf", "cropdetect=limit=24:round=2:reset=0", "-f", "null", "-"],
                                capture_output=True, text=True, errors="ignore", timeout=40, creationflags=NO_WINDOW)
         except Exception:
@@ -2197,7 +2215,7 @@ class Handler(BaseHTTPRequestHandler):
                 if not p or not fp:
                     return self._send_json({"error": "ffmpeg"}, 404)
                 try:
-                    info = up.probe(fp, p) if up else {}
+                    info = up.probe(fp, ff_source(p)) if up else {}
                 except Exception:
                     info = {}
                 return self._send_json({"dur": info.get("dur", 0), "h": info.get("h", 0), "ac": info.get("ac", "")})
@@ -2473,7 +2491,7 @@ class Handler(BaseHTTPRequestHandler):
             t = 0.0
         codec = ""
         try:
-            codec = self.app.upscaler.probe(ffprobe, p).get("codec", "") if self.app.upscaler else ""
+            codec = self.app.upscaler.probe(ffprobe, ff_source(p)).get("codec", "") if self.app.upscaler else ""
         except Exception:
             pass
         up = self.app.upscaler
@@ -2490,7 +2508,7 @@ class Handler(BaseHTTPRequestHandler):
             venc = ["-c:v", up.hw] + (["-preset", "p4", "-cq", "22"] if up.hw == "h264_nvenc" else [])
         else:
             venc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p"]
-        cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-ss", "%.2f" % t, "-i", p, "-map", "0:v:0", "-map", "0:a:0?"] + vf + venc + [
+        cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-ss", "%.2f" % t, "-i", ff_source(p), "-map", "0:v:0", "-map", "0:a:0?"] + vf + venc + [
             "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "pipe:1"]
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)

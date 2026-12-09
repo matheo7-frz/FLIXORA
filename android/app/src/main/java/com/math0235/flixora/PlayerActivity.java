@@ -423,6 +423,7 @@ public class PlayerActivity extends Activity {
         } });
 
         video.unseekable = new Runnable() { public void run() {
+            if (video.remote()) { startShift(video.shiftWant); return; }     // lecture depuis le PC : on avance quand même
             toastHint("Ce fichier ne permet pas d'avancer : FLIXORA PC le convertit, il sera recopié à la maison");
             // on demande juste au PC de le convertir (sans changer la lecture en cours)
             final String base = Store.baseUrl(PlayerActivity.this);
@@ -445,7 +446,9 @@ public class PlayerActivity extends Activity {
                 long pos = trailerMode ? 0 : Store.savedPosition(PlayerActivity.this, id);
                 if (resumeAt > 0) { pos = resumeAt; resumeAt = -1; }
                 int dur = video.getDuration();
+                if (video.shifting()) pos = 0;               // déjà au bon moment (envoyé par le PC)
                 if (pos > 5000 && (dur <= 0 || pos < dur - 20000)) video.seekTo((int) pos);
+                else if (dur <= 0 && video.remote() && !video.shifting()) startShift(-1);   // durée inconnue : on la demande au PC
                 video.start();
                 playBtn.setType(IconView.PAUSE);
                 barChecks = 0;
@@ -527,6 +530,7 @@ public class PlayerActivity extends Activity {
                 headers.put("X-Code", Store.code(PlayerActivity.this));
                 fromLocal = false;
                 resumeAt = at;
+                video.clearShift(); shiftAsked = false;
                 video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(PlayerActivity.this))), headers);
             } }, 800);
         } }).start();
@@ -576,6 +580,7 @@ public class PlayerActivity extends Activity {
                     if (l != null) {             // PC injoignable : on lit quand même la copie du téléphone
                         fromLocal = true;
                         centerMsg.setText("Ton PC ne répond pas : le son de cet épisode sera réparé quand FLIXORA PC sera allumé.");
+                        video.clearShift(); shiftAsked = false;
                         video.setVideoURI(Uri.fromFile(l));
                         h.postDelayed(new Runnable() { public void run() { centerMsg.setVisibility(View.GONE); } }, 6000);
                     } else showUnplayable();
@@ -593,6 +598,7 @@ public class PlayerActivity extends Activity {
         if (l != null) {                     // déjà bon sur le téléphone : lecture sans réseau
             fromLocal = true;
             centerMsg.setVisibility(View.GONE);
+            video.clearShift(); shiftAsked = false;
             video.setVideoURI(Uri.fromFile(l));
             return;
         }
@@ -600,7 +606,39 @@ public class PlayerActivity extends Activity {
         headers.put("X-Code", Store.code(this));
         centerMsg.setText("Son réparé ! Lecture depuis ton PC…");
         centerMsg.setVisibility(View.VISIBLE);
+        video.clearShift(); shiftAsked = false;
         video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(this))), headers);
+    }
+
+    boolean shiftAsked;
+
+    /** fichier sans index (durée 0:00) : le PC donne la durée, puis envoie le film à partir de la minute voulue */
+    void startShift(final int target) {
+        final String base = Store.baseUrl(this);
+        final String vid = id;
+        if (base.isEmpty() || vid == null) return;
+        if (video.shifting()) { if (target >= 0) video.seekTo(target); return; }
+        if (shiftAsked && target < 0) return;
+        shiftAsked = true;
+        final String code = Store.code(this);
+        new Thread(new Runnable() { public void run() {
+            double d = 0;
+            try { d = Net.getJson(base + "/api/probe/" + vid + "?c=" + Uri.encode(code), code, 20000).optDouble("dur", 0); }
+            catch (Exception ignored) { }
+            final double dur = d;
+            h.post(new Runnable() { public void run() {
+                if (isFinishing() || !vid.equals(id)) return;
+                if (dur <= 0) {
+                    toastHint("Ce fichier ne permet pas d'avancer : FLIXORA PC le répare, réessaie dans quelques minutes");
+                    shiftAsked = false;
+                    return;
+                }
+                Map<String, String> hd = new HashMap<>();
+                hd.put("X-Code", code);
+                video.enableShift(base + "/live/" + vid + "?c=" + Uri.encode(code), (int) (dur * 1000), hd);
+                if (target >= 0) video.seekTo(target);
+            } });
+        } }).start();
     }
 
     void showUnplayable() {
@@ -661,6 +699,7 @@ public class PlayerActivity extends Activity {
         File local = forceRemote ? null : Store.localMedia(this, entry);
         fromLocal = local != null;
         if (local != null) {
+            video.clearShift(); shiftAsked = false;
             video.setVideoURI(Uri.fromFile(local));
         } else {
             String base = Store.baseUrl(this);
@@ -675,6 +714,7 @@ public class PlayerActivity extends Activity {
                     ? "Lecture depuis ton PC avec les données mobiles…\n(environ 1 à 3 Go par film)"
                     : "Lecture depuis ton PC…");
             centerMsg.setVisibility(View.VISIBLE);
+            video.clearShift(); shiftAsked = false;
             video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(this))), headers);
         }
         h.removeCallbacks(tick);
@@ -695,6 +735,7 @@ public class PlayerActivity extends Activity {
         epBtn.setVisibility(View.GONE);
         centerMsg.setText("Chargement de la bande-annonce…");
         centerMsg.setVisibility(View.VISIBLE);
+        video.clearShift(); shiftAsked = false;
         video.setVideoURI(Uri.parse(url));
         h.removeCallbacks(tick);
         h.post(tick);
