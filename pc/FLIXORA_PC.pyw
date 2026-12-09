@@ -981,13 +981,7 @@ class OnlinePosters:
         if entry["file"]:
             if self.on_found:
                 self.on_found(title)
-        elif self.on_log:
-            if net_problem:
-                self.on_log("Affiche : pas d'accès à internet pour « %s » (%s). Nouvel essai dans 10 min."
-                            % (title, str(errors[-1])[:120]))
-            else:
-                self.on_log("Affiche introuvable pour « %s ». Vérifie le nom (ex : « Inception (2010) ») "
-                            "ou mets ton image affiche.jpg." % title)
+        # affiche pas trouvée sur internet : rien dans le Journal (tu mets tes images toi-même)
 
     def _upgrade_hd(self, kind, title, year):
         """les anciennes affiches (petites) sont retéléchargées en grand, une seule fois"""
