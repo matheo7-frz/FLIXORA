@@ -107,6 +107,10 @@ public class MainActivity extends Activity {
     }
 
     static final int PICK_VIDEOS = 7, PICK_AVATAR = 8, PICK_BANNER = 9, PICK_POSTER = 10;
+
+    void say(final String msg) {
+        runOnUiThread(new Runnable() { public void run() { Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show(); } });
+    }
     String posterFor = "";
 
     @Override
@@ -151,9 +155,9 @@ public class MainActivity extends Activity {
                     out.close();
                     int st = con.getResponseCode();
                     con.disconnect();
-                    toast(st < 400 ? "Image changée sur le PC" : "Le PC a refusé l'image");
+                    say(st < 400 ? "Image changée sur le PC" : "Le PC a refusé l'image");
                     if (st < 400) SyncService.start(MainActivity.this);
-                } catch (Exception e) { toast("PC injoignable"); }
+                } catch (Exception e) { say("PC injoignable"); }
             } }).start();
             return;
         }
