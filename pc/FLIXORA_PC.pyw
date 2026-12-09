@@ -2786,6 +2786,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _manage(self, what, query, method):
         n = int(self.headers.get("Content-Length") or 0)
+        if n:
+            self.rfile.read(n)
+        # les films et séries s'ajoutent seulement sur le PC (choix de Matheo)
+        return self._send_json({"error": "Les films et séries s'ajoutent sur le PC."}, 403)
         if not self._authorized(query) or not self._is_owner():
             if n:
                 self.rfile.read(n)

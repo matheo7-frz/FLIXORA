@@ -1847,7 +1847,7 @@ function mePage(){
   var h = profileCard();
   h += '<div class="menu">' +
     (DISCORD && DISCORD.kind !== 'pc' ? '' : '<button class="dc-btn" onclick="App.discordLogin()"><span class="mi">' + DISCORD_IC + '</span><span>Se connecter avec Discord<small>Ton pseudo et ta photo Discord dans FLIXORA</small></span>' + IC.chev + '</button>') +
-    (!window.DESKTOP && App.isOwner && App.isOwner() && App.manageDests ? '<button onclick="openSend()"><span class="mi">' + IC.dl.replace('M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z','M5 20h14v-2H5zm0-10h4v6h6v-6h4l-7-7z') + '</span><span>Gérer mes films et séries<small>Envoie des vidéos sur ton PC ou ta clé USB, crée une série</small></span>' + IC.chev + '</button>' : '') +
+    (false ? '<button onclick="openSend()"><span class="mi">' + IC.dl.replace('M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z','M5 20h14v-2H5zm0-10h4v6h6v-6h4l-7-7z') + '</span><span>Gérer mes films et séries<small>Envoie des vidéos sur ton PC ou ta clé USB, crée une série</small></span>' + IC.chev + '</button>' : '') +
     (App.isOwner && App.isOwner() && App.listInvites ? '<button onclick="openInvites()"><span class="mi">' + IC.user + '</span><span>Inviter et gérer les accès<small>Invite quelqu\'un, vois tes invités, retire un accès</small></span>' + IC.chev + '</button>' : '') +
     (DISCORD && DISCORD.kind === 'email' && App.pickProfile ? '<button onclick="App.pickProfile(\'avatar\')"><span class="mi">' + IC.user + '</span><span>Changer ma photo de profil<small>Choisis une image dans ta galerie</small></span>' + IC.chev + '</button>' +
       '<button onclick="App.pickProfile(\'banner\')"><span class="mi">' + IC.img + '</span><span>Changer ma bannière<small>L\'image derrière ta photo</small></span>' + IC.chev + '</button>' : '') +
@@ -1964,7 +1964,7 @@ function detailHtml(id){
   h += '<button onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + 'Ma liste</button>';
   h += it.trailer ? '<button onclick="App.playTrailer(\'' + esc(it.trailer) + '\',\'' + esc(it.title).replace(/'/g, "\\'") + '\')">' + IC.film + 'Bande-annonce</button>'
                   : '<button onclick="App.youtubeTrailer(\'' + esc(it.title).replace(/'/g, "\\'") + '\')">' + IC.film + 'Bande-annonce</button>';
-  if (!window.DESKTOP && App.isOwner && App.isOwner() && App.pickPoster && it.kind !== 'music') {
+  if (false) {
     h += '<button onclick="App.pickPoster(\'' + it.id + '\')">' + IC.img + 'Image</button>';
     h += '<button onclick="askRename(\'' + it.id + '\')">' + IC.edit + 'Renommer</button>';
   }
@@ -2097,7 +2097,7 @@ function askDeleteAll(){
 /* ---------- envoyer des vidéos vers le PC */
 var send = {files: [], kind: 'film', serie: '', newSerie: '', season: 1, dest: 'main', dests: null};
 function openSend(){
-  if (!(App.isOwner && App.isOwner() && App.manageDests)) return;       // seulement ton Discord
+  return;                                                            // ajout de films : seulement sur le PC
   if (!S.host) { toast('Relie d\'abord ton PC'); openSettings(); return; }
   send = {files: [], kind: 'film', serie: '', newSerie: '', season: 1, dest: 'main', dests: null};
   pushSheet({type: 'send'});
@@ -2891,7 +2891,7 @@ window.goBack = function(){
 
 /* ---------- navigation */
 /* ---------- onglet « Mes films » : seulement le propriétaire (ton Discord) */
-function isOwnerPhone(){ return !window.DESKTOP && !!(App.isOwner && App.isOwner() && App.manageDests); }
+function isOwnerPhone(){ return false; }     // les films et séries s'ajoutent seulement sur le PC
 function libPage(){
   if (!isOwnerPhone()) return '<div class="page-top chips-gap"></div><div class="empty">Réservé au propriétaire.</div>';
   var films = sorted(S.items.filter(isMovie)), series = sorted(S.items.filter(function(i){ return i.type === 'serie'; }));
