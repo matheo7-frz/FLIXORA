@@ -212,23 +212,35 @@ public class XVideo extends FrameLayout {
         }
     }
 
+    /** gauche/droite pour n canaux (ordre Android : AvG, AvD, Centre, Basses, ArG, ArD, CôtéG, CôtéD) */
+    static androidx.media3.common.audio.ChannelMixingMatrix stereoMix(int n) {
+        final float F = .65f, C = .55f, S = .45f, LFE = .15f, BC = .32f;
+        float[][] w;                                   // [gauche, droite] pour chaque canal
+        switch (n) {
+            case 1: w = new float[][]{{.7071f, .7071f}}; break;                                      // mono : au milieu
+            case 2: w = new float[][]{{1f, 0f}, {0f, 1f}}; break;                                    // stéréo : inchangé
+            case 3: w = new float[][]{{F, 0}, {0, F}, {C, C}}; break;                                // 3.0
+            case 4: w = new float[][]{{F, 0}, {0, F}, {S, 0}, {0, S}}; break;                        // quadri
+            case 5: w = new float[][]{{F, 0}, {0, F}, {C, C}, {S, 0}, {0, S}}; break;                // 5.0
+            case 6: w = new float[][]{{F, 0}, {0, F}, {C, C}, {LFE, LFE}, {S, 0}, {0, S}}; break;     // 5.1
+            case 7: w = new float[][]{{F, 0}, {0, F}, {C, C}, {LFE, LFE}, {BC, BC}, {S, 0}, {0, S}}; break;  // 6.1
+            default: w = new float[][]{{F, 0}, {0, F}, {C, C}, {LFE, LFE}, {S, 0}, {0, S}, {S, 0}, {0, S}}; // 7.1
+        }
+        float[] k = new float[w.length * 2];
+        for (int i = 0; i < w.length; i++) { k[i * 2] = w[i][0]; k[i * 2 + 1] = w[i][1]; }
+        return new androidx.media3.common.audio.ChannelMixingMatrix(w.length, 2, k);
+    }
+
     void create() {
         DefaultRenderersFactory rf = new DefaultRenderersFactory(getContext()) {
             // le son 5.1 / 7.1 est mélangé en stéréo : sur un téléphone, sinon les voix (canal central) disparaissent
             @Override
             protected androidx.media3.exoplayer.audio.AudioSink buildAudioSink(Context c, boolean enableFloatOutput, boolean enableParams) {
                 androidx.media3.common.audio.ChannelMixingAudioProcessor mix = new androidx.media3.common.audio.ChannelMixingAudioProcessor();
-                for (int n = 1; n <= 6; n++) {
-                    try { mix.putChannelMixingMatrix(androidx.media3.common.audio.ChannelMixingMatrix.createForConstantPower(n, 2)); }
-                    catch (Throwable ignored) { }
+                // notre propre mélange vers 2 oreilles (écouteurs) : voix au centre, côtés à volume égal
+                for (int n = 1; n <= 8; n++) {
+                    try { mix.putChannelMixingMatrix(stereoMix(n)); } catch (Throwable ignored) { }
                 }
-                try {
-                    // 7.1 : avant G/D, centre (voix) des deux côtés, basses ignorées, arrière et côtés mélangés
-                    mix.putChannelMixingMatrix(new androidx.media3.common.audio.ChannelMixingMatrix(8, 2, new float[]{
-                            1f, 0f, 0f, 1f, .7071f, .7071f, 0f, 0f, .7071f, 0f, 0f, .7071f, .7071f, 0f, 0f, .7071f}));
-                    mix.putChannelMixingMatrix(new androidx.media3.common.audio.ChannelMixingMatrix(7, 2, new float[]{
-                            1f, 0f, 0f, 1f, .7071f, .7071f, 0f, 0f, .7071f, 0f, 0f, .7071f, .5f, .5f}));
-                } catch (Throwable ignored) { }
                 return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(c)
                         .setAudioProcessors(new androidx.media3.common.audio.AudioProcessor[]{mix})
                         .setEnableFloatOutput(false)
@@ -239,6 +251,11 @@ public class XVideo extends FrameLayout {
                         : DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                 .setEnableDecoderFallback(true);
         player = new ExoPlayer.Builder(getContext(), rf).build();
+        // un film avec une piste stéréo d'origine (faite pour les écouteurs) : on la préfère au 5.1
+        try {
+            player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                    .setMaxAudioChannelCount(2).build());
+        } catch (Throwable ignored) { }
         firstFrame = false;
         applyFx();
         player.setVideoSurfaceView(surface);
