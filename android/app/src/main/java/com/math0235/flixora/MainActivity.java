@@ -276,6 +276,10 @@ public class MainActivity extends Activity {
 
     /** Fonctions appelées par l'interface (index.html) */
     class Bridge {
+        /** adresse du PC et code : pour lire les bandes-annonces gardées sur le PC */
+        @JavascriptInterface
+        public String srvBase() { return Store.baseUrl(MainActivity.this) + "|" + Store.code(MainActivity.this); }
+
         @JavascriptInterface
         public String discordInfo() { return Discord.info(MainActivity.this); }
 

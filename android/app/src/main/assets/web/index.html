@@ -1280,7 +1280,19 @@ function toast(m){ var t = document.createElement('div'); t.className = 'toast';
 function load(){
   try { S = JSON.parse(App.getState()); } catch(e) {}
   S.items = S.items || []; S.announces = S.announces || []; S.local = S.local || {}; S.imgs = S.imgs || {}; S.progress = S.progress || {}; S.ignored = S.ignored || [];
-  S.items.forEach(function(it){ it.videos = videosOf(it); });
+  S.items.forEach(function(it){
+    it.videos = videosOf(it);
+    if (it.trailer) it.trailer = trUrl(it.trailer);
+    (it.trailers || []).forEach(function(t){ t.u = trUrl(t.u); });
+  });
+}
+/* bandes-annonces gardées sur le PC (« /trailer/… ») : adresse complète du PC + code */
+function trUrl(u){
+  if (!u || u.charAt(0) !== '/' || u.indexOf('/trailer/') !== 0) return u;
+  try {
+    if (window.App && App.srvBase) { var b = App.srvBase(), i = b.indexOf('|'); if (i > 0) return b.slice(0, i) + u + '?c=' + encodeURIComponent(b.slice(i + 1)); }
+  } catch (e) {}
+  return u + '?c=' + encodeURIComponent(window.DESKTOP ? DESKTOP.code : '');
 }
 function videosOf(it){
   if (it.type === 'film') return [it];

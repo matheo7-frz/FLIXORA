@@ -738,6 +738,8 @@ public class PlayerActivity extends Activity {
         centerMsg.setText("Chargement de la bande-annonce…");
         centerMsg.setVisibility(View.VISIBLE);
         video.clearShift(); shiftAsked = false;
+        if (url.startsWith("/trailer/"))      // bande-annonce gardée sur le PC
+            url = Store.baseUrl(this) + url + "?c=" + Uri.encode(Store.code(this));
         video.setVideoURI(Uri.parse(url));
         h.removeCallbacks(tick);
         h.post(tick);
@@ -1368,17 +1370,25 @@ public class PlayerActivity extends Activity {
         save();
         Store.pushProgressAsync(this);
         if (Build.VERSION.SDK_INT >= 24 && isInPictureInPictureMode()) return;
-        if (video.isPlaying()) {
-            video.pause();
-            playBtn.setType(IconView.PLAY);
-        }
+        // on coupe toujours, même si le film charge encore : sinon il démarre en fond et on n'entend que le son
+        video.held = true;
+        video.pause();
+        playBtn.setType(IconView.PLAY);
         h.removeCallbacks(countdownTick);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        video.held = false;
+        if (!video.isPlaying()) playBtn.setType(IconView.PLAY);
     }
 
     @Override
     protected void onStop() {
         super.onStop();
-        if (inPip) { save(); video.pause(); finish(); }   // fenêtre fermée
+        if (inPip) { save(); video.held = true; video.pause(); finish(); return; }   // fenêtre fermée
+        if (!isChangingConfigurations()) { video.held = true; video.pause(); }
     }
 
     @Override

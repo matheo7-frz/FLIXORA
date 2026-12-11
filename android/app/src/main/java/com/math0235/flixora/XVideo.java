@@ -125,7 +125,7 @@ public class XVideo extends FrameLayout {
         preparedSent = true;
         prepareSource(lastUri, lastHeaders);
         player.seekTo(at);
-        player.setPlayWhenReady(was);
+        player.setPlayWhenReady(was && !held);
     }
 
     /** l'IA d'image pose problème : on la coupe et on relance la vidéo au même endroit, sans elle */
@@ -143,7 +143,7 @@ public class XVideo extends FrameLayout {
         preparedSent = true;
         prepareSource(lastUri, lastHeaders);
         player.seekTo(at);
-        player.setPlayWhenReady(was);
+        player.setPlayWhenReady(was && !held);
     }
 
     final Runnable fxWatch = new Runnable() {
@@ -296,7 +296,7 @@ public class XVideo extends FrameLayout {
                     preparedSent = true;           // pas de nouveau « prêt » : on reprend simplement
                     prepareSource(lastUri, lastHeaders);
                     player.seekTo(at);
-                    player.setPlayWhenReady(was);
+                    player.setPlayWhenReady(was && !held);
                     log(getContext(), "Relance n°" + retries + " à " + (at / 1000) + " s (mode " + mode + ")");
                     return;
                 }
@@ -415,7 +415,11 @@ public class XVideo extends FrameLayout {
         if (lastHeaders != null) legacy.setVideoURI(lastUri, lastHeaders); else legacy.setVideoURI(lastUri);
     }
 
+    /** l'appli n'est plus à l'écran : rien ne doit se mettre à jouer (son en fond) */
+    public boolean held;
+
     public void start() {
+        if (held) return;
         if (legacy != null) legacy.start();
         else if (player != null) {
             player.play();

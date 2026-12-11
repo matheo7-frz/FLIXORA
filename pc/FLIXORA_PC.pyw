@@ -1197,14 +1197,42 @@ class OnlinePosters:
             e = self._load().get(k) or {}
         # même avec ta propre image : bande-annonce en français, résumé et noms des épisodes
         if self.enabled and norm(title) and (not e.get("tfr") or "trailers" not in e or (kind == "serie" and e.get("epsfr") != 2)) \
-                and (time.time() - e.get("tmeta", 0) > 6 * 3600 or (kind == "serie" and e.get("epsfr") != 2)):
+                and time.time() - e.get("tmeta", 0) > (600 if kind == "serie" and e.get("epsfr") != 2 else 6 * 3600):
             self._ask(("meta", kind, title, year))
+        yt = self._yt(kind, title, year, e)
+        if yt:
+            return yt[0]["u"]                      # la bande-annonce YouTube, gardée sur le PC
         return e.get("trailer", "") if e.get("tfr") else ""
+
+    yt = None
+
+    def _yt(self, kind, title, year, e):
+        if self.yt is None:
+            return []
+        seasons = set()
+        for kk in (e.get("eps") or {}):
+            try:
+                seasons.add(int(str(kk).split("-")[0]))
+            except ValueError:
+                pass
+        for t in e.get("trailers") or []:
+            m = re.match(r"Saison (\d+)", t.get("t", ""))
+            if m:
+                seasons.add(int(m.group(1)))
+        try:
+            return self.yt.get(kind, title, year, seasons)
+        except Exception:
+            return []
 
     def trailers(self, kind, title, year):
         with self.lock:
             e = self._load().get(self.key(kind, title, year)) or {}
-        return e.get("trailers") or [] if e.get("tfr") else []
+        mine = e.get("trailers") or [] if e.get("tfr") else []
+        yt = self._yt(kind, title, year, e)
+        if not yt:
+            return mine
+        have = set(t["t"] for t in yt)
+        return yt + [t for t in mine if t.get("t") not in have]
 
     def _fill_meta(self, kind, title, year):
         k = self.key(kind, title, year)
@@ -1289,6 +1317,9 @@ class OnlinePosters:
         for r in results:
             coll = r.get("collectionName", "")
             show = re.sub(r",?\s*(saison|season)\s*\d+.*$", "", coll, flags=re.I)
+            show = re.sub(r"\s*[\(\[][^\)\]]*[\)\]]", "", show).strip()      # « Shameless (US) » -> « Shameless »
+            if "vost" in coll.lower() and "%d-%d" % (int(re.search(r"(?:saison|season)\s*(\d+)", coll, re.I).group(1)) if re.search(r"(?:saison|season)\s*(\d+)", coll, re.I) else 1, int(r.get("trackNumber") or 0)) in out:
+                continue                                                     # la version VF passe avant la VOST
             if not (similar(title, show) >= 0.85 or similar(title, r.get("artistName", "")) >= 0.85):
                 continue
             n = r.get("trackNumber")
@@ -1377,6 +1408,258 @@ class OnlinePosters:
                 if src.lower().endswith((".jpg", ".jpeg", ".png")):
                     return src, None
         return None
+
+
+class YouTubeTrailers:
+    """Bandes-annonces prises sur YouTube et gardées sur le PC : elles se lisent dans FLIXORA,
+    sans jamais ouvrir YouTube. Une par film, une par saison pour les séries, en français si possible."""
+    BAD = ("reaction", "réaction", "review", "critique", "fan made", "fanmade", "parodie", "concept", "explained",
+           "résumé", "recap", "ending", "fin expliquée", "clip", "scene", "scène", "making of", "interview")
+
+    def __init__(self, cache_dir_fn, ffmpeg_fn, enabled_fn, on_log=None):
+        self.cache_dir_fn = cache_dir_fn
+        self.ffmpeg_fn = ffmpeg_fn
+        self.enabled_fn = enabled_fn
+        self.on_log = on_log
+        self.lock = threading.Lock()
+        self.q = queue.Queue()
+        self.pending = set()
+        self.index = None
+        self.ydl = None
+        self.broken_until = 0
+        threading.Thread(target=self._worker, daemon=True).start()
+
+    # ---- fichiers
+    def folder(self):
+        d = os.path.join(self.cache_dir_fn(), "bandes-annonces")
+        os.makedirs(d, exist_ok=True)
+        return d
+
+    def _idx_path(self):
+        return os.path.join(self.folder(), "index.json")
+
+    def _load(self):
+        if self.index is None:
+            try:
+                with open(self._idx_path(), encoding="utf-8") as f:
+                    self.index = json.load(f)
+            except Exception:
+                self.index = {}
+        return self.index
+
+    def _save(self):
+        try:
+            tmp = self._idx_path() + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.index or {}, f, ensure_ascii=False)
+            os.replace(tmp, self._idx_path())
+        except Exception:
+            pass
+
+    def path_of(self, name):
+        name = os.path.basename(name)
+        p = os.path.join(self.folder(), name)
+        return p if re.match(r"^[0-9a-f]{16}\.mp4$", name) and os.path.isfile(p) else None
+
+    @staticmethod
+    def key(kind, title, year, season):
+        return "%s|%s|%s|%s" % (kind, norm(title), year or "", season or 0)
+
+    # ---- ce que le catalogue affiche
+    def get(self, kind, title, year, seasons=()):
+        """liste [{"t","u","img"}] des bandes-annonces déjà sur le PC ; les autres sont cherchées en fond"""
+        if not norm(title):
+            return []
+        wanted = [0] if kind == "film" else (sorted(set(seasons)) or [1])
+        out, ask = [], []
+        with self.lock:
+            db = self._load()
+            for sn in wanted:
+                e = db.get(self.key(kind, title, year, sn)) or {}
+                f = e.get("f")
+                if f and os.path.isfile(os.path.join(self.folder(), f)):
+                    out.append({"t": ("Saison %d : bande-annonce" % sn) if sn else "Bande-annonce",
+                                "u": "/trailer/" + f, "img": "", "yt": 1})
+                elif self.enabled_fn() and time.time() - e.get("at", 0) > (3 * 86400 if e.get("none") else 1800):
+                    ask.append(sn)
+        for sn in ask:
+            self._ask((kind, title, year, sn))
+        return out
+
+    def _ask(self, job):
+        jk = repr(job)
+        with self.lock:
+            if jk in self.pending:
+                return
+            self.pending.add(jk)
+        self.q.put((jk, job))
+
+    def _worker(self):
+        while True:
+            jk, job = self.q.get()
+            try:
+                if time.time() > self.broken_until:
+                    self._fetch(*job)
+            except Exception as ex:
+                with self.lock:
+                    self._load()[self.key(*job)] = {"none": 1, "at": time.time() - 3 * 86400 + 6 * 3600}
+                    self._save()                      # on réessaie dans 6 heures
+                if self.on_log:
+                    self.on_log("Bande-annonce YouTube : %s" % str(ex)[:120])
+            finally:
+                with self.lock:
+                    self.pending.discard(jk)
+
+    # ---- outil yt-dlp (installé tout seul la première fois, mis à jour chaque semaine)
+    def _python(self):
+        exe = sys.executable or "python"
+        if exe.lower().endswith("pythonw.exe"):
+            alt = exe[:-len("pythonw.exe")] + "python.exe"
+            if os.path.isfile(alt):
+                exe = alt
+        return exe
+
+    def _tool(self):
+        if self.ydl is not None:
+            return self.ydl
+        stamp = os.path.join(self.folder(), "yt-dlp-maj.txt")
+        try:
+            old = time.time() - os.path.getmtime(stamp) > 7 * 86400
+        except OSError:
+            old = True
+        mod = None
+        try:
+            import yt_dlp as mod
+        except Exception:
+            mod = None
+        if mod is not None and not old:
+            self.ydl = mod
+            return mod
+        if self.on_log and mod is None:
+            self.on_log("Installation de l'outil des bandes-annonces (une seule fois)…")
+        flags = 0x08000000 if os.name == "nt" else 0
+        try:
+            r = subprocess.run([self._python(), "-m", "pip", "install", "--user", "-U", "--quiet", "yt-dlp"],
+                               capture_output=True, timeout=600, creationflags=flags)
+            err = (r.stderr or b"")[-200:].decode("utf-8", "ignore")
+        except Exception as ex:
+            err = str(ex)
+        try:
+            with open(stamp, "w") as f:
+                f.write(str(time.time()))
+        except Exception:
+            pass
+        if mod is not None:          # déjà là : la nouvelle version sert au prochain démarrage
+            self.ydl = mod
+            return mod
+        import importlib
+        import site
+        try:
+            site.addsitedir(site.getusersitepackages())
+        except Exception:
+            pass
+        importlib.invalidate_caches()
+        try:
+            import yt_dlp as mod
+            self.ydl = mod
+            return mod
+        except Exception:
+            self.broken_until = time.time() + 3600
+            raise RuntimeError("outil yt-dlp impossible à installer (%s)" % err)
+
+    # ---- choix de la bonne vidéo
+    def _score(self, kind, title, year, sn, v):
+        t = (v.get("title") or "")
+        tl = norm(t).split()
+        dur = v.get("duration") or 0
+        if dur and not (25 <= dur <= 360):
+            return -1
+        words = [w for w in norm(title).split() if len(w) > 1 and w not in ("the", "le", "la", "les", "de", "du", "des", "l")]
+        if words and sum(1 for w in words if w in tl) < max(1, int(len(words) * 0.75 + 0.5)):
+            return -1
+        if not re.search(r"bande|trailer|teaser|annonce", t, re.I):
+            return -1
+        low = t.lower()
+        if any(b in low for b in self.BAD):
+            return -1
+        sc = 1.0
+        if re.search(r"\bvf\b|fran[cç]ais|french|\bvff\b", t, re.I):
+            sc += 2
+        if re.search(r"vostfr|vost\b|\bvo\b|english", t, re.I):
+            sc -= 1.5
+        if kind == "serie" and sn:
+            m = re.findall(r"(?:saison|season|\bs)\s*0?(\d+)", t, re.I)
+            if m:
+                sc += 2 if str(sn) in [x.lstrip("0") for x in m] else -5
+            elif sn > 1:
+                sc -= 1.5
+        if year and str(year) in t:
+            sc += 0.5
+        if kind == "film" and re.search(r"saison|season", t, re.I):
+            sc -= 2
+        if "officiel" in low or "official" in low:
+            sc += 0.5
+        return sc
+
+    def _fetch(self, kind, title, year, sn):
+        if not self.enabled_fn():
+            return
+        yt = self._tool()
+        k = self.key(kind, title, year, sn)
+        if kind == "film":
+            queries = ["%s %s bande annonce VF" % (title, year or ""), "%s bande annonce officielle" % title]
+        else:
+            queries = ["%s saison %d bande annonce VF" % (title, sn or 1), "%s season %d trailer" % (title, sn or 1)]
+        best, bs = None, 0.5
+        base = {"quiet": True, "no_warnings": True, "noprogress": True}
+        with yt.YoutubeDL(dict(base, extract_flat=True, skip_download=True)) as y:
+            for q in queries:
+                try:
+                    info = y.extract_info("ytsearch10:" + re.sub(r"\s+", " ", q).strip(), download=False) or {}
+                except Exception:
+                    continue
+                for i, v in enumerate(info.get("entries") or []):
+                    sc = self._score(kind, title, year, sn, v) - i * 0.08
+                    if sc > bs:
+                        best, bs = v, sc
+                if best and bs >= 2.5:
+                    break
+        if not best:
+            with self.lock:
+                self._load()[k] = {"none": 1, "at": time.time()}
+                self._save()
+            return
+        vid = best.get("id") or ""
+        name = hashlib.sha1(("%s|%s" % (k, vid)).encode("utf-8")).hexdigest()[:16]
+        out = os.path.join(self.folder(), name)
+        ff = self.ffmpeg_fn()
+        opts = dict(base, outtmpl=out + ".%(ext)s", noplaylist=True, overwrites=True,
+                    format=("bv*[height<=1080][ext=mp4][vcodec^=avc]+ba[ext=m4a]/bv*[height<=1080][ext=mp4]+ba[ext=m4a]/"
+                            "b[ext=mp4][height<=1080]/b[height<=1080]") if ff else "b[ext=mp4]/b",
+                    merge_output_format="mp4", max_filesize=400 * 1024 * 1024)
+        if ff:
+            opts["ffmpeg_location"] = ff
+        with yt.YoutubeDL(opts) as y:
+            y.download(["https://www.youtube.com/watch?v=" + vid])
+        if not os.path.isfile(out + ".mp4"):
+            for f in os.listdir(self.folder()):
+                if f.startswith(name + ".") and not f.endswith((".part", ".ytdl", ".json")):
+                    os.replace(os.path.join(self.folder(), f), out + ".mp4")
+                    break
+        if not os.path.isfile(out + ".mp4"):
+            raise RuntimeError("téléchargement raté pour " + title)
+        with self.lock:
+            db = self._load()
+            old = (db.get(k) or {}).get("f")
+            db[k] = {"f": name + ".mp4", "at": time.time(), "src": vid, "name": best.get("title", "")}
+            self._save()
+        if old and old != name + ".mp4":
+            try:
+                os.remove(os.path.join(self.folder(), old))
+            except OSError:
+                pass
+        if self.on_log:
+            self.on_log("Bande-annonce ajoutée : %s%s" % (title, (" saison %d" % sn) if sn else ""))
 
 
 # ----------------------------------------------------------------- catalogue
@@ -1561,6 +1844,8 @@ class Library:
                                     on_found=lambda t: server.event("Affiche trouvée sur internet : " + t),
                                     on_log=server.event)
         self.ffmpeg = find_tool("ffmpeg")
+        self.online.yt = YouTubeTrailers(lambda: self.cache_dir, lambda: self.ffmpeg,
+                                         lambda: self.online.enabled, on_log=server.event)
         if self.ffmpeg:
             threading.Thread(target=self._thumb_worker, daemon=True).start()
 
@@ -1739,7 +2024,7 @@ class Library:
                 more = self.online.episode_more(title, year, season["n"], ep["n"])
                 # le vrai nom en français remplace toujours le nom tiré du fichier (« FRENCH 720p »…) ;
                 # le nom anglais seulement si l'épisode n'a pas de nom
-                if name and (more.get("fr") or re.match(r"^(É|E)pisode \d+$", ep["title"])):
+                if name:          # le vrai nom (en français s'il existe) remplace toujours le nom du fichier
                     ep["title"] = name
                 if more.get("desc"):
                     ep["desc"] = more["desc"]
@@ -2785,6 +3070,12 @@ class Handler(BaseHTTPRequestHandler):
                 self._stream = st
                 return self._send_file(p, "video/" + ("x-matroska" if p.lower().endswith(".mkv") else "mp4"),
                                        os.path.basename(p))
+            if path.startswith("/trailer/"):
+                yt = self.app.library.online.yt
+                p = yt.path_of(path[len("/trailer/"):]) if yt else None
+                if not p:
+                    return self._send_json({"error": "introuvable"}, 404)
+                return self._send_file(p, "video/mp4", None)
             if path.startswith("/img/"):
                 iid = path[len("/img/"):]
                 p = self.app.library.images.get(iid)
