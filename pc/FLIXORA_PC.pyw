@@ -1753,7 +1753,8 @@ class Library:
                     continue
                 def score(x):
                     p = self.media.get(x["id"], "")
-                    return (1 if COPY_TAG.search(os.path.splitext(os.path.basename(p))[0]) else 0, x.get("size", 0))
+                    local = 0 if p.startswith(("http://", "https://")) else 1   # PC / clé USB avant Koofr, liens…
+                    return (local, 1 if COPY_TAG.search(os.path.splitext(os.path.basename(p))[0]) else 0, x.get("size", 0))
                 best[k] = it if score(it) > score(cur) else cur
             keep = set(id(v) for v in best.values())
             items = [it for it in items if it["type"] != "film" or it.get("kind") or id(it) in keep]
