@@ -120,9 +120,19 @@ nav button.on{color:#fff}nav button.on svg{fill:#fff}
 .acts{display:flex;justify-content:space-around;margin:8px 0 14px}
 .acts button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--dim)}
 .acts svg{width:24px;height:24px;fill:#fff}
-.season-sel{display:flex;justify-content:space-between;align-items:center;border-top:3px solid var(--red);padding-top:12px;margin-top:6px}
+.season-sel{display:flex;justify-content:space-between;align-items:center;padding-top:12px;margin-top:6px}
 .season-sel select{background:#2a2a2a;color:#fff;border:0;border-radius:4px;padding:8px 10px;font-size:15px;font-weight:700}
 .season-sel span{color:var(--dim);font-size:12px}
+.d-tabs{display:flex;gap:22px;border-top:1px solid #333;margin:22px 0 4px;overflow-x:auto;scrollbar-width:none}.d-tabs::-webkit-scrollbar{display:none}
+.d-tabs button{position:relative;padding:14px 0 10px;font-weight:800;font-size:15px;color:#b3b3b3;white-space:nowrap;background:none}
+.d-tabs button.on{color:#fff}.d-tabs button.on:before{content:"";position:absolute;left:0;right:0;top:-1px;height:4px;background:#e50914;border-radius:0 0 2px 2px}
+.ba-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:14px;padding:14px 0}
+.ba{display:flex;flex-direction:column;gap:8px;text-align:left;background:none;color:#fff;padding:0}
+.ba-th{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:4px;overflow:hidden;background:#2a2a2a}
+.ba-th img{width:100%;height:100%;object-fit:cover}
+.ba-play{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(#0000,#0006)}
+.ba-play svg{width:38px;height:38px;padding:9px;border-radius:50%;border:2px solid #fff;background:#0008;fill:#fff}
+.ba b{font-size:14px;font-weight:700}
 .ep{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 0;border-bottom:1px solid #222}
 .ep .tx b{font-size:15px}.ep .tx small{color:#a3a3a3}
 .ep-d{flex:0 0 100%;margin:2px 0 0;color:#b3b3b3;font-size:13.5px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
@@ -1324,7 +1334,7 @@ function toggleMute(b){
 function trailerBtn(it){
   return it.trailer
     ? '<button class="btn grey wide" onclick="App.playTrailer(\'' + esc(it.trailer) + '\',\'' + esc(it.title).replace(/'/g, "\\'") + '\')">' + IC.film + 'Bande-annonce</button>'
-    : '<button class="btn grey wide" onclick="App.youtubeTrailer(\'' + esc(it.title).replace(/'/g, "\\'") + '\')">' + IC.film + 'Bande-annonce (YouTube)</button>';
+    : '';
 }
 
 /* ---------- tuiles */
@@ -1964,8 +1974,7 @@ function detailHtml(id){
   if (genresOf(it).length) h += '<p class="d-genre">Genres : ' + genresOf(it).map(esc).join(', ') + '</p>';
   h += '<div class="acts">';
   h += '<button onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + 'Ma liste</button>';
-  h += it.trailer ? '<button onclick="App.playTrailer(\'' + esc(it.trailer) + '\',\'' + esc(it.title).replace(/'/g, "\\'") + '\')">' + IC.film + 'Bande-annonce</button>'
-                  : '<button onclick="App.youtubeTrailer(\'' + esc(it.title).replace(/'/g, "\\'") + '\')">' + IC.film + 'Bande-annonce</button>';
+  if (it.trailer) h += '<button onclick="App.playTrailer(\'' + esc(it.trailer) + '\',\'' + esc(it.title).replace(/'/g, "\\'") + '\')">' + IC.film + 'Bande-annonce</button>';
   if (false) {
     h += '<button onclick="App.pickPoster(\'' + it.id + '\')">' + IC.img + 'Image</button>';
     h += '<button onclick="askRename(\'' + it.id + '\')">' + IC.edit + 'Renommer</button>';
@@ -1977,10 +1986,34 @@ function detailHtml(id){
   }
   if (st !== 'none' && !window.DESKTOP) h += '<button onclick="askDelete(\'' + it.id + '\')">' + IC.trash + 'Retirer</button>';
   h += '</div>';
-  if (it.type === 'serie') h += episodesHtml(it);
-  var sim = S.items.filter(function(o){ return o.id !== it.id && (genresOf(o).some(function(g){ return genresOf(it).indexOf(g) >= 0; }) || o.type === it.type); }).slice(0, 9);
-  if (sim.length) h += '<div class="season-sel" style="margin-top:22px"><b>Titres similaires</b></div><div class="grid" style="padding:12px 0">' + sim.map(function(o){ return tile(o); }).join('') + '</div>';
+  // onglets comme Netflix : Épisodes · Bandes-annonces · Titres similaires
+  var trs = trailersOf(it);
+  var sim = S.items.filter(function(o){ return o.id !== it.id && (genresOf(o).some(function(g){ return genresOf(it).indexOf(g) >= 0; }) || o.type === it.type); }).slice(0, 12);
+  var tabs = [];
+  if (it.type === 'serie') tabs.push(['eps', 'Épisodes']);
+  if (trs.length) tabs.push(['ba', trs.length > 1 ? 'Bandes-annonces' : 'Bande-annonce']);
+  if (sim.length) tabs.push(['sim', 'Titres similaires']);
+  var cur = dTab[it.id];
+  if (!tabs.some(function(t){ return t[0] === cur; })) cur = tabs.length ? tabs[0][0] : '';
+  if (tabs.length) {
+    h += '<div class="d-tabs">' + tabs.map(function(t){
+      return '<button class="' + (t[0] === cur ? 'on' : '') + '" onclick="dTab[\'' + it.id + '\']=\'' + t[0] + '\';refreshSheet()">' + t[1] + '</button>';
+    }).join('') + '</div>';
+    if (cur === 'eps') h += episodesHtml(it);
+    else if (cur === 'ba') h += '<div class="ba-grid">' + trs.map(function(t){
+      var img = t.img || S.imgs[it.id] || '';
+      return '<button class="ba" onclick="App.playTrailer(\'' + esc(t.u) + '\',\'' + esc(it.title + ' · ' + t.t).replace(/'/g, "\\'") + '\')">' +
+        '<span class="ba-th">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy">' : '') + '<span class="ba-play">' + IC.play + '</span></span>' +
+        '<b>' + esc(t.t) + '</b></button>';
+    }).join('') + '</div>';
+    else if (cur === 'sim') h += '<div class="grid" style="padding:12px 0">' + sim.map(function(o){ return tile(o); }).join('') + '</div>';
+  }
   return h + '</div>';
+}
+var dTab = {};
+function trailersOf(it){
+  if (it.trailers && it.trailers.length) return it.trailers;
+  return it.trailer ? [{t: 'Bande-annonce', u: it.trailer}] : [];
 }
 function episodesHtml(it){
   var seasons = it.seasons || [];

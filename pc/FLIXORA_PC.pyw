@@ -1172,10 +1172,15 @@ class OnlinePosters:
         with self.lock:
             e = self._load().get(k) or {}
         # même avec ta propre image : bande-annonce en français, résumé et noms des épisodes
-        if self.enabled and norm(title) and (not e.get("tfr") or (kind == "serie" and not e.get("epsfr"))) \
+        if self.enabled and norm(title) and (not e.get("tfr") or "trailers" not in e or (kind == "serie" and not e.get("epsfr"))) \
                 and time.time() - e.get("tmeta", 0) > 6 * 3600:
             self._ask(("meta", kind, title, year))
         return e.get("trailer", "") if e.get("tfr") else ""
+
+    def trailers(self, kind, title, year):
+        with self.lock:
+            e = self._load().get(self.key(kind, title, year)) or {}
+        return e.get("trailers") or [] if e.get("tfr") else []
 
     def _fill_meta(self, kind, title, year):
         k = self.key(kind, title, year)
@@ -1198,10 +1203,21 @@ class OnlinePosters:
             except Exception:
                 pass
             try:
+                self._season_prev = {}
                 for kk, v in self._itunes_eps_fr(title).items():   # noms, résumés et durées en français
                     eps.setdefault(kk, {}).update(v)
             except Exception:
                 pass
+        # toutes les bandes-annonces (une par saison pour une série), en français
+        trailers = []
+        if kind == "serie":
+            for sn in sorted(self._season_prev):
+                _n, u, img = self._season_prev[sn]
+                trailers.append({"t": "Saison %d : bande-annonce" % sn, "u": u, "img": img or ""})
+            if not tr and trailers:
+                tr = trailers[0]["u"]
+        elif tr:
+            trailers.append({"t": "Bande-annonce", "u": tr, "img": ""})
         with self.lock:
             db = self._load()
             e = db.get(k)
@@ -1210,6 +1226,7 @@ class OnlinePosters:
             e["trailer"] = tr or e.get("trailer", "") if tr else ""
             e["tfr"] = 1
             e["tmeta"] = time.time()
+            e["trailers"] = trailers
             if inf:
                 e["info"] = inf
             if kind == "serie":
@@ -1241,7 +1258,14 @@ class OnlinePosters:
             name = re.sub(r"^\s*(?:épisode|episode|ep\.?)\s*\d+\s*[:.\-–]\s*", "", r.get("trackName") or "", flags=re.I).strip()
             out["%d-%d" % (sn, int(n))] = {"name": name, "desc": (r.get("longDescription") or r.get("shortDescription") or "")[:500],
                                            "min": int((r.get("trackTimeMillis") or 0) / 60000)}
+            # bande-annonce de la saison : l'aperçu du premier épisode de chaque saison
+            if r.get("previewUrl"):
+                cur = self._season_prev.get(sn)
+                if cur is None or int(n) < cur[0]:
+                    self._season_prev[sn] = (int(n), r["previewUrl"], self._big_artwork(r.get("artworkUrl100") or ""))
         return out
+
+    _season_prev = {}
 
     def _fill_trailer(self, kind, title, year):
         k = self.key(kind, title, year)
@@ -1613,6 +1637,7 @@ class Library:
         item.update(info)
         item["img"] = self._img(vid, img, path, ("film", title, year))
         item["trailer"] = self.online.trailer("film", title, year)
+        item["trailers"] = self.online.trailers("film", title, year)
         self._add_info(item, "film", title, year)
         item["auto"] = not item["img"] or item["img"].startswith("auto")
         return item
@@ -1662,6 +1687,7 @@ class Library:
                 "folder": "" if key.startswith("loose/") else key.replace("\\", "/")}
         item["img"] = self._img(sid, img_path, first_video, ("serie", title, year))
         item["trailer"] = self.online.trailer("serie", title, year)
+        item["trailers"] = self.online.trailers("serie", title, year)
         self._add_info(item, "serie", title, year)
         item["auto"] = not item["img"] or item["img"].startswith("auto")
         # image et vrai nom de chaque épisode (si la série est connue sur internet)
@@ -1885,6 +1911,7 @@ class Library:
                   "ext": os.path.splitext(x.get("name") or "")[1].lower().lstrip(".") or "mp4", "added": x.get("added", 0)}
             it["img"] = self._img(vid, None, ff_source(url), ("film", title, year))
             it["trailer"] = self.online.trailer("film", title, year)
+            it["trailers"] = self.online.trailers("film", title, year)
             self._add_info(it, "film", title, year)
             it["auto"] = not it["img"] or it["img"].startswith("auto")
             items.append(it)
@@ -1906,6 +1933,7 @@ class Library:
             first = out[0]["episodes"][0]["id"] if out and out[0]["episodes"] else None
             it["img"] = self._img(sid, None, ff_source(self.media.get(first)) if first else None, ("serie", title, year))
             it["trailer"] = self.online.trailer("serie", title, year)
+            it["trailers"] = self.online.trailers("serie", title, year)
             self._add_info(it, "serie", title, year)
             it["auto"] = not it["img"] or it["img"].startswith("auto")
             items.append(it)
@@ -1986,6 +2014,7 @@ class Library:
             it["img"] = put_img(vid, dav_img(rdir, stem) or (dav_img(img_dir, any_name=True) if img_dir else None),
                                 self.media[vid], ("film", title, year))
             it["trailer"] = self.online.trailer("film", title, year)
+            it["trailers"] = self.online.trailers("film", title, year)
             self._add_info(it, "film", title, year)
             it["auto"] = not it["img"] or it["img"].startswith("auto")
             items.append(it)
@@ -2013,6 +2042,7 @@ class Library:
                   "added": max([0] + [e["added"] for se in out for e in se["episodes"]]), "folder": ""}
             it["img"] = put_img(sid, dav_img(img_dir, any_name=True) if img_dir else None, self.media.get(first), ("serie", title, year))
             it["trailer"] = self.online.trailer("serie", title, year)
+            it["trailers"] = self.online.trailers("serie", title, year)
             self._add_info(it, "serie", title, year)
             it["auto"] = not it["img"] or it["img"].startswith("auto")
             items.append(it)
