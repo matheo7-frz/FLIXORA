@@ -123,7 +123,9 @@ nav button.on{color:#fff}nav button.on svg{fill:#fff}
 .season-sel{display:flex;justify-content:space-between;align-items:center;border-top:3px solid var(--red);padding-top:12px;margin-top:6px}
 .season-sel select{background:#2a2a2a;color:#fff;border:0;border-radius:4px;padding:8px 10px;font-size:15px;font-weight:700}
 .season-sel span{color:var(--dim);font-size:12px}
-.ep{display:flex;gap:10px;align-items:center;padding:12px 0;border-bottom:1px solid #222}
+.ep{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:14px 0;border-bottom:1px solid #222}
+.ep .tx b{font-size:15px}.ep .tx small{color:#a3a3a3}
+.ep-d{flex:0 0 100%;margin:2px 0 0;color:#b3b3b3;font-size:13.5px;line-height:1.45;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .ep .th{position:relative;flex:0 0 128px;aspect-ratio:16/9;border-radius:4px;overflow:hidden;background:#222}
 .ep .th img{width:100%;height:100%;object-fit:cover}
 .ep .th .ph{position:absolute;inset:0;font-size:11px;padding:6px}
@@ -1993,8 +1995,9 @@ function episodesHtml(it){
     var p = prog(e.id), pc = pct(e.id);
     h += '<div class="ep"><button class="th" onclick="App.play(\'' + e.id + '\')">' + art(e.id, e.title, it.id) +
       '<span class="play"><span>' + IC.play + '</span></span>' + (pc ? '<span class="pbar"><i style="width:' + pc + '%"></i></span>' : '') + '</button>' +
-      '<div class="tx" onclick="App.play(\'' + e.id + '\')"><b>' + e.n + '. ' + esc(e.title) + '</b><small>' + size(e.size) + (p && p.w ? ' • <span class="watched">Vu</span>' : '') + '</small></div>' +
-      epState(e) + '</div>';
+      '<div class="tx" onclick="App.play(\'' + e.id + '\')"><b>' + e.n + '. ' + esc(e.title) + '</b><small>' +
+      (e.minutes ? e.minutes + ' min' : size(e.size)) + (p && p.w ? ' • <span class="watched">Vu</span>' : '') + '</small></div>' +
+      epState(e) + (e.desc ? '<p class="ep-d">' + esc(e.desc) + '</p>' : '') + '</div>';
   });
   return h;
 }

@@ -859,6 +859,12 @@ class OnlinePosters:
                 self._ask(("episode", ep["url"], p, title))
         return path, ep.get("name")
 
+    def episode_more(self, title, year, season, number):
+        """résumé et durée d'un épisode, si connus"""
+        with self.lock:
+            e = self._load().get(self.key("serie", title, year)) or {}
+        return (e.get("eps") or {}).get("%d-%d" % (season, number)) or {}
+
     def _ask(self, job):
         jk = repr(job)
         with self.lock:
@@ -876,6 +882,8 @@ class OnlinePosters:
                     self._find(*job[1:])
                 elif job[0] == "trailer":
                     self._fill_trailer(*job[1:])
+                elif job[0] == "meta":
+                    self._fill_meta(*job[1:])
                 elif job[0] == "info":
                     self._fill_info(*job[1:])
                 elif job[0] == "hd":
@@ -1047,8 +1055,9 @@ class OnlinePosters:
 
     def _find_trailer(self, kind, title, year):
         """lien de la bande-annonce (vidéo Apple), ou "" """
+        # seulement la boutique française : bandes-annonces en français
         if kind == "film":
-            for country, lang in (("FR", "fr_fr"), ("US", "en_us")):
+            for country, lang in (("FR", "fr_fr"),):
                 try:
                     best = self._itunes_movie_best(title, year, country, lang)
                 except Exception:
@@ -1056,7 +1065,7 @@ class OnlinePosters:
                 if best and best.get("previewUrl"):
                     return best["previewUrl"]
             return ""
-        for country, lang in (("FR", "fr_fr"), ("US", "en_us")):
+        for country, lang in (("FR", "fr_fr"),):
             try:
                 url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(
                     {"term": title, "media": "tvShow", "entity": "tvEpisode", "limit": 25,
@@ -1162,7 +1171,77 @@ class OnlinePosters:
         k = self.key(kind, title, year)
         with self.lock:
             e = self._load().get(k) or {}
-        return e.get("trailer", "")
+        # même avec ta propre image : bande-annonce en français, résumé et noms des épisodes
+        if self.enabled and norm(title) and (not e.get("tfr") or (kind == "serie" and not e.get("epsfr"))) \
+                and time.time() - e.get("tmeta", 0) > 6 * 3600:
+            self._ask(("meta", kind, title, year))
+        return e.get("trailer", "") if e.get("tfr") else ""
+
+    def _fill_meta(self, kind, title, year):
+        k = self.key(kind, title, year)
+        tr = self._find_trailer(kind, title, year)
+        inf = None
+        with self.lock:
+            e = self._load().get(k)
+            need_info = not (e or {}).get("info")
+        if need_info:
+            try:
+                inf = self._find_info(kind, title, year)
+            except Exception:
+                inf = None
+        eps = {}
+        if kind == "serie":
+            try:
+                got = self._tvmaze(title, year, kind)          # images des épisodes (+ noms en anglais)
+                if got and got[1]:
+                    eps = got[1]
+            except Exception:
+                pass
+            try:
+                for kk, v in self._itunes_eps_fr(title).items():   # noms, résumés et durées en français
+                    eps.setdefault(kk, {}).update(v)
+            except Exception:
+                pass
+        with self.lock:
+            db = self._load()
+            e = db.get(k)
+            if e is None:
+                e = db[k] = {"t": 0, "file": ""}               # t = 0 : la recherche d'affiche reste possible
+            e["trailer"] = tr or e.get("trailer", "") if tr else ""
+            e["tfr"] = 1
+            e["tmeta"] = time.time()
+            if inf:
+                e["info"] = inf
+            if kind == "serie":
+                if eps:
+                    old = e.get("eps") or {}
+                    for kk, v in eps.items():
+                        old.setdefault(kk, {}).update(v)
+                    e["eps"] = old
+                e["epsfr"] = 1
+            self._save()
+        if tr and self.on_log:
+            self.on_log("Bande-annonce en français trouvée : " + title)
+
+    def _itunes_eps_fr(self, title):
+        """noms des épisodes en français (boutique française), avec résumé et durée : {"saison-épisode": {...}}"""
+        out = {}
+        url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(
+            {"term": title, "media": "tvShow", "entity": "tvEpisode", "limit": 200, "country": "FR", "lang": "fr_fr"})
+        for r in self._json(url).get("results", []):
+            coll = r.get("collectionName", "")
+            show = re.sub(r",?\s*(saison|season)\s*\d+.*$", "", coll, flags=re.I)
+            if not (similar(title, show) >= 0.85 or similar(title, r.get("artistName", "")) >= 0.85):
+                continue
+            n = r.get("trackNumber")
+            if not n:
+                continue
+            m = re.search(r"(?:saison|season)\s*(\d+)", coll, re.I)
+            sn = int(m.group(1)) if m else 1
+            name = re.sub(r"^\s*(?:épisode|episode|ep\.?)\s*\d+\s*[:.\-–]\s*", "", r.get("trackName") or "", flags=re.I).strip()
+            out["%d-%d" % (sn, int(n))] = {"name": name, "desc": (r.get("longDescription") or r.get("shortDescription") or "")[:500],
+                                           "min": int((r.get("trackTimeMillis") or 0) / 60000)}
+        return out
 
     def _fill_trailer(self, kind, title, year):
         k = self.key(kind, title, year)
@@ -1592,6 +1671,11 @@ class Library:
                 path, name = self.online.episode(title, year, season["n"], ep["n"])
                 if name and re.match(r"^(É|E)pisode \d+$", ep["title"]):
                     ep["title"] = name
+                more = self.online.episode_more(title, year, season["n"], ep["n"])
+                if more.get("desc"):
+                    ep["desc"] = more["desc"]
+                if more.get("min"):
+                    ep["minutes"] = more["min"]
                 if path and not own:
                     self.images[ep["id"]] = path
                     ep["img"] = "net" + str(int(os.path.getmtime(path)))
