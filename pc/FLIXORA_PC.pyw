@@ -253,8 +253,26 @@ def prepare_folder(folder):
     os.makedirs(folder, exist_ok=True)
 
 
+_TS_IP = {"at": 0.0, "ip": None, "busy": False}
+
+
 def tailscale_ip():
-    """adresse Tailscale du PC (100.x.x.x) si Tailscale est installé et connecté"""
+    """adresse Tailscale du PC (100.x.x.x), gardée en mémoire : jamais d'attente.
+    Elle est relue en fond toutes les minutes (le programme Tailscale peut mettre plusieurs secondes à répondre)."""
+    if time.time() - _TS_IP["at"] > 60 and not _TS_IP["busy"]:
+        _TS_IP["busy"] = True
+
+        def _refresh():
+            try:
+                _TS_IP["ip"] = _tailscale_ip_now()
+            finally:
+                _TS_IP["at"] = time.time()
+                _TS_IP["busy"] = False
+        threading.Thread(target=_refresh, daemon=True).start()
+    return _TS_IP["ip"]
+
+
+def _tailscale_ip_now():
     ips = set()
     try:
         for info in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
@@ -366,10 +384,16 @@ _TS_DNS = {"at": 0, "name": None}
 
 
 def tailscale_dns():
-    """nom Tailscale du PC (ex. pc-de-mathe.tail1234.ts.net) : le téléphone le trouve même si l'adresse change"""
+    """nom Tailscale du PC (ex. pc-de-mathe.tail1234.ts.net) : le téléphone le trouve même si l'adresse change.
+    Lu en fond : jamais d'attente."""
     if time.time() - _TS_DNS["at"] < 300:
         return _TS_DNS["name"]
     _TS_DNS["at"] = time.time()
+    threading.Thread(target=_tailscale_dns_now, daemon=True).start()
+    return _TS_DNS["name"]
+
+
+def _tailscale_dns_now():
     exe = shutil.which("tailscale")
     if not exe and IS_WIN:
         cand = os.path.join(os.environ.get("ProgramFiles", r"C:\Program Files"), "Tailscale", "tailscale.exe")
@@ -1172,8 +1196,8 @@ class OnlinePosters:
         with self.lock:
             e = self._load().get(k) or {}
         # même avec ta propre image : bande-annonce en français, résumé et noms des épisodes
-        if self.enabled and norm(title) and (not e.get("tfr") or "trailers" not in e or (kind == "serie" and not e.get("epsfr"))) \
-                and time.time() - e.get("tmeta", 0) > 6 * 3600:
+        if self.enabled and norm(title) and (not e.get("tfr") or "trailers" not in e or (kind == "serie" and e.get("epsfr") != 2)) \
+                and (time.time() - e.get("tmeta", 0) > 6 * 3600 or (kind == "serie" and e.get("epsfr") != 2)):
             self._ask(("meta", kind, title, year))
         return e.get("trailer", "") if e.get("tfr") else ""
 
@@ -1235,7 +1259,7 @@ class OnlinePosters:
                     for kk, v in eps.items():
                         old.setdefault(kk, {}).update(v)
                     e["eps"] = old
-                e["epsfr"] = 1
+                e["epsfr"] = 2
             self._save()
         if tr and self.on_log:
             self.on_log("Bande-annonce en français trouvée : " + title)
@@ -1243,9 +1267,26 @@ class OnlinePosters:
     def _itunes_eps_fr(self, title):
         """noms des épisodes en français (boutique française), avec résumé et durée : {"saison-épisode": {...}}"""
         out = {}
-        url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(
-            {"term": title, "media": "tvShow", "entity": "tvEpisode", "limit": 200, "country": "FR", "lang": "fr_fr"})
-        for r in self._json(url).get("results", []):
+
+        def query(term):
+            url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(
+                {"term": term, "media": "tvShow", "entity": "tvEpisode", "limit": 200, "country": "FR", "lang": "fr_fr"})
+            return self._json(url).get("results", [])
+        results = query(title)
+        if len(results) >= 150:
+            # longue série (ex. Shameless) : on cherche aussi saison par saison pour ne rater aucun épisode
+            empty = 0
+            for sn in range(1, 31):
+                try:
+                    got = query("%s saison %d" % (title, sn))
+                except Exception:
+                    got = []
+                got = [r for r in got if re.search(r"(?:saison|season)\s*%d\b" % sn, r.get("collectionName", ""), re.I)]
+                results += got
+                empty = 0 if got else empty + 1
+                if empty >= 2:
+                    break
+        for r in results:
             coll = r.get("collectionName", "")
             show = re.sub(r",?\s*(saison|season)\s*\d+.*$", "", coll, flags=re.I)
             if not (similar(title, show) >= 0.85 or similar(title, r.get("artistName", "")) >= 0.85):
@@ -1256,7 +1297,7 @@ class OnlinePosters:
             m = re.search(r"(?:saison|season)\s*(\d+)", coll, re.I)
             sn = int(m.group(1)) if m else 1
             name = re.sub(r"^\s*(?:épisode|episode|ep\.?)\s*\d+\s*[:.\-–]\s*", "", r.get("trackName") or "", flags=re.I).strip()
-            out["%d-%d" % (sn, int(n))] = {"name": name, "desc": (r.get("longDescription") or r.get("shortDescription") or "")[:500],
+            out["%d-%d" % (sn, int(n))] = {"name": name, "fr": 1, "desc": (r.get("longDescription") or r.get("shortDescription") or "")[:500],
                                            "min": int((r.get("trackTimeMillis") or 0) / 60000)}
             # bande-annonce de la saison : l'aperçu du premier épisode de chaque saison
             if r.get("previewUrl"):
@@ -1695,9 +1736,11 @@ class Library:
             for ep in season["episodes"]:
                 own = find_image_for_file(self.media.get(ep["id"], ""))
                 path, name = self.online.episode(title, year, season["n"], ep["n"])
-                if name and re.match(r"^(É|E)pisode \d+$", ep["title"]):
-                    ep["title"] = name
                 more = self.online.episode_more(title, year, season["n"], ep["n"])
+                # le vrai nom en français remplace toujours le nom tiré du fichier (« FRENCH 720p »…) ;
+                # le nom anglais seulement si l'épisode n'a pas de nom
+                if name and (more.get("fr") or re.match(r"^(É|E)pisode \d+$", ep["title"])):
+                    ep["title"] = name
                 if more.get("desc"):
                     ep["desc"] = more["desc"]
                 if more.get("min"):
@@ -2716,8 +2759,13 @@ class Handler(BaseHTTPRequestHandler):
                     up.prio.add(vid)
                 p = self.app.library.media.get(vid)
                 if not p:
-                    self.app.library.scan()
+                    # film pas encore connu (le serveur vient de démarrer) : une analyse, au plus une à la fois
+                    if self.app.library.lock.acquire(timeout=15):
+                        self.app.library.lock.release()
                     p = self.app.library.media.get(vid)
+                    if not p:
+                        self.app.library.scan()
+                        p = self.app.library.media.get(vid)
                 if p and p.startswith(("http://", "https://")):
                     total = getattr(self.app.library, "url_size", {}).get(p, 0)
                     mt = getattr(self.app.library, "url_mtime", {}).get(p, 0)
