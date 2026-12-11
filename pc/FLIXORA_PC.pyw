@@ -3524,12 +3524,17 @@ class Handler(BaseHTTPRequestHandler):
         vf = []
         if q in (2160, 1440, 1080, 720, 480, 360):
             vf = ["-vf", "scale=-2:%d:flags=lanczos,format=yuv420p" % q]
+        # qualité « comme l'original » : avant, la carte graphique était bridée à ~2 Mb/s (image pleine de pâtés)
         if codec == "h264" and not vf:
             venc = ["-c:v", "copy"]
-        elif up and up.hw and up.hw != "h264_qsv":
-            venc = ["-c:v", up.hw] + (["-preset", "p4", "-cq", "22"] if up.hw == "h264_nvenc" else [])
+        elif up and up.hw == "h264_nvenc":
+            venc = ["-c:v", "h264_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", "19", "-b:v", "0",
+                    "-maxrate", "25M", "-bufsize", "50M", "-spatial-aq", "1", "-aq-strength", "8", "-pix_fmt", "yuv420p"]
+        elif up and up.hw == "h264_amf":
+            venc = ["-c:v", "h264_amf", "-quality", "balanced", "-rc", "cqp", "-qp_i", "18", "-qp_p", "20", "-qp_b", "22",
+                    "-pix_fmt", "yuv420p"]
         else:
-            venc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "21", "-pix_fmt", "yuv420p"]
+            venc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-tune", "film", "-pix_fmt", "yuv420p"]
         cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-ss", "%.2f" % t, "-i", ff_source(p), "-map", "0:v:0", "-map", "0:a:0?"] + vf + venc + [
             "-af", "aresample=async=1:first_pts=0,alimiter=limit=0.97:level=false", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "pipe:1"]
         try:
@@ -4013,6 +4018,8 @@ class Upscaler:
             need = self._needs(info, os.path.splitext(path)[1].lower(), vid, anim)
             if need:
                 todo.append((vid, path, info, need, key))
+            elif self.phone.get(vid) and self.phone[vid].get("v") != 2:
+                todo.append((vid, path, info, {"phone": True}, key))     # ancienne copie téléphone moins belle : refaite
             elif self.upscale_on and info.get("mine") and info.get("h", 0) > 1100 and not self.phone_file(vid):
                 todo.append((vid, path, info, {"phone": True}, key))
         if changed:
@@ -4173,7 +4180,7 @@ class Upscaler:
         """copie 1080p (H.264, lue par tous les téléphones) d'une vidéo 4K"""
         d = os.path.join(self.server.library.cache_dir, "telephone")
         os.makedirs(d, exist_ok=True)
-        out = os.path.join(d, vid + ".mp4")
+        out = os.path.join(d, vid + ".v2.mp4")      # nom neuf : l'ancienne copie peut être en lecture
         tmp = out + ".tmp"
         name = os.path.basename(path)
         self.jobs[name + " (téléphone)"] = 0
@@ -4181,11 +4188,11 @@ class Upscaler:
         vf = "scale=-2:'min(1080,ih)':flags=lanczos," + fmt
         tail = ["-af", "aresample=async=1:first_pts=0,alimiter=limit=0.97:level=false", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", "-f", "mp4", tmp]
         head = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf]
-        soft = ["-c:v", "libx264", "-preset", "veryfast" if fast else "medium", "-crf", "20", "-profile:v", "high", "-level", "4.2"]
+        soft = ["-c:v", "libx264", "-preset", "veryfast" if fast else "medium", "-crf", "18", "-tune", "film", "-profile:v", "high", "-level", "4.2"]
         dur = self.probe_dur(path)
         ok = False
         if self.turbo and self.hw:
-            ok = self._run(head + self._hw_args(20) + tail, dur, name + " (téléphone)", force=True)
+            ok = self._run(head + self._hw_args(18) + tail, dur, name + " (téléphone)", force=True)
         if not ok:
             if "nv12" in vf:
                 head[head.index("-vf") + 1] = vf.replace("nv12", "yuv420p")
@@ -4194,8 +4201,14 @@ class Upscaler:
         if ok:
             os.replace(tmp, out)
             with self.lock:
-                self.phone[vid] = {"path": out, "size": os.path.getsize(out)}
+                old = (self.phone.get(vid) or {}).get("path")
+                self.phone[vid] = {"path": out, "size": os.path.getsize(out), "v": 2}
                 self._save_json("telephone.json", self.phone)
+            if old and os.path.abspath(old) != os.path.abspath(out):
+                try:
+                    os.remove(old)
+                except OSError:
+                    pass       # encore en lecture : supprimée plus tard
             self.server.event("✓ Version téléphone (1080p) prête : %s" % name)
         else:
             try:
