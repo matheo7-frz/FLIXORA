@@ -3038,6 +3038,8 @@ class Handler(BaseHTTPRequestHandler):
                         tail = rest[len(rest.split("/", 1)[0]):]
                         qs = [(k, v) for k, vs in query.items() for v in vs if k != "c"]
                         return self._proxy(peer, pre + urllib.parse.quote(orig) + tail, qs, rest.split("/", 1)[0] if pre == "/media/" else None, client)
+            if path.startswith(("/media/", "/live/")):
+                self.app.last_stream = time.time()      # la mise à jour attend la fin du film
             if path.startswith("/media/"):
                 vid = path[len("/media/"):]
                 if up:
@@ -7235,7 +7237,9 @@ def run_gui():
 
     def auto_update():
         waited = time.time() - auto_update.__dict__.setdefault("since", time.time())
-        if server.sending or (server.upscaler and server.upscaler.jobs and waited < 15 * 60):
+        watching = time.time() - getattr(server, "last_stream", 0) < 180       # quelqu'un regarde un film
+        if server.sending or (server.upscaler and server.upscaler.jobs and waited < 15 * 60) \
+                or (watching and waited < 4 * 3600):
             root.after(60 * 1000, auto_update)
             return
         auto_update.since = time.time()

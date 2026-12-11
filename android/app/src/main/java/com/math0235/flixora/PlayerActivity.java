@@ -718,10 +718,58 @@ public class PlayerActivity extends Activity {
             centerMsg.setVisibility(View.VISIBLE);
             video.clearShift(); shiftAsked = false;
             video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(this))), headers);
+            watchTries = 0; pcWasDown = false;
+            h.removeCallbacks(loadWatch);
+            h.postDelayed(loadWatch, 12000);
         }
         h.removeCallbacks(tick);
         h.post(tick);
     }
+
+    /** le film ne démarre pas : on regarde si le PC répond, on le dit, et on relance tout seul dès qu'il revient */
+    int watchTries;
+    boolean pcWasDown;
+    final Runnable loadWatch = new Runnable() { public void run() {
+        if (prepared || isFinishing() || fromLocal || trailerMode || id == null || id.isEmpty()) return;
+        final String base = Store.baseUrl(PlayerActivity.this);
+        final String code = Store.code(PlayerActivity.this);
+        final String myId = id;
+        watchTries++;
+        new Thread(new Runnable() { public void run() {
+            int c = 0;
+            try {
+                java.net.HttpURLConnection con = (java.net.HttpURLConnection) new java.net.URL(base + "/api/ping").openConnection();
+                con.setConnectTimeout(5000);
+                con.setReadTimeout(5000);
+                c = con.getResponseCode();
+                con.disconnect();
+            } catch (Exception ignored) { }
+            final int rc = c;
+            h.post(new Runnable() { public void run() {
+                if (prepared || isFinishing() || !myId.equals(id)) return;
+                if (rc != 200) {
+                    pcWasDown = true;
+                    centerMsg.setText("Ton PC ne répond pas (il redémarre peut-être pour une mise à jour)…\nLe film se lancera tout seul dès qu'il revient.");
+                    centerMsg.setVisibility(View.VISIBLE);
+                    if (watchTries < 60) h.postDelayed(loadWatch, 5000);
+                    return;
+                }
+                // le PC répond : on relance une fois (ou quand il revient), sans boucler sur un film qui charge
+                if (!pcWasDown && watchTries > 1) {
+                    centerMsg.setText("Ton PC prépare le film…");
+                    if (watchTries < 60) h.postDelayed(loadWatch, 15000);
+                    return;
+                }
+                pcWasDown = false;
+                centerMsg.setText("Lecture depuis ton PC…");
+                Map<String, String> hd = new HashMap<>();
+                hd.put("X-Code", code);
+                video.clearShift(); shiftAsked = false;
+                video.setVideoURI(Uri.parse(base + "/media/" + myId + "?c=" + Uri.encode(code)), hd);
+                if (watchTries < 60) h.postDelayed(loadWatch, 15000);
+            } });
+        } }).start();
+    } };
 
     int seasonsCount() {
         JSONArray s = item == null ? null : item.optJSONArray("seasons");
