@@ -29,6 +29,7 @@ import socket
 import shutil
 import random
 import secrets
+import hmac
 import hashlib
 import threading
 import subprocess
@@ -252,6 +253,12 @@ def perso_save():
         pass
 
 
+def yt_id(url):
+    """identifiant d'une vidéo YouTube à partir de son lien (watch?v=, youtu.be/, shorts/)"""
+    m = re.search(r"(?:v=|youtu\.be/|shorts/|embed/)([A-Za-z0-9_-]{11})", url or "")
+    return m.group(1) if m else ""
+
+
 def perso_key(it):
     return ("serie" if it.get("type") == "serie" else "film") + "|" + norm(it.get("title", ""))
 
@@ -269,7 +276,7 @@ def perso_set(it, genres=None, img_src=None, reset_img=False):
         dst = os.path.join(PERSO_DIR, hashlib.sha1(perso_key(it).encode("utf-8")).hexdigest()[:16] + ext)
         shutil.copyfile(img_src, dst)
         t["img"] = dst
-    if not t.get("genres") and not t.get("img") and "genres" not in t:
+    if not t.get("genres") and not t.get("img") and "genres" not in t and not t.get("yt"):
         perso()["titles"].pop(perso_key(it), None)
     perso_save()
 
@@ -1586,16 +1593,23 @@ class YouTubeTrailers:
         out, ask = [], []
         with self.lock:
             db = self._load()
+            mine = (perso()["titles"].get(("serie" if kind == "serie" else "film") + "|" + norm(title)) or {}).get("yt", "")
+            forced = yt_id(mine)
             for sn in wanted:
                 e = db.get(self.key(kind, title, year, sn)) or {}
                 f = e.get("f")
-                if f and os.path.isfile(os.path.join(self.folder(), f)):
+                want_id = forced if forced and sn == wanted[0] else ""
+                stale = (want_id and e.get("src") != want_id) or (not want_id and e.get("v") != 2 and not e.get("none"))
+                if stale and self.enabled_fn() and time.time() - e.get("asked", 0) > 600:
+                    e["asked"] = time.time()
+                    ask.append((sn, want_id))
+                if f and os.path.isfile(os.path.join(self.folder(), f)) and not (want_id and e.get("src") != want_id):
                     out.append({"t": ("Saison %d : bande-annonce" % sn) if sn else "Bande-annonce",
                                 "u": "/trailer/" + f, "img": "", "yt": 1})
-                elif self.enabled_fn() and time.time() - e.get("at", 0) > (3 * 86400 if e.get("none") else 1800):
-                    ask.append(sn)
-        for sn in ask:
-            self._ask((kind, title, year, sn))
+                elif self.enabled_fn() and time.time() - e.get("at", 0) > (3 * 86400 if e.get("none") else 1800) and not stale:
+                    ask.append((sn, want_id))
+        for sn, wid in ask:
+            self._ask((kind, title, year, sn, wid))
         return out
 
     def _ask(self, job):
@@ -1614,7 +1628,7 @@ class YouTubeTrailers:
                     self._fetch(*job)
             except Exception as ex:
                 with self.lock:
-                    self._load()[self.key(*job)] = {"none": 1, "at": time.time() - 3 * 86400 + 6 * 3600}
+                    self._load()[self.key(*job[:4])] = {"none": 1, "at": time.time() - 3 * 86400 + 6 * 3600}
                     self._save()                      # on réessaie dans 6 heures
                 if self.on_log:
                     self.on_log("Bande-annonce YouTube : %s" % str(ex)[:120])
@@ -1706,18 +1720,25 @@ class YouTubeTrailers:
             elif sn > 1:
                 sc -= 1.5
         if year and str(year) in t:
-            sc += 0.5
-        if kind == "film" and re.search(r"saison|season", t, re.I):
-            sc -= 2
+            sc += 1.5
+        other = [y for y in re.findall(r"\b(19[5-9]\d|20[0-4]\d)\b", t) if y != str(year or "")]
+        if year and other:
+            sc -= 3                                   # une autre année : sûrement une autre version (ex. Death Note)
+        if kind == "film" and re.search(r"saison|season|s[ée]rie|series|anim[ée]|anime|[ée]pisode|opening|ending|\bova\b", t, re.I):
+            sc -= 4                                   # le film, pas la série ou l'animé du même nom
+        if kind == "serie" and re.search(r"\b(le film|the movie|movie)\b", t, re.I):
+            sc -= 4
         if "officiel" in low or "official" in low:
             sc += 0.5
         return sc
 
-    def _fetch(self, kind, title, year, sn):
+    def _fetch(self, kind, title, year, sn, force_id=""):
         if not self.enabled_fn():
             return
         yt = self._tool()
         k = self.key(kind, title, year, sn)
+        if force_id:                                  # le lien YouTube que TU as choisi
+            return self._download(yt, k, title, sn, {"id": force_id, "title": "ton choix"})
         if kind == "film":
             queries = ["%s %s bande annonce VF" % (title, year or ""), "%s bande annonce officielle" % title]
         else:
@@ -1738,9 +1759,13 @@ class YouTubeTrailers:
                     break
         if not best:
             with self.lock:
-                self._load()[k] = {"none": 1, "at": time.time()}
+                self._load()[k] = {"none": 1, "at": time.time(), "v": 2}
                 self._save()
             return
+        return self._download(yt, k, title, sn, best)
+
+    def _download(self, yt, k, title, sn, best):
+        base = {"quiet": True, "no_warnings": True, "noprogress": True}
         vid = best.get("id") or ""
         name = hashlib.sha1(("%s|%s" % (k, vid)).encode("utf-8")).hexdigest()[:16]
         out = os.path.join(self.folder(), name)
@@ -1763,7 +1788,7 @@ class YouTubeTrailers:
         with self.lock:
             db = self._load()
             old = (db.get(k) or {}).get("f")
-            db[k] = {"f": name + ".mp4", "at": time.time(), "src": vid, "name": best.get("title", "")}
+            db[k] = {"f": name + ".mp4", "at": time.time(), "src": vid, "name": best.get("title", ""), "v": 2}
             self._save()
         if old and old != name + ".mp4":
             try:
@@ -2957,6 +2982,15 @@ class Handler(BaseHTTPRequestHandler):
     def _check_code2(self, code):
         if code == self.app.cfg["code"]:
             return True
+        if code.startswith("dc:"):
+            # compte Discord accepté par le bot (rôle FLIXORA) : pas de code à coller
+            if not self.app.bot.discord_ok(code):
+                return False
+            keys = self.app.cfg.setdefault("keys", {})
+            if code not in keys:
+                keys[code] = {"who": "Discord " + code.split(":")[1][-4:], "t": time.time(), "kind": "invite",
+                              "acc_id": code.split(":")[1], "discord": code.split(":")[1]}
+                save_config(self.app.cfg)
         k = (self.app.cfg.get("keys") or {}).get(code)
         if k is None:
             return False
@@ -3072,8 +3106,13 @@ class Handler(BaseHTTPRequestHandler):
                 # FLIXORA pour PC (FLIXORA.exe) : l'interface Netflix, avec la clé de l'invité
                 k = (query.get("k") or [""])[0]
                 keys = self.app.cfg.get("keys") or {}
+                if k.startswith("dc:") and not self.app.bot.discord_ok(k):
+                    return self._send_json({"error": "code"}, 403)
                 if k != self.app.cfg["code"] and k not in keys:
                     return self._send_json({"error": "code"}, 403)
+                nm = re.sub(r"[\x00-\x1f<>]", "", (query.get("n") or [""])[0]).strip()[:40]
+                if k.startswith("dc:") and nm:
+                    keys[k]["acc"] = keys[k]["who"] = nm
                 who = (keys.get(k) or {}).get("who") or "Moi"
                 if k in keys:
                     keys[k]["phone"] = "PC Windows"
@@ -3081,8 +3120,12 @@ class Handler(BaseHTTPRequestHandler):
                     keys[k]["ip"] = client
                 html, _ = web_files()
                 acc = "9" + str(int(hashlib.sha256(k.encode()).hexdigest()[:14], 16))[:17]
-                inject = ('<script>window.DESKTOP={code:%s,name:%s,who:%s,acc:%s};</script>' % (
-                    json.dumps(k), json.dumps(socket.gethostname()), json.dumps(who), json.dumps(acc))).encode("utf-8")
+                dc = k.startswith("dc:")
+                if dc:
+                    acc = k.split(":")[1]          # connecté par Discord : même compte que sur son téléphone
+                inject = ('<script>window.DESKTOP={code:%s,name:%s,who:%s,acc:%s,dc:%s};</script>' % (
+                    json.dumps(k), json.dumps(socket.gethostname()), json.dumps(who), json.dumps(acc),
+                    "true" if dc else "false")).encode("utf-8")
                 html = html.replace(b"<head>", b"<head>" + inject, 1)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -3214,6 +3257,24 @@ class Handler(BaseHTTPRequestHandler):
                         tail = rest[len(rest.split("/", 1)[0]):]
                         qs = [(k, v) for k, vs in query.items() for v in vs if k != "c"]
                         return self._proxy(peer, pre + urllib.parse.quote(orig) + tail, qs, rest.split("/", 1)[0] if pre == "/media/" else None, client)
+            if path == "/api/bot/continue":
+                # le bot Discord demande ce qu'une personne était en train de regarder (/continuer)
+                code = self.headers.get("X-Code") or ""
+                uid = code.split(":")[1] if code.startswith("dc:") and code.count(":") >= 2 else ""
+                prog = self.app.store_get("progress", uid) if uid else {}
+                rows = []
+                for vid, v in sorted((prog or {}).items(), key=lambda kv: -(kv[1].get("t") or 0) if isinstance(kv[1], dict) else 0):
+                    if not isinstance(v, dict) or v.get("w") or not v.get("p"):
+                        continue
+                    t = self.app.video_title(vid)
+                    if not t or t == vid:
+                        continue
+                    main, _, sub = t.partition("  ·  ")
+                    left = int(max(0, (v.get("d") or 0) - (v.get("p") or 0)) // 60)
+                    rows.append({"title": main, "sub": sub, "left": ("%d min" % left) if left else ""})
+                    if len(rows) >= 8:
+                        break
+                return self._send_json({"items": rows})
             if path == "/api/reviews":
                 return self._send_json(reviews_summary(self._reviewer(query)))
             if path.startswith(("/media/", "/live/")):
@@ -5841,6 +5902,169 @@ class DiscordBot:
         except Exception:
             return ""
 
+    def secret(self):
+        """secret partagé avec le bot sur Vercel (FLIXORA_SECRET) : il signe les clés « dc:… »"""
+        b = self.cfg.setdefault("discord_bot", {})
+        if not b.get("secret"):
+            b["secret"] = secrets.token_urlsafe(24)
+            save_config(self.cfg)
+        return b["secret"]
+
+    def cloud(self):
+        return bool((self.cfg.get("discord_bot") or {}).get("cloud"))
+
+    def rest(self, method, path, body=None, files=None, timeout=10):
+        """appel direct à l'API Discord avec le jeton du bot (sans connexion permanente)"""
+        url = "https://discord.com/api/v10" + path
+        hdr = {"Authorization": "Bot " + self.token(), "User-Agent": "FLIXORA (math_0235)"}
+        data = None
+        if files:
+            bd = "flx" + secrets.token_hex(8)
+            parts = []
+            parts.append(("--%s\r\nContent-Disposition: form-data; name=\"payload_json\"\r\nContent-Type: application/json\r\n\r\n%s\r\n"
+                          % (bd, json.dumps(body or {}))).encode("utf-8"))
+            for n_, (fname, blob, ctype) in enumerate(files):
+                parts.append(("--%s\r\nContent-Disposition: form-data; name=\"files[%d]\"; filename=\"%s\"\r\nContent-Type: %s\r\n\r\n"
+                              % (bd, n_, fname, ctype)).encode("utf-8") + blob + b"\r\n")
+            parts.append(("--%s--\r\n" % bd).encode())
+            data = b"".join(parts)
+            hdr["Content-Type"] = "multipart/form-data; boundary=" + bd
+        elif body is not None:
+            data = json.dumps(body).encode("utf-8")
+            hdr["Content-Type"] = "application/json"
+        r = urllib.request.Request(url, data=data, method=method, headers=hdr)
+        with urllib.request.urlopen(r, timeout=timeout) as resp:
+            txt = resp.read()
+        return json.loads(txt) if txt else None
+
+    _gi = {"at": 0}
+
+    def guild(self):
+        """ton serveur Discord, le rôle FLIXORA et les salons du bot (gardés 10 min)"""
+        g = self._gi
+        if g.get("guild") and time.time() - g["at"] < 600:
+            return g
+        gs = self.rest("GET", "/users/@me/guilds") or []
+        if not gs:
+            raise RuntimeError("le bot n'est sur aucun serveur")
+        gid = gs[0]["id"]
+        roles = self.rest("GET", "/guilds/%s/roles" % gid) or []
+        chans = self.rest("GET", "/guilds/%s/channels" % gid) or []
+        g.update({"guild": gid, "role": next((r["id"] for r in roles if r.get("name") == "FLIXORA"), ""),
+                  "data": next((c["id"] for c in chans if c.get("name") == "flixora-donnees"), ""), "at": time.time()})
+        return g
+
+    _acc_cache = {}
+
+    def discord_ok(self, code):
+        """« dc:<id>:<signature> » : bonne signature ET la personne a encore le rôle FLIXORA (vérifié toutes les 10 min)"""
+        try:
+            _, uid, sig = code.split(":", 2)
+        except ValueError:
+            return False
+        good = hmac.new(self.secret().encode(), uid.encode(), hashlib.sha256).hexdigest()[:32]
+        if not hmac.compare_digest(good, sig):
+            return False
+        if uid == OWNER_DISCORD:
+            return True
+        c = self._acc_cache.get(uid)
+        if c and time.time() - c[1] < (600 if c[0] else 60):
+            return c[0]
+        try:
+            g = self.guild()
+            m = self.rest("GET", "/guilds/%s/members/%s" % (g["guild"], uid), timeout=5)
+            ok = bool(g.get("role")) and g["role"] in (m.get("roles") or [])
+        except urllib.error.HTTPError as e:
+            ok = False if e.code == 404 else (c[0] if c else False)
+        except Exception:
+            ok = c[0] if c else True        # Discord injoignable : on ne coupe pas un film en cours
+        self._acc_cache[uid] = (ok, time.time())
+        if not ok:
+            self.log("accès refusé pour le compte Discord …%s (pas le rôle FLIXORA)" % uid[-4:])
+        return ok
+
+    def push_loop(self):
+        """envoie au bot cloud le catalogue (pour qu'il réponde PC éteint) et « en train de regarder »"""
+        last = ""
+        while True:
+            time.sleep(30)
+            if not (self.token() and self.cloud()):
+                continue
+            try:
+                last = self._push_catalog(last)
+            except Exception as e:
+                self.log("catalogue non envoyé au bot (%s)" % str(e)[:80])
+            try:
+                self._now_watching()
+            except Exception:
+                pass
+
+    def _push_catalog(self, last):
+        rv = reviews_summary()
+        items = []
+        for it in self.server.library.local_items or []:
+            if it.get("type") not in ("film", "serie"):
+                continue
+            ss = it.get("seasons") or []
+            r = rv.get(it.get("id")) or {}
+            items.append({"title": it.get("title", ""), "year": it.get("year") or "", "type": it.get("type"),
+                          "desc": (it.get("desc") or "")[:300], "genres": (it.get("genres") or [])[:4],
+                          "added": int(it.get("added") or it.get("mtime") or 0),
+                          "seasons": len(ss), "episodes": sum(len(x.get("episodes") or []) for x in ss),
+                          "score": r.get("s") or 0, "votes": r.get("n") or 0})
+        hosts = all_hosts() + ([PUBLIC_URL] if PUBLIC_URL else [])
+        doc = {"name": socket.gethostname(), "hosts": hosts, "pc": PUBLIC_URL or "", "items": items}
+        blob = json.dumps(doc, ensure_ascii=False, sort_keys=True).encode("utf-8")
+        h = hashlib.sha1(blob).hexdigest()
+        if h == last and time.time() - self._gi.get("pushed", 0) < 6 * 3600:
+            return last
+        g = self.guild()
+        if not g.get("data"):
+            return last
+        m = self.rest("POST", "/channels/%s/messages" % g["data"], {"content": "Catalogue FLIXORA (%d titres)" % len(items)},
+                      files=[("catalogue.json", blob, "application/json")])
+        g["pushed"] = time.time()
+        b = self.cfg.setdefault("discord_bot", {})
+        old = b.get("data_msg")
+        b["data_msg"] = m.get("id")
+        save_config(self.cfg)
+        if old:
+            try:
+                self.rest("DELETE", "/channels/%s/messages/%s" % (g["data"], old))
+            except Exception:
+                pass
+        return h
+
+    def _now_watching(self):
+        b = self.cfg.setdefault("discord_bot", {})
+        if b.get("watching") is False or not self.channel_id():
+            return
+        lines = []
+        for v in self.server.active_streams(90):
+            who = v.get("who") or "Quelqu'un"
+            lines.append("▶️ **%s** regarde **%s**" % (re.sub(r"^(PC|Téléphone) de ", "", str(who)).split(" (")[0],
+                                                        self.server.video_title(v.get("vid")) or "un film"))
+        text = ("📺 **En ce moment sur FLIXORA**\n" + "\n".join(lines[:10])) if lines else ""
+        mid = b.get("watch_msg")
+        if text == b.get("watch_txt"):
+            return
+        ch = self.channel_id()
+        if text and mid:
+            try:
+                self.rest("PATCH", "/channels/%s/messages/%s" % (ch, mid), {"content": text})
+            except Exception:
+                mid = None
+        if text and not mid:
+            mid = (self.rest("POST", "/channels/%s/messages" % ch, {"content": text}) or {}).get("id")
+        if not text and mid:
+            try:
+                self.rest("DELETE", "/channels/%s/messages/%s" % (ch, mid))
+            except Exception:
+                pass
+            mid = None
+        b["watch_msg"], b["watch_txt"] = mid, text
+        save_config(self.cfg)
+
     def invite_url(self):
         a = self.app_id()
         # envoyer des messages, intégrer des liens, joindre des fichiers, lire l'historique, commandes
@@ -5890,15 +6114,16 @@ class DiscordBot:
             self.name = str(client.user)
             self.state = "En ligne (%s)" % self.name
             self.log("en ligne en tant que %s" % self.name)
-            try:
-                ch = await self._channel()
-                if ch and ch.guild:
-                    tree.copy_global_to(guild=ch.guild)
-                    await tree.sync(guild=ch.guild)        # commandes tout de suite dans ton serveur
-                await tree.sync()
-            except Exception as e:
-                self.log("commandes non enregistrées (%s)" % str(e)[:80])
-            await self._panel()
+            if not self.cloud():          # sur le cloud, c'est le bot Vercel qui gère panneau et commandes
+                try:
+                    ch = await self._channel()
+                    if ch and ch.guild:
+                        tree.copy_global_to(guild=ch.guild)
+                        await tree.sync(guild=ch.guild)        # commandes tout de suite dans ton serveur
+                    await tree.sync()
+                except Exception as e:
+                    self.log("commandes non enregistrées (%s)" % str(e)[:80])
+                await self._panel()
             try:                                    # le logo FLIXORA comme photo du bot (une seule fois par logo)
                 logo = web_files()[1]
                 hsh = hashlib.sha1(logo).hexdigest()[:12]
@@ -6263,6 +6488,7 @@ class FlixoraServer:
         self.on_stats = on_stats
         Handler.app = self
         self.bot = DiscordBot(self)
+        threading.Thread(target=self.bot.push_loop, daemon=True).start()
         self.httpd = None
         self.pairs = {}          # demande -> {name, ip, state: wait/ok/no}
         self.sending = {}        # fichiers en cours d'envoi au téléphone
@@ -7955,7 +8181,7 @@ def run_gui():
         lb.delete(0, "end")
         for i in shown["items"]:
             mine = perso()["titles"].get(perso_key(i)) or {}
-            mark = "  ★" if mine.get("img") else ""
+            mark = "  ★" if mine.get("img") or mine.get("yt") else ""
             lb.insert("end", ("Série  ·  " if i.get("type") == "serie" else "Film  ·  ") + i.get("title", "?") + mark)
     q_var.trace_add("write", fill_list)
 
@@ -7971,6 +8197,32 @@ def run_gui():
     img_lbl.pack(anchor="w")
     prow = tk.Frame(pinfo, bg=PANEL)
     prow.pack(anchor="w", pady=(8, 0))
+    tk.Label(right, text="Bande-annonce (si ce n'est pas la bonne, colle le lien YouTube de la bonne)", fg=DIM, bg=PANEL,
+             font=(FS, 10)).pack(anchor="w", pady=(16, 4))
+    yrow = tk.Frame(right, bg=PANEL)
+    yrow.pack(fill="x")
+    yt_var = tk.StringVar()
+    tk.Entry(yrow, textvariable=yt_var, bg=BG, fg=TXT, insertbackground=TXT, relief="flat", highlightthickness=0, bd=0,
+             font=(F, 10)).pack(side="left", fill="x", expand=True, ipady=6, ipadx=6)
+
+    def set_trailer():
+        it = shown["it"]
+        if not it:
+            return
+        u_ = yt_var.get().strip()
+        if u_ and not yt_id(u_):
+            messagebox.showerror("FLIXORA Server", "Ce n'est pas un lien YouTube valable.\nExemple : https://www.youtube.com/watch?v=xxxxxxxxxxx")
+            return
+        t_ = perso()["titles"].setdefault(perso_key(it), {"title": it.get("title", "")})
+        if u_:
+            t_["yt"] = u_
+        else:
+            t_.pop("yt", None)
+        perso_save()
+        fill_list()
+        rescan_bg(("Bande-annonce choisie pour %s : téléchargement en cours…" if u_ else "Bande-annonce automatique remise : %s") % it.get("title", ""))
+    button(yrow, "Utiliser ce lien", set_trailer, "primary", padx=(8, 0))
+
     def show_poster(path):
         shown["img"] = None
         poster.config(image="", text="Affiche", width=18, height=12)
@@ -8009,6 +8261,7 @@ def run_gui():
         mine = perso()["titles"].get(perso_key(it)) or {}
         t_lbl.config(text=it.get("title", "?") + ("  (%s)" % it["year"] if it.get("year") else "") +
                      ("  ·  Série" if it.get("type") == "serie" else "  ·  Film"))
+        yt_var.set(mine.get("yt", ""))
         cur = server.library.images.get(it.get("id"))
         img_lbl.config(text=("Ton affiche à toi" if mine.get("img") else "Affiche automatique" if cur else "Pas encore d'affiche") +
                        ("\n" + os.path.basename(cur) if cur else ""))
@@ -8078,6 +8331,34 @@ def run_gui():
         tk.Label(r_, text=lab, fg=DIM, bg=PANEL, font=(F, 10), width=22, anchor="w").pack(side="left")
         tk.Entry(r_, textvariable=var, show="•" if hide else "", bg=BG, fg=TXT, insertbackground=TXT, relief="flat",
                  highlightthickness=0, bd=0, font=(MONO, 10)).pack(side="left", fill="x", expand=True, ipady=6, ipadx=6)
+    cloud_var = tk.BooleanVar(value=server.bot.cloud())
+
+    def cloud_toggle():
+        server.cfg.setdefault("discord_bot", {})["cloud"] = bool(cloud_var.get())
+        save_config(server.cfg)
+        log_queue.put(time.strftime("%H:%M:%S  ") + ("Bot Discord : mode cloud (Vercel) activé" if cloud_var.get() else "Bot Discord : mode PC"))
+    tk.Checkbutton(b, text="Bot 24 h/24 sur Vercel (le PC envoie seulement le catalogue, les annonces et « en train de regarder »)",
+                   variable=cloud_var, command=cloud_toggle, bg=PANEL, fg=TXT, selectcolor=BG, activebackground=PANEL,
+                   activeforeground=TXT, font=(F, 10), bd=0, highlightthickness=0).pack(anchor="w", pady=(10, 0))
+    srow = tk.Frame(b, bg=PANEL)
+    srow.pack(fill="x", pady=(6, 0))
+    tk.Label(srow, text="Secret du bot (FLIXORA_SECRET sur Vercel)", fg=DIM, bg=PANEL, font=(F, 10), width=34, anchor="w").pack(side="left")
+    sec_lbl = tk.Label(srow, text="••••••••••••", fg=TXT, bg=BG, font=(MONO, 10), padx=8, pady=5)
+    sec_lbl.pack(side="left")
+
+    def copy_secret():
+        root.clipboard_clear()
+        root.clipboard_append(server.bot.secret())
+        log_queue.put(time.strftime("%H:%M:%S  ") + "Secret du bot copié : colle-le dans Vercel (FLIXORA_SECRET)")
+    button(srow, "Copier", copy_secret, "ghost", padx=(8, 0))
+    watch_var = tk.BooleanVar(value=(server.cfg.get("discord_bot") or {}).get("watching") is not False)
+
+    def watch_toggle():
+        server.cfg.setdefault("discord_bot", {})["watching"] = bool(watch_var.get())
+        save_config(server.cfg)
+    tk.Checkbutton(b, text="Montrer dans le salon ce que les gens regardent en ce moment", variable=watch_var, command=watch_toggle,
+                   bg=PANEL, fg=TXT, selectcolor=BG, activebackground=PANEL, activeforeground=TXT, font=(F, 10), bd=0,
+                   highlightthickness=0).pack(anchor="w", pady=(6, 0))
     bot_state = kv(b, "État", text=server.bot.state if getattr(server, "bot", None) else "Arrêté")
     rowb = tk.Frame(b, bg=PANEL)
     rowb.pack(fill="x", pady=(10, 0))

@@ -31,6 +31,9 @@ public class Discord {
 
     public interface Done { void done(String json, String error); }
 
+    /** jeton de la dernière connexion (sert à demander l'accès au bot FLIXORA, jamais gardé sur le disque) */
+    static volatile String lastToken = "";
+
     static String info(Context c) { return Store.prefs(c).getString("discord", ""); }
 
     static void logout(Context c) { Store.prefs(c).edit().remove("discord").apply(); }
@@ -56,6 +59,7 @@ public class Discord {
                 Uri u = Uri.parse(url.replace('#', '?'));
                 final String token = u.getQueryParameter("access_token");
                 if (token == null) { cb.done(null, "Connexion Discord annulée"); return true; }
+                lastToken = token;
                 new Thread(new Runnable() { public void run() { fetch(a, token, cb); } }).start();
                 return true;
             }

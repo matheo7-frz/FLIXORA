@@ -326,6 +326,47 @@ public class MainActivity extends Activity {
         public void discordLogout() { Discord.logout(MainActivity.this); }
 
         @JavascriptInterface
+        /** premier lancement : « Se connecter avec Discord » ; le bot FLIXORA vérifie l'accès et donne l'adresse du PC */
+        @JavascriptInterface
+        public void discordConnect() {
+            ui.post(new Runnable() { public void run() {
+                Discord.login(MainActivity.this, new Discord.Done() {
+                    public void done(final String json, String err) {
+                        if (err != null || json == null) { js("onConnect(false," + q(err == null ? "Connexion Discord annulée" : err) + ")"); return; }
+                        try { JSONObject d0 = new JSONObject(json); Store.switchAccount(MainActivity.this, d0.optString("id"), d0.optString("name")); } catch (Exception ignored) { }
+                        js("window.onDiscordSilent && onDiscordSilent(" + JSONObject.quote(json) + ")");
+                        new Thread(new Runnable() { public void run() {
+                            try {
+                                JSONObject cl = new JSONObject(new String(Discord.get("https://raw.githubusercontent.com/matheo7-frz/FLIXORA/main/cloud.json?t=" + System.currentTimeMillis(), null), "UTF-8"));
+                                String bot = cl.optString("bot");
+                                if (bot.isEmpty()) throw new Exception("Le bot FLIXORA n'est pas encore en ligne. Demande un code d'invitation.");
+                                java.net.HttpURLConnection con = (java.net.HttpURLConnection) new java.net.URL(bot.replaceAll("/+$", "") + "/api/connect").openConnection();
+                                con.setConnectTimeout(10000); con.setReadTimeout(15000);
+                                con.setRequestMethod("POST"); con.setDoOutput(true);
+                                con.setRequestProperty("Content-Type", "application/json");
+                                con.getOutputStream().write(new JSONObject().put("token", Discord.lastToken).toString().getBytes("UTF-8"));
+                                int rc = con.getResponseCode();
+                                java.io.InputStream in = rc < 400 ? con.getInputStream() : con.getErrorStream();
+                                java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                                byte[] buf = new byte[8192]; int n;
+                                while ((n = in.read(buf)) > 0) bo.write(buf, 0, n);
+                                JSONObject r = new JSONObject(bo.toString("UTF-8"));
+                                if (r.has("error")) throw new Exception(r.optString("error"));
+                                JSONObject inv = new JSONObject().put("c", r.optString("code")).put("h", r.optJSONArray("hosts")).put("n", r.optString("name"));
+                                String b64 = android.util.Base64.encodeToString(inv.toString().getBytes("UTF-8"),
+                                        android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
+                                joinInvite("FLIXORA-" + b64);
+                            } catch (Exception e) {
+                                String m = e.getMessage();
+                                js("onConnect(false," + q(m == null || m.isEmpty() ? "Le bot FLIXORA ne répond pas, réessaie." : m) + ")");
+                            }
+                        } }).start();
+                    }
+                });
+            } });
+        }
+
+        @JavascriptInterface
         public void discordLogin() {
             ui.post(new Runnable() { public void run() {
                 Discord.login(MainActivity.this, new Discord.Done() {

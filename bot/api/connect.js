@@ -1,0 +1,30 @@
+// L'appli FLIXORA (téléphone ou PC) demande l'accès avec la connexion Discord : plus aucun code à coller.
+// Entrée : { token } (jeton Discord de la personne). Sortie : { code, hosts, name } si elle a le rôle FLIXORA.
+const D = require('../lib/discord');
+
+module.exports.config = { api: { bodyParser: false } };
+
+module.exports = async (req, res) => {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  if (req.method !== 'POST') return res.status(405).json({ error: 'POST' });
+  let token = '';
+  try { token = JSON.parse(await D.readBody(req) || '{}').token || ''; } catch (e) {}
+  if (!/^[A-Za-z0-9._-]{10,200}$/.test(token)) return res.status(400).json({ error: 'Connexion Discord invalide' });
+  let me;
+  try {
+    const r = await fetch('https://discord.com/api/v10/users/@me', { headers: { Authorization: 'Bearer ' + token } });
+    if (!r.ok) throw new Error(r.status);
+    me = await r.json();
+  } catch (e) { return res.status(401).json({ error: 'Discord n\'a pas confirmé ta connexion, réessaie.' }); }
+  const g = await D.guildInfo();
+  let ok = String(me.id) === D.OWNER;
+  if (!ok && g.role) {
+    try { const m = await D.api('GET', '/guilds/' + g.guild + '/members/' + me.id); ok = (m.roles || []).includes(g.role); } catch (e) { ok = false; }
+  }
+  if (!ok) return res.status(403).json({ error: 'Tu n\'as pas encore accès. Va sur le serveur Discord, salon FLIXORA, et clique « Demander l\'accès ».', ask: true });
+  const c = await D.catalog();
+  return res.status(200).json({ code: D.userKey(me.id), hosts: c.hosts || [], name: c.name || 'FLIXORA', id: me.id,
+    user: me.global_name || me.username });
+};

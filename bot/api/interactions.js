@@ -1,0 +1,232 @@
+// Bot Discord FLIXORA : toutes les commandes et tous les boutons, 24 h/24 (fait par math_0235)
+const D = require('../lib/discord');
+
+module.exports.config = { api: { bodyParser: false } };
+
+const EPH = 64;                       // message visible seulement par la personne
+const reply = (res, data) => res.status(200).json(data);
+const say = (res, content, extra) => reply(res, { type: 4, data: Object.assign({ content, flags: EPH }, extra || {}) });
+
+function btn(label, id, style, emoji) {
+  return { type: 2, label, custom_id: id, style: style || 2, emoji: emoji ? { name: emoji } : undefined };
+}
+const row = (...b) => ({ type: 1, components: b });
+
+function panel(items) {
+  const nf = items.filter(i => i.type !== 'serie').length;
+  return {
+    embeds: [{
+      title: 'FLIXORA', color: D.RED,
+      description: 'Films et séries en streaming, sur téléphone (appli Android) et sur PC.\n\n' +
+        '🎬 **Demander l\'accès** : ta demande part en privé. Une fois acceptée, connecte-toi avec Discord dans l\'appli.\n' +
+        '🆕 **Nouveautés** · 🔎 **Chercher** · ⭐ **Mieux notés** · 🙋 **Demander un film**',
+      fields: [{ name: 'Catalogue', value: nf + ' films · ' + (items.length - nf) + ' séries' }],
+      footer: { text: 'Accès privé, sur invitation uniquement' }
+    }],
+    components: [
+      row(btn('Demander l\'accès', 'flx:acces', 4, '🎬'), btn('Nouveautés', 'flx:new', 2, '🆕'), btn('Chercher', 'flx:search', 2, '🔎')),
+      row(btn('Mieux notés', 'flx:top', 2, '⭐'), btn('Demander un film', 'flx:req', 2, '🙋'), btn('Reprendre', 'flx:cont', 2, '▶️'))
+    ]
+  };
+}
+
+function card(it) {
+  const bits = [it.type === 'serie' ? 'Série' : 'Film'];
+  if (it.year) bits.push(String(it.year));
+  if (it.type === 'serie' && it.seasons) bits.push(it.seasons + ' saison' + (it.seasons > 1 ? 's' : '') + ' · ' + (it.episodes || 0) + ' épisodes');
+  if (it.genres && it.genres.length) bits.push(it.genres.slice(0, 3).join(', '));
+  if (it.score) bits.push('👍 ' + it.score + ' %');
+  const e = { title: it.title, color: D.RED, description: (it.desc || '').slice(0, 300) || undefined, footer: { text: bits.join(' · ') + '  —  FLIXORA' } };
+  if (it.poster) e.thumbnail = { url: it.poster };
+  return e;
+}
+
+function dice(a, b) {
+  const bg = s => { const o = []; for (let k = 0; k < s.length - 1; k++) o.push(s.slice(k, k + 2)); return o; };
+  const x = bg(a), y = bg(b);
+  if (!x.length || !y.length) return 0;
+  let n = 0; const left = y.slice();
+  for (const g of x) { const k = left.indexOf(g); if (k >= 0) { n++; left.splice(k, 1); } }
+  return 2 * n / (x.length + y.length);
+}
+
+function search(items, q) {
+  const qn = D.norm(q);
+  if (!qn) return [];
+  const exact = items.filter(i => D.norm(i.title) === qn);
+  const part = items.filter(i => !exact.includes(i) && D.norm(i.title).includes(qn));
+  const words = qn.split(' ');
+  const loose = items.filter(i => !exact.includes(i) && !part.includes(i) && words.every(w => D.norm(i.title).includes(w)));
+  const seen = exact.concat(part, loose);
+  const fuzzy = items.filter(i => !seen.includes(i)).map(i => [i, dice(qn, D.norm(i.title))])     // fautes de frappe
+    .filter(x => x[1] >= 0.6).sort((a, b) => b[1] - a[1]).map(x => x[0]);
+  return seen.concat(fuzzy).slice(0, 5);
+}
+
+function cards(res, items, title, empty) {
+  if (!items.length) return say(res, empty);
+  return say(res, '**' + title + '**', { embeds: items.slice(0, 6).map(card) });
+}
+
+function welcome() {
+  return {
+    embeds: [{
+      title: '🎉 Bienvenue sur FLIXORA !', color: D.RED,
+      description: 'Ton accès est accepté. Pas de code : ouvre FLIXORA et **connecte-toi avec Discord**, c\'est tout.\n' +
+        'Ton téléphone et ton PC sont reliés : tu reprends ton film là où tu l\'as arrêté.',
+      fields: [
+        { name: '📱 Téléphone (Android)', value: '[Télécharger FLIXORA.apk](https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.apk)' },
+        { name: '💻 PC (Windows)', value: '[Télécharger FLIXORA.exe](https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.exe)' }
+      ]
+    }]
+  };
+}
+
+async function dm(uid, msg) {
+  const ch = await D.api('POST', '/users/@me/channels', { recipient_id: String(uid) });
+  return D.api('POST', '/channels/' + ch.id + '/messages', msg);
+}
+
+const userOf = i => (i.member && i.member.user) || i.user || {};
+const field = (i, id) => {
+  for (const r of (i.data.components || [])) for (const c of (r.components || [])) if (c.custom_id === id) return c.value || '';
+  return '';
+};
+
+async function hasRole(uid, member) {
+  const g = await D.guildInfo();
+  if (!g.role) return false;
+  if (member && member.roles) return member.roles.includes(g.role);
+  try { const m = await D.api('GET', '/guilds/' + g.guild + '/members/' + uid); return (m.roles || []).includes(g.role); }
+  catch (e) { return false; }
+}
+
+async function askAccess(res, i) {
+  const u = userOf(i);
+  if (String(u.id) === D.OWNER) return say(res, 'Tu es le propriétaire : connecte-toi simplement avec Discord dans FLIXORA.');
+  if (await hasRole(u.id, i.member)) {
+    try { await dm(u.id, welcome()); } catch (e) {}
+    return say(res, '✅ Tu as déjà accès : ouvre FLIXORA et connecte-toi avec Discord. (Je t\'ai renvoyé les liens en privé.)');
+  }
+  const created = u.id ? new Date(Number((BigInt(u.id) >> 22n) + 1420070400000n)).toLocaleDateString('fr-BE') : '?';
+  const av = u.avatar ? 'https://cdn.discordapp.com/avatars/' + u.id + '/' + u.avatar + '.png?size=128' : undefined;
+  await dm(D.OWNER, {
+    embeds: [{
+      title: 'Nouvelle demande d\'accès à FLIXORA', color: D.RED,
+      description: '**' + (u.global_name || u.username) + '** (' + u.username + ') veut regarder tes films et séries.\nCompte Discord créé le ' + created + '.',
+      thumbnail: av ? { url: av } : undefined
+    }],
+    components: [row(btn('Accepter', 'flx:ok:' + u.id, 3, '✅'), btn('Refuser', 'flx:no:' + u.id, 2, '✖️'))]
+  });
+  return say(res, '📨 Demande envoyée ! Tu recevras la réponse en message privé (laisse-les ouverts).');
+}
+
+async function decide(res, i, ok, uid) {
+  if (String(userOf(i).id) !== D.OWNER) return say(res, 'Seul le propriétaire peut répondre.');
+  const g = await D.guildInfo();
+  let user = null;
+  try { user = await D.api('GET', '/users/' + uid); } catch (e) {}
+  const who = user ? (user.global_name || user.username) : uid;
+  if (ok) {
+    if (!g.role) return say(res, 'Le rôle « FLIXORA » est introuvable : ouvre l\'adresse /api/setup du bot pour le créer.');
+    try { await D.api('PUT', '/guilds/' + g.guild + '/members/' + uid + '/roles/' + g.role); }
+    catch (e) { return say(res, 'Impossible de donner le rôle (' + e.message + '). Le rôle du bot doit être AU-DESSUS du rôle FLIXORA dans les paramètres du serveur.'); }
+    let sent = true;
+    try { await dm(uid, welcome()); } catch (e) { sent = false; }
+    return reply(res, { type: 7, data: { content: '✅ **Accepté** : ' + who + (sent ? ' a reçu les liens en privé.' : ' (ses messages privés sont fermés, préviens-le toi-même).'), components: [] } });
+  }
+  try { await dm(uid, { content: 'Désolé, ta demande d\'accès à FLIXORA n\'a pas été acceptée.' }); } catch (e) {}
+  return reply(res, { type: 7, data: { content: '✖️ **Refusé** : ' + who + '.', components: [] } });
+}
+
+async function filmRequest(res, i) {
+  const g = await D.guildInfo();
+  const u = userOf(i);
+  const title = field(i, 't').slice(0, 100), more = field(i, 'd').slice(0, 300);
+  if (!g.req) return say(res, 'Le salon des demandes n\'existe pas encore (le propriétaire doit ouvrir /api/setup).');
+  const items = (await D.catalog()).items || [];
+  const already = search(items, title)[0];
+  if (already && D.norm(already.title) === D.norm(title)) return say(res, '« ' + already.title + ' » est déjà sur FLIXORA 🎉', { embeds: [card(already)] });
+  await D.api('POST', '/channels/' + g.req + '/messages', {
+    embeds: [{ title: '🙋 ' + title, color: D.RED, description: (more || '') + '\n\nDemandé par <@' + u.id + '>' }],
+    components: [row(btn('Ajouté', 'flx:radd:' + u.id, 3, '✅'), btn('Pas possible', 'flx:rno:' + u.id, 2, '✖️'))]
+  });
+  return say(res, '🙋 Demande envoyée pour « ' + title + ' ». Tu seras prévenu en privé quand il sera ajouté.');
+}
+
+async function requestDone(res, i, ok, uid) {
+  if (String(userOf(i).id) !== D.OWNER) return say(res, 'Seul le propriétaire peut répondre.');
+  const title = ((i.message.embeds || [])[0] || {}).title || 'ta demande';
+  try { await dm(uid, { content: ok ? '🎉 ' + title.replace(/^🙋\s*/, '') + ' est maintenant sur FLIXORA !' : 'Ta demande « ' + title.replace(/^🙋\s*/, '') + ' » ne pourra pas être ajoutée, désolé.' }); } catch (e) {}
+  const e = Object.assign({}, (i.message.embeds || [])[0], { color: ok ? 0x46D369 : 0x666666 });
+  e.title = (ok ? '✅ ' : '✖️ ') + title.replace(/^🙋\s*/, '');
+  return reply(res, { type: 7, data: { embeds: [e], components: [] } });
+}
+
+async function resume(res, i) {
+  const u = userOf(i);
+  const c = await D.catalog();
+  if (!c.pc) return say(res, 'Ton PC FLIXORA n\'a pas encore donné son adresse au bot.');
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 2500);
+    const r = await fetch(c.pc.replace(/\/$/, '') + '/api/bot/continue?uid=' + u.id, { signal: ctl.signal, headers: { 'X-Code': D.userKey(u.id) } });
+    const d = await r.json();
+    if (!d.items || !d.items.length) return say(res, 'Rien en cours pour toi. Lance un film dans FLIXORA !');
+    return say(res, '**▶️ Tu étais en train de regarder**\n' + d.items.slice(0, 8).map(x => '• **' + x.title + '**' + (x.sub ? ' — ' + x.sub : '') + (x.left ? '  (' + x.left + ' restantes)' : '')).join('\n'));
+  } catch (e) {
+    return say(res, '💤 Le PC FLIXORA est éteint pour le moment : réessaie plus tard.');
+  }
+}
+
+module.exports = async (req, res) => {
+  if (req.method !== 'POST') return res.status(200).send('Bot FLIXORA en ligne ✔');
+  const raw = await D.readBody(req);
+  if (!D.verify(raw, req.headers['x-signature-ed25519'] || '', req.headers['x-signature-timestamp'] || '')) return res.status(401).send('signature');
+  const i = JSON.parse(raw);
+  if (i.type === 1) return reply(res, { type: 1 });          // Discord vérifie que le bot répond
+  try {
+    if (i.type === 2) {                                       // commandes /…
+      const n = i.data.name, opt = k => ((i.data.options || []).find(o => o.name === k) || {}).value;
+      const items = n === 'acces' || n === 'continuer' || n === 'retirer' ? [] : ((await D.catalog()).items || []);
+      if (n === 'flixora') return say(res, null, panel(items));
+      if (n === 'panneau') {
+        if (String(userOf(i).id) !== D.OWNER) return say(res, 'Seul le propriétaire peut poser le panneau.');
+        return reply(res, { type: 4, data: panel(items) });
+      }
+      if (n === 'film') return cards(res, search(items, opt('titre') || ''), '🔎 « ' + (opt('titre') || '') + ' »', '❌ « ' + (opt('titre') || '') + ' » n\'est pas (encore) sur FLIXORA. Tu peux le demander avec le bouton 🙋.');
+      if (n === 'nouveautes') return cards(res, items.slice().sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 6), '🆕 Les derniers ajouts', 'Le catalogue est vide pour l\'instant.');
+      if (n === 'acces') return askAccess(res, i);
+      if (n === 'continuer') return resume(res, i);
+      if (n === 'retirer') {
+        if (String(userOf(i).id) !== D.OWNER) return say(res, 'Seul le propriétaire peut faire ça.');
+        const g = await D.guildInfo(), uid = opt('membre');
+        try { await D.api('DELETE', '/guilds/' + g.guild + '/members/' + uid + '/roles/' + g.role); } catch (e) { return say(res, 'Impossible : ' + e.message); }
+        return say(res, '🚫 Accès retiré à <@' + uid + '>. Il ne peut plus rien regarder.');
+      }
+      return say(res, 'Commande inconnue.');
+    }
+    if (i.type === 3) {                                       // boutons
+      const id = i.data.custom_id;
+      if (id === 'flx:acces') return askAccess(res, i);
+      if (id === 'flx:cont') return resume(res, i);
+      if (id === 'flx:search') return reply(res, { type: 9, data: { custom_id: 'flx:searchq', title: 'Chercher sur FLIXORA', components: [row({ type: 4, custom_id: 'q', label: 'Titre du film ou de la série', style: 1, max_length: 80, required: true })] } });
+      if (id === 'flx:req') return reply(res, { type: 9, data: { custom_id: 'flx:reqm', title: 'Demander un film ou une série', components: [
+        row({ type: 4, custom_id: 't', label: 'Titre', style: 1, max_length: 100, required: true }),
+        row({ type: 4, custom_id: 'd', label: 'Précisions (année, saison…)', style: 2, max_length: 300, required: false })] } });
+      if (id.startsWith('flx:ok:') || id.startsWith('flx:no:')) return decide(res, i, id.startsWith('flx:ok:'), id.split(':')[2]);
+      if (id.startsWith('flx:radd:') || id.startsWith('flx:rno:')) return requestDone(res, i, id.startsWith('flx:radd:'), id.split(':')[2]);
+      const items = (await D.catalog()).items || [];
+      if (id === 'flx:new') return cards(res, items.slice().sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 6), '🆕 Les derniers ajouts', 'Le catalogue est vide pour l\'instant.');
+      if (id === 'flx:top') return cards(res, items.filter(x => x.score).sort((a, b) => b.score * 10 + (b.votes || 0) - a.score * 10 - (a.votes || 0)).slice(0, 6), '⭐ Les mieux notés', 'Personne n\'a encore noté de titre (👍 Noter dans l\'appli).');
+      return say(res, 'Bouton inconnu.');
+    }
+    if (i.type === 5) {                                       // formulaires
+      const id = i.data.custom_id;
+      if (id === 'flx:searchq') { const q = field(i, 'q'); return cards(res, search((await D.catalog()).items || [], q), '🔎 « ' + q + ' »', '❌ « ' + q + ' » n\'est pas (encore) sur FLIXORA. Tu peux le demander avec le bouton 🙋.'); }
+      if (id === 'flx:reqm') return filmRequest(res, i);
+    }
+    return say(res, 'Action inconnue.');
+  } catch (e) {
+    return say(res, 'Oups, une erreur est survenue (' + String(e.message || e).slice(0, 120) + '). Réessaie.');
+  }
+};

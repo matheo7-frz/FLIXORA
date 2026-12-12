@@ -101,7 +101,7 @@ namespace Flixora
 
         Label status, title;
         TextBox codeBox;
-        Button mainBtn, otherBtn, tsBtn;
+        Button mainBtn, otherBtn, tsBtn, dcBtn;
         Config cfg;
         volatile bool busy;
 
@@ -113,7 +113,7 @@ namespace Flixora
             FormBorderStyle = FormBorderStyle.FixedSingle;
             MaximizeBox = false;
             StartPosition = FormStartPosition.CenterScreen;
-            ClientSize = new Size(520, 440);
+            ClientSize = new Size(520, 500);
             Font = new Font("Segoe UI", 10f);
             try { Icon = Icon.ExtractAssociatedIcon(Application.ExecutablePath); } catch { }
 
@@ -143,23 +143,29 @@ namespace Flixora
             codeBox.ForeColor = TXT;
             codeBox.BorderStyle = BorderStyle.FixedSingle;
             codeBox.Font = new Font("Consolas", 10f);
-            codeBox.SetBounds(60, 206, 400, 28);
+            codeBox.SetBounds(60, 262, 400, 28);
             codeBox.KeyDown += delegate (object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; OnMain(); } };
             Controls.Add(codeBox);
+
+            dcBtn = MakeButton("Se connecter avec Discord", true);
+            dcBtn.BackColor = Color.FromArgb(88, 101, 242);
+            dcBtn.SetBounds(60, 206, 400, 44);
+            dcBtn.Click += delegate { DiscordConnect(); };
+            Controls.Add(dcBtn);
 
             status = new Label();
             status.ForeColor = DIM;
             status.TextAlign = ContentAlignment.MiddleCenter;
-            status.SetBounds(30, 244, 460, 48);
+            status.SetBounds(30, 298, 460, 48);
             Controls.Add(status);
 
             mainBtn = MakeButton("Se connecter", true);
-            mainBtn.SetBounds(60, 300, 400, 42);
+            mainBtn.SetBounds(60, 352, 400, 40);
             mainBtn.Click += delegate { OnMain(); };
             Controls.Add(mainBtn);
 
             tsBtn = MakeButton("", false);
-            tsBtn.SetBounds(60, 350, 400, 34);
+            tsBtn.SetBounds(60, 402, 400, 34);
             tsBtn.BackColor = PANEL;
             tsBtn.ForeColor = TXT;
             tsBtn.Click += delegate { OpenTailscale(); };
@@ -167,7 +173,7 @@ namespace Flixora
             RefreshTsButton();
 
             otherBtn = MakeButton("Changer de code d'invitation", false);
-            otherBtn.SetBounds(60, 392, 400, 32);
+            otherBtn.SetBounds(60, 446, 400, 32);
             otherBtn.Click += delegate { Config.Forget(); cfg = null; ShowCodeScreen(""); };
             Controls.Add(otherBtn);
 
@@ -228,7 +234,8 @@ namespace Flixora
 
         void ShowCodeScreen(string msg)
         {
-            title.Text = "Colle le code d'invitation que tu as reçu\n(il commence par FLIXORA-)";
+            title.Text = "Connecte-toi avec Discord (il faut avoir été accepté sur le serveur Discord)\nou colle un code d'invitation FLIXORA-…";
+            dcBtn.Visible = true;
             codeBox.Visible = true;
             codeBox.Text = "";
             otherBtn.Visible = false;
@@ -257,11 +264,75 @@ namespace Flixora
             Connect();
         }
 
+        /// connexion avec Discord : le bot FLIXORA vérifie que tu as été accepté et donne l'adresse du PC (plus de code)
+        void DiscordConnect()
+        {
+            if (busy) return;
+            busy = true;
+            SetStatus("Ouverture de Discord…", false);
+            DiscordWindow.Ask(this, delegate (string token)
+            {
+                if (string.IsNullOrEmpty(token)) { busy = false; SetStatus("Connexion Discord annulée.", true); return; }
+                SetStatus("Vérification de ton accès…", false);
+                Thread t = new Thread(delegate ()
+                {
+                    string err = null; Config c = null;
+                    try
+                    {
+                        string bot = CloudBot();
+                        if (bot == "") throw new Exception("Le bot FLIXORA n'est pas encore en ligne. Demande un code d'invitation.");
+                        HttpWebRequest r = (HttpWebRequest)WebRequest.Create(bot.TrimEnd('/') + "/api/connect");
+                        r.Method = "POST"; r.ContentType = "application/json"; r.Timeout = 15000;
+                        byte[] body = Encoding.UTF8.GetBytes("{\"token\":\"" + token + "\"}");
+                        using (Stream st = r.GetRequestStream()) st.Write(body, 0, body.Length);
+                        string txt;
+                        try { using (var resp = (HttpWebResponse)r.GetResponse()) using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) txt = sr.ReadToEnd(); }
+                        catch (WebException we) { if (we.Response == null) throw; using (var sr = new StreamReader(we.Response.GetResponseStream(), Encoding.UTF8)) txt = sr.ReadToEnd(); }
+                        var d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(txt);
+                        if (d.ContainsKey("error")) throw new Exception(Convert.ToString(d["error"]));
+                        c = new Config();
+                        c.Key = Convert.ToString(d["code"]);
+                        c.Name = d.ContainsKey("name") ? Convert.ToString(d["name"]) : "PC";
+                        c.Who = d.ContainsKey("user") ? Convert.ToString(d["user"]) : "";
+                        if (d.ContainsKey("hosts") && d["hosts"] is IEnumerable)
+                            foreach (object h in (IEnumerable)d["hosts"]) c.Hosts.Add(Convert.ToString(h));
+                        if (c.Hosts.Count == 0) throw new Exception("Le PC FLIXORA n'a pas encore donné son adresse au bot. Réessaie dans quelques minutes.");
+                    }
+                    catch (Exception ex) { err = ex.Message; }
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        busy = false;
+                        if (err != null) { SetStatus(err, true); return; }
+                        cfg = c; cfg.Save(); Connect();
+                    });
+                });
+                t.IsBackground = true;
+                t.Start();
+            });
+        }
+
+        /// adresse du bot FLIXORA sur le cloud (fichier cloud.json du dépôt GitHub)
+        static string CloudBot()
+        {
+            try
+            {
+                var r = (HttpWebRequest)WebRequest.Create("https://raw.githubusercontent.com/matheo7-frz/FLIXORA/main/cloud.json?t=" + DateTime.Now.Ticks);
+                r.Timeout = 10000;
+                using (var resp = r.GetResponse()) using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                {
+                    var d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(sr.ReadToEnd());
+                    return d.ContainsKey("bot") ? Convert.ToString(d["bot"]) : "";
+                }
+            }
+            catch { return ""; }
+        }
+
         void Connect()
         {
             if (cfg == null) { ShowCodeScreen(""); return; }
             busy = true;
             codeBox.Visible = false;
+            dcBtn.Visible = false;
             otherBtn.Visible = false;
             mainBtn.Enabled = false;
             mainBtn.Text = "Connexion…";
@@ -305,6 +376,7 @@ namespace Flixora
             c.Save();
             SetStatus("Ouverture de FLIXORA…", false);
             string url = Url(host) + "/app?k=" + Uri.EscapeDataString(c.Key);
+            if (c.Who != "") url += "&n=" + Uri.EscapeDataString(c.Who);
             // 1) la vraie fenêtre FLIXORA ; 2) si le moteur Windows manque, l'ancienne méthode (Edge sans barre d'adresse)
             if (Engine.Ready)
             {
@@ -473,6 +545,50 @@ namespace Flixora
     }
 
     /// la fenêtre FLIXORA : l'appli affichée directement, sans barre d'adresse ni navigateur
+    /// la vraie page de connexion Discord, dans une petite fenêtre ; renvoie le jeton (ou "" si annulé)
+    static class DiscordWindow
+    {
+        public const string Client = "1577735928166748383";
+        public const string Redirect = "https://flixora.app/discord";
+
+        public static void Ask(Form owner, Action<string> done)
+        {
+            Form f = new Form();
+            f.Text = "Connexion avec Discord";
+            f.Size = new Size(540, 800);
+            f.StartPosition = FormStartPosition.CenterParent;
+            f.BackColor = Color.Black;
+            if (owner != null && owner.Icon != null) f.Icon = owner.Icon;
+            var w = new Microsoft.Web.WebView2.WinForms.WebView2();
+            w.Dock = DockStyle.Fill;
+            w.DefaultBackgroundColor = Color.Black;
+            f.Controls.Add(w);
+            string token = null;
+            f.Shown += async delegate
+            {
+                try
+                {
+                    Directory.CreateDirectory(Engine.DataDir);
+                    var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, Engine.DataDir);
+                    await w.EnsureCoreWebView2Async(env);
+                    w.CoreWebView2.NavigationStarting += delegate (object s2, Microsoft.Web.WebView2.Core.CoreWebView2NavigationStartingEventArgs e2)
+                    {
+                        if (e2.Uri == null || !e2.Uri.StartsWith(Redirect)) return;
+                        e2.Cancel = true;
+                        var mt = System.Text.RegularExpressions.Regex.Match(e2.Uri, "access_token=([A-Za-z0-9._-]+)");
+                        token = mt.Success ? mt.Groups[1].Value : "";
+                        f.Close();
+                    };
+                    w.CoreWebView2.Navigate("https://discord.com/oauth2/authorize?client_id=" + Client +
+                        "&response_type=token&scope=identify&redirect_uri=" + Uri.EscapeDataString(Redirect));
+                }
+                catch { f.Close(); }
+            };
+            f.FormClosed += delegate { done(token ?? ""); };
+            f.Show(owner);
+        }
+    }
+
     class AppWindow : Form
     {
         readonly Microsoft.Web.WebView2.WinForms.WebView2 web;

@@ -1,0 +1,94 @@
+// Outils Discord pour le bot FLIXORA (sans aucune dépendance)
+const crypto = require('crypto');
+
+const API = 'https://discord.com/api/v10';
+const TOKEN = process.env.DISCORD_TOKEN || '';
+const OWNER = process.env.OWNER_ID || '1579496942663114853';   // seul toi acceptes et gères
+const RED = 0xE50914;
+const REPO = 'matheo7-frz/FLIXORA';
+
+function appId() {
+  try { return Buffer.from(TOKEN.split('.')[0], 'base64').toString(); } catch (e) { return ''; }
+}
+
+/** vérifie que la requête vient bien de Discord (signature Ed25519) */
+function verify(raw, sig, ts) {
+  try {
+    const pub = process.env.DISCORD_PUBLIC_KEY || '';
+    const key = crypto.createPublicKey({
+      key: Buffer.concat([Buffer.from('302a300506032b6570032100', 'hex'), Buffer.from(pub, 'hex')]),
+      format: 'der', type: 'spki'
+    });
+    return crypto.verify(null, Buffer.from(ts + raw), key, Buffer.from(sig, 'hex'));
+  } catch (e) { return false; }
+}
+
+async function api(method, path, body, timeout) {
+  const ctl = new AbortController();
+  const t = setTimeout(() => ctl.abort(), timeout || 4000);
+  try {
+    const r = await fetch(API + path, {
+      method, signal: ctl.signal,
+      headers: { Authorization: 'Bot ' + TOKEN, 'Content-Type': 'application/json', 'User-Agent': 'FLIXORA bot (math_0235)' },
+      body: body === undefined ? undefined : JSON.stringify(body)
+    });
+    const txt = await r.text();
+    let data = null; try { data = txt ? JSON.parse(txt) : null; } catch (e) { data = txt; }
+    if (!r.ok) { const err = new Error('Discord ' + r.status + ' ' + (data && data.message || '')); err.status = r.status; throw err; }
+    return data;
+  } finally { clearTimeout(t); }
+}
+
+// ---- ton serveur Discord, le rôle FLIXORA et les salons privés du bot (trouvés par leur nom, gardés en mémoire)
+const mem = { at: 0 };
+async function guildInfo() {
+  if (mem.guild && Date.now() - mem.at < 10 * 60 * 1000) return mem;
+  const gid = process.env.GUILD_ID || ((await api('GET', '/users/@me/guilds')) || [])[0]?.id;
+  if (!gid) throw new Error('Le bot n\'est sur aucun serveur');
+  const roles = await api('GET', '/guilds/' + gid + '/roles');
+  const chans = await api('GET', '/guilds/' + gid + '/channels');
+  mem.guild = gid;
+  mem.role = (roles.find(r => r.name === 'FLIXORA') || {}).id || '';
+  mem.data = (chans.find(c => c.name === 'flixora-donnees') || {}).id || '';
+  mem.req = (chans.find(c => c.name === 'flixora-demandes') || {}).id || '';
+  mem.at = Date.now();
+  return mem;
+}
+
+/** le catalogue envoyé par ton PC (dernier fichier catalogue.json du salon privé), gardé 60 s */
+const cat = { at: 0, data: null };
+async function catalog() {
+  if (cat.data && Date.now() - cat.at < 60 * 1000) return cat.data;
+  const g = await guildInfo();
+  if (!g.data) return { items: [] };
+  const msgs = await api('GET', '/channels/' + g.data + '/messages?limit=10');
+  for (const m of msgs || []) {
+    const a = (m.attachments || []).find(x => x.filename === 'catalogue.json');
+    if (!a) continue;
+    const r = await fetch(a.url);
+    cat.data = await r.json();
+    cat.at = Date.now();
+    return cat.data;
+  }
+  return { items: [] };
+}
+
+function norm(s) {
+  return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim();
+}
+
+/** clé de connexion d'un compte Discord accepté (le PC sait la vérifier avec le même secret) */
+function userKey(uid) {
+  const h = crypto.createHmac('sha256', process.env.FLIXORA_SECRET || '').update(String(uid)).digest('hex').slice(0, 32);
+  return 'dc:' + uid + ':' + h;
+}
+
+async function readBody(req) {
+  if (typeof req.body === 'string') return req.body;
+  if (Buffer.isBuffer(req.body)) return req.body.toString('utf8');
+  const chunks = [];
+  for await (const c of req) chunks.push(c);
+  return Buffer.concat(chunks).toString('utf8');
+}
+
+module.exports = { api, verify, appId, guildInfo, catalog, norm, userKey, readBody, OWNER, RED, REPO, TOKEN };
