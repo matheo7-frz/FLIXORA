@@ -221,6 +221,59 @@ _SEND_LOCK = threading.Lock()
 _STORE_LOCK = threading.Lock()
 
 
+PERSO_FILE = os.path.join(BASE, "flixora_perso.json")
+PERSO_DIR = os.path.join(BASE, "affiches")
+GENRE_LIST = ["Action", "Aventure", "Animation", "Animé", "Comédie", "Comédie dramatique", "Crime", "Documentaire",
+              "Drame", "Famille", "Fantastique", "Guerre", "Historique", "Horreur", "Jeunesse", "Musique", "Mystère",
+              "Policier", "Romance", "Science-fiction", "Sport", "Super-héros", "Thriller", "Western"]
+_PERSO = {"data": None}
+
+
+def perso():
+    """tes choix à toi : genres et affiches de chaque titre, et affiches automatiques oui/non"""
+    if _PERSO["data"] is None:
+        try:
+            with open(PERSO_FILE, encoding="utf-8") as f:
+                _PERSO["data"] = json.load(f)
+        except Exception:
+            _PERSO["data"] = {}
+        _PERSO["data"].setdefault("titles", {})
+        _PERSO["data"].setdefault("auto_posters", True)
+    return _PERSO["data"]
+
+
+def perso_save():
+    try:
+        tmp = PERSO_FILE + ".tmp"
+        with open(tmp, "w", encoding="utf-8") as f:
+            json.dump(perso(), f, ensure_ascii=False, indent=1)
+        os.replace(tmp, PERSO_FILE)
+    except Exception:
+        pass
+
+
+def perso_key(it):
+    return ("serie" if it.get("type") == "serie" else "film") + "|" + norm(it.get("title", ""))
+
+
+def perso_set(it, genres=None, img_src=None, reset_img=False):
+    """enregistre tes choix pour un titre ; l'image est copiée dans le dossier « affiches » (rien n'est déplacé)"""
+    t = perso()["titles"].setdefault(perso_key(it), {"title": it.get("title", "")})
+    if genres is not None:
+        t["genres"] = [g for g in genres if g]
+    if reset_img:
+        t.pop("img", None)
+    elif img_src:
+        os.makedirs(PERSO_DIR, exist_ok=True)
+        ext = os.path.splitext(img_src)[1].lower() or ".jpg"
+        dst = os.path.join(PERSO_DIR, hashlib.sha1(perso_key(it).encode("utf-8")).hexdigest()[:16] + ext)
+        shutil.copyfile(img_src, dst)
+        t["img"] = dst
+    if not t.get("genres") and not t.get("img") and "genres" not in t:
+        perso()["titles"].pop(perso_key(it), None)
+    perso_save()
+
+
 REVIEWS_FILE = os.path.join(BASE, "flixora_avis.json")
 _REV_LOCK = threading.Lock()
 _REV = {"data": None}
@@ -1949,12 +2002,8 @@ class Library:
     def _img(self, item_id, path, video=None, online=None):
         """enregistre l'image d'un élément et renvoie sa version (ou '')
         ordre : ton image (si elle est assez nette) > affiche HD trouvée sur internet > image tirée de la vidéo"""
-        if path and online:
-            sz = image_size(path)
-            if sz and sz[1] < 700:
-                hd = self.online.poster(*online)    # ton image est petite ou floue : on prend l'affiche HD
-                if hd:
-                    path = hd
+        if online and not perso().get("auto_posters", True):
+            online = None                       # affiches automatiques coupées : seulement tes images
         if not path and online:
             path = self.online.poster(*online)
         if path:
@@ -1990,6 +2039,21 @@ class Library:
             except Exception:
                 pass
             self.thumb_pending.discard(item_id)
+
+    def _apply_perso(self, items):
+        """tes genres et tes affiches passent avant tout ce qui est trouvé automatiquement"""
+        titles = perso()["titles"]
+        for it in items:
+            o = titles.get(perso_key(it))
+            if not o:
+                continue
+            if "genres" in o:
+                it["genres"] = list(o["genres"])
+                it["genres_mine"] = 1
+            img = o.get("img")
+            if img and os.path.isfile(img):
+                self.images[it["id"]] = img
+                it["img"] = "p%d" % int(os.path.getmtime(img))
 
     def _add_info(self, item, kind, title, year):
         inf = self.online.info(kind, title, year)
@@ -2270,6 +2334,7 @@ class Library:
                                 e["intro"] = iv
             except Exception:
                 pass
+            self._apply_perso(items)
             self.local_items = items
             self.catalog = {"app": APP_NAME, "name": socket.gethostname(), "hosts": all_hosts(),
                             "wake": self._wake, "relay": self.server.cfg.get("relay", ""),
@@ -7818,6 +7883,191 @@ def run_gui():
             refresh_dav()
         root.after(30000, tick_store)
     root.after(4000, tick_store)
+
+    # ================================================================== Mes titres (genres et affiches)
+    p = page("mine", "Mes titres", "Mes titres", "Choisis toi-même les genres et l'affiche de chaque film et série.")
+
+    def rescan_bg(msg):
+        log_queue.put(time.strftime("%H:%M:%S  ") + msg)
+        threading.Thread(target=server.library.scan, daemon=True).start()
+
+    b = section(p, "Affiches automatiques",
+                "Activé : FLIXORA cherche une affiche sur Internet seulement pour les titres où tu n'as pas mis d'image. "
+                "Désactivé : jamais d'affiche d'Internet, seulement les tiennes (ou une image tirée de la vidéo). Tes choix passent toujours avant.")
+    auto_var = tk.BooleanVar(value=perso().get("auto_posters", True))
+
+    def auto_toggle():
+        perso()["auto_posters"] = bool(auto_var.get())
+        perso_save()
+        rescan_bg("Affiches automatiques " + ("activées" if auto_var.get() else "désactivées"))
+    tk.Checkbutton(b, text="Chercher les affiches sur Internet", variable=auto_var, command=auto_toggle, bg=PANEL, fg=TXT,
+                   selectcolor=BG, activebackground=PANEL, activeforeground=TXT, font=(F, 10), bd=0, highlightthickness=0).pack(anchor="w")
+
+    b = section(p, "Modifier un titre", "Clique sur un film ou une série, coche ses genres, choisis son affiche, puis enregistre. "
+                "Les téléphones et le site voient le changement tout de suite.")
+    wrap = tk.Frame(b, bg=PANEL)
+    wrap.pack(fill="x")
+    left = tk.Frame(wrap, bg=PANEL)
+    left.pack(side="left", fill="y")
+    q_var = tk.StringVar()
+    tk.Label(left, text="Rechercher un titre", fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
+    tk.Entry(left, textvariable=q_var, bg=BG, fg=TXT, insertbackground=TXT, relief="flat", highlightthickness=0, bd=0,
+             font=(F, 10), width=30).pack(fill="x", ipady=6, ipadx=6)
+    lb = tk.Listbox(left, height=18, bg=BG, fg=TXT, selectbackground=RED, selectforeground="white", relief="flat",
+                    highlightthickness=0, bd=0, font=(F, 10), activestyle="none", exportselection=False, width=28)
+    lb.pack(fill="both", expand=True, pady=(8, 0))
+    right = tk.Frame(wrap, bg=PANEL)
+    right.pack(side="left", fill="both", expand=True, padx=(20, 0))
+    shown = {"items": [], "it": None, "img": None}
+
+    def titles():
+        its = [i for i in (server.library.local_items or []) if i.get("type") in ("film", "serie")]
+        qn = norm(q_var.get())
+        if qn:
+            its = [i for i in its if qn in norm(i.get("title", ""))]
+        return sorted(its, key=lambda i: norm(i.get("title", "")))
+
+    def fill_list(*_):
+        shown["items"] = titles()
+        lb.delete(0, "end")
+        for i in shown["items"]:
+            mine = perso()["titles"].get(perso_key(i)) or {}
+            mark = "  ★" if mine.get("img") or "genres" in mine else ""
+            lb.insert("end", ("Série  ·  " if i.get("type") == "serie" else "Film  ·  ") + i.get("title", "?") + mark)
+    q_var.trace_add("write", fill_list)
+
+    t_lbl = tk.Label(right, text="Choisis un titre dans la liste", fg=TXT, bg=PANEL, font=(FS, 13), anchor="w", justify="left")
+    t_lbl.pack(anchor="w")
+    row = tk.Frame(right, bg=PANEL)
+    row.pack(fill="x", pady=(10, 0))
+    poster = tk.Label(row, bg=BG, width=18, height=12, fg=DIM, font=(F, 9), text="Affiche")
+    poster.pack(side="left", anchor="n")
+    pinfo = tk.Frame(row, bg=PANEL)
+    pinfo.pack(side="left", fill="both", expand=True, padx=(16, 0))
+    img_lbl = tk.Label(pinfo, text="", fg=DIM, bg=PANEL, font=(F, 9), justify="left", wraplength=360, anchor="w")
+    img_lbl.pack(anchor="w")
+    prow = tk.Frame(pinfo, bg=PANEL)
+    prow.pack(anchor="w", pady=(8, 0))
+    tk.Label(right, text="Genres", fg=DIM, bg=PANEL, font=(FS, 10)).pack(anchor="w", pady=(14, 4))
+    gbox = tk.Frame(right, bg=PANEL)
+    gbox.pack(anchor="w")
+    gvars = {}
+    for k, g in enumerate(GENRE_LIST):
+        v = tk.BooleanVar()
+        gvars[g] = v
+        tk.Checkbutton(gbox, text=g, variable=v, bg=PANEL, fg=TXT, selectcolor=BG, activebackground=PANEL, activeforeground=TXT,
+                       font=(F, 9), bd=0, highlightthickness=0, anchor="w", width=16).grid(row=k // 3, column=k % 3, sticky="w")
+    orow = tk.Frame(right, bg=PANEL)
+    orow.pack(fill="x", pady=(8, 0))
+    tk.Label(orow, text="Autres genres (séparés par des virgules)", fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
+    other_var = tk.StringVar()
+    tk.Entry(orow, textvariable=other_var, bg=BG, fg=TXT, insertbackground=TXT, relief="flat", highlightthickness=0, bd=0,
+             font=(F, 10)).pack(fill="x", ipady=5, ipadx=6, pady=(3, 0))
+    brow = tk.Frame(right, bg=PANEL)
+    brow.pack(anchor="w", pady=(12, 0))
+
+    def show_poster(path):
+        shown["img"] = None
+        poster.config(image="", text="Affiche", width=18, height=12)
+        if not path or not os.path.isfile(path):
+            return
+        try:
+            from PIL import Image as _I, ImageTk as _IT
+            im = _I.open(path)
+            im.thumbnail((140, 210))
+            shown["img"] = _IT.PhotoImage(im)
+        except Exception:
+            src_ = path
+            ff_ = server.library.ffmpeg
+            if not path.lower().endswith(".png") and ff_:      # sans Pillow : ffmpeg fait un petit PNG pour l'aperçu
+                src_ = os.path.join(server.library.cache_dir, "apercu_affiche.png")
+                try:
+                    subprocess.run([ff_, "-y", "-loglevel", "error", "-i", path, "-vf", "scale=-2:210", "-frames:v", "1", src_],
+                                   timeout=20, creationflags=NO_WINDOW)
+                except Exception:
+                    src_ = path
+            try:
+                ph = tk.PhotoImage(file=src_)
+                f_ = max(1, ph.height() // 210)
+                shown["img"] = ph.subsample(f_, f_)
+            except Exception:
+                shown["img"] = None
+        if shown["img"]:
+            poster.config(image=shown["img"], text="", width=0, height=0)
+
+    def select(_=None):
+        sel = lb.curselection()
+        if not sel:
+            return
+        it = shown["items"][sel[0]]
+        shown["it"] = it
+        mine = perso()["titles"].get(perso_key(it)) or {}
+        t_lbl.config(text=it.get("title", "?") + ("  (%s)" % it["year"] if it.get("year") else "") +
+                     ("  ·  Série" if it.get("type") == "serie" else "  ·  Film"))
+        cur = server.library.images.get(it.get("id"))
+        img_lbl.config(text=("Ton affiche à toi" if mine.get("img") else "Affiche automatique" if cur else "Pas encore d'affiche") +
+                       ("\n" + os.path.basename(cur) if cur else ""))
+        show_poster(cur)
+        gs = list(it.get("genres") or [])
+        for g, v in gvars.items():
+            v.set(g in gs)
+        other_var.set(", ".join(g for g in gs if g not in gvars))
+    lb.bind("<<ListboxSelect>>", select)
+
+    def pick_img():
+        it = shown["it"]
+        if not it:
+            return
+        f_ = filedialog.askopenfilename(title="Choisir l'affiche de « %s »" % it.get("title", ""),
+                                        filetypes=[("Images", "*.jpg *.jpeg *.png *.webp"), ("Tous les fichiers", "*.*")])
+        if not f_:
+            return
+        try:
+            perso_set(it, img_src=f_)
+        except Exception as e:
+            messagebox.showerror("FLIXORA Server", "Impossible d'utiliser cette image :\n%s" % e)
+            return
+        show_poster(f_)
+        img_lbl.config(text="Ton affiche à toi\n" + os.path.basename(f_))
+        fill_list()
+        rescan_bg("Affiche changée : %s" % it.get("title", ""))
+
+    def reset_img():
+        it = shown["it"]
+        if it:
+            perso_set(it, reset_img=True)
+            fill_list()
+            rescan_bg("Affiche automatique remise : %s" % it.get("title", ""))
+            root.after(2500, select)
+
+    def save_genres():
+        it = shown["it"]
+        if not it:
+            return
+        gs = [g for g in GENRE_LIST if gvars[g].get()] + [x.strip() for x in other_var.get().split(",") if x.strip()]
+        perso_set(it, genres=gs)
+        fill_list()
+        rescan_bg("Genres de %s : %s" % (it.get("title", ""), ", ".join(gs) or "aucun"))
+
+    def auto_genres():
+        it = shown["it"]
+        if not it:
+            return
+        t = perso()["titles"].get(perso_key(it))
+        if t:
+            t.pop("genres", None)
+            if not t.get("img"):
+                perso()["titles"].pop(perso_key(it), None)
+            perso_save()
+        fill_list()
+        rescan_bg("Genres automatiques remis : %s" % it.get("title", ""))
+        root.after(2500, select)
+    button(prow, "Choisir l'affiche…", pick_img, "primary", side=None).pack(anchor="w")
+    button(prow, "Affiche automatique", reset_img, "ghost", side=None).pack(anchor="w", pady=(6, 0))
+    button(brow, "Enregistrer les genres", save_genres, "primary")
+    button(brow, "Genres automatiques", auto_genres, "ghost")
+    root.after(1500, fill_list)
+    button(left, "Actualiser la liste", fill_list, "ghost", side=None).pack(fill="x", pady=(8, 0))
 
     p = page("set", "Paramètres", "Paramètres", "Démarrage et mises à jour.")
     if IS_WIN:
