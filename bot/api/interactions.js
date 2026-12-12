@@ -12,7 +12,7 @@ function btn(label, id, style, emoji) {
 }
 const row = (...b) => ({ type: 1, components: b });
 
-function panel(items) {
+function panel(items, loading) {
   const nf = items.filter(i => i.type !== 'serie').length;
   return {
     embeds: [{
@@ -20,7 +20,7 @@ function panel(items) {
       description: 'Films et séries en streaming, sur téléphone (appli Android) et sur PC.\n\n' +
         '🎬 **Demander l\'accès** : ta demande part en privé. Une fois acceptée, connecte-toi avec Discord dans l\'appli.\n' +
         '🆕 **Nouveautés** · 🔎 **Chercher** · ⭐ **Mieux notés** · 🙋 **Demander un film**',
-      fields: [{ name: 'Catalogue', value: nf + ' films · ' + (items.length - nf) + ' séries' }],
+      fields: [{ name: 'Catalogue', value: loading ? 'Clique 🆕 Nouveautés pour voir les films et séries' : nf + ' films · ' + (items.length - nf) + ' séries' }],
       footer: { text: 'Accès privé, sur invitation uniquement' }
     }],
     components: [
@@ -216,14 +216,15 @@ module.exports = async (req, res) => {
   try {
     if (i.type === 2) {                                       // commandes /…
       const n = i.data.name, opt = k => ((i.data.options || []).find(o => o.name === k) || {}).value;
-      const items = n === 'acces' || n === 'continuer' || n === 'retirer' ? [] : ((await D.catalog()).items || []);
-      if (n === 'flixora') return say(res, null, panel(items));
+      const cat0 = n === 'acces' || n === 'continuer' || n === 'retirer' ? { items: [] } : await D.catalog();
+      const items = cat0.items || [];
+      if (n === 'flixora') return say(res, null, panel(items, cat0.loading));
       if (n === 'panneau') {
         if (String(userOf(i).id) !== D.OWNER) return say(res, 'Seul le propriétaire peut poser le panneau.');
-        return reply(res, { type: 4, data: panel(items) });
+        return reply(res, { type: 4, data: panel(items, cat0.loading) });
       }
       if (n === 'film') return cards(res, search(items, opt('titre') || ''), '🔎 « ' + (opt('titre') || '') + ' »', '❌ « ' + (opt('titre') || '') + ' » n\'est pas (encore) sur FLIXORA. Tu peux le demander avec le bouton 🙋.');
-      if (n === 'nouveautes') return cards(res, items.slice().sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 6), '🆕 Les derniers ajouts', 'Le catalogue est vide pour l\'instant.');
+      if (n === 'nouveautes') return cards(res, items.slice().sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 6), '🆕 Les derniers ajouts', 'La liste se charge, reclique dans 2 secondes.');
       if (n === 'acces') return askAccess(res, i);
       if (n === 'continuer') return resume(res, i);
       if (n === 'retirer') {
@@ -250,7 +251,7 @@ module.exports = async (req, res) => {
       if (id.startsWith('flx:ok:') || id.startsWith('flx:no:')) return decide(res, i, id.startsWith('flx:ok:'), id.split(':')[2]);
       if (id.startsWith('flx:radd:') || id.startsWith('flx:rno:')) return requestDone(res, i, id.startsWith('flx:radd:'), id.split(':')[2]);
       const items = (await D.catalog()).items || [];
-      if (id === 'flx:new') return cards(res, items.slice().sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 6), '🆕 Les derniers ajouts', 'Le catalogue est vide pour l\'instant.');
+      if (id === 'flx:new') return cards(res, items.slice().sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 6), '🆕 Les derniers ajouts', 'La liste se charge, reclique dans 2 secondes.');
       if (id === 'flx:top') return cards(res, items.filter(x => x.score).sort((a, b) => b.score * 10 + (b.votes || 0) - a.score * 10 - (a.votes || 0)).slice(0, 6), '⭐ Les mieux notés', 'Personne n\'a encore noté de titre (👍 Noter dans l\'appli).');
       return say(res, 'Bouton inconnu.');
     }
