@@ -43,8 +43,15 @@ async function api(method, path, body, timeout) {
 const mem = { at: 0 };
 async function guildInfo() {
   if (mem.guild && Date.now() - mem.at < 10 * 60 * 1000) return mem;
-  const gid = process.env.GUILD_ID || ((await api('GET', '/users/@me/guilds')) || [])[0]?.id;
-  if (!gid) throw new Error('Le bot n\'est sur aucun serveur');
+  let gid = process.env.GUILD_ID || module.exports.guildHint || '';
+  if (!gid) {
+    const gs = (await api('GET', '/users/@me/guilds')) || [];
+    if (!gs.length) throw new Error('Le bot n\'est sur aucun serveur');
+    gid = gs[0].id;
+    for (const g of gs) {                                   // le serveur qui a le salon #flixora-donnees
+      try { const cs = await api('GET', '/guilds/' + g.id + '/channels'); if (cs.find(c => c.name === 'flixora-donnees')) { gid = g.id; break; } } catch (e) {}
+    }
+  }
   const [roles, chans] = await Promise.all([api('GET', '/guilds/' + gid + '/roles'), api('GET', '/guilds/' + gid + '/channels')]);
   mem.guild = gid;
   mem.role = (roles.find(r => r.name === 'FLIXORA' && !r.managed) || {}).id || '';   // pas le rôle automatique du bot
@@ -58,7 +65,7 @@ async function guildInfo() {
 const cat = { at: 0, data: null };
 /** Discord laisse 3 secondes pour répondre : si le catalogue tarde, on répond avec ce qu'on a */
 async function catalog() {
-  if (module.exports.patient) return catalogNow().catch(() => cat.data || { items: [] });
+  if (module.exports.patient) return catalogNow().catch(e => { cat.err = String(e.message || e); return cat.data || { items: [], err: cat.err }; });
   const slow = new Promise(r => setTimeout(() => r(cat.data || { items: [], loading: true }), 2400));
   return Promise.race([catalogNow().catch(() => cat.data || { items: [] }), slow]);
 }
@@ -66,17 +73,18 @@ async function catalog() {
 async function catalogNow() {
   if (cat.data && Date.now() - cat.at < 60 * 1000) return cat.data;
   const g = await guildInfo();
-  if (!g.data) return { items: [] };
+  if (!g.data) return { items: [], err: 'salon #flixora-donnees introuvable sur le serveur ' + g.guild };
   const msgs = await api('GET', '/channels/' + g.data + '/messages?limit=10');
   for (const m of msgs || []) {
     const a = (m.attachments || []).find(x => x.filename === 'catalogue.json');
     if (!a) continue;
     const r = await fetch(a.url);
+    if (!r.ok) throw new Error('fichier catalogue illisible (' + r.status + ')');
     cat.data = await r.json();
     cat.at = Date.now();
     return cat.data;
   }
-  return { items: [] };
+  return { items: [], err: 'aucun fichier catalogue.json dans #flixora-donnees (' + (msgs || []).length + ' messages lus)' };
 }
 
 function norm(s) {
