@@ -3,5 +3,10 @@
   "version": "1.0.0",
   "private": true,
   "description": "Bot Discord FLIXORA, 24 h/24 sur Vercel (fait par math_0235)",
-  "engines": { "node": ">=18" }
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "@vercel/functions": "^4.0.0"
+  }
 }

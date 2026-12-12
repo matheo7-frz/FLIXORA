@@ -1,5 +1,7 @@
 // Bot Discord FLIXORA : toutes les commandes et tous les boutons, 24 h/24 (fait par math_0235)
 const D = require('../lib/discord');
+let waitUntil = null;
+try { ({ waitUntil } = require('@vercel/functions')); } catch (e) {}
 
 module.exports.config = { api: { bodyParser: false } };
 
@@ -207,12 +209,39 @@ async function resume(res, i) {
   }
 }
 
+// ce qui doit lire la liste des films (ou joindre ton PC) : on répond « réfléchit… » tout de suite, puis la vraie réponse
+const SLOW_CMD = ['flixora', 'panneau', 'film', 'nouveautes', 'continuer'];
+const SLOW_BTN = ['flx:new', 'flx:top', 'flx:cont'];
+const SLOW_MODAL = ['flx:searchq', 'flx:reqm'];
+function isSlow(i) {
+  if (i.type === 2) return SLOW_CMD.includes(i.data.name);
+  if (i.type === 3) return SLOW_BTN.includes(i.data.custom_id);
+  if (i.type === 5) return SLOW_MODAL.includes(i.data.custom_id);
+  return false;
+}
+
 module.exports = async (req, res) => {
   if (req.method !== 'POST') return res.status(200).send('Bot FLIXORA en ligne ✔');
   const raw = await D.readBody(req);
   if (!D.verify(raw, req.headers['x-signature-ed25519'] || '', req.headers['x-signature-timestamp'] || '')) return res.status(401).send('signature');
   const i = JSON.parse(raw);
   if (i.type === 1) return reply(res, { type: 1 });          // Discord vérifie que le bot répond
+  if (!isSlow(i)) return handle(i, res);
+  const pub = i.type === 2 && i.data.name === 'panneau';
+  res.status(200).json({ type: 5, data: pub ? {} : { flags: EPH } });
+  const job = (async () => {
+    const cap = { status() { return this; }, json(d) { this.d = d; return this; }, send(d) { this.d = d; return this; } };
+    D.patient = true;                                         // ici on a le temps : pas de limite de 3 secondes
+    await handle(i, cap);
+    const d = (cap.d && cap.d.data) || { content: 'Oups, pas de réponse.' };
+    await D.api('PATCH', '/webhooks/' + i.application_id + '/' + i.token + '/messages/@original',
+      { content: d.content || '', embeds: d.embeds || [], components: d.components || [] }, 8000);
+  })().catch(e => D.api('PATCH', '/webhooks/' + i.application_id + '/' + i.token + '/messages/@original',
+    { content: 'Oups, une erreur est survenue (' + String(e.message || e).slice(0, 120) + '). Réessaie.' }).catch(() => {}));
+  if (waitUntil) waitUntil(job); else await job;
+};
+
+async function handle(i, res) {
   try {
     if (i.type === 2) {                                       // commandes /…
       const n = i.data.name, opt = k => ((i.data.options || []).find(o => o.name === k) || {}).value;
@@ -265,4 +294,4 @@ module.exports = async (req, res) => {
   } catch (e) {
     return say(res, 'Oups, une erreur est survenue (' + String(e.message || e).slice(0, 120) + '). Réessaie.');
   }
-};
+}

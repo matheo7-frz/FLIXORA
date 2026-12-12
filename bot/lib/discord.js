@@ -58,6 +58,7 @@ async function guildInfo() {
 const cat = { at: 0, data: null };
 /** Discord laisse 3 secondes pour répondre : si le catalogue tarde, on répond avec ce qu'on a */
 async function catalog() {
+  if (module.exports.patient) return catalogNow().catch(() => cat.data || { items: [] });
   const slow = new Promise(r => setTimeout(() => r(cat.data || { items: [], loading: true }), 2400));
   return Promise.race([catalogNow().catch(() => cat.data || { items: [] }), slow]);
 }
