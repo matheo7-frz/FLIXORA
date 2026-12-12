@@ -276,6 +276,24 @@ public class MainActivity extends Activity {
 
     /** Fonctions appelées par l'interface (index.html) */
     class Bridge {
+        /** petite requête vers le PC (avis, notes…) : la réponse revient dans window[cb] */
+        @JavascriptInterface
+        public void apiAsync(final String path, final String body, final String cb) {
+            if (cb == null || !cb.matches("[A-Za-z_][A-Za-z0-9_]*") || path == null || !path.startsWith("/api/")) return;
+            new Thread(new Runnable() { public void run() {
+                String out = "null";
+                try {
+                    String base = Store.baseUrl(MainActivity.this), code = Store.code(MainActivity.this);
+                    if (!base.isEmpty()) {
+                        String url = base + path + (path.contains("?") ? "&" : "?") + "c=" + Uri.encode(code);
+                        Object r = (body == null || body.isEmpty()) ? Net.getAny(url, code, 6000) : Net.postForJson(url, code, body, 6000);
+                        out = r.toString();
+                    }
+                } catch (Exception ignored) { }
+                js("window." + cb + " && window." + cb + "(" + out + ")");
+            } }).start();
+        }
+
         /** adresse du PC et code : pour lire les bandes-annonces gardées sur le PC */
         @JavascriptInterface
         public String srvBase() { return Store.baseUrl(MainActivity.this) + "|" + Store.code(MainActivity.this); }

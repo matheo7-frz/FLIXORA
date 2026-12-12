@@ -218,6 +218,62 @@ _SEND_LOCK = threading.Lock()
 _STORE_LOCK = threading.Lock()
 
 
+REVIEWS_FILE = os.path.join(BASE, "flixora_avis.json")
+_REV_LOCK = threading.Lock()
+_REV = {"data": None}
+
+
+def _reviews():
+    if _REV["data"] is None:
+        try:
+            with open(REVIEWS_FILE, encoding="utf-8") as f:
+                _REV["data"] = json.load(f)
+        except Exception:
+            _REV["data"] = {}
+    return _REV["data"]
+
+
+def reviews_summary(me=""):
+    """avis de tout le monde : {id: {"n": nombre, "s": score sur 100, "mine": note, "list": [...]}}"""
+    out = {}
+    with _REV_LOCK:
+        for iid, people in _reviews().items():
+            lst = sorted(people.items(), key=lambda kv: -kv[1].get("at", 0))
+            if not lst:
+                continue
+            pts = [{1: 0, 2: 75, 3: 100}.get(v.get("r"), 50) for _, v in lst]
+            out[iid] = {"n": len(lst), "s": int(round(sum(pts) / len(pts))),
+                        "mine": (people.get(me) or {}).get("r", 0) if me else 0,
+                        "list": [{"n": v.get("n", "?"), "r": v.get("r", 0), "t": v.get("t", ""), "at": int(v.get("at", 0)),
+                                  "me": k == me} for k, v in lst[:50]]}
+    return out
+
+
+def review_put(iid, who, name, r, text):
+    iid = re.sub(r"[^0-9A-Za-z_\-]", "", str(iid))[:40]
+    if not iid or not who:
+        return False
+    with _REV_LOCK:
+        db = _reviews()
+        people = db.setdefault(iid, {})
+        if not r and not text:
+            people.pop(who, None)
+            if not people:
+                db.pop(iid, None)
+        else:
+            old = people.get(who) or {}
+            people[who] = {"n": (name or old.get("n") or "Invité")[:40], "r": int(r) if r in (1, 2, 3) else old.get("r", 0),
+                           "t": (text if text is not None else old.get("t", ""))[:600], "at": time.time()}
+        try:
+            tmp = REVIEWS_FILE + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(db, f, ensure_ascii=False)
+            os.replace(tmp, REVIEWS_FILE)
+        except Exception:
+            return False
+    return True
+
+
 def save_config(cfg):
     """écriture sûre : fichier temporaire puis remplacement d'un coup (jamais de fichier à moitié écrit),
     une écriture à la fois, et une copie de secours de la dernière version correcte"""
@@ -2869,6 +2925,21 @@ class Handler(BaseHTTPRequestHandler):
             return False
         return True
 
+    def _reviewer(self, query):
+        """qui donne son avis : son compte, sinon sa clé (jamais affichée)"""
+        acc = self._account()
+        if acc:
+            return "a" + acc
+        code = self.headers.get("X-Code") or (query.get("c") or [""])[0]
+        return "k" + hashlib.sha1(code.encode("utf-8")).hexdigest()[:16] if code else ""
+
+    def _reviewer_name(self):
+        name = urllib.parse.unquote(self.headers.get("X-Account-Name") or "").strip()[:40]
+        if name and name != "PC":
+            return name
+        k = (self.app.cfg.get("keys") or {}).get(self.headers.get("X-Code") or "")
+        return (k.get("acc") if isinstance(k, dict) else "") or "Invité"
+
     def _account(self):
         """compte Discord du téléphone (chaque personne de la famille a le sien)"""
         acc = re.sub(r"[^0-9]", "", self.headers.get("X-Account") or "")[:24]
@@ -3054,6 +3125,8 @@ class Handler(BaseHTTPRequestHandler):
                         tail = rest[len(rest.split("/", 1)[0]):]
                         qs = [(k, v) for k, vs in query.items() for v in vs if k != "c"]
                         return self._proxy(peer, pre + urllib.parse.quote(orig) + tail, qs, rest.split("/", 1)[0] if pre == "/media/" else None, client)
+            if path == "/api/reviews":
+                return self._send_json(reviews_summary(self._reviewer(query)))
             if path.startswith(("/media/", "/live/")):
                 self.app.last_stream = time.time()      # la mise à jour attend la fin du film
             if path.startswith("/media/"):
@@ -3129,6 +3202,23 @@ class Handler(BaseHTTPRequestHandler):
                 save_config(self.app.cfg)
                 self.app.event("Téléphone relais enregistré (%s) : ton PC pourra être rallumé à distance" % host)
             return self._send_json({"ok": True})
+        if path == "/api/review":
+            q = urllib.parse.parse_qs(url.query)
+            if not self._authorized(q):
+                return self._send_json({"error": "code"}, 403)
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                body = json.loads(self.rfile.read(min(n, 20000)).decode("utf-8") or "{}")
+            except ValueError:
+                body = {}
+            try:
+                r = int(body.get("r") or 0)
+            except (TypeError, ValueError):
+                r = 0
+            t = body.get("t")
+            ok = review_put(body.get("id"), self._reviewer(q), self._reviewer_name(), r,
+                            None if t is None else re.sub(r"\s+", " ", str(t)).strip())
+            return self._send_json({"ok": ok, "all": reviews_summary(self._reviewer(q))})
         if path == "/api/pair/answer":
             if not self._authorized(urllib.parse.parse_qs(url.query)) or not self._is_owner():
                 return self._send_json({"error": "owner"}, 403)
@@ -5604,6 +5694,464 @@ class PublicHandler(Handler):
     public = True
 
 
+def pip_module(module, package, on_log=None):
+    """importe un module ; s'il manque, l'installe une fois (pip --user, sans fenêtre)"""
+    import importlib
+    try:
+        return importlib.import_module(module)
+    except Exception:
+        pass
+    if on_log:
+        on_log("Installation de « %s » (une seule fois)…" % package)
+    exe = sys.executable or "python"
+    if exe.lower().endswith("pythonw.exe") and os.path.isfile(exe[:-len("pythonw.exe")] + "python.exe"):
+        exe = exe[:-len("pythonw.exe")] + "python.exe"
+    subprocess.run([exe, "-m", "pip", "install", "--user", "-U", "--quiet", package], capture_output=True, timeout=900,
+                   creationflags=0x08000000 if os.name == "nt" else 0)
+    import site
+    try:
+        site.addsitedir(site.getusersitepackages())
+    except Exception:
+        pass
+    importlib.invalidate_caches()
+    return importlib.import_module(module)
+
+
+class DiscordBot:
+    """Bot Discord FLIXORA : un panneau dans ton salon (demander l'accès, nouveautés, chercher un titre),
+    les annonces des nouveaux films et séries, et toi seul qui acceptes ou refuses les demandes en message privé."""
+    RED = 0xE50914
+
+    def __init__(self, server):
+        self.server = server
+        self.client = None
+        self.loop = None
+        self.thread = None
+        self.state = "Arrêté"
+        self.name = ""
+
+    # ---- réglages
+    @property
+    def cfg(self):
+        return self.server.cfg
+
+    def token(self):
+        return (self.cfg.get("discord_bot") or {}).get("token", "")
+
+    def channel_id(self):
+        try:
+            return int((self.cfg.get("discord_bot") or {}).get("salon") or 0)
+        except ValueError:
+            return 0
+
+    def app_id(self):
+        import base64
+        t = self.token().split(".")[0]
+        try:
+            return base64.b64decode(t + "=" * (-len(t) % 4)).decode()
+        except Exception:
+            return ""
+
+    def invite_url(self):
+        a = self.app_id()
+        # envoyer des messages, intégrer des liens, joindre des fichiers, lire l'historique, commandes
+        return ("https://discord.com/oauth2/authorize?client_id=%s&scope=bot+applications.commands&permissions=116736" % a) if a else ""
+
+    def log(self, t):
+        self.server.event("Bot Discord : " + t)
+
+    # ---- marche / arrêt
+    def restart(self):
+        self.stop()
+        if self.token():
+            self.thread = threading.Thread(target=self._run, daemon=True)
+            self.thread.start()
+
+    def stop(self):
+        c, lp = self.client, self.loop
+        if c and lp:
+            try:
+                import asyncio
+                asyncio.run_coroutine_threadsafe(c.close(), lp).result(10)
+            except Exception:
+                pass
+        self.client = self.loop = None
+        self.state = "Arrêté"
+
+    def _run(self):
+        import asyncio
+        try:
+            self.state = "Installation…"
+            discord = pip_module("discord", "discord.py", self.log)
+        except Exception as e:
+            self.state = "discord.py impossible à installer"
+            self.log("discord.py impossible à installer (%s)" % str(e)[:80])
+            return
+        self.loop = asyncio.new_event_loop()
+        asyncio.set_event_loop(self.loop)
+        intents = discord.Intents.default()
+        client = discord.Client(intents=intents)
+        tree = discord.app_commands.CommandTree(client)
+        self.client = client
+        self.d = discord
+        self._commands(tree)
+
+        @client.event
+        async def on_ready():
+            self.name = str(client.user)
+            self.state = "En ligne (%s)" % self.name
+            self.log("en ligne en tant que %s" % self.name)
+            try:
+                ch = await self._channel()
+                if ch and ch.guild:
+                    tree.copy_global_to(guild=ch.guild)
+                    await tree.sync(guild=ch.guild)        # commandes tout de suite dans ton serveur
+                await tree.sync()
+            except Exception as e:
+                self.log("commandes non enregistrées (%s)" % str(e)[:80])
+            await self._panel()
+            if not getattr(self, "_announcing", False):
+                self._announcing = True
+                client.loop.create_task(self._announce_loop())
+
+        @client.event
+        async def on_interaction(inter):
+            if inter.type != discord.InteractionType.component and inter.type != discord.InteractionType.modal_submit:
+                return
+            cid = (inter.data or {}).get("custom_id", "")
+            try:
+                await self._component(inter, cid)
+            except Exception as e:
+                self.log("erreur bouton : %s" % str(e)[:120])
+                try:
+                    if not inter.response.is_done():
+                        await inter.response.send_message("Oups, une erreur est survenue. Réessaie.", ephemeral=True)
+                except Exception:
+                    pass
+
+        try:
+            self.state = "Connexion…"
+            self.loop.run_until_complete(client.start(self.token()))
+        except discord.LoginFailure:
+            self.state = "Jeton refusé par Discord"
+            self.log("jeton refusé : vérifie le jeton du bot (Discord Developer Portal → Bot → Reset Token)")
+        except Exception as e:
+            self.state = "Arrêté (%s)" % str(e)[:60]
+            self.log("arrêté : %s" % str(e)[:120])
+        finally:
+            try:
+                self.loop.close()
+            except Exception:
+                pass
+
+    # ---- outils
+    async def _channel(self):
+        cid = self.channel_id()
+        if not cid or not self.client:
+            return None
+        ch = self.client.get_channel(cid)
+        if ch is None:
+            try:
+                ch = await self.client.fetch_channel(cid)
+            except Exception:
+                self.log("salon %s introuvable (le bot doit être sur ton serveur et voir ce salon)" % cid)
+                return None
+        return ch
+
+    def _items(self):
+        return [it for it in (self.server.library.catalog.get("items") or []) if it.get("kind") not in ("music", "clip")]
+
+    def _poster(self, it, name):
+        p = self.server.library.images.get(it.get("id"))
+        if p and os.path.isfile(p):
+            return self.d.File(p, filename=name)
+        return None
+
+    def _card(self, it, big=True):
+        d = self.d
+        kind = "Série" if it.get("type") == "serie" else "Film"
+        e = d.Embed(title=it.get("title", "?"), color=self.RED, description=(it.get("desc") or "")[:350] or None)
+        bits = [kind]
+        if it.get("year"):
+            bits.append(str(it["year"]))
+        if it.get("type") == "serie":
+            ss = it.get("seasons") or []
+            ne = sum(len(s.get("episodes") or []) for s in ss)
+            bits.append("%d saison%s · %d épisodes" % (len(ss), "s" if len(ss) > 1 else "", ne))
+        rv = reviews_summary().get(it.get("id"))
+        if rv and rv.get("n"):
+            bits.append("👍 %d %% (%d avis)" % (rv["s"], rv["n"]))
+        e.set_footer(text=" · ".join(bits) + "  —  FLIXORA")
+        return e
+
+    def _has_access(self, uid):
+        acc = (self.cfg.get("discord_access") or {}).get(str(uid))
+        return bool(acc and acc.get("key") in (self.cfg.get("keys") or {}))
+
+    def _code_for(self, uid, who):
+        import base64
+        acc = self.cfg.setdefault("discord_access", {})
+        a = acc.get(str(uid))
+        if not a or a.get("key") not in (self.cfg.get("keys") or {}):
+            k = self.server.new_key(who, "invite")
+            self.cfg["keys"][k]["discord"] = str(uid)
+            a = acc[str(uid)] = {"key": k, "who": who, "t": time.time()}
+            save_config(self.cfg)
+        data = json.dumps({"h": all_hosts(), "c": a["key"], "n": socket.gethostname()}, separators=(",", ":"))
+        return "FLIXORA-" + base64.urlsafe_b64encode(data.encode("utf-8")).decode().rstrip("=")
+
+    def _panel_view(self):
+        d = self.d
+        v = d.ui.View(timeout=None)
+        v.add_item(d.ui.Button(label="Demander l'accès", emoji="🎬", style=d.ButtonStyle.danger, custom_id="flx:acces"))
+        v.add_item(d.ui.Button(label="Nouveautés", emoji="🆕", style=d.ButtonStyle.secondary, custom_id="flx:new"))
+        v.add_item(d.ui.Button(label="Chercher un titre", emoji="🔎", style=d.ButtonStyle.secondary, custom_id="flx:search"))
+        v.add_item(d.ui.Button(label="Mieux notés", emoji="⭐", style=d.ButtonStyle.secondary, custom_id="flx:top"))
+        return v
+
+    def _panel_embed(self):
+        d = self.d
+        items = self._items()
+        nf = sum(1 for i in items if i.get("type") != "serie")
+        e = d.Embed(title="FLIXORA", color=self.RED,
+                    description="Films et séries en streaming, sur téléphone (appli Android) et sur PC (FLIXORA.exe).\n\n"
+                                "🎬 **Demander l'accès** : ta demande part en privé, tu reçois ton code si elle est acceptée.\n"
+                                "🆕 **Nouveautés** : les derniers ajouts.\n"
+                                "🔎 **Chercher un titre** : voir si un film ou une série est dispo.\n"
+                                "⭐ **Mieux notés** : ce que les spectateurs préfèrent.")
+        e.add_field(name="Catalogue", value="%d films · %d séries" % (nf, len(items) - nf))
+        e.set_footer(text="Accès privé, sur invitation uniquement")
+        return e
+
+    async def _panel(self):
+        ch = await self._channel()
+        if not ch:
+            return
+        mid = (self.cfg.get("discord_bot") or {}).get("panel")
+        if mid:
+            try:
+                m = await ch.fetch_message(int(mid))
+                await m.edit(embed=self._panel_embed(), view=self._panel_view())
+                return
+            except Exception:
+                pass
+        try:
+            m = await ch.send(embed=self._panel_embed(), view=self._panel_view())
+            self.cfg.setdefault("discord_bot", {})["panel"] = str(m.id)
+            save_config(self.cfg)
+            self.log("panneau publié dans #%s" % getattr(ch, "name", ch.id))
+        except Exception as e:
+            self.log("impossible d'écrire dans le salon (%s) : donne-lui la permission « Envoyer des messages »" % str(e)[:60])
+
+    async def _announce_loop(self):
+        import asyncio
+        while self.client and not self.client.is_closed():
+            try:
+                await self._announce()
+            except Exception as e:
+                self.log("annonce impossible (%s)" % str(e)[:80])
+            await asyncio.sleep(120)
+
+    async def _announce(self):
+        items = self._items()
+        if not items:
+            return
+        b = self.cfg.setdefault("discord_bot", {})
+        seen = set(b.get("seen") or [])
+        now = [it.get("id") for it in items]
+        if not seen:                        # premier lancement : on ne réannonce pas tout le catalogue
+            b["seen"] = now
+            save_config(self.cfg)
+            return
+        new = [it for it in items if it.get("id") not in seen][:5]
+        if not new:
+            return
+        ch = await self._channel()
+        for it in new:
+            if ch:
+                e = self._card(it)
+                e.title = "🆕 Nouveau sur FLIXORA : " + it.get("title", "")
+                f = self._poster(it, "affiche.jpg")
+                if f:
+                    e.set_image(url="attachment://affiche.jpg")
+                await ch.send(embed=e, file=f) if f else await ch.send(embed=e)
+            seen.add(it.get("id"))
+        b["seen"] = list(seen | set(now)) if len(new) < 5 else list(seen)
+        save_config(self.cfg)
+        try:
+            await self._panel()
+        except Exception:
+            pass
+
+    def _search(self, q):
+        qn = norm(q)
+        if not qn:
+            return []
+        items = self._items()
+        exact = [i for i in items if norm(i.get("title", "")) == qn]
+        part = [i for i in items if qn in norm(i.get("title", "")) and i not in exact]
+        fuzzy = sorted([i for i in items if i not in exact and i not in part and similar(q, i.get("title", "")) >= 0.6],
+                       key=lambda i: -similar(q, i.get("title", "")))
+        return (exact + part + fuzzy)[:5]
+
+    async def _send_cards(self, inter, items, title, empty):
+        if not items:
+            return await inter.response.send_message(empty, ephemeral=True)
+        embeds, files = [], []
+        for n, it in enumerate(items[:6]):
+            e = self._card(it, big=False)
+            f = self._poster(it, "p%d.jpg" % n)
+            if f:
+                e.set_thumbnail(url="attachment://p%d.jpg" % n)
+                files.append(f)
+            embeds.append(e)
+        await inter.response.send_message(content="**%s**" % title, embeds=embeds, files=files, ephemeral=True)
+
+    async def show_new(self, inter):
+        items = sorted(self._items(), key=lambda i: -(i.get("added") or 0))[:6]
+        await self._send_cards(inter, items, "🆕 Les derniers ajouts sur FLIXORA", "Le catalogue est vide pour l'instant.")
+
+    async def show_top(self, inter):
+        rv = reviews_summary()
+        items = sorted([i for i in self._items() if (rv.get(i.get("id")) or {}).get("n")],
+                       key=lambda i: -(rv[i["id"]]["s"] * 10 + rv[i["id"]]["n"]))[:6]
+        await self._send_cards(inter, items, "⭐ Les mieux notés sur FLIXORA", "Personne n'a encore noté de titre. Les notes se donnent dans l'appli (👍 Noter).")
+
+    async def search(self, inter, q):
+        res = self._search(q)
+        await self._send_cards(inter, res, "🔎 « %s »" % q[:60],
+                               "❌ « %s » n'est pas (encore) sur FLIXORA." % q[:60])
+
+    async def ask_access(self, inter):
+        d = self.d
+        u = inter.user
+        if str(u.id) == OWNER_DISCORD:
+            code = self._code_for(u.id, str(u))
+            return await inter.response.send_message("Tu es le propriétaire. Ton code (garde-le pour toi) :\n```%s```" % code, ephemeral=True)
+        if self._has_access(u.id):
+            try:
+                await u.send(embed=self._welcome(u, self._code_for(u.id, str(u))))
+                return await inter.response.send_message("✅ Tu as déjà accès : je t'ai renvoyé ton code en message privé.", ephemeral=True)
+            except Exception:
+                return await inter.response.send_message("✅ Tu as déjà accès. Ouvre tes messages privés pour que je puisse te renvoyer ton code.", ephemeral=True)
+        pend = self.cfg.setdefault("discord_pending", {})
+        if str(u.id) in pend and time.time() - pend[str(u.id)] < 24 * 3600:
+            return await inter.response.send_message("⏳ Ta demande est déjà envoyée, attends la réponse.", ephemeral=True)
+        try:
+            owner = await self.client.fetch_user(int(OWNER_DISCORD))
+            e = d.Embed(title="Nouvelle demande d'accès à FLIXORA", color=self.RED,
+                        description="**%s** (%s) veut regarder tes films et séries.\nCompte créé le %s · depuis **%s**." % (
+                            u.display_name, u.name, u.created_at.strftime("%d/%m/%Y"), inter.guild.name if inter.guild else "?"))
+            e.set_thumbnail(url=u.display_avatar.url)
+            v = d.ui.View(timeout=None)
+            v.add_item(d.ui.Button(label="Accepter", emoji="✅", style=d.ButtonStyle.success, custom_id="flx:ok:%d" % u.id))
+            v.add_item(d.ui.Button(label="Refuser", emoji="✖️", style=d.ButtonStyle.secondary, custom_id="flx:no:%d" % u.id))
+            await owner.send(embed=e, view=v)
+        except Exception as ex:
+            self.log("impossible de t'envoyer la demande en privé (%s)" % str(ex)[:80])
+            return await inter.response.send_message("Impossible d'envoyer ta demande pour l'instant, réessaie plus tard.", ephemeral=True)
+        pend[str(u.id)] = time.time()
+        save_config(self.cfg)
+        self.log("demande d'accès de %s" % u.name)
+        await inter.response.send_message("📨 Demande envoyée ! Tu recevras ta réponse en message privé (laisse-les ouverts).", ephemeral=True)
+
+    def _welcome(self, u, code):
+        d = self.d
+        e = d.Embed(title="🎉 Bienvenue sur FLIXORA !", color=self.RED,
+                    description="Ton accès est accepté. Voici ton code personnel (ne le partage pas) :\n```%s```" % code)
+        e.add_field(name="📱 Sur téléphone (Android)",
+                    value="[Télécharger FLIXORA.apk](https://github.com/%s/releases/latest/download/FLIXORA.apk) → "
+                          "ouvre l'appli → « J'ai un code d'invitation » → colle le code." % REPO, inline=False)
+        e.add_field(name="💻 Sur PC (Windows)",
+                    value="[Télécharger FLIXORA.exe](https://github.com/%s/releases/latest/download/FLIXORA.exe) → "
+                          "lance-le → colle le code." % REPO, inline=False)
+        return e
+
+    async def _component(self, inter, cid):
+        d = self.d
+        if cid == "flx:acces":
+            return await self.ask_access(inter)
+        if cid == "flx:new":
+            return await self.show_new(inter)
+        if cid == "flx:top":
+            return await self.show_top(inter)
+        if cid == "flx:search":
+            m = d.ui.Modal(title="Chercher sur FLIXORA", custom_id="flx:searchq")
+            m.add_item(d.ui.TextInput(label="Titre du film ou de la série", custom_id="q", max_length=80))
+            return await inter.response.send_modal(m)
+        if cid == "flx:searchq":
+            q = ""
+            for row in (inter.data or {}).get("components", []):
+                for c in row.get("components", []):
+                    if c.get("custom_id") == "q":
+                        q = c.get("value", "")
+            return await self.search(inter, q)
+        if cid.startswith(("flx:ok:", "flx:no:")):
+            if str(inter.user.id) != OWNER_DISCORD:
+                return await inter.response.send_message("Seul le propriétaire peut répondre.", ephemeral=True)
+            uid = int(cid.split(":")[2])
+            self.cfg.setdefault("discord_pending", {}).pop(str(uid), None)
+            try:
+                user = await self.client.fetch_user(uid)
+            except Exception:
+                user = None
+            who = user.display_name if user else str(uid)
+            if cid.startswith("flx:ok:"):
+                code = self._code_for(uid, who)
+                sent = False
+                if user:
+                    try:
+                        await user.send(embed=self._welcome(user, code))
+                        sent = True
+                    except Exception:
+                        pass
+                self.log("accès accepté pour %s" % who)
+                await inter.response.edit_message(content="✅ **Accepté** : %s a reçu son code en privé." % who if sent else
+                                                  "✅ **Accepté**, mais ses messages privés sont fermés. Envoie-lui ce code toi-même :\n```%s```" % code,
+                                                  view=None)
+            else:
+                save_config(self.cfg)
+                if user:
+                    try:
+                        await user.send("Désolé, ta demande d'accès à FLIXORA n'a pas été acceptée.")
+                    except Exception:
+                        pass
+                await inter.response.edit_message(content="✖️ **Refusé** : %s." % who, view=None)
+
+    def _commands(self, tree):
+        d = self.d
+        bot = self
+
+        @tree.command(name="flixora", description="Le panneau FLIXORA : accès, nouveautés, recherche")
+        async def c_panel(inter: d.Interaction):
+            await inter.response.send_message(embed=bot._panel_embed(), view=bot._panel_view(), ephemeral=True)
+
+        @tree.command(name="film", description="Chercher un film ou une série sur FLIXORA")
+        @d.app_commands.describe(titre="Le titre à chercher")
+        async def c_film(inter: d.Interaction, titre: str):
+            await bot.search(inter, titre)
+
+        @tree.command(name="nouveautes", description="Les derniers films et séries ajoutés sur FLIXORA")
+        async def c_new(inter: d.Interaction):
+            await bot.show_new(inter)
+
+        @tree.command(name="acces", description="Demander l'accès à FLIXORA")
+        async def c_acc(inter: d.Interaction):
+            await bot.ask_access(inter)
+
+        @tree.command(name="retirer", description="(Propriétaire) Retirer l'accès FLIXORA de quelqu'un")
+        async def c_rm(inter: d.Interaction, membre: d.User):
+            if str(inter.user.id) != OWNER_DISCORD:
+                return await inter.response.send_message("Seul le propriétaire peut faire ça.", ephemeral=True)
+            a = (bot.cfg.get("discord_access") or {}).pop(str(membre.id), None)
+            if a:
+                (bot.cfg.get("keys") or {}).pop(a.get("key"), None)
+                save_config(bot.cfg)
+                bot.log("accès retiré à %s" % membre.name)
+                return await inter.response.send_message("🚫 Accès retiré à %s." % membre.display_name, ephemeral=True)
+            await inter.response.send_message("%s n'avait pas d'accès par le bot." % membre.display_name, ephemeral=True)
+
+
 class FlixoraServer:
     def __init__(self, on_event=None, on_stats=None):
         self.cfg = load_config()
@@ -5614,6 +6162,7 @@ class FlixoraServer:
         self.on_event = on_event
         self.on_stats = on_stats
         Handler.app = self
+        self.bot = DiscordBot(self)
         self.httpd = None
         self.pairs = {}          # demande -> {name, ip, state: wait/ok/no}
         self.sending = {}        # fichiers en cours d'envoi au téléphone
@@ -5883,6 +6432,8 @@ class FlixoraServer:
         self.library.scan()
         self.upscaler = Upscaler(self)
         self.enhancer = Enhancer(self)
+        if self.bot.token():
+            self.bot.restart()
         self.refresh_stats()
 
     def restore_originals(self):
@@ -7262,6 +7813,58 @@ def run_gui():
     upd_state = kv(b, "État", text="À jour", color=OK)
     tk.Frame(b, bg=PANEL, height=8).pack()
     button(b, "Rechercher maintenant", lambda: look_for_update(once=True))
+
+    # ---- bot Discord : panneau dans ton salon, demandes d'accès que tu acceptes en privé, annonces des nouveautés
+    b = section(p, "Bot Discord",
+                "Ton bot FLIXORA sur ton serveur Discord : dans le salon choisi, un panneau « Demander l'accès / Nouveautés / "
+                "Chercher / Mieux notés ». Les demandes t'arrivent en message privé (toi seul acceptes), le code est envoyé "
+                "tout seul à la personne. Les nouveaux films et séries sont annoncés dans le salon.")
+    steps = ("1. discord.com/developers → New Application → Bot → Reset Token → copie le jeton ici.",
+             "2. Discord : Paramètres → Avancés → Mode développeur. Clic droit sur ton salon → Copier l'identifiant.",
+             "3. Enregistre, puis « Inviter le bot sur mon serveur ».")
+    for st_ in steps:
+        tk.Label(b, text=st_, fg=DIM, bg=PANEL, font=(F, 9), anchor="w", justify="left", wraplength=700).pack(anchor="w")
+    bcfg = server.cfg.get("discord_bot") or {}
+    tok_var = tk.StringVar(value=bcfg.get("token", ""))
+    sal_var = tk.StringVar(value=bcfg.get("salon", ""))
+    for lab, var, hide in (("Jeton du bot", tok_var, True), ("Identifiant du salon", sal_var, False)):
+        r_ = tk.Frame(b, bg=PANEL)
+        r_.pack(fill="x", pady=(8, 0))
+        tk.Label(r_, text=lab, fg=DIM, bg=PANEL, font=(F, 10), width=22, anchor="w").pack(side="left")
+        tk.Entry(r_, textvariable=var, show="•" if hide else "", bg=BG, fg=TXT, insertbackground=TXT, relief="flat",
+                 highlightthickness=0, bd=0, font=(MONO, 10)).pack(side="left", fill="x", expand=True, ipady=6, ipadx=6)
+    bot_state = kv(b, "État", text=server.bot.state if getattr(server, "bot", None) else "Arrêté")
+    rowb = tk.Frame(b, bg=PANEL)
+    rowb.pack(fill="x", pady=(10, 0))
+
+    def bot_save():
+        t_, c_ = tok_var.get().strip(), re.sub(r"[^0-9]", "", sal_var.get())
+        cur = server.cfg.setdefault("discord_bot", {})
+        if cur.get("salon") != c_:
+            cur.pop("panel", None)              # nouveau salon : nouveau panneau
+        cur.update({"token": t_, "salon": c_})
+        save_config(server.cfg)
+        server.bot.restart() if t_ else server.bot.stop()
+        log_queue.put(time.strftime("%H:%M:%S  ") + ("Bot Discord : démarrage…" if t_ else "Bot Discord arrêté"))
+
+    def bot_invite():
+        u = server.bot.invite_url()
+        if not u:
+            log_queue.put(time.strftime("%H:%M:%S  ") + "Bot Discord : mets d'abord le jeton et enregistre")
+            return
+        import webbrowser
+        webbrowser.open(u)
+    button(rowb, "Enregistrer et démarrer", bot_save, "primary")
+    button(rowb, "Inviter le bot sur mon serveur", bot_invite)
+    button(rowb, "Arrêter", lambda: (server.bot.stop(), log_queue.put(time.strftime("%H:%M:%S  ") + "Bot Discord arrêté")), "ghost")
+
+    def bot_tick():
+        try:
+            bot_state.config(text=server.bot.state, fg=OK if server.bot.state.startswith("En ligne") else (DIM if server.bot.state == "Arrêté" else WARN))
+        except Exception:
+            pass
+        root.after(3000, bot_tick)
+    root.after(3000, bot_tick)
 
     # ------------------------------------------------------------------ mises à jour
     upd_info = {}

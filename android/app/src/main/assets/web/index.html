@@ -86,6 +86,13 @@ header .sp{flex:1}
 .pbar i{display:block;height:100%;background:var(--red)}
 .tile .cap{position:absolute;left:0;right:0;bottom:3px;padding:16px 8px 6px;font-size:12px;font-weight:700;background:linear-gradient(#0000,#000d)}
 .tile .cap small{display:block;color:#ccc;font-weight:400}
+.tile.newph .ph{padding-bottom:30px}
+.hero-top{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800;font-size:15px;margin-bottom:8px;text-shadow:0 2px 10px #000}
+.t10{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;background:#e50914;color:#fff;border-radius:3px;width:26px;height:28px;font-size:13px;font-weight:900;line-height:.9}
+.t10 small{font-size:6.5px;letter-spacing:.5px}
+.hero-sc{display:flex;align-items:center;justify-content:center;gap:6px;font-size:13px;color:#ddd;margin:-2px 0 8px}
+.desktop .hero-top,.desktop .hero-sc{justify-content:flex-start}
+.hero-desc{max-width:520px;font-size:15px;line-height:1.45;color:#eee;text-shadow:0 2px 10px #000;margin:0 0 16px}
 .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 14px}
 .grid .tile{max-width:none}
 
@@ -120,6 +127,27 @@ nav button.on{color:#fff}nav button.on svg{fill:#fff}
 .acts{display:flex;justify-content:space-around;margin:8px 0 14px}
 .acts button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--dim)}
 .acts svg{width:24px;height:24px;fill:#fff}
+.acts button.rated{color:#fff}
+.score{display:inline-flex;align-items:center;gap:4px;color:#46d369;font-weight:700}
+.score svg{width:13px;height:13px;fill:#46d369}
+.rate-box{position:fixed;inset:0;z-index:300;background:#000a;display:flex;align-items:center;justify-content:center;animation:fadein .2s}
+.rate-in{display:flex;gap:8px;background:#232323;border-radius:40px;padding:10px 14px;box-shadow:0 10px 40px #000}
+.rate-in button{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 10px;color:#bbb;font-size:12px}
+.rate-in button span{width:52px;height:52px;border-radius:50%;border:2px solid #666;display:flex;align-items:center;justify-content:center;transition:transform .15s,border-color .15s}
+.rate-in button svg{width:26px;height:26px;fill:#fff}
+.rate-in button:hover span,.rate-in button.on span{border-color:#fff;transform:scale(1.08)}
+.rate-in button.on span{background:#fff}.rate-in button.on svg{fill:#000}
+.avs{padding:14px 0}
+.avs-sum{display:flex;align-items:baseline;gap:10px;margin-bottom:14px}.avs-sum b{font-size:30px;color:#46d369}.avs-sum span{color:var(--dim)}
+.avs-me textarea{width:100%;min-height:74px;background:#1f1f1f;border:1px solid #333;border-radius:6px;color:#fff;padding:10px;font:inherit;resize:vertical}
+.avs-me textarea:focus{outline:none;border-color:#888}
+.avs-row{display:flex;justify-content:space-between;align-items:center;margin:8px 0 18px}
+.avs-row>button:first-child{display:flex;align-items:center;gap:6px;color:#ddd}.avs-row svg{width:20px;height:20px;fill:#fff}
+.avs-it{display:flex;gap:12px;padding:12px 0;border-top:1px solid #222}
+.avs-av{flex:none;width:38px;height:38px;border-radius:6px;display:flex;align-items:center;justify-content:center;font-weight:800;color:#fff}
+.avs-it b{display:block}.avs-it small{color:var(--dim);display:flex;align-items:center;gap:4px;flex-wrap:wrap}.avs-it p{margin:6px 0 0;line-height:1.45}
+.avs-r{display:inline-flex;align-items:center;gap:3px;color:#ddd}.avs-r svg{width:13px;height:13px;fill:#ddd}.avs-r.r3,.avs-r.r3 svg{color:#46d369;fill:#46d369}
+.avs-empty{padding:10px 0}
 .season-sel{display:flex;justify-content:space-between;align-items:center;padding-top:12px;margin-top:6px}
 .season-sel select{background:#2a2a2a;color:#fff;border:0;border-radius:4px;padding:8px 10px;font-size:15px;font-weight:700}
 .season-sel span{color:var(--dim);font-size:12px}
@@ -838,6 +866,9 @@ var IC = {
   up4k:'<svg viewBox="0 0 24 24"><path d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 14H3V5h18zM7 15l3.5-4.5 2.5 3 3.5-4.5L21 15z"/></svg>',
   power:'<svg viewBox="0 0 24 24"><path d="M13 3h-2v10h2zm4.83 2.17-1.42 1.42A6.92 6.92 0 0 1 19 12a7 7 0 1 1-11.42-5.42L6.17 5.17A8.96 8.96 0 0 0 3 12a9 9 0 0 0 18 0c0-2.74-1.23-5.18-3.17-6.83z"/></svg>',
   plus:'<svg viewBox="0 0 24 24"><path d="M19 13h-6v6h-2v-6H5v-2h6V5h2v6h6z"/></svg>',
+  tup:'<svg viewBox="0 0 24 24"><path d="M2 21h3.5V10H2v11zm20-10.2c0-1.1-.9-2-2-2h-6.3l1-4.6v-.3c0-.4-.2-.8-.4-1.1L13.2 2 7.1 8.1c-.4.4-.6.9-.6 1.4V19c0 1.1.9 2 2 2h9c.8 0 1.5-.5 1.8-1.2l3-7.1c.1-.2.1-.5.1-.7v-1.2z"/></svg>',
+  tdown:'<svg viewBox="0 0 24 24"><path d="M22 3h-3.5v11H22V3zM2 13.2c0 1.1.9 2 2 2h6.3l-1 4.6v.3c0 .4.2.8.4 1.1l1.1 1 6.1-6.1c.4-.4.6-.9.6-1.4V5c0-1.1-.9-2-2-2H6.5c-.8 0-1.5.5-1.8 1.2l-3 7.1c-.1.2-.1.5-.1.7v1.2z"/></svg>',
+  tlove:'<svg viewBox="0 0 24 24"><path d="M1 21h3V10H1v11zm19.5-10.5c0-1-.8-1.8-1.8-1.8h-5.5l.9-4v-.3c0-.4-.2-.7-.4-1L12.7 3 7.4 8.4c-.3.3-.5.8-.5 1.2V19c0 1 .8 2 1.8 2h7.9c.7 0 1.3-.4 1.6-1l2.6-6.2.1-.6v-2.7z"/><path d="M15.4 1.6c.8-.8 2-.8 2.8 0s.8 2 0 2.8L16 6.6l-2.2-2.2c-.8-.8-.8-2 0-2.8s2-.8 2.8 0l-.6.6z" transform="translate(4 -1)"/></svg>',
   search:'<svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>',
   playc:'<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 14.5v-9l6 4.5z"/></svg>',
   chev:'<svg class="chev" viewBox="0 0 24 24"><path d="M9 6 7.6 7.4 12.2 12l-4.6 4.6L9 18l6-6z"/></svg>',
@@ -885,6 +916,7 @@ if (window.DESKTOP && !window.App) (function(){
         ignored: [], host: '127.0.0.1:8787', code: CODE, auto: false, remote: true, metered: false});
     },
     syncStatus: function(){ return '{"running":false}'; },
+    apiAsync: function(path, body, cb){ setTimeout(function(){ var r = req(body ? 'POST' : 'GET', path, body ? JSON.parse(body) : undefined); if (window[cb]) window[cb](r); }, 0); },
     sync: function(){ setTimeout(function(){ refreshAll(); toast('Bibliothèque à jour'); }, 50); },
     stopSync: function(){}, download: function(){}, deleteLocal: function(){}, deleteAll: function(){},
     play: function(id){ WebPlayer.open(id); },
@@ -1366,6 +1398,7 @@ function tile(it, extra){
   h += art(it.id, it.title);
   h += '<span class="fx-f">F</span>';
   if (!r && TOPS[it.id] && !(extra && extra.notop)) h += '<span class="fx-top"><small>TOP</small>10</span>';
+  if (isNew(it) && !r && !S.imgs[it.id]) h = h.replace('class="' + cls + '"', 'class="' + cls + ' newph"');
   if (isNew(it) && !r) h += '<span class="fx-new">' + (it.type === 'serie' ? 'Nouveaux épisodes' : 'Récemment ajouté') + '</span>';
   h += badge(it);
   if (!r && it.auto && S.imgs[it.id]) h += '<span class="cap">' + esc(it.title) + '</span>';
@@ -1596,6 +1629,9 @@ function homeRows(){
   var topS = series.slice().sort(function(a, b){ return score(b) - score(a); }).slice(0, 10);
   var topF = films.slice().sort(function(a, b){ return score(b) - score(a); }).slice(0, 10);
   TOPS = {}; topS.slice(0, 3).concat(topF.slice(0, 3)).forEach(function(it){ TOPS[it.id] = 1; });
+  TOPRANK = {};
+  topS.forEach(function(it, k){ if (score(it) >= 1e10) TOPRANK[it.id] = [k + 1, 'des séries']; });
+  topF.forEach(function(it, k){ if (score(it) >= 1e10) TOPRANK[it.id] = [k + 1, 'des films']; });
   h += topRow('Top 10 des séries sur FLIXORA', topS);
   h += row('Nouveautés sur FLIXORA', items.slice().sort(function(a, b){ return (b.added||0) - (a.added||0); }).slice(0, 15));
   var lw = lastWatched();
@@ -1605,6 +1641,7 @@ function homeRows(){
     if (like.length >= 2) h += row('Parce que tu as regardé ' + lw.title, sorted(like).slice(0, 15));
   }
   h += topRow('Top 10 des films sur FLIXORA', topF);
+  h += row('Les mieux notés sur FLIXORA', bestRated(items));
   h += row('Sagas et suites', sagas(films));
   var used = {};
   allGenres().slice(0, 8).forEach(function(g){
@@ -1696,11 +1733,16 @@ function heroShow(i){
   box.ontouchend = function(e){ if (x0 === null) return; var dx = e.changedTouches[0].clientX - x0; x0 = null;
     if (Math.abs(dx) > 50) heroShow(hero.i + (dx < 0 ? 1 : -1)); };
 }
+var TOPRANK = {};
 function heroInfo(){
   var el = $('heroInfo'); if (!el || !hero.list.length) return;
   var it = hero.list[hero.i], r = resumeOf(it);
   var g = genresOf(it).slice(0, 3);
-  el.innerHTML = '<h1>' + esc(it.title) + '</h1>' +
+  var tr = TOPRANK[it.id], desc = window.DESKTOP && it.desc ? it.desc : '';
+  if (desc.length > 190) desc = desc.slice(0, 185).replace(/\s+\S*$/, '') + '…';
+  el.innerHTML = (tr ? '<div class="hero-top"><span class="t10"><small>TOP</small>10</span>N° ' + tr[0] + ' ' + tr[1] + ' sur FLIXORA</div>' : '') +
+    '<h1>' + esc(it.title) + '</h1>' + (REV[it.id] && REV[it.id].n ? '<div class="hero-sc">' + scoreBadge(it.id) + '<span>des spectateurs aiment</span></div>' : '') +
+    (desc ? '<p class="hero-desc">' + esc(desc) + '</p>' : '') +
     '<div class="genres">' + (g.length ? g.map(esc).join('<span class="sep">•</span>') : (it.type === 'serie' ? 'Série' : 'Film') + (it.year ? '<span class="sep">•</span>' + it.year : '')) + '</div>' +
     '<div class="btns"><button class="btn white" onclick="App.play(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : 'Lecture') + '</button>' +
     '<button class="btn grey" onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + 'Ma liste</button></div>';
@@ -1976,7 +2018,7 @@ function detailHtml(id){
   h += '<div class="d-kind"><img src="logo.png">' + (it.type === 'serie' ? 'SÉRIE' : 'FILM') + '</div>';
   h += '<h2>' + esc(it.title) + '</h2><div class="d-meta">' + (isNew(it) ? '<span class="match">Nouveau</span>' : '') +
     (it.year ? '<span>' + it.year + '</span>' : '') + (it.rating ? '<span class="age">' + esc(it.rating) + '</span>' : '') +
-    (duration(it) ? '<span>' + duration(it) + '</span>' : '') + qualBadge(it) + '</div>';
+    (duration(it) ? '<span>' + duration(it) + '</span>' : '') + qualBadge(it) + scoreBadge(it.id) + '</div>';
   if (st !== 'none') h += '<div class="dl-line">' + IC.okc + (st === 'all' ? 'Téléchargé : marche sans réseau' : 'En partie téléchargé') + '</div>';
   h += '<div class="d-btns"><button class="btn white wide" onclick="App.play(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : 'Lecture') + (it.type === 'serie' ? ' ' + r.label : '') + '</button>';
   if (r.started && r.pct > 0) h += '<div class="pbar" style="position:static;border-radius:2px;margin:-2px 0 2px"><i style="width:' + r.pct + '%"></i></div>';
@@ -1989,6 +2031,7 @@ function detailHtml(id){
   if (genresOf(it).length) h += '<p class="d-genre">Genres : ' + genresOf(it).map(esc).join(', ') + '</p>';
   h += '<div class="acts">';
   h += '<button onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + 'Ma liste</button>';
+  h += rateBtn(it.id);
   if (it.trailer) h += '<button onclick="App.playTrailer(\'' + esc(it.trailer) + '\',\'' + esc(it.title).replace(/'/g, "\\'") + '\')">' + IC.film + 'Bande-annonce</button>';
   if (false) {
     h += '<button onclick="App.pickPoster(\'' + it.id + '\')">' + IC.img + 'Image</button>';
@@ -2008,6 +2051,8 @@ function detailHtml(id){
   if (it.type === 'serie') tabs.push(['eps', 'Épisodes']);
   if (trs.length) tabs.push(['ba', trs.length > 1 ? 'Bandes-annonces' : 'Bande-annonce']);
   if (sim.length) tabs.push(['sim', 'Titres similaires']);
+  var rv = REV[it.id];
+  tabs.push(['avis', 'Avis' + (rv && rv.n ? ' (' + rv.n + ')' : '')]);
   var cur = dTab[it.id];
   if (!tabs.some(function(t){ return t[0] === cur; })) cur = tabs.length ? tabs[0][0] : '';
   if (tabs.length) {
@@ -2022,10 +2067,80 @@ function detailHtml(id){
         '<b>' + esc(t.t) + '</b></button>';
     }).join('') + '</div>';
     else if (cur === 'sim') h += '<div class="grid" style="padding:12px 0">' + sim.map(function(o){ return tile(o); }).join('') + '</div>';
+    else if (cur === 'avis') h += reviewsHtml(it);
   }
   return h + '</div>';
 }
 var dTab = {};
+/* ---------- avis et notes (partagés entre tous ceux qui regardent sur ton PC) */
+var REV = {}, RATE_OPEN = null;
+var RATES = [[1, 'Pas pour moi', 'tdown'], [2, 'J\'aime', 'tup'], [3, 'J\'adore !', 'tlove']];
+function loadReviews(){ try { if (App.apiAsync) App.apiAsync('/api/reviews', '', 'onReviews'); } catch(e) {} }
+window.onReviews = function(r){
+  if (!r || typeof r !== 'object') return;
+  if (r.all) r = r.all;
+  var first = !window.__revLoaded; window.__revLoaded = true;
+  REV = r;
+  if (sheetStack.length) {
+    var t = document.getElementById('revTxt'), val = t ? t.value : null;   // ne pas effacer ce qu'on est en train d'écrire
+    try { refreshSheet(); } catch(e) {}
+    var n = document.getElementById('revTxt'); if (n && val !== null) n.value = val;
+  } else if (first && tab === 'home') { var y = window.scrollY; render(); window.scrollTo(0, y); }
+};
+function scoreBadge(id){ var r = REV[id]; return r && r.n ? '<span class="score" title="' + r.n + ' avis">' + IC.tup + r.s + ' %</span>' : ''; }
+function rateBtn(id){
+  var mine = (REV[id] || {}).mine || 0, cur = RATES.filter(function(x){ return x[0] === mine; })[0];
+  return '<button class="' + (mine ? 'rated' : '') + '" onclick="rateOpen(\'' + id + '\')">' + IC[cur ? cur[2] : 'tup'] + (cur ? cur[1] : 'Noter') + '</button>';
+}
+function rateOpen(id){
+  var mine = (REV[id] || {}).mine || 0;
+  var box = document.getElementById('rateBox'); if (box) box.remove();
+  box = document.createElement('div'); box.id = 'rateBox'; box.className = 'rate-box';
+  box.innerHTML = '<div class="rate-in">' + RATES.map(function(x){
+    return '<button class="' + (mine === x[0] ? 'on' : '') + '" onclick="rateSet(\'' + id + '\',' + (mine === x[0] ? 0 : x[0]) + ')"><span>' + IC[x[2]] + '</span><small>' + x[1] + '</small></button>';
+  }).join('') + '</div>';
+  box.onclick = function(e){ if (e.target === box) box.remove(); };
+  document.body.appendChild(box);
+}
+function rateSet(id, r){
+  var b = document.getElementById('rateBox'); if (b) b.remove();
+  REV[id] = REV[id] || {n: 0, s: 0, list: []}; REV[id].mine = r;
+  try { refreshSheet(); } catch(e) {}
+  postReview({id: id, r: r});
+  toast(r ? 'Merci ! Ta note aide les autres à choisir' : 'Note retirée');
+}
+function postReview(o){ try { App.apiAsync('/api/review', JSON.stringify(o), 'onReviews'); } catch(e) {} }
+function sendReview(id){
+  var t = document.getElementById('revTxt'); if (!t) return;
+  var txt = t.value.trim();
+  if (!txt) { toast('Écris ton avis d\'abord'); return; }
+  var mine = (REV[id] || {}).mine || 0;
+  postReview({id: id, r: mine, t: txt});
+  toast('Avis publié');
+}
+function ago(ts){
+  var d = (Date.now() / 1000 - ts) / 86400;
+  return d < 1 ? 'aujourd\'hui' : d < 2 ? 'hier' : d < 30 ? 'il y a ' + Math.floor(d) + ' jours' : d < 365 ? 'il y a ' + Math.floor(d / 30) + ' mois' : 'il y a ' + Math.floor(d / 365) + ' an(s)';
+}
+function reviewsHtml(it){
+  var r = REV[it.id] || {n: 0, list: []}, mineTxt = '';
+  (r.list || []).forEach(function(x){ if (x.me) mineTxt = x.t || ''; });
+  var h = '<div class="avs">';
+  if (r.n) h += '<div class="avs-sum"><b>' + r.s + ' %</b><span>des spectateurs aiment' + (r.n > 1 ? ' · ' + r.n + ' avis' : ' · 1 avis') + '</span></div>';
+  h += '<div class="avs-me"><textarea id="revTxt" maxlength="600" placeholder="Ton avis sur ' + esc(it.title) + ' (sans spoiler 😉)">' + esc(mineTxt) + '</textarea>' +
+    '<div class="avs-row">' + rateBtn(it.id) + '<button class="btn white" onclick="sendReview(\'' + it.id + '\')">' + (mineTxt ? 'Modifier mon avis' : 'Publier') + '</button></div></div>';
+  if (!(r.list || []).length) h += '<p class="dim rv-empty">Personne n\'a encore donné son avis. Sois le premier !</p>';
+  (r.list || []).forEach(function(x){
+    var rt = RATES.filter(function(y){ return y[0] === x.r; })[0];
+    h += '<div class="avs-it"><span class="avs-av" style="' + phColor(x.n) + '">' + esc((x.n || '?').charAt(0).toUpperCase()) + '</span><div><b>' + esc(x.n) + (x.me ? ' <small>(toi)</small>' : '') + '</b>' +
+      '<small>' + (rt ? '<span class="avs-r r' + rt[0] + '">' + IC[rt[2]] + rt[1] + '</span> · ' : '') + ago(x.at) + '</small>' + (x.t ? '<p>' + esc(x.t) + '</p>' : '') + '</div></div>';
+  });
+  return h + '</div>';
+}
+function bestRated(items){
+  return items.filter(function(i){ var r = REV[i.id]; return r && r.n && r.s >= 60; })
+    .sort(function(a, b){ return (REV[b.id].s * 10 + REV[b.id].n) - (REV[a.id].s * 10 + REV[a.id].n); }).slice(0, 15);
+}
 function trailersOf(it){
   if (it.trailers && it.trailers.length) return it.trailers;
   return it.trailer ? [{t: 'Bande-annonce', u: it.trailer}] : [];
@@ -2990,7 +3105,7 @@ function refreshAll(){
   if (!focused) { render(); refreshSheet(); }
   else if (tab === 'search') doSearch();
 }
-window.onAppResume = function(){ refreshAll(); earnTickets(); };
+window.onAppResume = function(){ refreshAll(); earnTickets(); loadReviews(); };
 
 /* ---------- synchro */
 function doSync(){
@@ -3040,7 +3155,7 @@ function pollSync(){
   }
 }
 
-load(); earnTickets(); applyLook();
+load(); earnTickets(); applyLook(); setTimeout(loadReviews, 400);
 if (FUN.fx.intro && owns('e:intro')) { $('splashX').textContent = 'Joyeux Noël'; $('splash').classList.add('xmas'); snow(true); setTimeout(function(){ applyLook(); }, 2300); }
 render(); pollSync(); discordGate();
 try { var st0 = App.startTab ? App.startTab() : ''; if (st0) setTab(st0); } catch(e) {}
