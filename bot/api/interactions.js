@@ -76,10 +76,39 @@ function welcome() {
         'Ton téléphone et ton PC sont reliés : tu reprends ton film là où tu l\'as arrêté.',
       fields: [
         { name: '📱 Téléphone (Android)', value: '[Télécharger FLIXORA.apk](https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.apk)' },
-        { name: '💻 PC (Windows)', value: '[Télécharger FLIXORA.exe](https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.exe)' }
+        { name: '💻 PC (Windows)', value: '[Télécharger FLIXORA.exe](https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.exe)' },
+        { name: '🔑 Code d\'invitation', value: 'Tu préfères un code à coller ? Clique « Recevoir mon code » (petite vérification d\'abord).' }
       ]
-    }]
+    }],
+    components: [row(btn('Recevoir mon code', 'flx:code', 1, '🔑'))]
   };
+}
+
+// ---- captcha : un petit calcul avant de recevoir le code (la réponse n'est jamais écrite en clair)
+const crypto = require('crypto');
+const capSig = (uid, ans) => crypto.createHmac('sha256', process.env.FLIXORA_SECRET || '').update('cap:' + uid + ':' + ans).digest('hex').slice(0, 20);
+const WORDS = ['zéro', 'un', 'deux', 'trois', 'quatre', 'cinq', 'six', 'sept', 'huit', 'neuf'];
+
+function captcha(res, uid) {
+  const a = 2 + Math.floor(Math.random() * 8), b = 2 + Math.floor(Math.random() * 8);
+  const q = Math.random() < 0.5 ? 'Combien font ' + WORDS[a] + ' + ' + b + ' ?' : 'Combien font ' + a + ' + ' + WORDS[b] + ' ?';
+  return reply(res, { type: 9, data: { custom_id: 'flx:capm:' + Math.floor(Date.now() / 1000) + ':' + capSig(uid, a + b), title: 'Petite vérification',
+    components: [row({ type: 4, custom_id: 'a', label: q + ' (écris le nombre)', style: 1, min_length: 1, max_length: 3, required: true })] } });
+}
+
+async function giveCode(res, i) {
+  const u = userOf(i);
+  const parts = i.data.custom_id.split(':');            // flx:capm:<heure>:<signature>
+  const ans = field(i, 'a').trim().replace(/\D/g, '');
+  if (Date.now() / 1000 - Number(parts[2]) > 600) return say(res, '⌛ Trop tard, reclique « Recevoir mon code ».', { components: [row(btn('Recevoir mon code', 'flx:code', 1, '🔑'))] });
+  if (!ans || capSig(u.id, ans) !== parts[3]) return say(res, '❌ Mauvaise réponse. Réessaie !', { components: [row(btn('Recevoir mon code', 'flx:code', 1, '🔑'))] });
+  if (String(u.id) !== D.OWNER && !(await hasRole(u.id))) return say(res, 'Tu n\'as pas (ou plus) accès à FLIXORA.');
+  const c = await D.catalog();
+  if (!(c.hosts || []).length) return say(res, 'Le PC FLIXORA n\'a pas encore donné son adresse. Réessaie dans quelques minutes.');
+  const inv = 'FLIXORA-' + Buffer.from(JSON.stringify({ h: c.hosts, c: D.userKey(u.id), n: c.name || 'FLIXORA' })).toString('base64')
+    .replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return say(res, '✅ Vérification réussie ! Voici ton code personnel (ne le partage pas) :\n```' + inv + '```\n' +
+    'Colle-le dans FLIXORA (« J\'ai un code d\'invitation » sur le téléphone, ou au démarrage de FLIXORA.exe).');
 }
 
 async function dm(uid, msg) {
@@ -209,6 +238,11 @@ module.exports = async (req, res) => {
       const id = i.data.custom_id;
       if (id === 'flx:acces') return askAccess(res, i);
       if (id === 'flx:cont') return resume(res, i);
+      if (id === 'flx:code') {
+        const u = userOf(i);
+        if (String(u.id) !== D.OWNER && !(await hasRole(u.id, i.member))) return say(res, 'Tu n\'as pas encore accès : clique d\'abord « Demander l\'accès ».');
+        return captcha(res, u.id);
+      }
       if (id === 'flx:search') return reply(res, { type: 9, data: { custom_id: 'flx:searchq', title: 'Chercher sur FLIXORA', components: [row({ type: 4, custom_id: 'q', label: 'Titre du film ou de la série', style: 1, max_length: 80, required: true })] } });
       if (id === 'flx:req') return reply(res, { type: 9, data: { custom_id: 'flx:reqm', title: 'Demander un film ou une série', components: [
         row({ type: 4, custom_id: 't', label: 'Titre', style: 1, max_length: 100, required: true }),
@@ -224,6 +258,7 @@ module.exports = async (req, res) => {
       const id = i.data.custom_id;
       if (id === 'flx:searchq') { const q = field(i, 'q'); return cards(res, search((await D.catalog()).items || [], q), '🔎 « ' + q + ' »', '❌ « ' + q + ' » n\'est pas (encore) sur FLIXORA. Tu peux le demander avec le bouton 🙋.'); }
       if (id === 'flx:reqm') return filmRequest(res, i);
+      if (id.startsWith('flx:capm:')) return giveCode(res, i);
     }
     return say(res, 'Action inconnue.');
   } catch (e) {
