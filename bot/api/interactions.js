@@ -157,7 +157,7 @@ async function askAccess(res, i) {
       description: '**' + (u.global_name || u.username) + '** (' + u.username + ') veut regarder tes films et séries.\nCompte Discord créé le ' + created + '.',
       thumbnail: av ? { url: av } : undefined
     }],
-    components: [row(btn('Accepter', 'flx:ok:' + u.id, 3, '✅'), btn('Refuser', 'flx:no:' + u.id, 2, '✖️'))]
+    components: [row(btn('Accepter', 'flx:ok:' + u.id, 3, '✅'), btn('Refuser', 'flx:no:' + u.id, 2, '✖️'), btn('Tout accepter', 'flx:okall', 1, '✅'))]
   });
   return say(res, '📨 Demande envoyée ! Tu recevras la réponse en message privé (laisse-les ouverts).');
 }
@@ -179,6 +179,35 @@ async function decide(res, i, ok, uid) {
   try { await dm(uid, { content: 'Désolé, ta demande d\'accès à FLIXORA n\'a pas été acceptée.' }); } catch (e) {}
   return reply(res, { type: 7, data: { content: '✖️ **Refusé** : ' + who + '.', components: [] } });
 }
+
+/** « Tout accepter » : toutes les demandes encore en attente dans tes messages privés, d'un seul clic */
+async function acceptAll(res, i) {
+  if (!(await isOwnerId(userOf(i).id))) return say(res, 'Seul le propriétaire peut faire ça.');
+  const g = await D.guildInfo();
+  if (!g.role) return say(res, 'Le rôle « FLIXORA » est introuvable : rouvre /api/setup.');
+  const ch = i.channel_id || (await D.api('POST', '/users/@me/channels', { recipient_id: String(userOf(i).id) })).id;
+  const msgs = await D.api('GET', '/channels/' + ch + '/messages?limit=100');
+  const done = [], fail = [];
+  for (const m of msgs || []) {
+    const b = ((m.components || [])[0] || {}).components || [];
+    const ok = b.find(x => String(x.custom_id || '').startsWith('flx:ok:'));
+    if (!ok) continue;
+    const uid = ok.custom_id.split(':')[2];
+    let who = uid;
+    try { const us = await D.api('GET', '/users/' + uid); who = us.global_name || us.username; } catch (e) {}
+    try {
+      await D.api('PUT', '/guilds/' + g.guild + '/members/' + uid + '/roles/' + g.role);
+      try { await dm(uid, welcome()); } catch (e) {}
+      await D.api('PATCH', '/channels/' + ch + '/messages/' + m.id, { content: '✅ **Accepté** : ' + who, components: [] });
+      done.push(who);
+    } catch (e) { fail.push(who); }
+  }
+  if (!done.length && !fail.length) return say(res, 'Aucune demande en attente.');
+  return say(res, '✅ ' + done.length + ' accepté' + (done.length > 1 ? 's' : '') + (done.length ? ' : ' + done.join(', ') : '') +
+    (fail.length ? '\n❌ Pas réussi pour : ' + fail.join(', ') + ' (peut-être plus sur le serveur).' : ''));
+}
+
+async function isOwnerId(uid) { return String(uid) === D.OWNER; }
 
 async function filmRequest(res, i) {
   const g = await D.guildInfo();
@@ -221,7 +250,7 @@ async function resume(res, i) {
 
 // ce qui doit lire la liste des films (ou joindre ton PC) : on répond « réfléchit… » tout de suite, puis la vraie réponse
 const SLOW_CMD = ['flixora', 'panneau', 'film', 'nouveautes', 'continuer'];
-const SLOW_BTN = ['flx:new', 'flx:top', 'flx:cont'];
+const SLOW_BTN = ['flx:new', 'flx:top', 'flx:cont', 'flx:okall'];
 const SLOW_MODAL = ['flx:searchq', 'flx:reqm'];
 function isSlow(i) {
   if (i.type === 2) return SLOW_CMD.includes(i.data.name);
@@ -289,6 +318,7 @@ async function handle(i, res) {
       if (id === 'flx:req') return reply(res, { type: 9, data: { custom_id: 'flx:reqm', title: 'Demander un film ou une série', components: [
         row({ type: 4, custom_id: 't', label: 'Titre', style: 1, max_length: 100, required: true }),
         row({ type: 4, custom_id: 'd', label: 'Précisions (année, saison…)', style: 2, max_length: 300, required: false })] } });
+      if (id === 'flx:okall') return acceptAll(res, i);
       if (id.startsWith('flx:ok:') || id.startsWith('flx:no:')) return decide(res, i, id.startsWith('flx:ok:'), id.split(':')[2]);
       if (id.startsWith('flx:radd:') || id.startsWith('flx:rno:')) return requestDone(res, i, id.startsWith('flx:radd:'), id.split(':')[2]);
       const items = (await D.catalog()).items || [];
