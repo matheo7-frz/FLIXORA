@@ -3,7 +3,7 @@ const crypto = require('crypto');
 
 const API = 'https://discord.com/api/v10';
 const TOKEN = process.env.DISCORD_TOKEN || '';
-const OWNER = process.env.OWNER_ID || '1579496942663114853';   // seul toi acceptes et gères
+const OWNER = process.env.OWNER_ID || '1538670851900309545';   // seul toi acceptes et gères
 const RED = 0xE50914;
 const REPO = 'matheo7-frz/FLIXORA';
 

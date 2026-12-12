@@ -174,7 +174,7 @@ def make_desktop_shortcut(folder):
         pass
 
 
-OWNER_DISCORD = "1579496942663114853"     # compte Discord de math_0235 : le seul propriétaire (inviter, gérer les accès)
+OWNER_DISCORD = "1538670851900309545"     # compte Discord de math_0235 : le seul propriétaire (inviter, gérer les accès)
 
 
 def load_config():
