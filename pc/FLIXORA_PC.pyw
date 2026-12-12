@@ -7885,7 +7885,7 @@ def run_gui():
     root.after(4000, tick_store)
 
     # ================================================================== Mes titres (genres et affiches)
-    p = page("mine", "Mes titres", "Mes titres", "Choisis toi-même les genres et l'affiche de chaque film et série.")
+    p = page("mine", "Mes titres", "Mes titres", "Choisis toi-même l'affiche de chaque film et série. Les genres et le reste restent trouvés automatiquement.")
 
     def rescan_bg(msg):
         log_queue.put(time.strftime("%H:%M:%S  ") + msg)
@@ -7903,7 +7903,7 @@ def run_gui():
     tk.Checkbutton(b, text="Chercher les affiches sur Internet", variable=auto_var, command=auto_toggle, bg=PANEL, fg=TXT,
                    selectcolor=BG, activebackground=PANEL, activeforeground=TXT, font=(F, 10), bd=0, highlightthickness=0).pack(anchor="w")
 
-    b = section(p, "Modifier un titre", "Clique sur un film ou une série, coche ses genres, choisis son affiche, puis enregistre. "
+    b = section(p, "Modifier un titre", "Clique sur un film ou une série, puis « Choisir l'affiche… ». "
                 "Les téléphones et le site voient le changement tout de suite.")
     wrap = tk.Frame(b, bg=PANEL)
     wrap.pack(fill="x")
@@ -7932,7 +7932,7 @@ def run_gui():
         lb.delete(0, "end")
         for i in shown["items"]:
             mine = perso()["titles"].get(perso_key(i)) or {}
-            mark = "  ★" if mine.get("img") or "genres" in mine else ""
+            mark = "  ★" if mine.get("img") else ""
             lb.insert("end", ("Série  ·  " if i.get("type") == "serie" else "Film  ·  ") + i.get("title", "?") + mark)
     q_var.trace_add("write", fill_list)
 
@@ -7948,24 +7948,6 @@ def run_gui():
     img_lbl.pack(anchor="w")
     prow = tk.Frame(pinfo, bg=PANEL)
     prow.pack(anchor="w", pady=(8, 0))
-    tk.Label(right, text="Genres", fg=DIM, bg=PANEL, font=(FS, 10)).pack(anchor="w", pady=(14, 4))
-    gbox = tk.Frame(right, bg=PANEL)
-    gbox.pack(anchor="w")
-    gvars = {}
-    for k, g in enumerate(GENRE_LIST):
-        v = tk.BooleanVar()
-        gvars[g] = v
-        tk.Checkbutton(gbox, text=g, variable=v, bg=PANEL, fg=TXT, selectcolor=BG, activebackground=PANEL, activeforeground=TXT,
-                       font=(F, 9), bd=0, highlightthickness=0, anchor="w", width=16).grid(row=k // 3, column=k % 3, sticky="w")
-    orow = tk.Frame(right, bg=PANEL)
-    orow.pack(fill="x", pady=(8, 0))
-    tk.Label(orow, text="Autres genres (séparés par des virgules)", fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
-    other_var = tk.StringVar()
-    tk.Entry(orow, textvariable=other_var, bg=BG, fg=TXT, insertbackground=TXT, relief="flat", highlightthickness=0, bd=0,
-             font=(F, 10)).pack(fill="x", ipady=5, ipadx=6, pady=(3, 0))
-    brow = tk.Frame(right, bg=PANEL)
-    brow.pack(anchor="w", pady=(12, 0))
-
     def show_poster(path):
         shown["img"] = None
         poster.config(image="", text="Affiche", width=18, height=12)
@@ -8008,10 +7990,6 @@ def run_gui():
         img_lbl.config(text=("Ton affiche à toi" if mine.get("img") else "Affiche automatique" if cur else "Pas encore d'affiche") +
                        ("\n" + os.path.basename(cur) if cur else ""))
         show_poster(cur)
-        gs = list(it.get("genres") or [])
-        for g, v in gvars.items():
-            v.set(g in gs)
-        other_var.set(", ".join(g for g in gs if g not in gvars))
     lb.bind("<<ListboxSelect>>", select)
 
     def pick_img():
@@ -8040,32 +8018,8 @@ def run_gui():
             rescan_bg("Affiche automatique remise : %s" % it.get("title", ""))
             root.after(2500, select)
 
-    def save_genres():
-        it = shown["it"]
-        if not it:
-            return
-        gs = [g for g in GENRE_LIST if gvars[g].get()] + [x.strip() for x in other_var.get().split(",") if x.strip()]
-        perso_set(it, genres=gs)
-        fill_list()
-        rescan_bg("Genres de %s : %s" % (it.get("title", ""), ", ".join(gs) or "aucun"))
-
-    def auto_genres():
-        it = shown["it"]
-        if not it:
-            return
-        t = perso()["titles"].get(perso_key(it))
-        if t:
-            t.pop("genres", None)
-            if not t.get("img"):
-                perso()["titles"].pop(perso_key(it), None)
-            perso_save()
-        fill_list()
-        rescan_bg("Genres automatiques remis : %s" % it.get("title", ""))
-        root.after(2500, select)
     button(prow, "Choisir l'affiche…", pick_img, "primary", side=None).pack(anchor="w")
     button(prow, "Affiche automatique", reset_img, "ghost", side=None).pack(anchor="w", pady=(6, 0))
-    button(brow, "Enregistrer les genres", save_genres, "primary")
-    button(brow, "Genres automatiques", auto_genres, "ghost")
     root.after(1500, fill_list)
     button(left, "Actualiser la liste", fill_list, "ghost", side=None).pack(fill="x", pady=(8, 0))
 
