@@ -45,8 +45,7 @@ async function guildInfo() {
   if (mem.guild && Date.now() - mem.at < 10 * 60 * 1000) return mem;
   const gid = process.env.GUILD_ID || ((await api('GET', '/users/@me/guilds')) || [])[0]?.id;
   if (!gid) throw new Error('Le bot n\'est sur aucun serveur');
-  const roles = await api('GET', '/guilds/' + gid + '/roles');
-  const chans = await api('GET', '/guilds/' + gid + '/channels');
+  const [roles, chans] = await Promise.all([api('GET', '/guilds/' + gid + '/roles'), api('GET', '/guilds/' + gid + '/channels')]);
   mem.guild = gid;
   mem.role = (roles.find(r => r.name === 'FLIXORA' && !r.managed) || {}).id || '';   // pas le rôle automatique du bot
   mem.data = (chans.find(c => c.name === 'flixora-donnees') || {}).id || '';
@@ -57,7 +56,13 @@ async function guildInfo() {
 
 /** le catalogue envoyé par ton PC (dernier fichier catalogue.json du salon privé), gardé 60 s */
 const cat = { at: 0, data: null };
+/** Discord laisse 3 secondes pour répondre : si le catalogue tarde, on répond avec ce qu'on a */
 async function catalog() {
+  const slow = new Promise(r => setTimeout(() => r(cat.data || { items: [] }), 1800));
+  return Promise.race([catalogNow().catch(() => cat.data || { items: [] }), slow]);
+}
+
+async function catalogNow() {
   if (cat.data && Date.now() - cat.at < 60 * 1000) return cat.data;
   const g = await guildInfo();
   if (!g.data) return { items: [] };
