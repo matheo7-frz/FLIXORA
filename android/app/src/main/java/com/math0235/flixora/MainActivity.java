@@ -325,7 +325,6 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void discordLogout() { Discord.logout(MainActivity.this); }
 
-        @JavascriptInterface
         /** premier lancement : « Se connecter avec Discord » ; le bot FLIXORA vérifie l'accès et donne l'adresse du PC */
         @JavascriptInterface
         public void discordConnect() {
