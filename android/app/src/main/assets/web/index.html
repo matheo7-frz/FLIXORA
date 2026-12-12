@@ -86,6 +86,26 @@ header .sp{flex:1}
 .pbar i{display:block;height:100%;background:var(--red)}
 .tile .cap{position:absolute;left:0;right:0;bottom:3px;padding:16px 8px 6px;font-size:12px;font-weight:700;background:linear-gradient(#0000,#000d)}
 .tile .cap small{display:block;color:#ccc;font-weight:400}
+.searchbar{position:relative}
+.sclear{position:absolute;right:10px;top:50%;transform:translateY(-50%);width:30px;height:30px;display:flex;align-items:center;justify-content:center;visibility:hidden}
+.sclear svg{width:20px;height:20px;fill:#aaa}
+.skind{display:flex;gap:8px;padding:2px 16px 4px}
+.skind button{padding:6px 14px;border:1px solid #555;border-radius:18px;color:#ddd;font-size:13px;font-weight:600}
+.skind button.on{background:#fff;color:#000;border-color:#fff}
+.srow-t{display:flex;align-items:center;justify-content:space-between;font-size:17px;font-weight:800;padding:16px 16px 8px}
+.srow-t button{font-size:13px;color:#aaa;font-weight:500}.srow-t small{color:#888;font-weight:500;font-size:13px}
+.schips{display:flex;flex-wrap:wrap;gap:8px;padding:0 16px}
+.schips button{display:flex;align-items:center;gap:6px;padding:7px 12px;background:#222;border-radius:18px;font-size:13px;color:#ddd}
+.schips svg{width:14px;height:14px;fill:#888}
+.sgenres{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;padding:0 16px}
+.sgenres button{height:58px;border-radius:6px;font-weight:800;font-size:14px;color:#fff;text-align:left;padding:0 12px;text-shadow:0 1px 6px #0008}
+.sbest{display:flex;gap:14px;margin:12px 16px 4px;padding:12px;background:#1b1b1b;border-radius:8px;cursor:pointer}
+.sb-img{flex:none;width:96px;aspect-ratio:2/3;border-radius:5px;overflow:hidden;position:relative;background:var(--card)}
+.sb-img img{width:100%;height:100%;object-fit:cover}.sb-img .ph{position:absolute;inset:0;font-size:12px}
+.sb-t{display:flex;flex-direction:column;gap:5px;min-width:0}
+.sb-t small{color:#e50914;font-weight:800;text-transform:uppercase;font-size:11px;letter-spacing:.6px}
+.sb-t b{font-size:20px;line-height:1.15}.sb-t span{color:#aaa;font-size:13px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.sb-t .btn{margin-top:auto;align-self:flex-start;padding:8px 18px}
 .tile.newph .ph{padding-bottom:30px}
 .hero-top{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800;font-size:15px;margin-bottom:8px;text-shadow:0 2px 10px #000}
 .t10{display:inline-flex;flex-direction:column;align-items:center;justify-content:center;background:#e50914;color:#fff;border-radius:3px;width:26px;height:28px;font-size:13px;font-weight:900;line-height:.9}
@@ -1846,9 +1866,25 @@ function newPage(){
 }
 
 /* ---------- recherche */
-var query = '';
+var query = '', sKind = '', recentT = null;
+function recents(){ try { return JSON.parse(localStorage.getItem('flx_recent') || '[]'); } catch(e) { return []; } }
+function addRecent(q){
+  q = String(q || '').trim(); if (q.length < 2) return;
+  var l = recents().filter(function(x){ return norm(x) !== norm(q); }); l.unshift(q);
+  try { localStorage.setItem('flx_recent', JSON.stringify(l.slice(0, 8))); } catch(e) {}
+}
+function clearRecents(){ try { localStorage.removeItem('flx_recent'); } catch(e) {} doSearch(); }
+function setQuery(q){ query = q; var i = $('q'); if (i) i.value = q; doSearch(); addRecent(q); }
+function setKind(k){ sKind = sKind === k ? '' : k; doSearch(); }
 function searchPage(){
-  return '<div class="page-top"></div><div class="searchbar">' + IC.search + '<input id="q" placeholder="Rechercher un film, une série, un genre…" value="' + esc(query) + '" oninput="query=this.value;doSearch()"></div><div id="sres"></div>';
+  return '<div class="page-top"></div><div class="searchbar">' + IC.search + '<input id="q" placeholder="Titre, genre, année…" value="' + esc(query) + '" oninput="query=this.value;doSearch();clearTimeout(recentT);recentT=setTimeout(function(){addRecent(query)},1800)">' +
+    '<button class="sclear" onclick="setQuery(\'\');$(\'q\').focus()" aria-label="Effacer">' + IC.close + '</button></div>' +
+    '<div class="skind"><button data-k="film" onclick="setKind(\'film\')">Films</button><button data-k="serie" onclick="setKind(\'serie\')">Séries</button></div><div id="sres"></div>';
+}
+function allGenres(){
+  var c = {};
+  S.items.forEach(function(it){ genresOf(it).forEach(function(g){ c[g] = (c[g] || 0) + 1; }); });
+  return Object.keys(c).filter(function(g){ return c[g] >= 2; }).sort(function(a, b){ return c[b] - c[a]; }).slice(0, 14);
 }
 /* recherche tolérante : mots dans n'importe quel ordre, petites fautes de frappe acceptées */
 function near(a, b){                     // a ressemble à b (au plus 1 faute pour 4-7 lettres, 2 au-delà)
@@ -1890,18 +1926,46 @@ function searchScore(it, words, q){
 }
 function doSearch(){
   var box = $('sres'); if (!box) return;
+  document.querySelectorAll('.skind button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-k') === sKind); });
+  var sc = document.querySelector('.sclear'); if (sc) sc.style.visibility = query ? 'visible' : 'hidden';
+  var pool = S.items.filter(function(it){ return !sKind || (sKind === 'serie' ? it.type === 'serie' : it.type !== 'serie'); });
   var q = norm(query);
   if (!q) {
-    box.innerHTML = '<div class="row-title">Tout sur FLIXORA</div>' + sorted(S.items).map(sresRow).join('');
+    var h = '', rc = recents();
+    if (rc.length) h += '<div class="srow-t">Recherches récentes<button onclick="clearRecents()">Effacer</button></div><div class="schips">' +
+      rc.map(function(x){ return '<button onclick="setQuery(' + esc(JSON.stringify(x)) + ')">' + IC.restart + esc(x) + '</button>'; }).join('') + '</div>';
+    var gs = allGenres();
+    if (gs.length) h += '<div class="srow-t">Explorer par genre</div><div class="sgenres">' +
+      gs.map(function(g){ return '<button onclick="setQuery(' + esc(JSON.stringify(g)) + ')" style="' + phColor(g) + '">' + esc(g) + '</button>'; }).join('') + '</div>';
+    h += '<div class="srow-t">' + (sKind === 'serie' ? 'Toutes les séries' : sKind === 'film' ? 'Tous les films' : 'Films et séries recommandés') + '</div>' +
+      sorted(pool).map(sresRow).join('');
+    box.innerHTML = h;
     return;
   }
+  var year = /^(19|20)\d\d$/.test(q) ? +q : 0;
   var words = q.split(' ').filter(Boolean);
-  var res = S.items.map(function(it){ return {it: it, s: searchScore(it, words, q)}; })
+  var res = pool.map(function(it){
+      var s = year ? (it.year == year ? 500 : 0) : searchScore(it, words, q);
+      if (!s && !year && q.length >= 4 && it.desc && norm(it.desc).indexOf(q) >= 0) s = 3;      // trouvé dans le résumé
+      return {it: it, s: s};
+    })
     .filter(function(r){ return r.s > 0; })
     .sort(function(a, b){ return b.s - a.s || natCmp(a.it, b.it); })
     .map(function(r){ return r.it; });
-  box.innerHTML = res.length ? '<div class="row-title">Résultats</div><div class="grid">' + res.map(function(it){ return tile(it); }).join('') + '</div>'
-    : '<div class="empty">Aucun résultat pour « ' + esc(query) + ' ».</div>';
+  if (!res.length) {
+    box.innerHTML = '<div class="empty">Aucun résultat pour « ' + esc(query) + ' ».<br><small>Essaie un autre titre, un genre (Action, Comédie…) ou une année.</small></div>';
+    return;
+  }
+  var best = res[0], h2 = '';
+  if (!year && searchScore(best, words, q) >= 200) {
+    var g = genresOf(best).slice(0, 3);
+    h2 += '<div class="sbest" onclick="openDetail(\'' + best.id + '\')"><div class="sb-img">' + art(best.id, best.title) + '</div><div class="sb-t"><small>Meilleur résultat</small><b>' + esc(best.title) + '</b>' +
+      '<span>' + (best.type === 'serie' ? 'Série' : 'Film') + (best.year ? ' · ' + best.year : '') + (g.length ? ' · ' + g.map(esc).join(', ') : '') + scoreBadge(best.id) + '</span>' +
+      '<button class="btn white" onclick="event.stopPropagation();App.play(\'' + resumeOf(best).vid + '\')">' + IC.play + 'Lecture</button></div></div>';
+    res = res.slice(1);
+  }
+  if (res.length) h2 += '<div class="srow-t">' + (year ? 'Sortis en ' + year : h2 ? 'Autres résultats' : 'Résultats') + ' <small>(' + res.length + ')</small></div><div class="grid">' + res.map(function(it){ return tile(it); }).join('') + '</div>';
+  box.innerHTML = h2;
 }
 function sresRow(it){
   return '<div class="sres" onclick="openDetail(\'' + it.id + '\')"><div class="th">' + art(it.id, it.title) + '</div><b>' + esc(it.title) + '</b>' +
