@@ -5950,7 +5950,7 @@ class DiscordBot:
         gid = gs[0]["id"]
         roles = self.rest("GET", "/guilds/%s/roles" % gid) or []
         chans = self.rest("GET", "/guilds/%s/channels" % gid) or []
-        g.update({"guild": gid, "role": next((r["id"] for r in roles if r.get("name") == "FLIXORA"), ""),
+        g.update({"guild": gid, "role": next((r["id"] for r in roles if r.get("name") == "FLIXORA" and not r.get("managed")), ""),
                   "data": next((c["id"] for c in chans if c.get("name") == "flixora-donnees"), ""), "at": time.time()})
         return g
 

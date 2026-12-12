@@ -24,7 +24,7 @@ module.exports = async (req, res) => {
     await D.api('PUT', '/applications/' + app + '/guilds/' + gid + '/commands', COMMANDS);
     out.push('✅ Commandes /flixora, /panneau, /film, /nouveautes, /acces, /continuer, /retirer enregistrées');
     const roles = await D.api('GET', '/guilds/' + gid + '/roles');
-    if (!roles.find(r => r.name === 'FLIXORA')) {
+    if (!roles.find(r => r.name === 'FLIXORA' && !r.managed)) {
       await D.api('POST', '/guilds/' + gid + '/roles', { name: 'FLIXORA', color: D.RED, mentionable: false });
       out.push('✅ Rôle « FLIXORA » créé (les personnes acceptées le reçoivent)');
     } else out.push('✔ Rôle « FLIXORA » déjà là');
