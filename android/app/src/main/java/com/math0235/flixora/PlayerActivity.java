@@ -73,6 +73,7 @@ public class PlayerActivity extends Activity {
     float barT = 0, barB = 0, barL = 0, barR = 0;
     int barChecks = 0;
     boolean barsFromPc = false;
+    float candT, candL;
     long lastPush = 0;
     final Runnable barCheck = new Runnable() { public void run() { checkBars(); } };
     float speed = 1f;
@@ -977,8 +978,11 @@ public class PlayerActivity extends Activity {
                 float tb = Math.abs(t - b) < 0.03f ? Math.min(t, b) : 0, lr = Math.abs(l - r) < 0.03f ? Math.min(l, r) : 0;
                 if (tb < 0.02f) tb = 0;
                 if (lr < 0.02f) lr = 0;
-                boolean first = barChecks == 1;
-                float nt = first ? tb : Math.min(barT, tb), nl = first ? lr : Math.min(barL, lr);
+                // sans le PC : on attend 3 mesures concordantes avant d'agrandir (une scène de nuit trompe)
+                if (barChecks == 1) { candT = tb; candL = lr; return; }
+                candT = Math.min(candT, tb); candL = Math.min(candL, lr);
+                if (barChecks < 3) return;
+                float nt = candT, nl = candL;
                 if (Math.abs(nt - barT) > 0.004f || Math.abs(nl - barL) > 0.004f) {
                     barT = barB = nt; barL = barR = nl;
                     applyZoom();

@@ -2457,7 +2457,7 @@ def ff_source(p):
 def detect_bars(path):
     """mesure les bandes noires (haut, bas, gauche, droite, en part de l'image) avec ffmpeg cropdetect, à 3 moments du film"""
     try:
-        key = "%s|%d" % (path, os.path.getsize(path))
+        key = "v2|%s|%d" % (path, os.path.getsize(path))       # v2 : anciennes mesures (fausses la nuit) oubliées
     except OSError:
         return {"t": 0, "b": 0, "l": 0, "r": 0}
     _bars_load()
@@ -2467,11 +2467,21 @@ def detect_bars(path):
     out = {"t": 0, "b": 0, "l": 0, "r": 0}
     if not ff:
         return out
-    best, size = None, None
-    for t in ("15", "120", "600", "1500"):
+    best, size, seen = None, None, []
+    dur = 0
+    try:
+        fp = find_tool("ffprobe")
+        if fp:
+            dur = float(subprocess.run([fp, "-v", "error", "-show_entries", "format=duration", "-of", "csv=p=0", ff_source(path)],
+                                       capture_output=True, text=True, timeout=20, creationflags=NO_WINDOW).stdout.strip() or 0)
+    except Exception:
+        dur = 0
+    # 8 moments répartis dans tout le film/épisode : une scène de nuit ne doit pas faire croire à des bandes noires
+    points = ["%.0f" % (dur * f) for f in (0.08, 0.18, 0.3, 0.42, 0.55, 0.67, 0.78, 0.88)] if dur > 120 else ["15", "60", "120"]
+    for t in points:
         try:
-            r = subprocess.run([ff, "-hide_banner", "-ss", t, "-i", ff_source(path), "-t", "4", "-map", "0:v:0",
-                                "-vf", "cropdetect=limit=24:round=2:reset=0", "-f", "null", "-"],
+            r = subprocess.run([ff, "-hide_banner", "-ss", t, "-i", ff_source(path), "-t", "3", "-map", "0:v:0",
+                                "-vf", "cropdetect=limit=20:round=2:reset=0", "-f", "null", "-"],
                                capture_output=True, text=True, errors="ignore", timeout=40, creationflags=NO_WINDOW)
         except Exception:
             continue
@@ -2482,8 +2492,14 @@ def detect_bars(path):
         if not crops:
             continue
         w, h, x, y = map(int, crops[-1])
+        seen.append((w, h))
         if best is None or w * h > best[0] * best[1]:       # la plus grande image vue (une scène sombre trompe)
             best = (w, h, x, y)
+    # les bandes doivent être là presque partout (au moins 5 moments sur 8, toujours de la même taille)
+    if best and len(seen) >= 3:
+        same = sum(1 for w, h in seen if abs(w - best[0]) <= 4 and abs(h - best[1]) <= 4)
+        if same < max(3, int(len(seen) * 0.6 + 0.5)):
+            best = None
     if best and size and size[0] > 0 and size[1] > 0:
         W, H = size
         w, h, x, y = best
