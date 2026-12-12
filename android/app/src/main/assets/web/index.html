@@ -917,7 +917,7 @@ if (window.DESKTOP && !window.App) (function(){
     var x = new XMLHttpRequest();
     x.open(method, url, false);
     x.setRequestHeader('X-Code', CODE);
-    if (DESKTOP.acc) { x.setRequestHeader('X-Account', DESKTOP.acc); x.setRequestHeader('X-Account-Name', encodeURIComponent(DESKTOP.who || 'PC')); x.setRequestHeader('X-Phone', 'PC Windows'); }
+    if (DESKTOP.acc) { x.setRequestHeader('X-Account', DESKTOP.acc); x.setRequestHeader('X-Account-Name', encodeURIComponent(DESKTOP.who || 'PC')); x.setRequestHeader('X-Phone', 'PC Windows'); x.setRequestHeader('X-Device', 'PC'); }
     if (body !== undefined) x.setRequestHeader('Content-Type', 'application/json');
     try { x.send(body === undefined ? null : JSON.stringify(body)); return JSON.parse(x.responseText || 'null'); } catch(e) { return null; }
   }
@@ -961,6 +961,24 @@ if (window.DESKTOP && !window.App) (function(){
     discordInfo: function(){ return DC ? JSON.stringify(DC) : ''; },
     discordLogout: function(){ try { localStorage.removeItem('flx_discord'); } catch(e) {} setTimeout(function(){ location.reload(); }, 300); },
     discordLogin: function(){
+      function withToken(tok){
+        if (!tok) { window.onDiscord && onDiscord(null, 'Connexion Discord annulée'); return; }
+        var x2 = new XMLHttpRequest();
+        x2.open('POST', '/api/discord?c=' + encodeURIComponent(CODE));
+        x2.setRequestHeader('X-Code', CODE);
+        x2.setRequestHeader('Content-Type', 'application/json');
+        x2.onload = function(){
+          var r = null; try { r = JSON.parse(x2.responseText); } catch(err) {}
+          if (!r || !r.id) { onDiscord(null, (r && r.error) || 'Connexion Discord impossible'); return; }
+          r.kind = 'discord';
+          try { localStorage.setItem('flx_discord', JSON.stringify(r)); } catch(err) {}
+          onDiscord(JSON.stringify(r), null);
+        };
+        x2.onerror = function(){ onDiscord(null, 'Le serveur FLIXORA ne répond pas'); };
+        x2.send(JSON.stringify({token: tok}));
+      }
+      /* FLIXORA.exe : la vraie page Discord s'ouvre dans une petite fenêtre, comme sur le téléphone */
+      if (window.chrome && chrome.webview) { window.__dcToken = withToken; chrome.webview.postMessage('discord'); return; }
       var w = 520, h = 760, x = (screen.width - w) / 2, y = (screen.height - h) / 2;
       var pop = window.open(SUPA + '/auth/v1/authorize?provider=discord&scopes=identify&redirect_to=' + encodeURIComponent(BACK),
         'flxdiscord', 'width=' + w + ',height=' + h + ',left=' + x + ',top=' + y);
@@ -2579,12 +2597,11 @@ window.onDiscord = function(json, err){
 function discordLogout(){ if (App.discordLogout) App.discordLogout(); DISCORD = null; applyLook(); render(); discordGate(); }
 /* écran « Connecte-toi avec Discord » : chaque personne de la famille a son compte */
 function discordGate(){
-  if (DISCORD || !App.discordLogin || $('dgate')) return;
+  if ((DISCORD && DISCORD.kind !== 'email') || !App.discordLogin || $('dgate')) return;     // Discord obligatoire
   var g = document.createElement('div'); g.id = 'dgate';
   g.innerHTML = '<div class="dg-in"><img src="logo.png" alt=""><h2>Qui regarde ?</h2>' +
-    '<p>Connecte-toi avec Discord ou avec un e-mail. Chaque personne a ses propres films en cours, sa liste et ses tickets.</p>' +
+    '<p>Connecte-toi avec Discord pour regarder. Ton compte relie ton téléphone et ton PC : tu reprends ton film là où tu l\'as arrêté, partout.</p>' +
     '<button class="dg-btn" onclick="App.discordLogin()"><svg viewBox="0 0 24 24"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.4C.6 9 0 13.6.3 18.1a19.9 19.9 0 0 0 6 3l1.3-2a12.8 12.8 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12 0l.5.4-2 1 1.3 2a19.8 19.8 0 0 0 6-3c.4-5.2-.7-9.8-3.6-13.7zM8.7 15.4c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm6.6 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>Se connecter avec Discord</button>' +
-    '<button class="dg-mail" onclick="mailForm()">' + IC.mail + 'Se connecter avec un e-mail</button>' +
     '</div>';
   document.body.appendChild(g);
 }

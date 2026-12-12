@@ -371,6 +371,8 @@ namespace Flixora
                 r.Timeout = 8000;
                 r.ReadWriteTimeout = 8000;
                 r.Headers["X-Code"] = key;
+                r.Headers["X-Device"] = "PC";           // le serveur affiche « PC de … », pas « téléphone »
+                r.Headers["X-Phone"] = "PC Windows";
                 r.Proxy = null;
                 using (HttpWebResponse resp = (HttpWebResponse)r.GetResponse())
                 using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
@@ -526,7 +528,8 @@ namespace Flixora
                 core.WebMessageReceived += delegate (object s, Microsoft.Web.WebView2.Core.CoreWebView2WebMessageReceivedEventArgs e)
                 {
                     string m = e.TryGetWebMessageAsString();
-                    if (m == "f11") SetFull(!full);
+                    if (m == "discord") DiscordLogin(core);
+                    else if (m == "f11") SetFull(!full);
                     else if (m == "esc" && full) SetFull(false);
                 };
                 // F11 = plein écran, Échap = sortir du plein écran
@@ -543,6 +546,52 @@ namespace Flixora
                 wait.ForeColor = Color.FromArgb(242, 242, 243);
                 wait.Text = "FLIXORA n'a pas pu s'afficher.\n\nMets Windows à jour (le moteur d'affichage Microsoft Edge WebView2 manque),\npuis relance FLIXORA.\n\n" + ex.Message;
             }
+        }
+
+        const string DiscordClient = "1577735928166748383";
+        const string DiscordRedirect = "https://flixora.app/discord";
+        bool dcOpen;
+
+        /// connexion Discord : la page officielle de Discord, dans une petite fenêtre (même méthode que l'appli Android)
+        void DiscordLogin(Microsoft.Web.WebView2.Core.CoreWebView2 main)
+        {
+            if (dcOpen) return;
+            dcOpen = true;
+            Form f = new Form();
+            f.Text = "Connexion avec Discord";
+            f.Size = new Size(540, 800);
+            f.StartPosition = FormStartPosition.CenterParent;
+            f.BackColor = Color.Black;
+            if (Icon != null) f.Icon = Icon;
+            var w = new Microsoft.Web.WebView2.WinForms.WebView2();
+            w.Dock = DockStyle.Fill;
+            w.DefaultBackgroundColor = Color.Black;
+            f.Controls.Add(w);
+            string token = null;
+            f.Shown += async delegate
+            {
+                try
+                {
+                    await w.EnsureCoreWebView2Async(main.Environment);
+                    w.CoreWebView2.NavigationStarting += delegate (object s2, Microsoft.Web.WebView2.Core.CoreWebView2NavigationStartingEventArgs e2)
+                    {
+                        if (e2.Uri == null || !e2.Uri.StartsWith(DiscordRedirect)) return;
+                        e2.Cancel = true;
+                        var mt = System.Text.RegularExpressions.Regex.Match(e2.Uri, "access_token=([A-Za-z0-9._-]+)");
+                        token = mt.Success ? mt.Groups[1].Value : "";
+                        f.Close();
+                    };
+                    w.CoreWebView2.Navigate("https://discord.com/oauth2/authorize?client_id=" + DiscordClient +
+                        "&response_type=token&scope=identify&redirect_uri=" + Uri.EscapeDataString(DiscordRedirect));
+                }
+                catch { f.Close(); }
+            };
+            f.FormClosed += delegate
+            {
+                dcOpen = false;
+                main.ExecuteScriptAsync("window.__dcToken && window.__dcToken('" + (token ?? "") + "')");
+            };
+            f.Show(this);
         }
 
         void SetFull(bool on)

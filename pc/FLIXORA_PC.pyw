@@ -2966,6 +2966,8 @@ class Handler(BaseHTTPRequestHandler):
         ph = (self.headers.get("X-Phone") or "").strip()[:60]
         if ph:
             k["phone"] = ph
+        if (self.headers.get("X-Device") or "").upper() == "PC" or ph.upper().startswith("PC"):
+            k["pc"] = 1
         name = urllib.parse.unquote(self.headers.get("X-Account-Name") or "").strip()[:40]
         if name:
             k["acc"] = name
@@ -2992,6 +2994,23 @@ class Handler(BaseHTTPRequestHandler):
         if isinstance(k, dict) and k.get("kind") == "invite" and k.get("acc_id") != acc:
             return False
         return True
+
+    def _device(self):
+        """« PC de Christ » ou « Téléphone de Matheo » : quel appareil et à qui il est"""
+        ph = (self.headers.get("X-Phone") or "").strip()[:60]
+        pc = (self.headers.get("X-Device") or "").upper() == "PC" or ph.upper().startswith("PC")
+        name = urllib.parse.unquote(self.headers.get("X-Account-Name") or "").strip()[:40]
+        if not name or name in ("PC", "PC Windows"):
+            k = (self.app.cfg.get("keys") or {}).get(self.headers.get("X-Code") or "")
+            if isinstance(k, dict):
+                name = k.get("acc") or k.get("who") or ""
+            elif (self.headers.get("X-Code") or "") == self.app.cfg.get("code"):
+                name = "toi"
+        name = re.sub(r"^(PC|Téléphone|Telephone)\s+(de\s+)?", "", name or "", flags=re.I).strip()
+        label = ("PC" if pc else "Téléphone") + (" de " + name if name else "")
+        if not pc and ph and ph.upper() not in ("PC", "PC WINDOWS"):
+            label += " (%s)" % ph
+        return pc, label
 
     def _reviewer(self, query):
         """qui donne son avis : son compte, sinon sa clé (jamais affichée)"""
@@ -3105,7 +3124,8 @@ class Handler(BaseHTTPRequestHandler):
             if path == "/api/ping":
                 ok = self._authorized(query)
                 if ok:
-                    self.app.event("Téléphone connecté : " + client)
+                    pc_, lab_ = self._device()
+                    self.app.event(("PC connecté : " if pc_ else "Téléphone connecté : ") + lab_ + "  ·  " + client)
                 out = {"app": APP_NAME, "name": socket.gethostname(), "ok": ok}
                 if ok:
                     out["hosts"] = all_hosts()
@@ -3172,9 +3192,10 @@ class Handler(BaseHTTPRequestHandler):
                     time.sleep(0.25)
                 if lib.online.done != before:
                     cat = lib.scan()             # des affiches sont arrivées entre-temps
-                self.app.event("Catalogue envoyé au téléphone (%s)" % client)
+                pc_, lab_ = self._device()
+                self.app.event("Catalogue envoyé au %s (%s)" % (lab_, client))
                 self.app.last_phone = (time.time(), client)
-                self.app.see_phone(self.headers.get("X-Phone") or "", client, acc,
+                self.app.see_phone(lab_, client, acc,
                                    urllib.parse.unquote(self.headers.get("X-Account-Name") or "")[:40])
                 self.app.refresh_stats()
                 out = cat if local or not up else up.phone_catalog(cat)
@@ -7217,7 +7238,7 @@ def run_gui():
     q_var.trace_add("write", refresh_lib)
 
     # ================================================================== Appareils
-    p = page("dev", "Appareils", "Appareils", "Les téléphones reliés à ce serveur.")
+    p = page("dev", "Appareils", "Appareils", "Les téléphones et PC reliés à ce serveur.")
     b = section(p, "Relier un téléphone",
                 "Sur le téléphone, connecté au même Wi-Fi : FLIXORA → Relier. Une demande s'affiche ici, il suffit de l'accepter. "
                 "Chaque appareil reçoit sa propre clé : il reste connecté, même si le code ci-dessous change.")
@@ -7519,7 +7540,7 @@ def run_gui():
     refresh_ann()
 
     # ================================================================== Téléphones invités
-    p = page("guests", "Téléphones invités", "Téléphones invités", "Toutes les personnes que tu as invitées à distance.")
+    p = page("guests", "Invités", "Invités", "Toutes les personnes que tu as invitées à distance, sur téléphone ou sur PC.")
     b = section(p, "Invitations")
     gtop = tk.Frame(b, bg=PANEL)
     gtop.pack(fill="x", pady=(0, 10))
@@ -7553,7 +7574,9 @@ def run_gui():
             if v.get("acc") and v.get("acc") != title:
                 title += "  (%s)" % v["acc"]
             tk.Label(info, text=title, fg=TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w")
-            parts = [v.get("phone") or "Téléphone inconnu",
+            dev_ = v.get("phone") or ""
+            parts = [("PC" if v.get("pc") or dev_.upper().startswith("PC") else "Téléphone") + (" de " + (v.get("acc") or v.get("who")) if (v.get("acc") or v.get("who")) else "") +
+                     (" (%s)" % dev_ if dev_ and not dev_.upper().startswith("PC") else "") if (dev_ or v.get("last")) else "Appareil inconnu",
                      ("Vu " + ago(last)) if last else "Invitation pas encore utilisée",
                      "Invité le " + time.strftime("%d/%m/%Y", time.localtime(v.get("t") or 0))]
             if v.get("ip"):
@@ -7561,7 +7584,7 @@ def run_gui():
             tk.Label(info, text="  ·  ".join(parts), fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
 
             def revoke(k=k, who=title):
-                if not messagebox.askyesno("FLIXORA Server", "Retirer l'accès de %s ?\nSon téléphone ne pourra plus regarder tes films." % who, icon="warning"):
+                if not messagebox.askyesno("FLIXORA Server", "Retirer l'accès de %s ?\nSon appareil (téléphone ou PC) ne pourra plus regarder tes films." % who, icon="warning"):
                     return
                 (server.cfg.get("keys") or {}).pop(k, None)
                 save_config(server.cfg)
