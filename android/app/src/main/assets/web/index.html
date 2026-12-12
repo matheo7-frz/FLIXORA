@@ -957,7 +957,8 @@ var WebPlayer = (function(){
   var live = false, off = 0, ldur = 0, qsel = 0, forced = false, srcH = 0;
   function D(){ return live ? ldur : v.duration; }
   function T(){ return live ? off + v.currentTime : v.currentTime; }
-  function liveUrl(t){ return '/live/' + cur + '?c=' + encodeURIComponent(window.DESKTOP ? DESKTOP.code : '') + '&t=' + t.toFixed(1) + (qsel ? '&q=' + qsel : ''); }
+  var noCopy = false;
+  function liveUrl(t){ return '/live/' + cur + '?c=' + encodeURIComponent(window.DESKTOP ? DESKTOP.code : '') + '&t=' + t.toFixed(1) + (qsel ? '&q=' + qsel : (noCopy ? '' : '&copy=1')); }
   function setT(x){ x = Math.max(0, Math.min((D() || 0) - 0.5, x)); if (live) { off = x; v.src = liveUrl(x); v.play().catch(function(){}); } else v.currentTime = x; }
   var el, v, cur = null, item = null, nextEp = null, trailerMode = false, hideT = null, saveT = 0, nextShown = false, credits = false;
   var SVG = function(p){ return '<svg viewBox="0 0 24 24">' + p + '</svg>'; };
@@ -1013,6 +1014,8 @@ var WebPlayer = (function(){
     v.addEventListener('progress', function(){ try { if (!live && v.duration && v.buffered.length) $('wpbuf').style.width = (v.buffered.end(v.buffered.length - 1) / v.duration * 100) + '%'; } catch(e) {} });
     v.addEventListener('error', function(){
       if (!trailerMode && !live && cur && window.DESKTOP) { goLive(); return; }
+      // l'image d'origine (HEVC) n'est pas lisible ici : le PC la convertit en haute qualité
+      if (!trailerMode && live && !noCopy && !qsel && cur && window.DESKTOP) { noCopy = true; msg('Préparation de la vidéo…'); v.src = liveUrl(off); v.play().catch(function(){}); return; }
       msg(trailerMode ? 'Bande-annonce indisponible (il faut internet).' :
       'Cette vidéo ne peut pas être lue ici.\nFLIXORA PC installe ffmpeg tout seul : réessaie dans quelques minutes.'); });
     v.addEventListener('loadeddata', function(){ msg(''); });
@@ -1173,7 +1176,7 @@ var WebPlayer = (function(){
     var f = findVideo(id); if (!f) { toast('Vidéo introuvable'); return; }
     if (cur) save();
     hideEnd(); endNo = false; curE = f.e;
-    el.classList.remove('trailer'); trailerMode = false; live = false; off = 0; ldur = 0; qsel = 0; forced = false; credits = false; srcH = (f.e.q || 0); if ($('wpQ')) $('wpQ').textContent = srcH >= 2000 ? '4K' : 'HD'; hideNext(); cur = id; item = f.it; nextEp = nextOf(f);
+    el.classList.remove('trailer'); trailerMode = false; live = false; noCopy = false; off = 0; ldur = 0; qsel = 0; forced = false; credits = false; srcH = (f.e.q || 0); if ($('wpQ')) $('wpQ').textContent = srcH >= 2000 ? '4K' : 'HD'; hideNext(); cur = id; item = f.it; nextEp = nextOf(f);
     var multi = (f.it.seasons || []).length > 1;
     $('wpTitle').innerHTML = '<b>' + esc(f.it.title) + '</b>' + (f.s ? '&nbsp; ' + (multi ? 'S' + f.s.n + ':' : '') + 'É' + f.e.n + '&nbsp; ' + esc(f.e.title) : '');
     $('wpNext').style.display = nextEp ? '' : 'none'; $('wpEps').style.display = f.s ? '' : 'none';

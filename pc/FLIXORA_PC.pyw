@@ -3541,8 +3541,11 @@ class Handler(BaseHTTPRequestHandler):
         if q in (2160, 1440, 1080, 720, 480, 360):
             vf = ["-vf", "scale=-2:%d:flags=lanczos,format=yuv420p" % q]
         # qualité « comme l'original » : avant, la carte graphique était bridée à ~2 Mb/s (image pleine de pâtés)
+        copy = (query.get("copy") or ["0"])[0] == "1"
         if codec == "h264" and not vf:
             venc = ["-c:v", "copy"]
+        elif copy and codec == "hevc" and not vf:
+            venc = ["-c:v", "copy", "-tag:v", "hvc1"]      # le lecteur sait lire le HEVC : image d'origine, comme VLC
         elif up and up.hw == "h264_nvenc":
             venc = ["-c:v", "h264_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", "19", "-b:v", "0",
                     "-maxrate", "25M", "-bufsize", "50M", "-spatial-aq", "1", "-aq-strength", "8", "-pix_fmt", "yuv420p"]
@@ -4105,7 +4108,8 @@ class Upscaler:
             return {"state": "error", "msg": "vidéo illisible"}
         need = self._needs(dict(info, mine=False), os.path.splitext(path)[1].lower())
         if not need or not need.get("remux"):
-            if self.phone_ok(info) or self.phone_file(vid):
+            # le téléphone a échoué : un fichier H.264 « compatible » est bon, un HEVC n'a peut-être pas été décodé
+            if (self.phone_ok(info) and info.get("codec") == "h264") or self.phone_file(vid):
                 self.fixing.pop(vid, None)
                 return {"state": "ok"}
             # image trop lourde pour un téléphone (4K, HEVC, 10 bits…) : version téléphone tout de suite
@@ -4189,8 +4193,13 @@ class Upscaler:
 
     def phone_ok(self, info):
         """True si un téléphone sait lire cette vidéo telle quelle"""
-        return (info.get("codec") == "h264" and info.get("h", 0) <= 1100 and info.get("fps", 0) <= 61
-                and info.get("pix", "yuv420p") in ("yuv420p", "yuvj420p", "") and info.get("ac", "") in ("aac", "mp3", ""))
+        # H.264 et HEVC (x265) en 1080p : les téléphones les lisent tels quels, image identique à VLC
+        if info.get("codec") == "hevc":
+            okv = info.get("pix", "yuv420p") in ("yuv420p", "yuvj420p", "yuv420p10le", "")
+        else:
+            okv = info.get("codec") == "h264" and info.get("pix", "yuv420p") in ("yuv420p", "yuvj420p", "")
+        return (okv and info.get("h", 0) <= 1100 and info.get("fps", 0) <= 61
+                and info.get("ac", "") in ("aac", "mp3", "ac3", "eac3", ""))
 
     def _make_phone(self, ffmpeg, vid, path, fast=False):
         """copie 1080p (H.264, lue par tous les téléphones) d'une vidéo 4K"""
@@ -4207,7 +4216,15 @@ class Upscaler:
         soft = ["-c:v", "libx264", "-preset", "veryfast" if fast else "medium", "-crf", "18", "-tune", "film", "-profile:v", "high", "-level", "4.2"]
         dur = self.probe_dur(path)
         ok = False
-        if self.turbo and self.hw:
+        try:
+            src = self.probe(find_tool("ffprobe"), path)
+        except Exception:
+            src = {}
+        if src.get("codec") == "h264" and src.get("h", 0) <= 1100 and src.get("pix", "") in ("yuv420p", "yuvj420p"):
+            # image déjà lisible : on la garde telle quelle (aucune perte), seul le son est refait
+            cp = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy"]
+            ok = self._run(cp + tail, dur, name + " (téléphone)", force=True)
+        if not ok and self.turbo and self.hw:
             ok = self._run(head + self._hw_args(18) + tail, dur, name + " (téléphone)", force=True)
         if not ok:
             if "nv12" in vf:
