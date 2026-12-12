@@ -235,8 +235,7 @@ module.exports = async (req, res) => {
     if (i.guild_id) D.guildHint = i.guild_id;
     await handle(i, cap);
     const d = (cap.d && cap.d.data) || { content: 'Oups, pas de réponse.' };
-    const c0 = await D.catalog();
-    if (c0.err && !(c0.items || []).length) d.content = (d.content || '') + '\n-# ⚠️ ' + c0.err;
+    if (D.lastErr()) d.content = (d.content || '') + '\n-# ⚠️ ' + D.lastErr();
     await D.api('PATCH', '/webhooks/' + i.application_id + '/' + i.token + '/messages/@original',
       { content: d.content || '', embeds: d.embeds || [], components: d.components || [] }, 8000);
   })().catch(e => D.api('PATCH', '/webhooks/' + i.application_id + '/' + i.token + '/messages/@original',

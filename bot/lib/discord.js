@@ -73,7 +73,7 @@ async function catalog() {
 async function catalogNow() {
   if (cat.data && Date.now() - cat.at < 60 * 1000) return cat.data;
   const g = await guildInfo();
-  if (!g.data) return { items: [], err: 'salon #flixora-donnees introuvable sur le serveur ' + g.guild };
+  if (!g.data) { cat.err = 'salon #flixora-donnees introuvable'; return { items: [], err: 'salon #flixora-donnees introuvable sur le serveur ' + g.guild }; }
   const msgs = await api('GET', '/channels/' + g.data + '/messages?limit=10');
   for (const m of msgs || []) {
     const a = (m.attachments || []).find(x => x.filename === 'catalogue.json');
@@ -81,9 +81,11 @@ async function catalogNow() {
     const r = await fetch(a.url);
     if (!r.ok) throw new Error('fichier catalogue illisible (' + r.status + ')');
     cat.data = await r.json();
+    cat.err = '';
     cat.at = Date.now();
     return cat.data;
   }
+  cat.err = 'aucun fichier catalogue.json dans #flixora-donnees';
   return { items: [], err: 'aucun fichier catalogue.json dans #flixora-donnees (' + (msgs || []).length + ' messages lus)' };
 }
 
