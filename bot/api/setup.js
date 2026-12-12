@@ -28,6 +28,10 @@ module.exports = async (req, res) => {
       await D.api('POST', '/guilds/' + gid + '/roles', { name: 'FLIXORA', color: D.RED, mentionable: false });
       out.push('✅ Rôle « FLIXORA » créé (les personnes acceptées le reçoivent)');
     } else out.push('✔ Rôle « FLIXORA » déjà là');
+    if (!roles.find(r => r.name === 'Amis FLIXORA' && !r.managed)) {
+      await D.api('POST', '/guilds/' + gid + '/roles', { name: 'Amis FLIXORA', color: 0x46D369, mentionable: false });
+      out.push('✅ Rôle « Amis FLIXORA » créé : donne-le à tes proches, ils seront acceptés tout seuls');
+    } else out.push('✔ Rôle « Amis FLIXORA » déjà là');
     const chans = await D.api('GET', '/guilds/' + gid + '/channels');
     const priv = [
       { id: gid, type: 0, deny: '1024' },                                        // @everyone : ne voit pas

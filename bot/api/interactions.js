@@ -139,6 +139,16 @@ async function askAccess(res, i) {
     try { await dm(u.id, welcome()); } catch (e) {}
     return say(res, '✅ Tu as déjà accès : ouvre FLIXORA et connecte-toi avec Discord. (Je t\'ai renvoyé les liens en privé.)');
   }
+  const g0 = await D.guildInfo();
+  if (g0.friends && i.member && (i.member.roles || []).includes(g0.friends) && g0.role) {
+    // un proche (rôle « Amis FLIXORA ») : accepté tout seul, il reçoit ses liens et son code en privé
+    try { await D.api('PUT', '/guilds/' + g0.guild + '/members/' + u.id + '/roles/' + g0.role); }
+    catch (e) { return say(res, 'Impossible de te donner l\'accès pour le moment, réessaie.'); }
+    let sent = true;
+    try { await dm(u.id, welcome()); } catch (e) { sent = false; }
+    return say(res, sent ? '✅ Accès accepté automatiquement ! Regarde tes messages privés : clique « Recevoir mon code ».'
+      : '✅ Accès accepté ! Ouvre tes messages privés (Paramètres → Confidentialité) puis reclique ici pour recevoir ton code.');
+  }
   const created = u.id ? new Date(Number((BigInt(u.id) >> 22n) + 1420070400000n)).toLocaleDateString('fr-BE') : '?';
   const av = u.avatar ? 'https://cdn.discordapp.com/avatars/' + u.id + '/' + u.avatar + '.png?size=128' : undefined;
   await dm(D.OWNER, {

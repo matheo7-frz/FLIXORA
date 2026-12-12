@@ -55,6 +55,7 @@ async function guildInfo() {
   const [roles, chans] = await Promise.all([api('GET', '/guilds/' + gid + '/roles'), api('GET', '/guilds/' + gid + '/channels')]);
   mem.guild = gid;
   mem.role = (roles.find(r => r.name === 'FLIXORA' && !r.managed) || {}).id || '';   // pas le rôle automatique du bot
+  mem.friends = (roles.find(r => r.name === 'Amis FLIXORA' && !r.managed) || {}).id || '';   // acceptés tout seuls
   mem.data = (chans.find(c => c.name === 'flixora-donnees') || {}).id || '';
   mem.req = (chans.find(c => c.name === 'flixora-demandes') || {}).id || '';
   mem.at = Date.now();
