@@ -101,10 +101,13 @@ def make_app_shortcuts():
         return
     import base64
     ico = os.path.join(BASE, "flixora.ico")
-    if WEB_ICO_B64 and not os.path.isfile(ico):
+    if WEB_ICO_B64:
         try:
-            with open(ico, "wb") as f:
-                f.write(base64.b64decode(WEB_ICO_B64))
+            new = base64.b64decode(WEB_ICO_B64)
+            old = open(ico, "rb").read() if os.path.isfile(ico) else b""
+            if old != new:                  # nouveau logo : l'icône du Bureau change aussi
+                with open(ico, "wb") as f:
+                    f.write(new)
         except Exception:
             pass
     pyw = sys.executable
@@ -5810,6 +5813,17 @@ class DiscordBot:
             except Exception as e:
                 self.log("commandes non enregistrées (%s)" % str(e)[:80])
             await self._panel()
+            try:                                    # le logo FLIXORA comme photo du bot (une seule fois par logo)
+                logo = web_files()[1]
+                hsh = hashlib.sha1(logo).hexdigest()[:12]
+                b = self.cfg.setdefault("discord_bot", {})
+                if logo and b.get("avatar") != hsh:
+                    await client.user.edit(avatar=logo)
+                    b["avatar"] = hsh
+                    save_config(self.cfg)
+                    self.log("photo du bot mise au logo FLIXORA")
+            except Exception as e:
+                self.log("photo du bot non changée (%s)" % str(e)[:60])
             if not getattr(self, "_announcing", False):
                 self._announcing = True
                 client.loop.create_task(self._announce_loop())
@@ -6771,12 +6785,16 @@ def run_gui():
     root.geometry("1080x700")
     root.minsize(900, 600)
     logo_path = os.path.join(BASE, "logo.png")
-    if os.path.isfile(logo_path):
-        try:
+    icon = None
+    try:
+        if WEB_LOGO_B64:                    # le logo intégré au programme (toujours le plus récent)
+            icon = tk.PhotoImage(data=WEB_LOGO_B64)
+        elif os.path.isfile(logo_path):
             icon = tk.PhotoImage(file=logo_path)
+        if icon:
             root.iconphoto(True, icon)
-        except Exception:
-            icon = None
+    except Exception:
+        icon = None
 
     log_queue = queue.Queue()
     pair_queue = queue.Queue()
@@ -6841,9 +6859,9 @@ def run_gui():
     brand = tk.Frame(side, bg=SIDE)
     brand.pack(fill="x", padx=20, pady=(22, 26))
     small_logo = None
-    if os.path.isfile(logo_path):
+    if WEB_LOGO_B64 or os.path.isfile(logo_path):
         try:
-            small_logo = tk.PhotoImage(file=logo_path).subsample(12, 12)
+            small_logo = tk.PhotoImage(data=WEB_LOGO_B64).subsample(24, 24) if WEB_LOGO_B64 else tk.PhotoImage(file=logo_path).subsample(12, 12)
             tk.Label(brand, image=small_logo, bg=SIDE).pack(side="left", padx=(0, 10))
         except Exception:
             pass
