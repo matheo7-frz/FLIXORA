@@ -107,4 +107,6 @@ async function readBody(req) {
   return Buffer.concat(chunks).toString('utf8');
 }
 
-module.exports = { api, verify, appId, guildInfo, catalog, norm, userKey, readBody, OWNER, RED, REPO, TOKEN };
+function lastErr() { return cat.err || ''; }
+
+module.exports = { lastErr, api, verify, appId, guildInfo, catalog, norm, userKey, readBody, OWNER, RED, REPO, TOKEN };
