@@ -46,8 +46,12 @@ const PLAN = [
     { name: '💬・discussion', topic: 'On discute de tout.', rename: ['💬・hall', 'général', 'general', 'discussion', 'chat', 'général-chat'] },
     { name: '📷・médias', topic: 'Photos, mèmes, captures.', rename: ['🤳・médias', 'médias', 'medias'] },
     { name: '🤖・commandes', topic: 'Les commandes du bot : /film, /nouveautes, /continuer…' },
-    { name: '💡・idées', type: 15, topic: 'Une idée pour améliorer FLIXORA ? Crée un post.' },
-    { name: '⭐・coups-de-cœur', type: 15, topic: 'Un post par film ou série que tu as adoré.' } ] },
+    { name: '💡・idées', type: 15, topic: 'Une idée pour améliorer FLIXORA ? Crée un post. Un post = une idée, explique bien et choisis un tag.',
+      tags: [['Appli', '📱'], ['Site', '💻'], ['Bot Discord', '🤖'], ['Serveur', '🏠'], ['Autre', '💡']], react: '🔥',
+      first: { name: 'Comment proposer une idée', tag: 'Autre', text: 'Un post = une idée.\nDonne un titre clair, explique ce que tu veux et pourquoi, puis choisis un tag.\nVote pour les idées des autres avec 🔥 !' } },
+    { name: '⭐・coups-de-cœur', type: 15, topic: 'Un post par film ou série que tu as adoré. Pas de spoil sans ||barres|| !',
+      tags: [['Film', '🎬'], ['Série', '📺'], ['Animé', '✨'], ['Sur FLIXORA', '🍿']], react: '❤️',
+      first: { name: 'Ton coup de cœur du moment ?', tag: 'Film', text: 'Partage le film ou la série que tu as adoré : le titre, pourquoi tu l\'aimes, et une note sur 10.\nPas de spoil sans `||barres||` !' } } ] },
   { cat: CAT('STREAMING'), acc: 'mem', chans: [
     { name: '📁・catalogue', ro: true, topic: 'Le panneau FLIXORA : accès, catalogue, recherche, demandes.', rename: ['🎟️・billetterie'] },
     { name: '✨・nouveautés', ro: true, topic: 'Les derniers films et séries arrivés sur FLIXORA.', rename: ['🎞️・nouveautés'] },
@@ -171,12 +175,31 @@ async function install(gid, extras, log) {
       let ex = chans.find(same);
       const body = { name: ch.name, parent_id: cat.id, permission_overwrites: ow(c.acc, ch) };
       if (type === 0 || type === 15) body.topic = ch.topic;
+      if (type === 15 && ch.tags) {
+        const keep = (ex0 => (ex0 && ex0.available_tags) || [])(chans.find(same));
+        body.available_tags = ch.tags.map(([n, e]) => Object.assign({ name: n, emoji_name: e, moderated: false }, (keep.find(t => t.name === n) || {}).id ? { id: keep.find(t => t.name === n).id } : {}));
+        body.default_reaction_emoji = { emoji_name: ch.react };
+        body.default_sort_order = 0;
+      }
       if (!ex) { ex = await call('POST', '/guilds/' + gid + '/channels', { ...body, type }); log((type === 2 ? '🔊 ' : '#') + ch.name); }
       else {
         if (ex.name !== ch.name) log('« ' + ex.name + ' » renommé en ' + ch.name);
         await call('PATCH', '/channels/' + ex.id, body);
       }
       used.add(ex.id); out[ch.name] = ex.id;
+      if (type === 15 && ch.first && ex.type === 15) {        // premier post du forum (une seule fois)
+        try {
+          const act = await call('GET', '/guilds/' + gid + '/threads/active');
+          const fresh = await call('GET', '/channels/' + ex.id);
+          const has = (act.threads || []).some(t => t.parent_id === ex.id) || fresh.last_message_id;
+          if (!has) {
+            const tag = (fresh.available_tags || []).find(t => t.name === ch.first.tag);
+            await call('POST', '/channels/' + ex.id + '/threads', { name: ch.first.name, applied_tags: tag ? [tag.id] : [],
+              message: { embeds: [{ color: D.RED, title: ch.first.name, description: ch.first.text, footer: { text: 'FLIXORA' } }] } });
+            log('Premier post dans ' + ch.name);
+          }
+        } catch (e) { log('⚠️ Forum ' + ch.name + ' : ' + e.message); }
+      }
       await sleep(150);
     }
   }
