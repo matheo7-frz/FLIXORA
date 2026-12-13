@@ -3106,8 +3106,9 @@ class Handler(BaseHTTPRequestHandler):
                 # FLIXORA pour PC (FLIXORA.exe) : l'interface Netflix, avec la clé de l'invité
                 k = (query.get("k") or [""])[0]
                 keys = self.app.cfg.get("keys") or {}
-                if k.startswith("dc:") and not self.app.bot.discord_ok(k):
+                if k.startswith("dc:") and not self._check_code2(k):     # lien « Regarder » de Discord : clé créée à la 1re visite
                     return self._send_json({"error": "code"}, 403)
+                keys = self.app.cfg.get("keys") or {}
                 if k != self.app.cfg["code"] and k not in keys:
                     return self._send_json({"error": "code"}, 403)
                 nm = re.sub(r"[\x00-\x1f<>]", "", (query.get("n") or [""])[0]).strip()[:40]
