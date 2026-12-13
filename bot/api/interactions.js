@@ -14,22 +14,58 @@ function btn(label, id, style, emoji) {
 }
 const row = (...b) => ({ type: 1, components: b });
 
+const BANNER = 'https://flixora-bot-discord.vercel.app/banner.png';
+const isAnime = it => (it.genres || []).some(g => /anim/i.test(g));
+const fmt = n => Number(n || 0).toLocaleString('fr-BE');
+
 function panel(items, loading) {
-  const nf = items.filter(i => i.type !== 'serie').length;
+  const films = items.filter(i => i.type !== 'serie' && !isAnime(i));
+  const series = items.filter(i => i.type === 'serie' && !isAnime(i));
+  const anim = items.filter(isAnime);
+  const ss = series.reduce((a, i) => a + (i.seasons || 0), 0), ep = series.reduce((a, i) => a + (i.episodes || 0), 0);
+  const desc = loading ? 'Clique 🔎 **Rechercher** ou 🎬 **Catalogue** pour voir les films et séries.' :
+    '🎬 **Catalogue Films**\nNotre catalogue contient actuellement **' + fmt(films.length) + '** films.\n' +
+    '📺 **Catalogue Séries**\nNotre catalogue contient actuellement **' + fmt(series.length) + '** séries, réparties sur **' + fmt(ss) + '** saisons, **' + fmt(ep) + '** épisodes !\n' +
+    '✨ **Catalogue Animés**\nNotre catalogue contient actuellement **' + fmt(anim.length) + '** animés.\n\n' +
+    '🔒 Accès privé : clique **Demander l\'accès** pour regarder sur ton téléphone ou ton PC.';
   return {
-    embeds: [{
-      title: 'FLIXORA', color: D.RED,
-      description: 'Films et séries en streaming, sur téléphone (appli Android) et sur PC.\n\n' +
-        '🎬 **Demander l\'accès** : ta demande part en privé. Une fois acceptée, connecte-toi avec Discord dans l\'appli.\n' +
-        '🆕 **Nouveautés** · 🔎 **Chercher** · ⭐ **Mieux notés** · 🙋 **Demander un film**',
-      fields: [{ name: 'Catalogue', value: loading ? 'Clique 🆕 Nouveautés pour voir les films et séries' : nf + ' films · ' + (items.length - nf) + ' séries' }],
-      footer: { text: 'Accès privé, sur invitation uniquement' }
-    }],
+    embeds: [{ title: 'FLIXORA', color: D.RED, description: desc, image: { url: BANNER }, footer: { text: 'Propulsé par FLIXORA · fait par math_0235' } }],
     components: [
-      row(btn('Demander l\'accès', 'flx:acces', 4, '🎬'), btn('Nouveautés', 'flx:new', 2, '🆕'), btn('Chercher', 'flx:search', 2, '🔎')),
-      row(btn('Mieux notés', 'flx:top', 2, '⭐'), btn('Demander un film', 'flx:req', 2, '🙋'), btn('Reprendre', 'flx:cont', 2, '▶️'))
+      row(btn('Rechercher', 'flx:search', 3, '🔎'), btn('Catalogue', 'flx:cat:0', 2, '🎬')),
+      row(btn('Pour toi', 'flx:foryou', 2, '✨'), btn('Guide', 'flx:guide', 2, '📁')),
+      row(btn('Mon profil', 'flx:profile', 2, '👥'), btn('Aléatoire', 'flx:random', 2, '🎲')),
+      row(btn('Faire une demande d\'ajout', 'flx:req', 1, '📝'), btn('Demander l\'accès', 'flx:acces', 4, '🔑'))
     ]
   };
+}
+
+// ---- Catalogue : tous les titres, 15 par page, avec ◀ ▶
+function catalogPage(items, page, kind) {
+  const list = items.filter(i => !kind || (kind === 'serie' ? i.type === 'serie' : kind === 'anime' ? isAnime(i) : i.type !== 'serie'))
+    .slice().sort((a, b) => D.norm(a.title).localeCompare(D.norm(b.title)));
+  const per = 15, pages = Math.max(1, Math.ceil(list.length / per));
+  page = Math.min(Math.max(0, page), pages - 1);
+  const lines = list.slice(page * per, page * per + per).map(i => (i.type === 'serie' ? '📺 ' : '🎬 ') + '**' + i.title + '**' + (i.year ? ' (' + i.year + ')' : '') +
+    (i.type === 'serie' && i.seasons ? ' · ' + i.seasons + ' saison' + (i.seasons > 1 ? 's' : '') : ''));
+  const k = kind || 'all';
+  return {
+    content: '', embeds: [{ title: '🎬 Catalogue FLIXORA' + (kind === 'film' ? ' · Films' : kind === 'serie' ? ' · Séries' : kind === 'anime' ? ' · Animés' : ''), color: D.RED,
+      description: lines.join('\n') || 'Rien ici pour l\'instant.', footer: { text: 'Page ' + (page + 1) + ' / ' + pages + ' · ' + list.length + ' titres' } }],
+    components: [
+      row(btn('◀', 'flx:catp:' + k + ':' + (page - 1), 2), btn('▶', 'flx:catp:' + k + ':' + (page + 1), 2)),
+      row(btn('Tout', 'flx:catp:all:0', k === 'all' ? 1 : 2), btn('Films', 'flx:catp:film:0', k === 'film' ? 1 : 2), btn('Séries', 'flx:catp:serie:0', k === 'serie' ? 1 : 2), btn('Animés', 'flx:catp:anime:0', k === 'anime' ? 1 : 2))
+    ]
+  };
+}
+
+function guide() {
+  return { embeds: [{ title: '📁 Guide FLIXORA', color: D.RED, fields: [
+    { name: '1. Avoir l\'accès', value: 'Clique **🔑 Demander l\'accès**. Une fois accepté, tu reçois un message privé du bot.' },
+    { name: '2. Installer', value: '📱 [FLIXORA.apk](https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.apk) pour Android · 💻 [FLIXORA.exe](https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.exe) pour Windows' },
+    { name: '3. Se connecter', value: '« Se connecter avec Discord » dans l\'appli, ou colle ton code (bouton « Recevoir mon code » en privé, après un petit captcha).' },
+    { name: '4. Regarder', value: 'Ton téléphone et ton PC sont reliés : tu reprends là où tu t\'es arrêté. Note les films 👍 pour aider les autres.' },
+    { name: 'Un film manque ?', value: 'Clique **📝 Faire une demande d\'ajout**.' }
+  ] }] };
 }
 
 function card(it) {
@@ -250,11 +286,11 @@ async function resume(res, i) {
 
 // ce qui doit lire la liste des films (ou joindre ton PC) : on répond « réfléchit… » tout de suite, puis la vraie réponse
 const SLOW_CMD = ['flixora', 'panneau', 'film', 'nouveautes', 'continuer'];
-const SLOW_BTN = ['flx:new', 'flx:top', 'flx:cont', 'flx:okall'];
+const SLOW_BTN = ['flx:new', 'flx:top', 'flx:cont', 'flx:okall', 'flx:cat:0', 'flx:random', 'flx:foryou', 'flx:profile'];
 const SLOW_MODAL = ['flx:searchq', 'flx:reqm'];
 function isSlow(i) {
   if (i.type === 2) return SLOW_CMD.includes(i.data.name);
-  if (i.type === 3) return SLOW_BTN.includes(i.data.custom_id);
+  if (i.type === 3) return SLOW_BTN.includes(i.data.custom_id) || i.data.custom_id.startsWith('flx:catp:');
   if (i.type === 5) return SLOW_MODAL.includes(i.data.custom_id);
   return false;
 }
@@ -267,7 +303,8 @@ module.exports = async (req, res) => {
   if (i.type === 1) return reply(res, { type: 1 });          // Discord vérifie que le bot répond
   if (!isSlow(i)) return handle(i, res);
   const pub = i.type === 2 && i.data.name === 'panneau';
-  res.status(200).json({ type: 5, data: pub ? {} : { flags: EPH } });
+  const upd = i.type === 3 && i.data.custom_id.startsWith('flx:catp:');      // pages ◀ ▶ : on modifie le même message
+  res.status(200).json(upd ? { type: 6 } : { type: 5, data: pub ? {} : { flags: EPH } });
   const job = (async () => {
     const cap = { status() { return this; }, json(d) { this.d = d; return this; }, send(d) { this.d = d; return this; } };
     D.patient = true;                                         // ici on a le temps : pas de limite de 3 secondes
@@ -319,9 +356,41 @@ async function handle(i, res) {
         row({ type: 4, custom_id: 't', label: 'Titre', style: 1, max_length: 100, required: true }),
         row({ type: 4, custom_id: 'd', label: 'Précisions (année, saison…)', style: 2, max_length: 300, required: false })] } });
       if (id === 'flx:okall') return acceptAll(res, i);
+      if (id === 'flx:guide') return say(res, null, guide());
       if (id.startsWith('flx:ok:') || id.startsWith('flx:no:')) return decide(res, i, id.startsWith('flx:ok:'), id.split(':')[2]);
       if (id.startsWith('flx:radd:') || id.startsWith('flx:rno:')) return requestDone(res, i, id.startsWith('flx:radd:'), id.split(':')[2]);
       const items = (await D.catalog()).items || [];
+      if (id.startsWith('flx:cat:')) return say(res, null, catalogPage(items, 0, ''));
+      if (id.startsWith('flx:catp:')) { const [, , k, pg] = id.split(':'); return reply(res, { type: 7, data: catalogPage(items, Number(pg) || 0, k === 'all' ? '' : k) }); }
+      if (id === 'flx:random') {
+        if (!items.length) return say(res, 'La liste se charge, reclique dans 2 secondes.');
+        const it = items[Math.floor(Math.random() * items.length)];
+        return say(res, '🎲 **Et pourquoi pas…**', { embeds: [card(it)], components: [row(btn('Un autre', 'flx:random', 2, '🎲'))] });
+      }
+      if (id === 'flx:foryou') {
+        const top = items.filter(x => x.score).sort((a, b) => b.score - a.score).slice(0, 3);
+        const fresh = items.slice().sort((a, b) => (b.added || 0) - (a.added || 0)).filter(x => !top.includes(x)).slice(0, 3);
+        const pick = top.concat(fresh).slice(0, 6);
+        return cards(res, pick, '✨ Pour toi : les mieux notés et les nouveautés', 'La liste se charge, reclique dans 2 secondes.');
+      }
+      if (id === 'flx:profile') {
+        const u = userOf(i);
+        const has = await D.isOwnerSafe(u.id) || await hasRole(u.id, i.member);
+        let cont = '';
+        try {
+          const c = await D.catalog();
+          if (has && c.pc) {
+            const ctl = new AbortController(); setTimeout(() => ctl.abort(), 3000);
+            const r = await fetch(c.pc.replace(/\/$/, '') + '/api/bot/continue?uid=' + u.id, { signal: ctl.signal, headers: { 'X-Code': D.userKey(u.id) } });
+            const d = await r.json();
+            cont = (d.items || []).length ? d.items.slice(0, 5).map(x => '• ' + x.title + (x.sub ? ' — ' + x.sub : '')).join('\n') : 'Rien en cours.';
+          }
+        } catch (e) { cont = 'PC FLIXORA éteint pour le moment.'; }
+        return say(res, null, { embeds: [{ title: '👥 ' + (u.global_name || u.username), color: D.RED,
+          thumbnail: u.avatar ? { url: 'https://cdn.discordapp.com/avatars/' + u.id + '/' + u.avatar + '.png?size=128' } : undefined,
+          fields: [{ name: 'Accès FLIXORA', value: has ? '✅ Accepté' : '🔒 Pas encore : clique « Demander l\'accès »' }].concat(has ? [{ name: '▶️ En cours', value: cont || '—' }] : []) }],
+          components: has ? [row(btn('Recevoir mon code', 'flx:code', 1, '🔑'))] : [row(btn('Demander l\'accès', 'flx:acces', 4, '🔑'))] });
+      }
       if (id === 'flx:new') return cards(res, items.slice().sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 6), '🆕 Les derniers ajouts', 'La liste se charge, reclique dans 2 secondes.');
       if (id === 'flx:top') return cards(res, items.filter(x => x.score).sort((a, b) => b.score * 10 + (b.votes || 0) - a.score * 10 - (a.votes || 0)).slice(0, 6), '⭐ Les mieux notés', 'Personne n\'a encore noté de titre (👍 Noter dans l\'appli).');
       return say(res, 'Bouton inconnu.');
