@@ -1,5 +1,6 @@
 // Bot Discord FLIXORA : toutes les commandes et tous les boutons, 24 h/24 (fait par math_0235)
 const D = require('../lib/discord');
+const ICONS = require('../lib/icons');
 let waitUntil = null;
 try { ({ waitUntil } = require('@vercel/functions')); } catch (e) {}
 
@@ -10,7 +11,7 @@ const reply = (res, data) => res.status(200).json(data);
 const say = (res, content, extra) => reply(res, { type: 4, data: Object.assign({ content, flags: EPH }, extra || {}) });
 
 function btn(label, id, style, emoji) {
-  return { type: 2, label, custom_id: id, style: style || 2, emoji: emoji ? { name: emoji } : undefined };
+  return { type: 2, label: label || undefined, custom_id: id, style: style || 2, emoji: emoji ? { name: emoji } : undefined };
 }
 const row = (...b) => ({ type: 1, components: b });
 
@@ -32,7 +33,7 @@ function panel(items, loading) {
     embeds: [{ title: 'FLIXORA', color: D.RED, description: desc, image: { url: BANNER }, footer: { text: 'Propulsé par FLIXORA · fait par math_0235' } }],
     components: [
       row(btn('Rechercher', 'flx:search', 3, '🔎'), btn('Catalogue', 'flx:cat:0', 2, '🎬')),
-      row(btn('Pour toi', 'flx:foryou', 2, '✨'), btn('Guide', 'flx:guide', 2, '📁')),
+      row(btn('Pour toi', 'flx:foryou', 2, '💖'), btn('Guide', 'flx:guide', 2, '📁')),
       row(btn('Mon profil', 'flx:profile', 2, '👥'), btn('Aléatoire', 'flx:random', 2, '🎲')),
       row(btn('Faire une demande d\'ajout', 'flx:req', 1, '📝'), btn('Demander l\'accès', 'flx:acces', 4, '🔑'))
     ]
@@ -52,7 +53,7 @@ function catalogPage(items, page, kind) {
     content: '', embeds: [{ title: '🎬 Catalogue FLIXORA' + (kind === 'film' ? ' · Films' : kind === 'serie' ? ' · Séries' : kind === 'anime' ? ' · Animés' : ''), color: D.RED,
       description: lines.join('\n') || 'Rien ici pour l\'instant.', footer: { text: 'Page ' + (page + 1) + ' / ' + pages + ' · ' + list.length + ' titres' } }],
     components: [
-      row(btn('◀', 'flx:catp:' + k + ':' + (page - 1), 2), btn('▶', 'flx:catp:' + k + ':' + (page + 1), 2)),
+      row(btn('', 'flx:catp:' + k + ':' + (page - 1), 2, '◀'), btn('', 'flx:catp:' + k + ':' + (page + 1), 2, '▶')),
       row(btn('Tout', 'flx:catp:all:0', k === 'all' ? 1 : 2), btn('Films', 'flx:catp:film:0', k === 'film' ? 1 : 2), btn('Séries', 'flx:catp:serie:0', k === 'serie' ? 1 : 2), btn('Animés', 'flx:catp:anime:0', k === 'anime' ? 1 : 2))
     ]
   };
@@ -301,7 +302,14 @@ module.exports = async (req, res) => {
   if (!D.verify(raw, req.headers['x-signature-ed25519'] || '', req.headers['x-signature-timestamp'] || '')) return res.status(401).send('signature');
   const i = JSON.parse(raw);
   if (i.type === 1) return reply(res, { type: 1 });          // Discord vérifie que le bot répond
-  if (!isSlow(i)) return handle(i, res);
+  if (!isSlow(i)) {
+    const have = await ICONS.get(false, 900);
+    const cap = { status() { return this; }, json(d) { this.d = d; return this; }, send(d) { this.d = d; return this; } };
+    await handle(i, cap);
+    const d = cap.d || { type: 4, data: { content: 'Oups.', flags: EPH } };
+    if (d.data) ICONS.skin(d.data, have);
+    return res.status(200).json(d);
+  }
   const pub = i.type === 2 && i.data.name === 'panneau';
   const upd = i.type === 3 && i.data.custom_id.startsWith('flx:catp:');      // pages ◀ ▶ : on modifie le même message
   res.status(200).json(upd ? { type: 6 } : { type: 5, data: pub ? {} : { flags: EPH } });
@@ -309,8 +317,8 @@ module.exports = async (req, res) => {
     const cap = { status() { return this; }, json(d) { this.d = d; return this; }, send(d) { this.d = d; return this; } };
     D.patient = true;                                         // ici on a le temps : pas de limite de 3 secondes
     if (i.guild_id) D.guildHint = i.guild_id;
-    await handle(i, cap);
-    const d = (cap.d && cap.d.data) || { content: 'Oups, pas de réponse.' };
+    const [have] = await Promise.all([ICONS.get(i.type === 2 && i.data.name === 'panneau', 6000), handle(i, cap)]);
+    const d = ICONS.skin((cap.d && cap.d.data) || { content: 'Oups, pas de réponse.' }, have);
     if (D.lastErr()) d.content = (d.content || '') + '\n-# ⚠️ ' + D.lastErr();
     await D.api('PATCH', '/webhooks/' + i.application_id + '/' + i.token + '/messages/@original',
       { content: d.content || '', embeds: d.embeds || [], components: d.components || [] }, 8000);
@@ -365,13 +373,13 @@ async function handle(i, res) {
       if (id === 'flx:random') {
         if (!items.length) return say(res, 'La liste se charge, reclique dans 2 secondes.');
         const it = items[Math.floor(Math.random() * items.length)];
-        return say(res, '🎲 **Et pourquoi pas…**', { embeds: [card(it)], components: [row(btn('Un autre', 'flx:random', 2, '🎲'))] });
+        return say(res, '🎲 **Et pourquoi pas…**', { embeds: [card(it)], components: [row(btn('Un autre', 'flx:random', 2, '🔀'))] });
       }
       if (id === 'flx:foryou') {
         const top = items.filter(x => x.score).sort((a, b) => b.score - a.score).slice(0, 3);
         const fresh = items.slice().sort((a, b) => (b.added || 0) - (a.added || 0)).filter(x => !top.includes(x)).slice(0, 3);
         const pick = top.concat(fresh).slice(0, 6);
-        return cards(res, pick, '✨ Pour toi : les mieux notés et les nouveautés', 'La liste se charge, reclique dans 2 secondes.');
+        return cards(res, pick, '💖 Pour toi : les mieux notés et les nouveautés', 'La liste se charge, reclique dans 2 secondes.');
       }
       if (id === 'flx:profile') {
         const u = userOf(i);
