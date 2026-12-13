@@ -30,7 +30,9 @@ module.exports = async (req, res) => {
     const c = await D.catalog();
     const it = (c.items || []).find(x => x.id === id) || {};
     const pc = String(c.pc || '').replace(/\/$/, '');
-    const web = pc ? pc + '/app?k=' + encodeURIComponent(D.userKey(uid)) + '&open=' + encodeURIComponent(id) : '';
+    let nm = '';
+    try { const u = await D.api('GET', '/users/' + uid); nm = u.global_name || u.username || ''; } catch (e) {}
+    const web = pc ? pc + '/app?k=' + encodeURIComponent(D.userKey(uid)) + '&open=' + encodeURIComponent(id) + (nm ? '&n=' + encodeURIComponent(nm) : '') : '';
     const apk = 'intent://open?id=' + encodeURIComponent(id) + '#Intent;scheme=flixora;package=com.math0235.flixora;S.browser_fallback_url=' +
       encodeURIComponent('https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.apk') + ';end';
     const android = /android/i.test(req.headers['user-agent'] || '');

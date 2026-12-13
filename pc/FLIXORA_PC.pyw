@@ -3115,6 +3115,8 @@ class Handler(BaseHTTPRequestHandler):
                 if k.startswith("dc:") and nm:
                     keys[k]["acc"] = keys[k]["who"] = nm
                 who = (keys.get(k) or {}).get("who") or "Moi"
+                if who == "Téléphones déjà reliés":
+                    who = "Moi"
                 if k in keys:
                     keys[k]["phone"] = "PC Windows"
                     keys[k]["last"] = time.time()
