@@ -53,7 +53,7 @@ function catalogPage(items, page, kind) {
     content: '', embeds: [{ title: '🎬 Catalogue FLIXORA' + (kind === 'film' ? ' · Films' : kind === 'serie' ? ' · Séries' : kind === 'anime' ? ' · Animés' : ''), color: D.RED,
       description: lines.join('\n') || 'Rien ici pour l\'instant.', footer: { text: 'Page ' + (page + 1) + ' / ' + pages + ' · ' + list.length + ' titres' } }],
     components: [
-      row(btn('', 'flx:catp:' + k + ':' + (page - 1), 2, '◀'), btn('', 'flx:catp:' + k + ':' + (page + 1), 2, '▶')),
+      row(Object.assign(btn('', 'flx:catp:' + k + ':' + (page - 1) + ':p', 2, '◀'), { disabled: page === 0 }), Object.assign(btn('', 'flx:catp:' + k + ':' + (page + 1) + ':n', 2, '▶'), { disabled: page >= pages - 1 })),
       row(btn('Tout', 'flx:catp:all:0', k === 'all' ? 1 : 2), btn('Films', 'flx:catp:film:0', k === 'film' ? 1 : 2), btn('Séries', 'flx:catp:serie:0', k === 'serie' ? 1 : 2), btn('Animés', 'flx:catp:anime:0', k === 'anime' ? 1 : 2))
     ]
   };

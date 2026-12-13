@@ -39,7 +39,7 @@ function skin(data, have) {
     for (const f of e.fields || []) { f.name = txt(f.name); f.value = txt(f.value); }
   }
   for (const r of data.components || []) for (const b of r.components || []) if (b.emoji && b.emoji.name) {
-    const m = MAP.find(([u]) => b.emoji.name.replace(/️/g, '') === u.replace(/️/g, ''));
+    const m = MAP.find(([u]) => b.emoji.name === u) || MAP.find(([u]) => b.emoji.name.replace(/️/g, '') === u.replace(/️/g, ''));
     if (m && have[m[1]]) b.emoji = { id: have[m[1]], name: m[1] };
   }
   return data;
