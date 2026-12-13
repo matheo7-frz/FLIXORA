@@ -1,0 +1,54 @@
+// Bienvenue : appelé toutes les 5 minutes (GitHub Actions). Poste une carte pour chaque nouveau membre
+// dans 👋・bienvenue (pseudo, photo, rôle, FLIXORA en bas) et lui donne le rôle 🍿 Spectateur. Ne poste jamais deux fois.
+const D = require('../lib/discord');
+
+module.exports = async (req, res) => {
+  const done = [];
+  try {
+    D.patient = true;
+    const g = await D.guildInfo();
+    const [chans, roles] = await Promise.all([D.api('GET', '/guilds/' + g.guild + '/channels'), D.api('GET', '/guilds/' + g.guild + '/roles')]);
+    const ch = chans.find(c => c.name === '👋・bienvenue') || chans.find(c => c.type === 0 && /bienvenue/i.test(c.name));
+    if (!ch) return res.status(200).json({ ok: false, why: 'pas de salon bienvenue (lance /installer)' });
+    const spect = roles.find(r => r.name === '🍿 Spectateur');
+    // les nouveaux des 40 dernières minutes
+    let members = [], after = '0';
+    for (let k = 0; k < 5; k++) {
+      const page = await D.api('GET', '/guilds/' + g.guild + '/members?limit=1000&after=' + after, undefined, 8000);
+      members = members.concat(page); if (page.length < 1000) break; after = page[page.length - 1].user.id;
+    }
+    const fresh = members.filter(m => !m.user.bot && Date.now() - Date.parse(m.joined_at) < 40 * 60 * 1000);
+    if (!fresh.length) return res.status(200).json({ ok: true, nouveaux: 0 });
+    const last = await D.api('GET', '/channels/' + ch.id + '/messages?limit=100');
+    const seen = new Set();
+    for (const m of last || []) for (const x of (m.content || '').matchAll(/<@!?(\d+)>/g)) seen.add(x[1]);
+    const count = members.filter(m => !m.user.bot).length;
+    for (const m of fresh) {
+      const u = m.user;
+      if (seen.has(u.id)) continue;
+      const name = m.nick || u.global_name || u.username;
+      const av = u.avatar ? 'https://cdn.discordapp.com/avatars/' + u.id + '/' + u.avatar + '.png?size=256'
+        : 'https://cdn.discordapp.com/embed/avatars/' + (Number(BigInt(u.id) >> 22n) % 6) + '.png';
+      if (spect && !(m.roles || []).includes(spect.id)) await D.api('PUT', '/guilds/' + g.guild + '/members/' + u.id + '/roles/' + spect.id).catch(() => {});
+      await D.api('POST', '/channels/' + ch.id + '/messages', {
+        content: 'Bienvenue <@' + u.id + '> !',
+        allowed_mentions: { users: [u.id] },
+        embeds: [{
+          color: D.RED,
+          author: { name: name, icon_url: av },
+          title: 'Bienvenue ' + name + ' !',
+          description: 'Installe-toi, les lumières s\'éteignent… 🍿\n\nTon rôle sera : **' + (spect ? spect.name : '🍿 Spectateur') + '**\n' +
+            'Pour regarder les films, demande ton accès dans le salon **📁・catalogue**.',
+          thumbnail: { url: av },
+          image: { url: 'https://flixora-bot-discord.vercel.app/banner.png' },
+          footer: { text: 'FLIXORA · Tu es le membre n°' + count, icon_url: 'https://flixora-bot-discord.vercel.app/icone.png' },
+          timestamp: m.joined_at
+        }]
+      });
+      done.push(name);
+    }
+    return res.status(200).json({ ok: true, nouveaux: done });
+  } catch (e) {
+    return res.status(200).json({ ok: false, why: e.message, faits: done });
+  }
+};

@@ -1,0 +1,12 @@
+name: Bienvenue Discord
+# toutes les 5 minutes : le bot FLIXORA souhaite la bienvenue aux nouveaux membres
+on:
+  schedule:
+    - cron: '*/5 * * * *'
+  workflow_dispatch:
+jobs:
+  bienvenue:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - run: curl -fsS --max-time 60 https://flixora-bot-discord.vercel.app/api/welcome
