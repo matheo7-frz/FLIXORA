@@ -295,7 +295,7 @@ async function resume(res, i) {
 
 // ce qui doit lire la liste des films (ou joindre ton PC) : on répond « réfléchit… » tout de suite, puis la vraie réponse
 const SLOW_CMD = ['flixora', 'panneau', 'film', 'nouveautes', 'continuer'];
-const SLOW_BTN = ['flx:install', 'flx:new', 'flx:top', 'flx:cont', 'flx:okall', 'flx:cat:0', 'flx:random', 'flx:foryou', 'flx:profile'];
+const SLOW_BTN = ['flx:ticket', 'flx:install', 'flx:new', 'flx:top', 'flx:cont', 'flx:okall', 'flx:cat:0', 'flx:random', 'flx:foryou', 'flx:profile'];
 const SLOW_MODAL = ['flx:searchq', 'flx:reqm'];
 function isSlow(i) {
   if (i.type === 2) return SLOW_CMD.includes(i.data.name);
@@ -353,8 +353,8 @@ async function handle(i, res) {
       if (n === 'installer') {
         if (String(userOf(i).id) !== D.OWNER) return say(res, 'Seul le propriétaire peut faire ça.');
         return say(res, null, { embeds: [{ color: D.RED, title: 'Installer le Cinéma FLIXORA ?', description:
-          'Le bot va, en une seule fois :\n• renommer le serveur en **FLIXORA** avec ton logo\n• créer les rôles **Fondateur** (toi), **Administrateur**, **Projectionniste**, **FLIXORA**, **Amis FLIXORA**, **Spectateur**\n' +
-          '• créer les catégories **Accueil**, **Le Hall**, **Les Salles**, **Coulisses** avec tous leurs salons\n• régler toutes les permissions\n• renommer « général » en hall et le vocal « Général » en Salle 1\n• poser le règlement, la bienvenue et le panneau\n\nIl **ne supprime rien**. Tes autres salons restent comme ils sont.' }],
+          'Le bot organise ton serveur comme HeiwaStream, en une seule fois :\n• serveur renommé **FLIXORA** avec ton logo\n• rôles **Fondateur** (toi), **Administrateur**, **Projectionniste**, **Partenaire**, **FLIXORA**, **Amis FLIXORA**, **Nouveautés**, **Giveaways**, **Spectateur**\n' +
+          '• catégories **Accueil**, **Communauté**, **Streaming**, **Salles de cinéma**, **Giveaway**, **Partenariat**, **Support**, **Coulisses**, avec tous leurs salons et leurs permissions\n• tops, sorties, versus, règles, bienvenue, choix des rôles, tickets et panneau déjà posés\n\nIl **ne supprime rien**. Les salons qui existent déjà sont renommés ou rangés.' }],
           components: [row(btn('Installer le cinéma', 'flx:install', 3, '🎬'))] });
       }
       if (n === 'continuer') return resume(res, i);
@@ -380,12 +380,45 @@ async function handle(i, res) {
         row({ type: 4, custom_id: 't', label: 'Titre', style: 1, max_length: 100, required: true }),
         row({ type: 4, custom_id: 'd', label: 'Précisions (année, saison…)', style: 2, max_length: 300, required: false })] } });
       if (id === 'flx:okall') return acceptAll(res, i);
+      if (id.startsWith('flx:role:')) {                       // rôles de notification, au choix de chacun
+        const name = id.slice(9), u = userOf(i), gid = i.guild_id;
+        if (!['🔔 Nouveautés', '🎉 Giveaways'].includes(name)) return say(res, 'Rôle inconnu.');
+        const r = ((await D.api('GET', '/guilds/' + gid + '/roles')) || []).find(x => x.name === name);
+        if (!r) return say(res, 'Ce rôle n\'existe pas encore : demande au fondateur de relancer /installer.');
+        const has = ((i.member || {}).roles || []).includes(r.id);
+        await D.api(has ? 'DELETE' : 'PUT', '/guilds/' + gid + '/members/' + u.id + '/roles/' + r.id);
+        return say(res, has ? 'Rôle **' + name + '** enlevé.' : 'Rôle **' + name + '** ajouté ✅');
+      }
+      if (id === 'flx:ticket') {                              // salon privé entre la personne et le staff
+        const u = userOf(i), gid = i.guild_id;
+        const [chans, roles] = await Promise.all([D.api('GET', '/guilds/' + gid + '/channels'), D.api('GET', '/guilds/' + gid + '/roles')]);
+        const mine = chans.find(c => (c.topic || '').includes('ticket:' + u.id));
+        if (mine) return say(res, 'Tu as déjà un ticket ouvert : <#' + mine.id + '>');
+        const parent = (chans.find(c => c.id === i.channel_id) || {}).parent_id;
+        const staff = roles.filter(r => ['🎬 Projectionniste', '🛡️ Administrateur'].includes(r.name)).map(r => r.id);
+        const C = INSTALL.S(...INSTALL.CHAT);
+        const ch = await D.api('POST', '/guilds/' + gid + '/channels', { name: '🎫・ticket-' + (u.username || 'membre').toLowerCase().replace(/[^a-z0-9_-]/g, '').slice(0, 20), type: 0, parent_id: parent, topic: 'ticket:' + u.id,
+          permission_overwrites: [{ id: gid, type: 0, deny: String(INSTALL.P.VIEW) }, { id: u.id, type: 1, allow: C }, { id: D.appId(), type: 1, allow: C }, { id: D.OWNER, type: 1, allow: C }].concat(staff.map(id => ({ id, type: 0, allow: C }))) });
+        await D.api('POST', '/channels/' + ch.id + '/messages', ICONS.skin({ content: '<@' + u.id + '>', embeds: [{ color: D.RED, title: 'Ticket ouvert', description: 'Explique ton souci ici, le staff te répond vite.\nQuand c\'est réglé, clique **Fermer**.' }],
+          components: [row(btn('Fermer le ticket', 'flx:tclose', 4, '🔒'))] }, await ICONS.get(false, 800)));
+        return say(res, '🎫 Ton ticket est ouvert : <#' + ch.id + '>');
+      }
+      if (id === 'flx:tclose') {
+        const u = userOf(i), gid = i.guild_id;
+        const ch = await D.api('GET', '/channels/' + i.channel_id);
+        if (!(ch.topic || '').startsWith('ticket:')) return say(res, 'Ce n\'est pas un ticket.');
+        const roles = (await D.api('GET', '/guilds/' + gid + '/roles')).filter(r => ['👑 Fondateur', '🎬 Projectionniste', '🛡️ Administrateur'].includes(r.name)).map(r => r.id);
+        const ok = ch.topic === 'ticket:' + u.id || String(u.id) === D.OWNER || ((i.member || {}).roles || []).some(r => roles.includes(r));
+        if (!ok) return say(res, 'Seuls la personne du ticket et le staff peuvent le fermer.');
+        await D.api('DELETE', '/channels/' + i.channel_id);
+        return reply(res, { type: 6 });
+      }
       if (id === 'flx:install') {
         if (String(userOf(i).id) !== D.OWNER) return say(res, 'Seul le propriétaire peut faire ça.');
         const lines = [];
         const items = (await D.catalog()).items || [];
         const have = await ICONS.get(true, 8000);
-        try { await INSTALL.install(i.guild_id || (await D.guildInfo()).guild, { panel: ICONS.skin(panel(items, false), have), skin: m => ICONS.skin(m, have) }, l => lines.push(l)); }
+        try { await INSTALL.install(i.guild_id || (await D.guildInfo()).guild, { items, panel: ICONS.skin(panel(items, false), have), skin: m => ICONS.skin(m, have) }, l => lines.push(l)); }
         catch (e) { lines.push('❌ Arrêté : ' + e.message + '. Relance /installer, il reprendra où il s\'est arrêté.'); }
         return say(res, null, { embeds: [{ color: D.RED, title: 'Cinéma FLIXORA installé', description: lines.map(l => '• ' + l).join('\n').slice(0, 4000) }] });
       }
