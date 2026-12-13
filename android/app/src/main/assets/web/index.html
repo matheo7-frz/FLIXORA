@@ -3250,6 +3250,12 @@ load(); earnTickets(); applyLook(); setTimeout(loadReviews, 400);
 if (FUN.fx.intro && owns('e:intro')) { $('splashX').textContent = 'Joyeux Noël'; $('splash').classList.add('xmas'); snow(true); setTimeout(function(){ applyLook(); }, 2300); }
 render(); pollSync(); discordGate();
 try { var st0 = App.startTab ? App.startTab() : ''; if (st0) setTab(st0); } catch(e) {}
+// lien « Regarder » du bot Discord : ouvre directement la fiche du film ou de la série
+window.openFromLink = function(oid){
+  if (!oid || !/^[A-Za-z0-9_.-]{1,80}$/.test(oid)) return;
+  var n = 0; (function go(){ if (findItem(oid)) openDetail(oid); else if (++n < 60) setTimeout(go, 500); })();
+};
+(function(){ var o = ''; try { o = App.startOpen ? App.startOpen() : ''; } catch(e) {} try { o = o || new URLSearchParams(location.search).get('open') || ''; } catch(e) {} openFromLink(o); })();
 setTimeout(function(){ var sp = $('splash'); sp.style.opacity = 0; setTimeout(function(){ sp.remove(); }, 600); }, 1700);
 document.querySelector('#syncBar button').onclick = function(){ App.stopSync(); };
 setTimeout(function(){ checkUpd(false); }, 1500);

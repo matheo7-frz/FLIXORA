@@ -6007,7 +6007,7 @@ class DiscordBot:
                 continue
             ss = it.get("seasons") or []
             r = rv.get(it.get("id")) or {}
-            items.append({"title": it.get("title", ""), "year": it.get("year") or "", "type": it.get("type"),
+            items.append({"id": it.get("id") or "", "title": it.get("title", ""), "year": it.get("year") or "", "type": it.get("type"),
                           "desc": (it.get("desc") or "")[:300], "genres": (it.get("genres") or [])[:4],
                           "added": int(it.get("added") or it.get("mtime") or 0),
                           "seasons": len(ss), "episodes": sum(len(x.get("episodes") or []) for x in ss),

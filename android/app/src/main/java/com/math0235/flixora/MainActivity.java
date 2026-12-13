@@ -90,6 +90,7 @@ public class MainActivity extends Activity {
         web.addJavascriptInterface(new Bridge(), "App");
         String startTab = getIntent().getStringExtra("tab");
         if (startTab != null && startTab.matches("[a-z]+")) pendingTab = startTab;
+        pendingOpen = linkId(getIntent());
         web.loadUrl("file:///android_asset/web/index.html");
         setContentView(web);
 
@@ -260,12 +261,24 @@ public class MainActivity extends Activity {
     }
 
     String pendingTab = "";
+    String pendingOpen = "";
+
+    /** lien du bot Discord : flixora://open?id=… */
+    static String linkId(Intent in) {
+        try {
+            android.net.Uri u = in == null ? null : in.getData();
+            String id = u == null ? null : u.getQueryParameter("id");
+            return id != null && id.matches("[A-Za-z0-9_.-]{1,80}") ? id : "";
+        } catch (Exception e) { return ""; }
+    }
 
     @Override
     protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         String t = intent.getStringExtra("tab");
         if (t != null && t.matches("[a-z]+")) js("window.setTab && setTab('" + t + "')");
+        String oid = linkId(intent);
+        if (!oid.isEmpty()) js("window.openFromLink && openFromLink('" + oid + "')");
     }
 
     void js(final String code) {
@@ -276,6 +289,9 @@ public class MainActivity extends Activity {
 
     /** Fonctions appelées par l'interface (index.html) */
     class Bridge {
+        @JavascriptInterface
+        public String startOpen() { String o = pendingOpen; pendingOpen = ""; return o; }
+
         /** petite requête vers le PC (avis, notes…) : la réponse revient dans window[cb] */
         @JavascriptInterface
         public void apiAsync(final String path, final String body, final String cb) {

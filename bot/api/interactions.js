@@ -110,9 +110,29 @@ function search(items, q) {
   return seen.concat(fuzzy).slice(0, 5);
 }
 
-function cards(res, items, title, empty) {
+// bouton « Regarder » : seulement pour les personnes acceptées (ouvre le film dans l'APK ou le navigateur)
+let CUR = null;
+const WATCH = require('./watch');
+async function canWatch() {
+  if (!CUR) return false;
+  if (CUR.ok === undefined) {
+    CUR.ok = String(CUR.u.id) === D.OWNER;
+    if (!CUR.ok) try { const g = await D.guildInfo(); const r = (CUR.m && CUR.m.roles) || []; CUR.ok = r.includes(g.role) || (!!g.friends && r.includes(g.friends)); } catch (e) {}
+  }
+  return CUR.ok;
+}
+async function watchRows(list) {
+  list = list.filter(x => x.id);
+  if (!list.length || !(await canWatch())) return [];
+  const url = it => 'https://flixora-bot-discord.vercel.app/api/watch?u=' + CUR.u.id + '&t=' + encodeURIComponent(it.id) + '&s=' + WATCH.sig(CUR.u.id);
+  const b = list.slice(0, 10).map(it => ({ type: 2, style: 5, url: url(it), label: (list.length > 1 ? 'Regarder ' + it.title : 'Regarder').slice(0, 80), emoji: { name: '▶️' } }));
+  const rows = []; for (let k = 0; k < b.length; k += 3) rows.push({ type: 1, components: b.slice(k, k + 3) });
+  return rows;
+}
+async function cards(res, items, title, empty) {
   if (!items.length) return say(res, empty);
-  return say(res, '**' + title + '**', { embeds: items.slice(0, 6).map(card) });
+  const list = items.slice(0, 6);
+  return say(res, '**' + title + '**', { embeds: list.map(card), components: await watchRows(list) });
 }
 
 function welcome() {
@@ -337,6 +357,7 @@ module.exports = async (req, res) => {
 };
 
 async function handle(i, res) {
+  CUR = { u: userOf(i), m: i.member };
   try {
     if (i.type === 2) {                                       // commandes /…
       const n = i.data.name, opt = k => ((i.data.options || []).find(o => o.name === k) || {}).value;
@@ -431,7 +452,7 @@ async function handle(i, res) {
       if (id === 'flx:random') {
         if (!items.length) return say(res, 'La liste se charge, reclique dans 2 secondes.');
         const it = items[Math.floor(Math.random() * items.length)];
-        return say(res, '🎲 **Et pourquoi pas…**', { embeds: [card(it)], components: [row(btn('Un autre', 'flx:random', 2, '🔀'))] });
+        return say(res, '🎲 **Et pourquoi pas…**', { embeds: [card(it)], components: (await watchRows([it])).concat([row(btn('Un autre', 'flx:random', 2, '🔀'))]) });
       }
       if (id === 'flx:foryou') {
         const top = items.filter(x => x.score).sort((a, b) => b.score - a.score).slice(0, 3);
