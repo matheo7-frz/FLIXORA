@@ -39,16 +39,16 @@ const PLAN = [
   { cat: CAT('ACCUEIL'), old: ['🎟️ ACCUEIL'], acc: 'all', chans: [
     { name: '📢・annonces', ro: true, topic: 'Les infos FLIXORA.' },
     { name: '📜・règles', ro: true, topic: 'Les règles du serveur.', rename: ['📜・règlement', 'règles', 'regles', 'règlement', 'reglement'] },
-    { name: '👋・bienvenue', ro: true, topic: 'Bienvenue sur FLIXORA 🍿', rename: ['bienvenue'] },
+    { name: '👋・bienvenue', ro: true, topic: 'Bienvenue sur FLIXORA 🍿 Réponds aux questions dans 📜・règles pour tout débloquer.', rename: ['bienvenue'] },
     { name: '🎭・rôles', ro: true, topic: 'Choisis tes notifications.' },
     { name: '🚀・boosts', ro: true, topic: 'Merci à ceux qui boostent le serveur !' } ] },
-  { cat: CAT('COMMUNAUTÉ'), old: ['🍿 LE HALL'], acc: 'all', chans: [
+  { cat: CAT('COMMUNAUTÉ'), old: ['🍿 LE HALL'], acc: 'mem', chans: [
     { name: '💬・discussion', topic: 'On discute de tout.', rename: ['💬・hall', 'général', 'general', 'discussion', 'chat', 'général-chat'] },
     { name: '📷・médias', topic: 'Photos, mèmes, captures.', rename: ['🤳・médias', 'médias', 'medias'] },
     { name: '🤖・commandes', topic: 'Les commandes du bot : /film, /nouveautes, /continuer…' },
     { name: '💡・idées', type: 15, topic: 'Une idée pour améliorer FLIXORA ? Crée un post.' },
     { name: '⭐・coups-de-cœur', type: 15, topic: 'Un post par film ou série que tu as adoré.' } ] },
-  { cat: CAT('STREAMING'), acc: 'all', chans: [
+  { cat: CAT('STREAMING'), acc: 'mem', chans: [
     { name: '📁・catalogue', ro: true, topic: 'Le panneau FLIXORA : accès, catalogue, recherche, demandes.', rename: ['🎟️・billetterie'] },
     { name: '✨・nouveautés', ro: true, topic: 'Les derniers films et séries arrivés sur FLIXORA.', rename: ['🎞️・nouveautés'] },
     { name: '🏆・top-de-la-semaine', ro: true, topic: 'Les mieux notés de la semaine.' },
@@ -64,16 +64,16 @@ const PLAN = [
     { name: 'Salle 2', type: 2 },
     { name: 'Salle 3', type: 2 },
     { name: '🎥 Salle VIP', type: 2, vip: true } ] },
-  { cat: CAT('GIVEAWAY'), acc: 'all', chans: [
+  { cat: CAT('GIVEAWAY'), acc: 'mem', chans: [
     { name: '🎉・annonces-giveaway', ro: true, topic: 'Les concours FLIXORA.' },
     { name: '🎁・participation-1', ro: true, vote: true, topic: 'Participe en réagissant au message.' },
     { name: '🎁・participation-2', ro: true, vote: true, topic: 'Participe en réagissant au message.' },
     { name: '🎁・participation-3', ro: true, vote: true, topic: 'Participe en réagissant au message.' },
     { name: '🥇・gagnants', ro: true, topic: 'Bravo aux gagnants !' } ] },
-  { cat: CAT('PARTENARIAT'), acc: 'all', chans: [
+  { cat: CAT('PARTENARIAT'), acc: 'mem', chans: [
     { name: '✨・partenaire', ro: true, topic: 'Nos partenaires.' },
     { name: '🌞・notre-affiche', ro: true, topic: 'Notre pub à partager.' } ] },
-  { cat: CAT('SUPPORT'), acc: 'all', chans: [
+  { cat: CAT('SUPPORT'), acc: 'mem', chans: [
     { name: '🎫・ouvrir-ticket', ro: true, topic: 'Un souci ? Ouvre un ticket, le staff te répond en privé.' } ] },
   { cat: CAT('COULISSES'), old: ['🔒 COULISSES'], acc: 'staff', chans: [
     { name: '🛠️・staff', topic: 'Entre le staff.' },
@@ -137,6 +137,11 @@ async function install(gid, extras, log) {
     if (acc === 'all') {
       o.push({ id: gid, type: 0, allow: S(...(ch && ch.ro ? READ : CHAT)), deny: ch && ch.ro ? S(P.SEND, P.THREADS) : '0' });
       if (ch && ch.ro) staff.forEach(id => o.push({ id, type: 0, allow: S(P.SEND, P.THREADS) }));
+    } else if (acc === 'mem') {                 // seulement après le questionnaire (rôle 🍿 Spectateur)
+      const ro = ch && ch.ro;
+      o.push({ id: gid, type: 0, deny: S(P.VIEW) });
+      [roles['🍿 Spectateur']].concat(flx).forEach(id => o.push({ id, type: 0, allow: S(...(ro ? READ : CHAT)), deny: ro ? S(P.SEND, P.THREADS) : '0' }));
+      staff.forEach(id => o.push({ id, type: 0, allow: S(...CHAT) }));
     } else if (acc === 'flx') {
       o.push({ id: gid, type: 0, deny: S(P.VIEW) });
       if (ch && ch.vip) o.push({ id: roles['Amis FLIXORA'], type: 0, allow: S(...VOICE) });
@@ -180,13 +185,23 @@ async function install(gid, extras, log) {
   const fix = m => extras && extras.skin ? extras.skin(m) : m;
   const once = async (name, m) => {
     const id = out[name]; if (!id) return;
-    try { const last = await call('GET', '/channels/' + id + '/messages?limit=20'); if ((last || []).some(x => x.author && x.author.id === app)) return; } catch (e) {}
+    const t = (m.embeds && m.embeds[0] && m.embeds[0].title) || '';
+    try { const last = await call('GET', '/channels/' + id + '/messages?limit=30'); if ((last || []).some(x => x.author && x.author.id === app && (!t || (x.embeds || []).some(e => e.title === t) || (!x.embeds || !x.embeds.length)))) return; } catch (e) {}
     await call('POST', '/channels/' + id + '/messages', fix(m)).then(() => log('Message posté dans ' + name)).catch(e => log('⚠️ ' + name + ' : ' + e.message));
   };
   const E = (title, description, more) => ({ embeds: [Object.assign({ color: D.RED, title, description, footer: { text: 'Propulsé par FLIXORA · fait par math_0235' } }, more || {})] });
   const BANNER = { image: { url: 'https://flixora-bot-discord.vercel.app/banner.png' } };
   await once('👋・bienvenue', E('Bienvenue sur FLIXORA 🍿', 'Installe-toi, les lumières s\'éteignent…\n\n📜 Lis les <#' + out['📜・règles'] + '>\n🎭 Choisis tes notifications dans <#' + out['🎭・rôles'] + '>\n📁 Demande ton accès dans <#' + out['📁・catalogue'] + '>\n💬 Viens discuter dans <#' + out['💬・discussion'] + '>', BANNER));
   await once('📜・règles', E('Règles du serveur', RULES.join('\n\n')));
+  await once('📜・règles', { ...E('Débloquer le serveur', 'Pour voir tous les salons, réponds à **3 petites questions**.\nClique sur le bouton ci-dessous 👇'),
+    components: [{ type: 1, components: [{ type: 2, style: 3, label: 'Débloquer le serveur', custom_id: 'flx:quiz', emoji: { name: '🔑' } }] }] });
+  // ceux qui sont déjà sur le serveur gardent tout : ils reçoivent 🍿 Spectateur sans questionnaire
+  try {
+    const sp = roles['🍿 Spectateur']; let n = 0;
+    const ms = await call('GET', '/guilds/' + gid + '/members?limit=1000');
+    for (const m of ms || []) if (!m.user.bot && !(m.roles || []).includes(sp) && n < 150) { await call('PUT', '/guilds/' + gid + '/members/' + m.user.id + '/roles/' + sp).catch(() => {}); n++; }
+    if (n) log(n + ' membre(s) déjà présents ont reçu 🍿 Spectateur (pas besoin du questionnaire)');
+  } catch (e) { log('⚠️ Membres déjà présents : active « Server Members Intent » dans le portail Discord, puis relance /installer'); }
   await once('🎭・rôles', { ...E('Choisis tes rôles', '🔔 **Nouveautés** : être prévenu quand un film ou une série arrive.\n🎉 **Giveaways** : être prévenu des concours.\n\nClique encore pour enlever le rôle.'),
     components: [{ type: 1, components: [{ type: 2, style: 2, label: 'Nouveautés', custom_id: 'flx:role:🔔 Nouveautés', emoji: { name: '🔔' } }, { type: 2, style: 2, label: 'Giveaways', custom_id: 'flx:role:🎉 Giveaways', emoji: { name: '🎉' } }] }] });
   await once('🚀・boosts', E('Merci pour les boosts 🚀', 'Chaque boost rend le serveur plus beau. Les remerciements s\'affichent ici.'));

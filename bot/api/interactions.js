@@ -316,11 +316,11 @@ async function resume(res, i) {
 // ce qui doit lire la liste des films (ou joindre ton PC) : on répond « réfléchit… » tout de suite, puis la vraie réponse
 const SLOW_CMD = ['flixora', 'panneau', 'film', 'nouveautes', 'continuer'];
 const SLOW_BTN = ['flx:ticket', 'flx:install', 'flx:new', 'flx:top', 'flx:cont', 'flx:okall', 'flx:cat:0', 'flx:random', 'flx:foryou', 'flx:profile'];
-const SLOW_MODAL = ['flx:searchq', 'flx:reqm'];
+const SLOW_MODAL = ['flx:searchq', 'flx:reqm', 'flx:quizm'];
 function isSlow(i) {
   if (i.type === 2) return SLOW_CMD.includes(i.data.name);
   if (i.type === 3) return SLOW_BTN.includes(i.data.custom_id) || i.data.custom_id.startsWith('flx:catp:');
-  if (i.type === 5) return SLOW_MODAL.includes(i.data.custom_id);
+  if (i.type === 5) return SLOW_MODAL.includes(i.data.custom_id) || i.data.custom_id.startsWith('flx:quizm:');
   return false;
 }
 
@@ -401,6 +401,20 @@ async function handle(i, res) {
         row({ type: 4, custom_id: 't', label: 'Titre', style: 1, max_length: 100, required: true }),
         row({ type: 4, custom_id: 'd', label: 'Précisions (année, saison…)', style: 2, max_length: 300, required: false })] } });
       if (id === 'flx:okall') return acceptAll(res, i);
+      if (id === 'flx:quiz') {                                // questionnaire d'entrée
+        const sp = ((await D.api('GET', '/guilds/' + i.guild_id + '/roles')) || []).find(r => r.name === '🍿 Spectateur');
+        if (sp && ((i.member || {}).roles || []).includes(sp.id)) return say(res, 'Tu as déjà débloqué le serveur ✅');
+        return say(res, '**Question 1/3 : comment tu as connu le serveur ?**', { components: [row(
+          btn('TikTok', 'flx:quizc:tiktok', 2, '📱'), btn('Par un ami', 'flx:quizc:ami', 2, '👥'), btn('Par un groupe', 'flx:quizc:groupe', 2, '💬'))] });
+      }
+      if (id.startsWith('flx:quizc:')) {
+        const c = id.slice(10);
+        if (!['tiktok', 'ami', 'groupe'].includes(c)) return say(res, 'Choix inconnu.');
+        const q = (cid, label, ph, max) => row({ type: 4, custom_id: cid, label, placeholder: ph, style: 1, min_length: 2, max_length: max, required: true });
+        return reply(res, { type: 9, data: { custom_id: 'flx:quizm:' + c, title: 'Bienvenue sur FLIXORA', components: [
+          q('fav', '2/3 · Ton film ou ta série préféré(e) ?', 'Par exemple : Deadpool', 100),
+          q('regles', '3/3 · As-tu lu et accepté le règlement ?', 'Écris « oui »', 10)] } });
+      }
       if (id.startsWith('flx:role:')) {                       // rôles de notification, au choix de chacun
         const name = id.slice(9), u = userOf(i), gid = i.guild_id;
         if (!['🔔 Nouveautés', '🎉 Giveaways'].includes(name)) return say(res, 'Rôle inconnu.');
@@ -484,6 +498,19 @@ async function handle(i, res) {
     }
     if (i.type === 5) {                                       // formulaires
       const id = i.data.custom_id;
+      if (id.startsWith('flx:quizm:')) {
+        const u = userOf(i), gid = i.guild_id;
+        if (!/^(oui|yes|ouais|ok)\b/i.test(D.norm(field(i, 'regles')))) return say(res, '❌ Il faut lire le **📜 règlement** et répondre « oui » à la dernière question. Réessaie avec le bouton.');
+        const [roles, chans] = await Promise.all([D.api('GET', '/guilds/' + gid + '/roles'), D.api('GET', '/guilds/' + gid + '/channels')]);
+        const sp = roles.find(r => r.name === '🍿 Spectateur');
+        if (!sp) return say(res, 'Le serveur n\'est pas encore installé : le fondateur doit lancer /installer.');
+        await D.api('PUT', '/guilds/' + gid + '/members/' + u.id + '/roles/' + sp.id);
+        const logs = chans.find(c => c.name === '📋・logs');
+        if (logs) await D.api('POST', '/channels/' + logs.id + '/messages', { embeds: [{ color: D.RED, title: 'Questionnaire réussi', description: '<@' + u.id + '> (' + (u.global_name || u.username) + ')',
+          fields: [{ name: 'Connu par', value: ({ tiktok: '📱 TikTok', ami: '👥 Par un ami', groupe: '💬 Par un groupe' })[id.slice(10)] || '—' }, { name: 'Préféré', value: field(i, 'fav').slice(0, 200) }], timestamp: new Date().toISOString() }] }).catch(() => {});
+        const cat = chans.find(c => c.name === '📁・catalogue');
+        return say(res, '✅ **Serveur débloqué !** Bienvenue chez nous 🍿\n' + (cat ? 'Pour regarder les films, demande ton accès dans <#' + cat.id + '>.' : ''));
+      }
       if (id === 'flx:searchq') { const q = field(i, 'q'); return cards(res, search((await D.catalog()).items || [], q), '🔎 « ' + q + ' »', '❌ « ' + q + ' » n\'est pas (encore) sur FLIXORA. Tu peux le demander avec le bouton 🙋.'); }
       if (id === 'flx:reqm') return filmRequest(res, i);
       if (id.startsWith('flx:capm:')) return giveCode(res, i);

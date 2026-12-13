@@ -29,7 +29,6 @@ module.exports = async (req, res) => {
       const name = m.nick || u.global_name || u.username;
       const av = u.avatar ? 'https://cdn.discordapp.com/avatars/' + u.id + '/' + u.avatar + '.png?size=256'
         : 'https://cdn.discordapp.com/embed/avatars/' + (Number(BigInt(u.id) >> 22n) % 6) + '.png';
-      if (spect && !(m.roles || []).includes(spect.id)) await D.api('PUT', '/guilds/' + g.guild + '/members/' + u.id + '/roles/' + spect.id).catch(() => {});
       await D.api('POST', '/channels/' + ch.id + '/messages', {
         content: 'Bienvenue <@' + u.id + '> !',
         allowed_mentions: { users: [u.id] },
@@ -37,13 +36,14 @@ module.exports = async (req, res) => {
           color: D.RED,
           author: { name: name, icon_url: av },
           title: 'Bienvenue ' + name + ' !',
-          description: 'Installe-toi, les lumières s\'éteignent… 🍿\n\nTon rôle sera : **' + (spect ? spect.name : '🍿 Spectateur') + '**\n' +
-            'Pour regarder les films, demande ton accès dans le salon **📁・catalogue**.',
+          description: 'Installe-toi, les lumières s\'éteignent… 🍿\n\nTon rôle sera : **' + (spect ? spect.name : '🍿 Spectateur') + '**, dès que tu auras répondu à **3 petites questions**.\n' +
+            'Clique sur **Débloquer le serveur** ci-dessous (ou dans 📜・règles).',
           thumbnail: { url: av },
           image: { url: 'https://flixora-bot-discord.vercel.app/banner.png' },
           footer: { text: 'FLIXORA · Tu es le membre n°' + count, icon_url: 'https://flixora-bot-discord.vercel.app/icone.png' },
           timestamp: m.joined_at
-        }]
+        }],
+        components: [{ type: 1, components: [{ type: 2, style: 3, label: 'Débloquer le serveur', custom_id: 'flx:quiz', emoji: { name: '🔑' } }] }]
       });
       done.push(name);
     }
