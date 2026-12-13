@@ -36,6 +36,10 @@ const CAT = t => '── • ' + t;
 
 // type 0 = texte, 5 = annonces, 2 = vocal, 15 = forum. acc : 'all' (tout le monde), 'flx' (accès FLIXORA), 'staff'. ro = lecture seule
 const PLAN = [
+  { cat: CAT('STATISTIQUES'), acc: 'stats', chans: [
+    { name: '👥 Membres : …', type: 2, stat: 'membres' },
+    { name: '🎬 Films : …', type: 2, stat: 'films' },
+    { name: '📺 Séries : …', type: 2, stat: 'series' } ] },
   { cat: CAT('ACCUEIL'), old: ['🎟️ ACCUEIL'], acc: 'all', chans: [
     { name: '📢・annonces', ro: true, topic: 'Les infos FLIXORA.' },
     { name: '📜・règles', ro: true, topic: 'Les règles du serveur.', rename: ['📜・règlement', 'règles', 'regles', 'règlement', 'reglement'] },
@@ -62,6 +66,9 @@ const PLAN = [
     { name: '⭐・avis', topic: 'Ton avis sur ce que tu as regardé (sans spoil !).', rename: ['⭐・critiques'] },
     { name: '📊・versus', ro: true, vote: true, topic: 'Duels de films : vote pour ton préféré !' },
     { name: '📨・demandes', topic: 'Demande un film ou une série (ou bouton « Faire une demande d\'ajout »).', rename: ['🙋・suggestions'] } ] },
+  { cat: CAT('JEUX'), acc: 'mem', chans: [
+    { name: '🎲・film-du-jour', ro: true, topic: 'Chaque jour, un film ou une série à regarder.' },
+    { name: '🧩・devine-le-film', topic: 'Chaque jour : devine le film grâce au résumé. Réponds ici, la solution est cachée dans le message !' } ] },
   { cat: CAT('SALLES DE CINÉMA'), old: ['🎬 LES SALLES'], acc: 'flx', chans: [
     { name: '🍿・salle-chat', topic: 'On commente le film ensemble.' },
     { name: 'Salle 1', type: 2, rename: ['Général', 'General', 'général', 'general'] },
@@ -138,7 +145,9 @@ async function install(gid, extras, log) {
   const staff = [roles['🎬 Projectionniste']];
   const ow = (acc, ch) => {
     const o = [{ id: app, type: 1, allow: S(...CHAT, ...VOICE, P.MANAGE_MSG) }];       // le bot voit et écrit partout
-    if (acc === 'all') {
+    if (acc === 'stats') {                     // compteurs : on voit, on ne rejoint pas
+      o.push({ id: gid, type: 0, allow: S(P.VIEW), deny: S(P.CONNECT) });
+    } else if (acc === 'all') {
       o.push({ id: gid, type: 0, allow: S(...(ch && ch.ro ? READ : CHAT)), deny: ch && ch.ro ? S(P.SEND, P.THREADS) : '0' });
       if (ch && ch.ro) staff.forEach(id => o.push({ id, type: 0, allow: S(P.SEND, P.THREADS) }));
     } else if (acc === 'mem') {                 // seulement après le questionnaire (rôle 🍿 Spectateur)
@@ -171,9 +180,9 @@ async function install(gid, extras, log) {
     pos++;
     for (const ch of c.chans) {
       const type = ch.type || 0;
-      const same = x => !used.has(x.id) && (x.type === type || (type === 0 && x.type === 5) || (type === 15 && x.type === 0 && (ch.rename || []).includes(x.name))) && (x.name === ch.name || x.name === ch.name.toLowerCase() || (ch.rename || []).includes(x.name));
-      let ex = chans.find(same);
-      const body = { name: ch.name, parent_id: cat.id, permission_overwrites: ow(c.acc, ch) };
+      const same = x => !used.has(x.id) && (ch.stat ? (x.type === 2 && x.name.startsWith(ch.name.split(':')[0])) : true) && (x.type === type || (type === 0 && x.type === 5) || (type === 15 && x.type === 0 && (ch.rename || []).includes(x.name))) && (x.name === ch.name || x.name === ch.name.toLowerCase() || (ch.rename || []).includes(x.name));
+      let ex = ch.stat ? chans.find(x => !used.has(x.id) && x.type === 2 && x.name.startsWith(ch.name.split(':')[0])) : chans.find(same);
+      const body = { name: ex && ch.stat ? ex.name : ch.name, parent_id: cat.id, permission_overwrites: ow(c.acc, ch) };
       if (type === 0 || type === 15) body.topic = ch.topic;
       if (type === 15 && ch.tags) {
         const keep = (ex0 => (ex0 && ex0.available_tags) || [])(chans.find(same));
@@ -245,4 +254,4 @@ async function install(gid, extras, log) {
   return out;
 }
 
-module.exports = { install, PLAN, ROLES, P, S, CHAT };
+module.exports = { install, PLAN, ROLES, P, S, CHAT, tops, lineOf };

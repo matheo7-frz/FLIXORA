@@ -3,13 +3,19 @@
 const D = require('../lib/discord');
 
 module.exports = async (req, res) => {
-  const done = [];
   try {
     D.patient = true;
     const g = await D.guildInfo();
     const [chans, roles] = await Promise.all([D.api('GET', '/guilds/' + g.guild + '/channels'), D.api('GET', '/guilds/' + g.guild + '/roles')]);
+    return res.status(200).json({ ok: true, nouveaux: await run(g, chans, roles) });
+  } catch (e) { return res.status(200).json({ ok: false, why: e.message }); }
+};
+
+async function run(g, chans, roles) {
+  const done = [];
+  {
     const ch = chans.find(c => c.name === '👋・bienvenue') || chans.find(c => c.type === 0 && /bienvenue/i.test(c.name));
-    if (!ch) return res.status(200).json({ ok: false, why: 'pas de salon bienvenue (lance /installer)' });
+    if (!ch) return 'pas de salon bienvenue';
     const spect = roles.find(r => r.name === '🍿 Spectateur');
     // les nouveaux des 40 dernières minutes
     let members = [], after = '0';
@@ -18,7 +24,7 @@ module.exports = async (req, res) => {
       members = members.concat(page); if (page.length < 1000) break; after = page[page.length - 1].user.id;
     }
     const fresh = members.filter(m => !m.user.bot && Date.now() - Date.parse(m.joined_at) < 40 * 60 * 1000);
-    if (!fresh.length) return res.status(200).json({ ok: true, nouveaux: 0 });
+    if (!fresh.length) return [];
     const last = await D.api('GET', '/channels/' + ch.id + '/messages?limit=100');
     const seen = new Set();
     for (const m of last || []) for (const x of (m.content || '').matchAll(/<@!?(\d+)>/g)) seen.add(x[1]);
@@ -47,8 +53,7 @@ module.exports = async (req, res) => {
       });
       done.push(name);
     }
-    return res.status(200).json({ ok: true, nouveaux: done });
-  } catch (e) {
-    return res.status(200).json({ ok: false, why: e.message, faits: done });
+    return done;
   }
-};
+}
+module.exports.run = run;
