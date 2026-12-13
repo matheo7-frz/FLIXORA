@@ -1,6 +1,14 @@
 // Bot Discord FLIXORA : toutes les commandes et tous les boutons, 24 h/24 (fait par math_0235)
 const D = require('../lib/discord');
 const ICONS = require('../lib/icons');
+const INSTALL = require('../lib/install');
+
+// la commande /installer apparaît toute seule pour toi (sans repasser par la page d'installation)
+let cmdDone = false;
+async function addInstallCmd(i) {
+  if (cmdDone || !i.guild_id) return; cmdDone = true;
+  try { await D.api('POST', '/applications/' + D.appId() + '/guilds/' + i.guild_id + '/commands', { name: 'installer', description: '(Propriétaire) Transformer le serveur en Cinéma FLIXORA (rôles, salons, permissions)' }); } catch (e) { cmdDone = false; }
+}
 let waitUntil = null;
 try { ({ waitUntil } = require('@vercel/functions')); } catch (e) {}
 
@@ -287,7 +295,7 @@ async function resume(res, i) {
 
 // ce qui doit lire la liste des films (ou joindre ton PC) : on répond « réfléchit… » tout de suite, puis la vraie réponse
 const SLOW_CMD = ['flixora', 'panneau', 'film', 'nouveautes', 'continuer'];
-const SLOW_BTN = ['flx:new', 'flx:top', 'flx:cont', 'flx:okall', 'flx:cat:0', 'flx:random', 'flx:foryou', 'flx:profile'];
+const SLOW_BTN = ['flx:install', 'flx:new', 'flx:top', 'flx:cont', 'flx:okall', 'flx:cat:0', 'flx:random', 'flx:foryou', 'flx:profile'];
 const SLOW_MODAL = ['flx:searchq', 'flx:reqm'];
 function isSlow(i) {
   if (i.type === 2) return SLOW_CMD.includes(i.data.name);
@@ -301,6 +309,7 @@ module.exports = async (req, res) => {
   const raw = await D.readBody(req);
   if (!D.verify(raw, req.headers['x-signature-ed25519'] || '', req.headers['x-signature-timestamp'] || '')) return res.status(401).send('signature');
   const i = JSON.parse(raw);
+  if (String(((i.member || {}).user || i.user || {}).id) === D.OWNER) await Promise.race([addInstallCmd(i), new Promise(r => setTimeout(r, 700))]);
   if (i.type === 1) return reply(res, { type: 1 });          // Discord vérifie que le bot répond
   if (!isSlow(i)) {
     const have = await ICONS.get(false, 900);
@@ -341,6 +350,13 @@ async function handle(i, res) {
       if (n === 'film') return cards(res, search(items, opt('titre') || ''), '🔎 « ' + (opt('titre') || '') + ' »', '❌ « ' + (opt('titre') || '') + ' » n\'est pas (encore) sur FLIXORA. Tu peux le demander avec le bouton 🙋.');
       if (n === 'nouveautes') return cards(res, items.slice().sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 6), '🆕 Les derniers ajouts', 'La liste se charge, reclique dans 2 secondes.');
       if (n === 'acces') return askAccess(res, i);
+      if (n === 'installer') {
+        if (String(userOf(i).id) !== D.OWNER) return say(res, 'Seul le propriétaire peut faire ça.');
+        return say(res, null, { embeds: [{ color: D.RED, title: 'Installer le Cinéma FLIXORA ?', description:
+          'Le bot va, en une seule fois :\n• renommer le serveur en **FLIXORA** avec ton logo\n• créer les rôles **Fondateur** (toi), **Administrateur**, **Projectionniste**, **FLIXORA**, **Amis FLIXORA**, **Spectateur**\n' +
+          '• créer les catégories **Accueil**, **Le Hall**, **Les Salles**, **Coulisses** avec tous leurs salons\n• régler toutes les permissions\n• renommer « général » en hall et le vocal « Général » en Salle 1\n• poser le règlement, la bienvenue et le panneau\n\nIl **ne supprime rien**. Tes autres salons restent comme ils sont.' }],
+          components: [row(btn('Installer le cinéma', 'flx:install', 3, '🎬'))] });
+      }
       if (n === 'continuer') return resume(res, i);
       if (n === 'retirer') {
         if (String(userOf(i).id) !== D.OWNER) return say(res, 'Seul le propriétaire peut faire ça.');
@@ -364,6 +380,15 @@ async function handle(i, res) {
         row({ type: 4, custom_id: 't', label: 'Titre', style: 1, max_length: 100, required: true }),
         row({ type: 4, custom_id: 'd', label: 'Précisions (année, saison…)', style: 2, max_length: 300, required: false })] } });
       if (id === 'flx:okall') return acceptAll(res, i);
+      if (id === 'flx:install') {
+        if (String(userOf(i).id) !== D.OWNER) return say(res, 'Seul le propriétaire peut faire ça.');
+        const lines = [];
+        const items = (await D.catalog()).items || [];
+        const have = await ICONS.get(true, 8000);
+        try { await INSTALL.install(i.guild_id || (await D.guildInfo()).guild, { panel: ICONS.skin(panel(items, false), have), skin: m => ICONS.skin(m, have) }, l => lines.push(l)); }
+        catch (e) { lines.push('❌ Arrêté : ' + e.message + '. Relance /installer, il reprendra où il s\'est arrêté.'); }
+        return say(res, null, { embeds: [{ color: D.RED, title: 'Cinéma FLIXORA installé', description: lines.map(l => '• ' + l).join('\n').slice(0, 4000) }] });
+      }
       if (id === 'flx:guide') return say(res, null, guide());
       if (id.startsWith('flx:ok:') || id.startsWith('flx:no:')) return decide(res, i, id.startsWith('flx:ok:'), id.split(':')[2]);
       if (id.startsWith('flx:radd:') || id.startsWith('flx:rno:')) return requestDone(res, i, id.startsWith('flx:radd:'), id.split(':')[2]);
