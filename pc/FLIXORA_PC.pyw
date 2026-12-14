@@ -5897,6 +5897,28 @@ class DiscordBot:
         except ValueError:
             return 0
 
+    def fix_salon(self):
+        """le salon choisi n'existe plus (renommé ou supprimé par /installer) : on prend 📢・annonces tout seul"""
+        if time.time() - getattr(self, "_fix_at", 0) < 300:
+            return 0
+        self._fix_at = time.time()
+        try:
+            for g in self.rest("GET", "/users/@me/guilds") or []:
+                chans = self.rest("GET", "/guilds/%s/channels" % g["id"]) or []
+                if not any(c.get("name") == "flixora-donnees" for c in chans):
+                    continue
+                best = [c for c in chans if c.get("type") in (0, 5) and c.get("name") == "📢・annonces"] or \
+                       [c for c in chans if c.get("type") in (0, 5) and "annonce" in c.get("name", "")]
+                if best:
+                    self.cfg.setdefault("discord_bot", {})["salon"] = str(best[0]["id"])
+                    self.cfg["discord_bot"].pop("watch_msg", None)
+                    save_config(self.cfg)
+                    self.log("le salon a changé : j'utilise maintenant #%s" % best[0]["name"])
+                    return int(best[0]["id"])
+        except Exception as e:
+            self.log("salon : %s" % e)
+        return 0
+
     def app_id(self):
         import base64
         t = self.token().split(".")[0]
@@ -6058,7 +6080,11 @@ class DiscordBot:
             except Exception:
                 mid = None
         if text and not mid:
-            mid = (self.rest("POST", "/channels/%s/messages" % ch, {"content": text}) or {}).get("id")
+            try:
+                mid = (self.rest("POST", "/channels/%s/messages" % ch, {"content": text}) or {}).get("id")
+            except Exception:
+                ch = self.fix_salon()
+                mid = (self.rest("POST", "/channels/%s/messages" % ch, {"content": text}) or {}).get("id") if ch else None
         if not text and mid:
             try:
                 self.rest("DELETE", "/channels/%s/messages/%s" % (ch, mid))
@@ -6182,8 +6208,14 @@ class DiscordBot:
             try:
                 ch = await self.client.fetch_channel(cid)
             except Exception:
-                self.log("salon %s introuvable (le bot doit être sur ton serveur et voir ce salon)" % cid)
-                return None
+                new = await asyncio.get_event_loop().run_in_executor(None, self.fix_salon)
+                try:
+                    ch = await self.client.fetch_channel(new) if new else None
+                except Exception:
+                    ch = None
+                if ch is None:
+                    self.log("salon %s introuvable : choisis un autre salon dans les réglages du bot" % cid)
+                    return None
         return ch
 
     def _items(self):
