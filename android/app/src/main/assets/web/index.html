@@ -1034,9 +1034,19 @@ var WebPlayer = (function(){
   var live = false, off = 0, ldur = 0, qsel = 0, forced = false, srcH = 0;
   function D(){ return live ? ldur : v.duration; }
   function T(){ return live ? off + v.currentTime : v.currentTime; }
-  var noCopy = false;
+  // l'image d'origine (HEVC) seulement si ce PC sait la lire ; sinon le PC la convertit
+  var noCopy = (function(){ try { var t = document.createElement('video');
+    return !(t.canPlayType('video/mp4; codecs="hvc1.1.6.L120.90"') || t.canPlayType('video/mp4; codecs="hev1.1.6.L120.90"')); } catch(e) { return true; } })();
+  var watchT = null;
+  function watchdog(){                         // rien après 15 s : on passe à la version convertie
+    clearTimeout(watchT);
+    watchT = setTimeout(function(){
+      if (!v || trailerMode || v.readyState >= 2) return;
+      if (live && !noCopy && !qsel) { noCopy = true; msg('Préparation de la vidéo…'); v.src = liveUrl(off); v.play().catch(function(){}); watchdog(); }
+    }, 15000);
+  }
   function liveUrl(t){ return '/live/' + cur + '?c=' + encodeURIComponent(window.DESKTOP ? DESKTOP.code : '') + '&t=' + t.toFixed(1) + (qsel ? '&q=' + qsel : (noCopy ? '' : '&copy=1')); }
-  function setT(x){ x = Math.max(0, Math.min((D() || 0) - 0.5, x)); if (live) { off = x; v.src = liveUrl(x); v.play().catch(function(){}); } else v.currentTime = x; }
+  function setT(x){ x = Math.max(0, Math.min((D() || 0) - 0.5, x)); if (live) { off = x; v.src = liveUrl(x); v.play().catch(function(){}); watchdog(); } else v.currentTime = x; }
   var el, v, cur = null, item = null, nextEp = null, trailerMode = false, hideT = null, saveT = 0, nextShown = false, credits = false;
   var SVG = function(p){ return '<svg viewBox="0 0 24 24">' + p + '</svg>'; };
   var S2 = 'stroke="#fff" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round"';
@@ -1095,7 +1105,7 @@ var WebPlayer = (function(){
       if (!trailerMode && live && !noCopy && !qsel && cur && window.DESKTOP) { noCopy = true; msg('Préparation de la vidéo…'); v.src = liveUrl(off); v.play().catch(function(){}); return; }
       msg(trailerMode ? 'Bande-annonce indisponible (il faut internet).' :
       'Cette vidéo ne peut pas être lue ici.\nFLIXORA PC installe ffmpeg tout seul : réessaie dans quelques minutes.'); });
-    v.addEventListener('loadeddata', function(){ msg(''); });
+    v.addEventListener('loadeddata', function(){ msg(''); clearTimeout(watchT); });
     el.addEventListener('mousemove', function(){ showUi(); });
     document.addEventListener('keydown', key);
   }
@@ -1135,7 +1145,7 @@ var WebPlayer = (function(){
     var p = (window.__desktopProgress ? __desktopProgress() : S.progress)[cur];
     off = p && !p.w && p.p / 1000 > 5 && p.p / 1000 < ldur - 20 ? p.p / 1000 : 0;
     msg('Préparation de la vidéo…');
-    v.src = liveUrl(off); v.play().catch(function(){});
+    v.src = liveUrl(off); v.play().catch(function(){}); watchdog();
   }
   function msg(t){ $('wpm').textContent = t; $('wpm').style.display = t ? 'block' : 'none'; }
   function hint(t){ var h = $('wph'); h.textContent = t; h.classList.add('on'); clearTimeout(hint.t); hint.t = setTimeout(function(){ h.classList.remove('on'); }, 700); }
