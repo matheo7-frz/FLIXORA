@@ -174,12 +174,14 @@ namespace Flixora
             Controls.Add(tsBtn);
             RefreshTsButton();
 
-            otherBtn = MakeButton("Changer de code d'invitation", false);
+            otherBtn = MakeButton("Se connecter avec un autre compte Discord", false);
             otherBtn.SetBounds(60, 446, 400, 32);
             otherBtn.Click += delegate { Config.Forget(); cfg = null; ShowCodeScreen(""); };
             Controls.Add(otherBtn);
 
             cfg = Config.Load();
+            // ancienne connexion par clé : on l'oublie, tout le monde se connecte avec Discord
+            if (cfg != null && (cfg.Key == null || !cfg.Key.StartsWith("dc:"))) { Config.Forget(); cfg = null; }
             if (cfg == null) ShowCodeScreen("");
             else Shown += delegate { Connect(); };
         }
