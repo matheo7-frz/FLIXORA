@@ -164,6 +164,11 @@ public class SyncService extends Service {
             message = "Connexion au PC…";
             index = 0; count = 0; currentTitle = ""; currentId = "";
             // pas sur le Wi-Fi de la maison (4G/5G…) : directement l'adresse Internet du PC
+            if (!Store.onWifi(c) && base.contains(".trycloudflare.com")) {
+                // l'adresse Internet change à chaque démarrage du PC : on prend la dernière connue du bot
+                String webNow = Net.cloudPc();
+                if (!webNow.isEmpty() && !base.equals(webNow)) { Store.setServer(c, webNow, code); base = Store.baseUrl(c); }
+            }
             if (!Store.onWifi(c) && !base.startsWith("https://")) {
                 java.util.List<String> order = Store.searchHosts(c);
                 if (!order.isEmpty() && order.get(0).startsWith("https://")) {
@@ -175,12 +180,15 @@ public class SyncService extends Service {
             try {
                 fresh = Net.getJson(base + "/api/catalog", code, base.startsWith("https://") ? 9000 : 4000, 45000);
             } catch (Exception e) {
-                if ("CODE".equals(e.getMessage())) throw new Exception("Le PC a changé de code : relie-le à nouveau dans les réglages");
+                if ("CODE".equals(e.getMessage())) throw new Exception("Connecte-toi avec Discord : les anciennes clés ne marchent plus");
                 // on essaie les autres adresses du PC (Tailscale = de loin), puis on le cherche sur le Wi-Fi
                 message = "Recherche du PC…";
                 String newHost = null;
                 boolean wrongCode = false;
-                for (String h : Store.searchHosts(c)) {
+                java.util.List<String> tryHosts = Store.searchHosts(c);
+                String webNow = Net.cloudPc();          // adresse Internet actuelle du PC, donnée par le bot Discord
+                if (!webNow.isEmpty()) { tryHosts.remove(webNow); tryHosts.add(Store.onWifi(c) ? Math.min(1, tryHosts.size()) : 0, webNow); }
+                for (String h : tryHosts) {
                     try {
                         JSONObject ping = Net.getJson(Store.url(h) + "/api/ping", code, h.startsWith("100.") || h.indexOf('.') < 0 || h.contains(".ts.net") || h.startsWith("https") ? 8000 : 4000);
                         if (ping.optBoolean("ok")) { newHost = h; break; }
@@ -191,14 +199,14 @@ public class SyncService extends Service {
                 if (newHost == null) for (JSONObject pc : Net.discover(c)) {
                     if (pcName.isEmpty() || pcName.equals(pc.optString("name"))) { newHost = pc.optString("host"); break; }
                 }
-                if (newHost == null && wrongCode) throw new Exception("Le PC a changé de code : relie-le à nouveau dans les réglages");
+                if (newHost == null && wrongCode) throw new Exception("Connecte-toi avec Discord : les anciennes clés ne marchent plus");
                 if (newHost == null) throw new Exception(Store.notFoundMessage(c));
                 Store.setServer(c, newHost, code);
                 base = Store.baseUrl(c);
                 try {
                     fresh = Net.getJson(base + "/api/catalog?fast=1", code, 6000, 45000);
                 } catch (Exception e2) {
-                    if ("CODE".equals(e2.getMessage())) throw new Exception("Le PC a changé de code : relie-le à nouveau dans les réglages");
+                    if ("CODE".equals(e2.getMessage())) throw new Exception("Connecte-toi avec Discord : les anciennes clés ne marchent plus");
                     // le PC répond au ping mais la liste tarde : on réessaie une fois avant d'abandonner
                     try { fresh = Net.getJson(base + "/api/catalog?fast=1", code, 6000, 60000); }
                     catch (Exception e3) { throw new Exception(Store.notFoundMessage(c)); }

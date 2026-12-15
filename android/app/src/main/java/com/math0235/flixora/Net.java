@@ -285,4 +285,13 @@ public class Net {
         }
         return found;
     }
+
+    /** adresse Internet actuelle du PC (tunnel Cloudflare), demandée au bot Discord ; "" si inconnue */
+    static String cloudPc() {
+        try {
+            JSONObject o = getJson("https://flixora-bot-discord.vercel.app/api/where", "", 8000);
+            String pc = o.optString("pc", "");
+            return pc.startsWith("https://") ? pc : "";
+        } catch (Exception e) { return ""; }
+    }
 }

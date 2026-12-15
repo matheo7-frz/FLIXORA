@@ -597,6 +597,92 @@ def funnel_stop():
     PUBLIC_URL = ""
 
 
+# ---- accès par Internet SANS Tailscale : tunnel Cloudflare gratuit, sans compte ----------------------------
+# Le PC télécharge cloudflared tout seul et ouvre une adresse https://….trycloudflare.com vers la porte Internet.
+# L'adresse change à chaque démarrage : elle est envoyée au bot Discord, et les applis la lui redemandent.
+CF = {"proc": None, "url": "", "on": False}
+
+
+def cloudflared_exe(log=None):
+    p = shutil.which("cloudflared") or os.path.join(BASE, "cloudflared.exe" if IS_WIN else "cloudflared")
+    if os.path.isfile(p):
+        return p
+    name = "cloudflared-windows-amd64.exe" if IS_WIN else "cloudflared-linux-amd64"
+    try:
+        if log:
+            log("Accès par Internet : téléchargement de Cloudflare (une seule fois)…")
+        tmp = p + ".part"
+        req = urllib.request.Request("https://github.com/cloudflare/cloudflared/releases/latest/download/" + name,
+                                     headers={"User-Agent": "FLIXORA"})
+        with urllib.request.urlopen(req, timeout=120) as r, open(tmp, "wb") as f:
+            shutil.copyfileobj(r, f)
+        os.replace(tmp, p)
+        if not IS_WIN:
+            os.chmod(p, 0o755)
+        return p
+    except Exception as e:
+        if log:
+            log("Accès par Internet : Cloudflare pas téléchargé (%s)" % str(e)[:80])
+        return None
+
+
+def cf_start(log=None, on_url=None):
+    """lance le tunnel et le relance tout seul s'il s'arrête (coupure Internet, mise en veille…)"""
+    if CF["on"]:
+        return
+    CF["on"] = True
+
+    def run():
+        global PUBLIC_URL
+        wait = 5
+        while CF["on"]:
+            exe = cloudflared_exe(log)
+            if not exe:
+                time.sleep(300)
+                continue
+            try:
+                pr = subprocess.Popen([exe, "tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:%d" % PUBLIC_PORT],
+                                      stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="ignore",
+                                      creationflags=NO_WINDOW)
+                CF["proc"] = pr
+                for line in pr.stdout:
+                    m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", line)
+                    if m and m.group(0) != CF["url"]:
+                        CF["url"] = PUBLIC_URL = m.group(0)
+                        wait = 5
+                        if log:
+                            log("✓ Accès par Internet actif (sans Tailscale) : " + PUBLIC_URL)
+                        if on_url:
+                            try:
+                                on_url(PUBLIC_URL)
+                            except Exception:
+                                pass
+                pr.wait()
+            except Exception as e:
+                if log:
+                    log("Accès par Internet : %s" % str(e)[:80])
+            if CF["url"] and PUBLIC_URL == CF["url"]:
+                PUBLIC_URL = ""
+            CF["url"] = ""
+            if CF["on"]:
+                time.sleep(wait)
+                wait = min(wait * 2, 120)
+    threading.Thread(target=run, daemon=True).start()
+
+
+def cf_stop():
+    global PUBLIC_URL
+    CF["on"] = False
+    try:
+        if CF["proc"]:
+            CF["proc"].terminate()
+    except Exception:
+        pass
+    if PUBLIC_URL and PUBLIC_URL == CF["url"]:
+        PUBLIC_URL = ""
+    CF["url"] = ""
+
+
 def all_hosts():
     """toutes les adresses où le téléphone peut joindre le PC (Wi-Fi, puis à distance)"""
     hosts = ["%s:%d" % (local_ip(), PORT)]
@@ -2993,7 +3079,10 @@ class Handler(BaseHTTPRequestHandler):
 
     def _check_code2(self, code):
         if code == self.app.cfg["code"]:
-            return True
+            # le code à 4 chiffres ne sert plus qu'au PC lui-même (tout le monde se connecte avec Discord)
+            return self.client_address[0] in ("127.0.0.1", "::1") and not self.public
+        if not code.startswith("dc:") and self.app.cfg.get("discord_only", True):
+            return False                  # anciennes clés désactivées : connexion Discord obligatoire
         if code.startswith("dc:"):
             # compte Discord accepté par le bot (rôle FLIXORA) : pas de code à coller
             if not self.app.bot.discord_ok(code):
@@ -5988,6 +6077,7 @@ class DiscordBot:
         roles = self.rest("GET", "/guilds/%s/roles" % gid) or []
         chans = self.rest("GET", "/guilds/%s/channels" % gid) or []
         g.update({"guild": gid, "role": next((r["id"] for r in roles if r.get("name") == "FLIXORA" and not r.get("managed")), ""),
+                  "friends": next((r["id"] for r in roles if r.get("name") == "Amis FLIXORA" and not r.get("managed")), ""),
                   "data": next((c["id"] for c in chans if c.get("name") == "flixora-donnees"), ""), "at": time.time()})
         return g
 
@@ -6010,7 +6100,8 @@ class DiscordBot:
         try:
             g = self.guild()
             m = self.rest("GET", "/guilds/%s/members/%s" % (g["guild"], uid), timeout=5)
-            ok = bool(g.get("role")) and g["role"] in (m.get("roles") or [])
+            mr = m.get("roles") or []
+            ok = (bool(g.get("role")) and g["role"] in mr) or (bool(g.get("friends")) and g["friends"] in mr)
         except urllib.error.HTTPError as e:
             ok = False if e.code == 404 else (c[0] if c else False)
         except Exception:
@@ -6824,7 +6915,10 @@ class FlixoraServer:
             threading.Thread(target=self.httpd_public.serve_forever, daemon=True).start()
         except OSError as e:
             self.event("Porte Internet indisponible : %s" % e)
-        if self.cfg.get("funnel"):
+        if self.cfg.get("cloud_tunnel", True):
+            # par défaut : accès Internet par Cloudflare, sans rien installer (Tailscale n'est plus nécessaire)
+            cf_start(self.event, lambda u: self.library.scan())
+        elif self.cfg.get("funnel"):
             def _fun():
                 url, _ = funnel_start(self.event)
                 if url:

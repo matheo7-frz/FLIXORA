@@ -2059,25 +2059,20 @@ function openCats(){
 }
 
 function welcome(){
-  return '<div class="welcome"><img src="logo.png" alt=""><h1>FLIXORA</h1><p>Tes films et séries, sur ton téléphone, même sans réseau.</p>' +
-    '<ol class="steps"><li>Sur ton PC, ouvre <b>FLIXORA PC</b>.</li><li>Mets tes films et séries dans le dossier <b>« Mettez vos films et séries »</b> sur ton Bureau.</li>' +
-    '<li>Même Wi-Fi : appuie sur <b>Relier</b>, puis <b>Accepter</b> sur le PC.</li></ol></div>' + connectBox();
+  return '<div class="welcome"><img src="logo.png" alt=""><h1>FLIXORA</h1><p>Tes films et séries, partout, sur ton téléphone.</p>' +
+    '<ol class="steps"><li>Rejoins le serveur Discord <b>FLIXORA</b> et demande l\'accès.</li><li>Une fois accepté, appuie sur <b>Se connecter avec Discord</b>.</li>' +
+    '<li>C\'est tout : ça marche en Wi-Fi, en 4G et en 5G.</li></ol></div>' + connectBox();
 }
 
 window.onDiscordSilent = function(json){ try { DISCORD = JSON.parse(json); } catch(e) {} };
 function connectBox(){
+  // une seule façon d'entrer : Discord (Wi-Fi, 4G, 5G… partout). Plus de clés ni de code à 4 chiffres.
   return '<div style="padding:0 18px 30px"><div class="box">' +
-    (App.discordConnect ? '<button class="dc-connect" onclick="setMsg(\'Connexion avec Discord…\', null);App.discordConnect()">' + DISCORD_IC.replace('fill:#5865F2', 'fill:#fff') + '<span>Se connecter avec Discord<small>Tu as été accepté sur le serveur Discord ? C\'est tout ce qu\'il faut.</small></span></button>' +
-      '<div class="or"><span>ou</span></div>' : '') +
-    '<div id="pcList"><div class="msg">Recherche de ton PC sur le Wi-Fi…</div></div>' +
-    '<button class="btn grey wide" style="margin-top:12px" onclick="findPc()">' + IC.restart + 'Chercher à nouveau</button>' +
+    (App.discordConnect ? '<button class="dc-connect" onclick="setMsg(\'Connexion avec Discord…\', null);App.discordConnect()">' + DISCORD_IC.replace('fill:#5865F2', 'fill:#fff') + '<span>Se connecter avec Discord<small>Tu as été accepté sur le serveur Discord ? C\'est tout ce qu\'il faut.</small></span></button>'
+      : '<div class="msg err">Mets à jour FLIXORA pour te connecter avec Discord.</div>') +
     '<div id="connMsg" class="msg"></div>' +
-    (App.joinInvite ? '<div class="invite"><b>Tu n\'es pas chez la personne qui a le PC ?</b><small>Colle le code d\'invitation qu\'elle t\'a envoyé (il commence par FLIXORA-).</small>' +
-      '<textarea id="fInv" rows="2" placeholder="FLIXORA-…"></textarea><button class="btn red wide" onclick="doInvite()">J\'ai un code d\'invitation</button></div>' : '') +
-    '<details style="margin-top:16px"><summary style="color:var(--dim);font-size:13px">Ça ne marche pas ? Relier à la main</summary><div style="height:10px"></div>' +
-    '<div class="field"><label>Adresse (affichée dans FLIXORA PC)</label><input id="fHost" inputmode="decimal" placeholder="192.168.1.20" value="' + esc((S.host||'').replace(':8787','')) + '"></div>' +
-    '<div class="field"><label>Code (affiché dans FLIXORA PC)</label><input id="fCode" inputmode="numeric" maxlength="4" placeholder="1234"></div>' +
-    '<button class="btn white wide" onclick="doConnect()">Relier</button></details></div></div>';
+    '<div class="msg" style="margin-top:14px">Pas encore accepté ? Rejoins le serveur Discord FLIXORA, réponds aux questions, puis clique sur « Demander l\'accès ».</div>' +
+    '</div></div>';
 }
 var searching = false;
 function findPc(){

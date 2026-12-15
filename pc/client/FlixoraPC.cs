@@ -234,16 +234,15 @@ namespace Flixora
 
         void ShowCodeScreen(string msg)
         {
-            title.Text = "Connecte-toi avec Discord (il faut avoir été accepté sur le serveur Discord)\nou colle un code d'invitation FLIXORA-…";
+            // une seule façon d'entrer : Discord (plus de clés ni de codes)
+            title.Text = "Connecte-toi avec Discord\n(il faut avoir été accepté sur le serveur Discord FLIXORA)";
             dcBtn.Visible = true;
-            codeBox.Visible = true;
+            codeBox.Visible = false;
             codeBox.Text = "";
             otherBtn.Visible = false;
-            mainBtn.Text = "Se connecter";
-            mainBtn.Enabled = true;
+            mainBtn.Visible = false;
             SetStatus(msg, msg != "");
-            try { if (Clipboard.ContainsText() && Clipboard.GetText().Contains("FLIXORA-")) codeBox.Text = Clipboard.GetText().Trim(); } catch { }
-            codeBox.Focus();
+            dcBtn.Focus();
         }
 
         void SetStatus(string t, bool error)
@@ -334,6 +333,7 @@ namespace Flixora
             codeBox.Visible = false;
             dcBtn.Visible = false;
             otherBtn.Visible = false;
+            mainBtn.Visible = true;
             mainBtn.Enabled = false;
             mainBtn.Text = "Connexion…";
             title.Text = "Bibliothèque de " + cfg.Name;
@@ -356,8 +356,8 @@ namespace Flixora
                 title.Text = "Bibliothèque de " + c.Name;
                 RefreshTsButton();
                 SetStatus(TailscaleExe() == null
-                    ? "Serveur introuvable. Le PC de " + c.Name + " est peut-être éteint. Sinon, demande-lui une nouvelle invitation (avec l'accès par Internet)."
-                    : "Serveur introuvable. Vérifie que Tailscale est connecté et que le PC de " + c.Name + " est allumé.", true);
+                    ? "Serveur introuvable. Le PC de " + c.Name + " est peut-être éteint, ou FLIXORA Server est fermé."
+                    : "Serveur introuvable. Le PC de " + c.Name + " est peut-être éteint, ou FLIXORA Server est fermé.", true);
                 mainBtn.Text = "Réessayer";
                 mainBtn.Enabled = true;
                 otherBtn.Visible = true;
@@ -367,7 +367,7 @@ namespace Flixora
             {
                 Config.Forget();
                 cfg = null;
-                ShowCodeScreen("Ton accès a été retiré ou le code n'est plus valable.\nDemande une nouvelle invitation.");
+                ShowCodeScreen("Connecte-toi avec Discord : les anciennes clés ne marchent plus.");
                 return;
             }
             // le serveur peut annoncer de nouvelles adresses : on garde la bonne en premier
@@ -397,8 +397,29 @@ namespace Flixora
         }
 
         /// essaie toutes les adresses du serveur en même temps ; renvoie la première qui répond
+        /// adresse Internet actuelle du PC FLIXORA (tunnel Cloudflare, elle change à chaque démarrage), donnée par le bot
+        static string CloudPc()
+        {
+            try
+            {
+                string bot = CloudBot();
+                if (bot == "") bot = "https://flixora-bot-discord.vercel.app";
+                var r = (HttpWebRequest)WebRequest.Create(bot.TrimEnd('/') + "/api/where?t=" + DateTime.Now.Ticks);
+                r.Timeout = 10000;
+                using (var resp = r.GetResponse()) using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
+                {
+                    var d = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(sr.ReadToEnd());
+                    string pc = d.ContainsKey("pc") ? Convert.ToString(d["pc"]) : "";
+                    return pc.StartsWith("https://") ? pc : "";
+                }
+            }
+            catch { return ""; }
+        }
+
         static string FindHost(Config c)
         {
+            string web = CloudPc();
+            if (web != "" && !c.Hosts.Contains(web)) c.Hosts.Add(web);
             string result = null;
             bool wrongCode = false;
             object lk = new object();
