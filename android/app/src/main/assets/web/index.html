@@ -865,6 +865,86 @@ html:not(.desktop) nav button{border-radius:28px;padding:7px 0 6px;font-size:11p
 html:not(.desktop) nav button.on{background:#ffffff1c;color:#fff}
 html:not(.desktop) nav .navme{border-radius:50%}
 html:not(.desktop) main{padding-bottom:110px}
+/* ---- en-tête des sous-pages et page Téléchargements */
+.hdr-back{display:none}
+body.on-sub .hdr-back{display:flex}body.on-sub header .logo{display:none}
+body.on-sub .chips{display:none!important}
+html:not(.desktop) header .name{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0;flex:0 1 auto}
+.dl-auto{display:flex;align-items:center;gap:16px;width:calc(100% - 28px);margin:8px 14px 18px;text-align:left;font-size:20px;font-weight:800}
+.dl-auto span{flex:1}.dl-auto small{display:block;font-size:13px;font-weight:500;color:var(--dim);margin-top:3px}
+.dl-auto svg{width:28px;height:28px;fill:#fff;flex:0 0 auto}
+.dl-who{display:flex;align-items:center;gap:12px;margin:6px 14px 12px;font-size:22px}
+.dl-who .pp-mini{width:40px;height:40px}
+.dl-row2{display:flex;align-items:center;gap:14px;margin:0 8px 14px 14px}
+.dl-th{position:relative;width:156px;height:88px;border-radius:6px;overflow:hidden;flex:0 0 auto;padding:0}
+.dl-th img,.dl-th .ph{width:100%;height:100%;object-fit:cover;object-position:center 25%}
+.dl-row2 .dl-txt{flex:1;min-width:0}.dl-row2 .dl-txt b{display:block;font-size:18px;font-weight:800;margin-bottom:4px}
+.dl-row2 .dl-txt small{color:var(--dim);font-size:15px}
+.dl-row2 .dl-act svg{width:26px;height:26px;fill:#fff}
+html:not(.desktop) #updNowBtn:has(.upd-dot.hidden){display:none}
+html:not(.desktop) header .name{font-size:26px}
+html:not(.desktop) body.on-sub header .name{font-size:22px}
+.dl-row2 .dl-txt b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+/* ---- codes secrets */
+.secret{display:flex;align-items:center;gap:14px;margin:8px 14px 16px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,var(--red),#5a0a10);box-shadow:0 8px 24px #0008}
+.secret span svg{width:30px;height:30px;fill:#fff}.secret b{display:block;font-size:18px}.secret small{opacity:.9;font-size:14px}
+/* ---- collections de saison */
+.season{position:relative;margin:26px 0 18px;padding:26px 0 22px;overflow:hidden}
+.season-deco{position:absolute;inset:0;pointer-events:none}
+.season-h{position:relative;padding:0 18px 16px}
+.season-h h2{font-size:38px;line-height:1;font-weight:500;letter-spacing:.5px;text-transform:uppercase;margin:0 0 10px;font-family:Georgia,'Times New Roman',serif;text-shadow:0 2px 14px #0008}
+.season-h small{letter-spacing:4px;text-transform:uppercase;font-size:14px;font-weight:600;opacity:.9}
+.season .slider{position:relative}
+.season-b{position:relative;text-align:center;margin-top:16px}
+.season-b button{background:#fff;color:#000;font-weight:800;font-size:18px;border-radius:30px;padding:12px 34px;box-shadow:0 6px 20px #0008}
+.season-noel{background:linear-gradient(180deg,#123a4f 0%,#1d3550 45%,#3b1f2a 100%)}
+.season-noel .season-deco{background:
+  radial-gradient(circle at 85% 12%,#ffd27a55 0 3px,transparent 4px),radial-gradient(circle at 70% 30%,#ffd27a44 0 5px,transparent 6px),
+  radial-gradient(circle at 92% 40%,#ff9d5a33 0 9px,transparent 10px),radial-gradient(circle at 12% 88%,#ffcf6e55 0 14px,transparent 16px),
+  radial-gradient(circle at 30% 94%,#ff6b4a44 0 10px,transparent 12px),radial-gradient(circle at 78% 90%,#ffd27a55 0 18px,transparent 20px),
+  radial-gradient(circle at 55% 96%,#ffe3a04d 0 8px,transparent 10px)}
+.season-noel .season-deco::before,.season-noel .season-deco::after{content:'❄';position:absolute;color:#ffffff55;font-size:26px;top:14px;left:62%}
+.season-noel .season-deco::after{font-size:18px;top:70px;left:8%;content:'✦'}
+.season-halloween{background:linear-gradient(180deg,#2a0f3d 0%,#1a0a24 55%,#3d1a05 100%)}
+.season-halloween .season-deco{background:radial-gradient(circle at 85% 18%,#ff8a1e66 0 34px,transparent 36px),radial-gradient(circle at 20% 92%,#ff7a0033 0 40px,transparent 60px)}
+.season-paques{background:linear-gradient(180deg,#2f5e3a 0%,#5b7f3d 50%,#7a4d6b 100%)}
+.season-paques .season-deco{background:radial-gradient(circle at 88% 16%,#ffe58a66 0 22px,transparent 24px),radial-gradient(circle at 12% 90%,#ffb7d955 0 26px,transparent 30px)}
+html.desktop .season{margin:30px 0;padding:34px 4% 28px}
+html.desktop .season-h{padding:0 0 18px}
+/* ---- Extraits */
+body.on-clips header,body.on-clips .chips,body.on-clips #glow{display:none!important}
+#clips{position:fixed;inset:0;overflow-y:scroll;scroll-snap-type:y mandatory;background:#000;z-index:20;scrollbar-width:none}
+#clips::-webkit-scrollbar{display:none}
+.clip{position:relative;height:100vh;height:100dvh;scroll-snap-align:start;scroll-snap-stop:always;overflow:hidden}
+.clip video{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;background:#000}
+.clip-shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(0deg,#000e 0,#0008 28%,#0000 55%)}
+.clip-info{position:absolute;left:18px;right:96px;bottom:120px;z-index:2}
+.clip-info h2{font-size:28px;font-weight:900;margin:0 0 8px;text-shadow:0 2px 12px #000}
+.clip-g{font-weight:700;font-size:15px;margin-bottom:10px}.clip-g span{margin:0 8px;opacity:.7}
+.clip-info p{font-size:15px;line-height:1.45;color:#eee;margin:0 0 14px;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden}
+.clip-bar{height:3px;background:#ffffff40;border-radius:2px;overflow:hidden}.clip-bar i{display:block;height:100%;width:0;background:#fff}
+.clip-act{position:absolute;right:14px;bottom:118px;z-index:2;display:flex;flex-direction:column;align-items:center;gap:16px}
+.clip-act button{width:54px;height:54px;border-radius:50%;background:#ffffff33;backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center}
+.clip-act button svg{width:26px;height:26px;fill:#fff}
+.clip-act .clip-pp{width:72px;height:72px;overflow:hidden;border:2px solid #fff;padding:0}
+.clip-act .clip-pp img,.clip-act .clip-pp .ph{width:100%;height:100%;object-fit:cover}
+html:not(.desktop) nav .nav-new{display:none}
+html.desktop #nav button[data-tab="clips"]{display:none}
+/* ---- recherche façon Netflix */
+html:not(.desktop) .sres{background:none;padding:6px 16px 6px 0;margin:0 0 10px 14px;gap:16px}
+html:not(.desktop) .sres .th{width:150px;height:84px;border-radius:6px;overflow:hidden;flex:0 0 auto}
+html:not(.desktop) .sres .th img{width:100%;height:100%;object-fit:cover;object-position:center 25%}
+html:not(.desktop) .sres b{flex:1;font-size:18px;font-weight:800;line-height:1.3}
+/* ---- Ma FLIXORA : carte Téléchargements */
+.me-dl{margin:16px;border:1px solid #ffffff26;border-radius:16px;background:#161616;padding:14px;cursor:pointer}
+.me-dl-t{display:flex;align-items:center;gap:12px;font-size:20px}.me-dl-t b{flex:1}
+.me-dl-t svg{width:24px;height:24px;fill:#fff}
+.me-dl-n{background:var(--red);color:#fff;border-radius:50%;width:26px;height:26px;display:flex;align-items:center;justify-content:center;font-size:14px;font-weight:800}
+.me-dl-in{display:flex;gap:10px;margin-top:12px;height:150px}
+.me-dl-p{width:110px;border-radius:8px;overflow:hidden;flex:0 0 auto}.me-dl-p img{width:100%;height:100%;object-fit:cover}
+.me-dl-go{flex:1;background:#000;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#ddd;font-size:15px;padding:10px}
+.me-dl-go span{width:52px;height:52px;border-radius:50%;border:2px solid #555;display:flex;align-items:center;justify-content:center}
+.me-dl-go svg{width:24px;height:24px;fill:#fff}
 </style>
 </head>
 <body>
@@ -872,6 +952,7 @@ html:not(.desktop) main{padding-bottom:110px}
 <div id="splash"><img src="logo.png" alt=""><b>FLIXORA</b><em id="splashX"></em></div>
 <svg width="0" height="0" style="position:absolute"><filter id="sharp"><feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -0.35 0 -0.35 2.4 -0.35 0 -0.35 0"/></filter></svg>
 <header id="hdr">
+  <button class="icon-btn hdr-back" onclick="setTab(tab === 'dl' ? 'me' : 'home')" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
   <img class="logo" src="logo.png" alt="">
   <span class="name" id="hdrName">FLIXORA</span>
   <span class="sp"></span>
@@ -880,7 +961,7 @@ html:not(.desktop) main{padding-bottom:110px}
   <button class="icon-btn" onclick="setTab('search')" aria-label="Rechercher"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
   <button class="icon-btn fs-btn" id="fsBtn" onclick="toggleFull()" aria-label="Plein écran" title="Plein écran (F)"></button>
 </header>
-<div class="chips" id="chips"><button class="ch-grid" data-t="genre" onclick="openCats()" aria-label="Catégories"><svg viewBox="0 0 24 24"><path d="M5 3h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v4h4V5zm10-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v4h4V5zM5 13h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zm0 2v4h4v-4zm10-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zm0 2v4h4v-4z"/></svg></button><button data-t="series" onclick="setTab(tab==='series'?'home':'series')">Séries</button><button data-t="films" onclick="setTab(tab==='films'?'home':'films')">Films</button><button data-t="videos" onclick="setTab(tab==='videos'?'home':'videos')">Vidéos</button></div>
+<div class="chips" id="chips"><button class="ch-grid" data-t="genre" onclick="openCats()" aria-label="Catégories"><svg viewBox="0 0 24 24"><path d="M5 3h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v4h4V5zm10-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v4h4V5zM5 13h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zm0 2v4h4v-4zm10-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zm0 2v4h4v-4z"/></svg></button><button data-t="series" onclick="setTab(tab==='series'?'home':'series')">Séries</button><button data-t="films" onclick="setTab(tab==='films'?'home':'films')">Films</button><button data-t="new" onclick="setTab('new')">Nouveautés</button><button data-t="videos" onclick="setTab(tab==='videos'?'home':'videos')">Vidéos</button></div>
 
 <div id="updBar" class="hidden"><span id="updTxt"></span><button class="btn red" id="updBtn" onclick="doUpdate()">Mettre à jour</button></div>
 <div id="glow"><img id="glowImg" alt=""></div>
@@ -893,7 +974,8 @@ html:not(.desktop) main{padding-bottom:110px}
 
 <nav id="nav">
   <button data-tab="home" class="on" onclick="setTab('home')"><svg viewBox="0 0 24 24"><path d="M12 3 2 11h3v10h6v-6h2v6h6V11h3z"/></svg>Accueil</button>
-  <button data-tab="new" onclick="setTab('new')"><svg viewBox="0 0 24 24"><path d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 14H3V5h18zM10 8v6l5-3z"/></svg>Nouveautés</button>
+  <button data-tab="clips" onclick="setTab('clips')"><svg viewBox="0 0 24 24"><path d="M8 2h9a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1zm2.5 3.5 5 3.5-5 3.5zM3 6h1v13a2 2 0 0 0 2 2h10v1H6a3 3 0 0 1-3-3z"/></svg>Extraits</button>
+  <button data-tab="new" class="nav-new" onclick="setTab('new')"><svg viewBox="0 0 24 24"><path d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 14H3V5h18zM10 8v6l5-3z"/></svg>Nouveautés</button>
   <button data-tab="search" onclick="setTab('search')"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>Recherche</button>
   <button data-tab="lib" id="navLib" style="display:none" onclick="setTab('lib')"><svg viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8zm3 12h-2v-3H8v-2h3V8h2v3h3v2h-3z"/></svg>Mes films</button>
   <button data-tab="me" onclick="setTab('me')"><img src="logo.png" class="navme" alt="">Ma FLIXORA</button>
@@ -934,6 +1016,8 @@ var IC = {
   up:'<svg viewBox="0 0 24 24"><path d="M5 20h14v-2H5zm0-10h4v6h6v-6h4l-7-7z"/></svg>',
   gear:'<svg viewBox="0 0 24 24"><path d="M19.4 13a7.6 7.6 0 0 0 0-2l2.1-1.6-2-3.5-2.5 1a7.4 7.4 0 0 0-1.7-1L15 3h-4l-.4 2.9a7.4 7.4 0 0 0-1.7 1l-2.5-1-2 3.5L4.6 11a7.6 7.6 0 0 0 0 2l-2.1 1.6 2 3.5 2.5-1a7.4 7.4 0 0 0 1.7 1L9 21h4l.4-2.9a7.4 7.4 0 0 0 1.7-1l2.5 1 2-3.5zM11 15.5a3.5 3.5 0 1 1 0-7 3.5 3.5 0 0 1 0 7z"/></svg>',
   mute:'<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.6 3 2.7-2.7-1.4-1.4L15.2 10.6l-2.7-2.7-1.4 1.4 2.7 2.7-2.7 2.7 1.4 1.4 2.7-2.7 2.7 2.7 1.4-1.4z"/></svg>',
+  lock:'<svg viewBox="0 0 24 24"><path d="M12 2a5 5 0 0 0-5 5v3H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8a2 2 0 0 0-2-2h-1V7a5 5 0 0 0-5-5zm-3 8V7a3 3 0 1 1 6 0v3zm3 4a2 2 0 0 1 1 3.7V19h-2v-1.3A2 2 0 0 1 12 14z"/></svg>',
+  share:'<svg viewBox="0 0 24 24"><path d="M18 16a3 3 0 0 0-2.2 1l-7-4a3 3 0 0 0 0-2l7-4A3 3 0 1 0 15 5l-7 4a3 3 0 1 0 0 6l7 4a3 3 0 1 0 3-3z"/></svg>',
   sound:'<svg viewBox="0 0 24 24"><path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4zM14 3.2v2.1a7 7 0 0 1 0 13.4v2.1a9 9 0 0 0 0-17.6z"/></svg>',
   film:'<svg viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V4z"/></svg>',
   cloud:'<svg viewBox="0 0 24 24"><path d="M19.4 10A7.5 7.5 0 0 0 5.4 8 6 6 0 0 0 6 20h13a5 5 0 0 0 .4-10z"/></svg>'
@@ -1585,6 +1669,10 @@ function render(){
   }
   $('nav').classList.remove('hidden'); $('hdr').classList.remove('hidden');
   $('chips').classList.toggle('hidden', ['home', 'series', 'films', 'videos', 'genre'].indexOf(tab) < 0);
+  // bouton de saison (« Pendant les fêtes », « Halloween »…) quand tu as des films pour ça
+  var chs = $('chips'), sc = chs && chs.querySelector('[data-t="season"]'), se = season();
+  if (chs && se && !sc && S.items.length && seasonItems().length) { sc = document.createElement('button'); sc.setAttribute('data-t', 'season'); sc.textContent = se.chip;
+    sc.onclick = function(){ setTab(tab === 'season' ? 'home' : 'season'); }; chs.insertBefore(sc, chs.children[1]); }
   [].forEach.call(document.querySelectorAll('#chips button'), function(b){ b.classList.toggle('on', b.dataset.t === tab); });
   if (tab === 'home') {
     if (!S.items.length) { stopHero(); m.innerHTML = '<div class="page-top"></div><div class="empty"><b>Rien pour l\'instant.</b><br><br>Mets des films et séries dans le dossier <b>« Mettez vos films et séries »</b> sur ton PC, puis appuie sur <span style="color:var(--red)">⟳</span> en haut.</div>'; return; }
@@ -1598,8 +1686,10 @@ function render(){
     if (tab === 'series') m.innerHTML = gridPage('Séries', sorted(avail(S.items).filter(function(i){ return i.type === 'serie'; })));
     else if (tab === 'films') m.innerHTML = gridPage('Films', sorted(avail(S.items).filter(isMovie)));
     else if (tab === 'videos') m.innerHTML = gridPage('Vidéos et musique', sorted(avail(S.items).filter(isClip)));
+    else if (tab === 'season') m.innerHTML = gridPage((season() || {}).title || 'Collection', sorted(seasonItems()));
     else if (tab === 'genre') m.innerHTML = gridPage(GENRE_NAMES[genreFilter] || genreFilter, sorted(avail(S.items).filter(function(i){ return genresOf(i).indexOf(genreFilter) >= 0; })));
     else if (tab === 'new') m.innerHTML = newPage();
+    else if (tab === 'clips') { m.innerHTML = clipsPage(); clipsStart(); }
     else if (tab === 'search') { m.innerHTML = searchPage(); doSearch(); }
     else if (tab === 'me') m.innerHTML = mePage();
     else if (tab === 'lib') m.innerHTML = libPage();
@@ -1718,6 +1808,30 @@ function offlineCard(){
   return '<div class="off-card"><span class="off-ic">' + IC.dl + '</span><span><b>Tu es hors ligne</b><small>Tes téléchargements marchent sans réseau. ' +
     'Avec du réseau (Wi-Fi ou 4G/5G) et Tailscale allumé, tout FLIXORA revient.</small></span></div>';
 }
+/* collection de saison, comme « La magie des fêtes » de Netflix : trouvée toute seule dans tes films */
+function season(){
+  var d = new Date(), m = d.getMonth() + 1, j = d.getDate(), md = m * 100 + j;
+  var txt = function(it){ return norm(it.title + ' ' + (it.desc || '') + ' ' + genresOf(it).join(' ')); };
+  if (md >= 1201 || md <= 106) return {key: 'noel', chip: 'Pendant les fêtes', title: 'La magie des fêtes', sub: 'Collection à la une',
+    re: /\b(noel|christmas|xmas|pere noel|santa|grinch|fetes|reveillon|lutin|renne|bonhomme de neige|traineau|sapin)\b/};
+  if (md >= 1001 && md <= 1102) return {key: 'halloween', chip: 'Halloween', title: 'Frissons d\'Halloween', sub: 'Collection à la une',
+    re: /\b(horreur|epouvante|horror|halloween|zombie|zombies|fantome|fantomes|sorciere|vampire|demon|possession|hante|hantee|tueur)\b/};
+  if (md >= 320 && md <= 425) return {key: 'paques', chip: 'Pâques', title: 'Le temps de Pâques', sub: 'Collection à la une',
+    re: /\b(paques|easter|lapin|lapins|chocolat|oeufs)\b/, fam: true};
+  return null;
+}
+function seasonItems(){
+  var se = season(); if (!se) return [];
+  var l = avail(S.items).filter(function(it){ return se.re.test(norm(it.title + ' ' + (it.desc || '') + ' ' + genresOf(it).join(' '))); });
+  if (se.fam && l.length < 4) l = l.concat(avail(S.items).filter(function(it){ return l.indexOf(it) < 0 && genresOf(it).some(function(g){ return /famil|anim/i.test(g); }); }));
+  return l;
+}
+function seasonBlock(){
+  var se = season(), l = seasonItems(); if (!se || !l.length) return '';
+  return '<div class="season season-' + se.key + '"><div class="season-deco"></div><div class="season-h"><h2>' + esc(se.title) + '</h2><small>' + esc(se.sub) + '</small></div>' +
+    '<div class="slider">' + l.slice(0, 15).map(tile).join('') + '</div>' +
+    '<div class="season-b"><button onclick="setTab(\'season\')">Tout explorer</button></div></div>';
+}
 function homeRows(){
   var items = avail(S.items);
   var off = isOffline();
@@ -1740,6 +1854,7 @@ function homeRows(){
   topS.forEach(function(it, k){ if (score(it) >= 1e10) TOPRANK[it.id] = [k + 1, 'des séries']; });
   topF.forEach(function(it, k){ if (score(it) >= 1e10) TOPRANK[it.id] = [k + 1, 'des films']; });
   h += topRow('Top 10 des séries sur FLIXORA', topS);
+  h += seasonBlock();
   h += row('Nouveautés sur FLIXORA', items.slice().sort(function(a, b){ return (b.added||0) - (a.added||0); }).slice(0, 15));
   var lw = lastWatched();
   if (lw) {
@@ -1933,6 +2048,65 @@ function annSection(){
   return h + '<div class="row-title" style="font-size:20px">Ajouts récents</div>';
 }
 
+/* ---------- Extraits : les bandes-annonces de tes films et séries, en plein écran, une par une */
+var CLIPS = {list: [], obs: null, muted: false};
+function clipsPage(){
+  var l = S.items.filter(function(it){ return it.trailer; });
+  l.sort(function(a, b){ return (b.added || 0) - (a.added || 0); });
+  var fresh = l.slice(0, 6), rest = l.slice(6);
+  for (var i = rest.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = rest[i]; rest[i] = rest[j]; rest[j] = t; }
+  CLIPS.list = fresh.concat(rest);
+  if (!CLIPS.list.length) return '<div class="page-top"></div><div class="empty"><p>Pas encore de bandes-annonces.<br>Elles arrivent toutes seules sur ton PC.</p></div>';
+  return '<div id="clips">' + CLIPS.list.map(function(it, k){
+    var g = genresOf(it).slice(0, 2);
+    return '<section class="clip" data-k="' + k + '"><video playsinline loop preload="none" data-src="' + esc(it.trailer) + '"></video><div class="clip-shade"></div>' +
+      '<div class="clip-info" onclick="openDetail(\'' + it.id + '\')"><h2>' + esc(it.title) + '</h2>' +
+      '<div class="clip-g">' + [it.type === 'serie' ? 'Série' : 'Film'].concat(g).map(esc).join('<span>•</span>') + '</div>' +
+      (it.desc ? '<p>' + esc(it.desc.length > 150 ? it.desc.slice(0, 145).replace(/\s+\S*$/, '') + '…' : it.desc) + '</p>' : '') +
+      '<div class="clip-bar"><i></i></div></div>' +
+      '<div class="clip-act"><button onclick="clipsMute()" class="clip-snd">' + (CLIPS.muted ? IC.mute : IC.sound) + '</button>' +
+      '<button onclick="toggleList(\'' + it.id + '\');this.innerHTML=inList(\'' + it.id + '\')?IC.ok:IC.plus">' + (inList(it.id) ? IC.ok : IC.plus) + '</button>' +
+      '<button onclick="clipShare(\'' + it.id + '\')">' + IC.share + '</button>' +
+      '<button class="clip-pp" onclick="openDetail(\'' + it.id + '\')">' + art(it.id, it.title) + '</button></div></section>';
+  }).join('') + '</div>';
+}
+function clipsStart(){
+  var box = $('clips'); if (!box || !window.IntersectionObserver) return;
+  CLIPS.obs = new IntersectionObserver(function(es){
+    es.forEach(function(e){
+      var v = e.target.querySelector('video');
+      if (e.isIntersecting && e.intersectionRatio > .6) {
+        if (!v.src) v.src = v.getAttribute('data-src');
+        v.muted = CLIPS.muted; v.currentTime = 0;
+        v.play().catch(function(){ CLIPS.muted = true; v.muted = true; v.play().catch(function(){}); clipsIcons(); });
+        var n = e.target.nextElementSibling, nv = n && n.querySelector('video');        // la suivante se prépare
+        if (nv && !nv.src) { nv.src = nv.getAttribute('data-src'); nv.preload = 'auto'; }
+      } else if (v) v.pause();
+    });
+  }, {threshold: [0, .6, 1]});
+  [].forEach.call(box.querySelectorAll('.clip'), function(c){
+    CLIPS.obs.observe(c);
+    var v = c.querySelector('video'), bar = c.querySelector('.clip-bar i');
+    v.ontimeupdate = function(){ if (v.duration) bar.style.width = (v.currentTime / v.duration * 100) + '%'; };
+    v.onclick = function(){ if (v.paused) v.play().catch(function(){}); else v.pause(); };
+  });
+}
+function clipsStop(){
+  if (CLIPS.obs) { CLIPS.obs.disconnect(); CLIPS.obs = null; }
+  [].forEach.call(document.querySelectorAll('#clips video'), function(v){ v.pause(); v.removeAttribute('src'); v.load(); });
+}
+function clipsMute(){
+  CLIPS.muted = !CLIPS.muted;
+  [].forEach.call(document.querySelectorAll('#clips video'), function(v){ v.muted = CLIPS.muted; });
+  clipsIcons();
+}
+function clipsIcons(){ [].forEach.call(document.querySelectorAll('.clip-snd'), function(b){ b.innerHTML = CLIPS.muted ? IC.mute : IC.sound; }); }
+function clipShare(id){
+  var it = findItem(id); if (!it) return;
+  var url = 'https://flixora-bot-discord.vercel.app/?open=' + encodeURIComponent(id), txt = it.title + ' sur FLIXORA';
+  if (navigator.share) navigator.share({title: txt, url: url}).catch(function(){});
+  else { try { navigator.clipboard.writeText(url); toast('Lien copié'); } catch(e) { toast(url); } }
+}
 function newPage(){
   var items = S.items.slice().sort(function(a, b){ return (b.added||0) - (a.added||0); });
   var h = '<div class="page-top"></div><div class="row-title" style="font-size:24px">Nouveautés</div>' + annSection();
@@ -1964,7 +2138,7 @@ function clearRecents(){ try { localStorage.removeItem('flx_recent'); } catch(e)
 function setQuery(q){ query = q; var i = $('q'); if (i) i.value = q; doSearch(); addRecent(q); }
 function setKind(k){ sKind = sKind === k ? '' : k; doSearch(); }
 function searchPage(){
-  return '<div class="page-top"></div><div class="searchbar">' + IC.search + '<input id="q" placeholder="Titre, genre, année…" value="' + esc(query) + '" oninput="query=this.value;doSearch();clearTimeout(recentT);recentT=setTimeout(function(){addRecent(query)},1800)">' +
+  return '<div class="page-top"></div><div class="searchbar">' + IC.search + '<input id="q" placeholder="Rechercher des séries, films…" value="' + esc(query) + '" oninput="query=this.value;doSearch();clearTimeout(recentT);recentT=setTimeout(function(){addRecent(query)},1800)">' +
     '<button class="sclear" onclick="setQuery(\'\');$(\'q\').focus()" aria-label="Effacer">' + IC.close + '</button></div>' +
     '<div class="skind"><button data-k="film" onclick="setKind(\'film\')">Films</button><button data-k="serie" onclick="setKind(\'serie\')">Séries</button></div><div id="sres"></div>';
 }
@@ -2011,8 +2185,26 @@ function searchScore(it, words, q){
   }
   return sc;
 }
+/* codes secrets (les mêmes numéros que Netflix) : tape le numéro dans la recherche */
+var SECRET = {
+  '6548': ['Comédie', /com[eé]d/i], '8711': ['Horreur', /horreur|[eé]pouvante|horror/i], '1365': ['Action', /action/i],
+  '5763': ['Drame', /drame|drama/i], '1492': ['Science-fiction', /science|sci-fi/i], '7424': ['Animés', /anim/i],
+  '4698': ['Animation', /animation/i], '783': ['Familial', /famil/i], '8883': ['Romance', /romance|romantique/i],
+  '8933': ['Thriller', /thriller|suspense/i], '6839': ['Documentaires', /documentaire/i], '9744': ['Fantastique', /fantastique|fantasy/i],
+  '5824': ['Policier', /crime|polici|gangster/i], '7442': ['Aventure', /aventure/i], '11714': ['Guerre', /guerre|war/i],
+  '1701': ['Musique', /musique|musical/i], '9994': ['Mystère', /myst[eè]re/i], '7700': ['Western', /western/i], '5349': ['Histoire', /histoire|historique/i],
+  '107985': ['Films de Noël', /no[eë]l|christmas/i]
+};
+function secretPage(code){
+  var c = SECRET[code]; if (!c) return '';
+  var l = sorted(S.items.filter(function(it){ return c[1].test(genresOf(it).join(' ')) || (code === '107985' && c[1].test(it.title + ' ' + (it.desc || ''))); }));
+  return '<div class="secret"><span>' + IC.lock + '</span><div><b>Code secret ' + code + '</b><small>' + esc(c[0]) + ' · ' + l.length + ' titre' + (l.length > 1 ? 's' : '') + '</small></div></div>' +
+    (l.length ? l.map(sresRow).join('') : '<div class="empty">Rien dans ce genre pour l\'instant.</div>');
+}
 function doSearch(){
   var box = $('sres'); if (!box) return;
+  var qc = String(query || '').trim();
+  if (SECRET[qc]) { box.innerHTML = secretPage(qc); var sc0 = document.querySelector('.sclear'); if (sc0) sc0.style.visibility = 'visible'; return; }
   document.querySelectorAll('.skind button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-k') === sKind); });
   var sc = document.querySelector('.sclear'); if (sc) sc.style.visibility = query ? 'visible' : 'hidden';
   var pool = S.items.filter(function(it){ return !sKind || (sKind === 'serie' ? it.type === 'serie' : it.type !== 'serie'); });
@@ -2024,7 +2216,7 @@ function doSearch(){
     var gs = allGenres();
     if (gs.length) h += '<div class="srow-t">Explorer par genre</div><div class="sgenres">' +
       gs.map(function(g){ return '<button onclick="setQuery(' + esc(JSON.stringify(g)) + ')" style="' + phColor(g) + '">' + esc(g) + '</button>'; }).join('') + '</div>';
-    h += '<div class="srow-t">' + (sKind === 'serie' ? 'Toutes les séries' : sKind === 'film' ? 'Tous les films' : 'Films et séries recommandés') + '</div>' +
+    h += '<div class="srow-t">' + (sKind === 'serie' ? 'Toutes les séries' : sKind === 'film' ? 'Tous les films' : 'Séries et films suggérés') + '</div>' +
       sorted(pool).map(sresRow).join('');
     box.innerHTML = h;
     return;
@@ -2065,6 +2257,12 @@ function mePage(){
   setTimeout(runCode, 60);
   var st = {}; try { st = JSON.parse(App.storage()); } catch(e) {}
   var h = profileCard();
+  if (!window.DESKTOP) {                       // carte « Téléchargements » façon Netflix
+    var dls = S.items.filter(function(it){ try { return itemLocalState(it) !== 'none'; } catch(e) { return false; } });
+    h += '<div class="me-dl" onclick="prevTab=\'me\';setTab(\'dl\')"><div class="me-dl-t">' + IC.dl + '<b>Téléchargements</b>' + (dls.length ? '<span class="me-dl-n">' + dls.length + '</span>' : '') + IC.chev + '</div>' +
+      '<div class="me-dl-in">' + (dls.length ? '<div class="me-dl-p">' + art(dls[0].id, dls[0].title) + '</div>' : '') +
+      '<div class="me-dl-go"><span>' + IC.dl + '</span>Voir ce que tu peux télécharger</div></div></div>';
+  }
   h += '<div class="menu">' +
     (DISCORD && DISCORD.kind !== 'pc' ? '' : '<button class="dc-btn" onclick="App.discordLogin()"><span class="mi">' + DISCORD_IC + '</span><span>Se connecter avec Discord<small>Ton pseudo et ta photo Discord dans FLIXORA</small></span>' + IC.chev + '</button>') +
     (false ? '<button onclick="openSend()"><span class="mi">' + IC.dl.replace('M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z','M5 20h14v-2H5zm0-10h4v6h6v-6h4l-7-7z') + '</span><span>Gérer mes films et séries<small>Envoie des vidéos sur ton PC ou ta clé USB, crée une série</small></span>' + IC.chev + '</button>' : '') +
@@ -2077,7 +2275,9 @@ function mePage(){
     (!S.remote && !(App.hasTailscale && App.hasTailscale()) ? '<button onclick="App.openTailscale()"><span class="mi">' + IC.pc + '</span><span>Regarder hors de chez moi<small>Installer Tailscale</small></span>' + IC.chev + '</button>' : '') +
     '<button onclick="checkUpd(true)"><span class="mi">' + IC.restart + '</span><span>Rechercher une mise à jour</span>' + IC.chev + '</button>' +
     (DISCORD && DISCORD.kind !== 'pc' ? '<button onclick="discordLogout()"><span class="mi">' + (DISCORD.kind === 'email' ? IC.mail : DISCORD_IC) + '</span><span>Se déconnecter<small>' + esc(DISCORD.name) + (DISCORD.kind === 'email' ? ' · ' + esc(DISCORD.email || '') : '') + '</small></span>' + IC.chev + '</button>' : '') + '</div>';
-  h += contRow();
+  h += contRow().replace('Reprendre avec le profil de ' + esc(DISCORD && DISCORD.name || ''), 'Reprendre la lecture');
+  var liked = S.items.filter(function(it){ return (REV[it.id] || {}).mine >= 1; });
+  if (liked.length) h += row('Séries et films que tu as aimés', liked);
   h += row('Ma liste', myList.map(findItem).filter(Boolean));
   return h + '<div style="height:20px"></div>';
 }
@@ -2342,22 +2542,23 @@ function dlItem(id, force){
 function dlPage(){
   var st = {}; try { st = JSON.parse(App.storage ? App.storage() : '{}'); } catch(e) {}
   var items = S.items.filter(function(i){ return itemLocalState(i) !== 'none'; }).sort(natCmp);
-  var h = '<div class="page-top"></div><div class="row-title" style="font-size:24px">Téléchargements</div>';
-  h += '<div class="dl-info">' + IC.dl + '<span>' + (st.used != null ? size(st.used) + ' utilisés' : '') +
-    (st.free != null ? ' · ' + size(st.free) + ' libres sur le téléphone' : '') + '</span></div>';
+  var h = '<div class="page-top"></div>';
+  h += '<button class="dl-auto" onclick="openSettings()">' + IC.gear + '<span>Téléchargement automatique<small>' + (st.used != null ? size(st.used) + ' utilisés' : '') +
+    (st.free != null ? ' · ' + size(st.free) + ' libres' : '') + '</small></span>' + IC.edit + '</button>';
   var sy = {}; try { sy = JSON.parse(App.syncStatus()); } catch(e) {}
   if (sy.running && sy.phase === 'videos' && sy.count > 0)
     h += '<div class="dl-now"><b>Téléchargement en cours</b><small>' + esc(sy.title || '') + ' · ' + (sy.total ? Math.round(sy.done * 100 / sy.total) : 0) + ' %</small></div>';
+  h += '<div class="dl-who"><span class="pp pp-mini"><img src="' + esc(ppSrc()) + '" alt=""></span><b>' + esc(ppName()) + '</b></div>';
   if (!items.length)
-    return h + '<div class="empty" style="padding-top:40px">Les films et épisodes que tu télécharges apparaissent ici.<br>Tu peux les regarder sans réseau.' +
+    return h + '<div class="empty" style="padding-top:30px">Les films et épisodes que tu télécharges apparaissent ici.<br>Tu peux les regarder sans réseau.' +
       '<br><br><button class="btn white" onclick="setTab(\'home\')">Trouver quelque chose à télécharger</button></div>';
   items.forEach(function(it){
     var loc = it.videos.filter(function(v){ return isLocal(v.id); }), sz = 0;
     loc.forEach(function(v){ sz += v.size || 0; });
-    var sub = it.type === 'serie' ? loc.length + ' épisode' + (loc.length > 1 ? 's' : '') + (sz ? ' · ' + size(sz) : '') : size(sz);
-    h += '<div class="dl-row"><button class="dl-art" onclick="' + (it.type === 'serie' ? 'openDetail(\'' + it.id + '\')' : 'App.play(\'' + loc[0].id + '\')') + '">' +
-      art(it.id, it.title) + (it.type === 'serie' ? '' : '<span class="dl-play">' + IC.play + '</span>') + '</button>' +
-      '<div class="dl-txt" onclick="openDetail(\'' + it.id + '\')"><b>' + esc(it.title) + '</b><small>' + esc(sub) + '</small></div>' +
+    var sub = it.type === 'serie' ? loc.length + ' épisode' + (loc.length > 1 ? 's' : '') + (sz ? ' | ' + size(sz) : '') : (sz ? size(sz) : 'Film');
+    var go = it.type === 'serie' ? 'openDetail(\'' + it.id + '\')' : 'App.play(\'' + loc[0].id + '\')';
+    h += '<div class="dl-row2"><button class="dl-th" onclick="' + go + '">' + art(it.id, it.title) + (it.type === 'serie' ? '' : '<span class="dl-play">' + IC.play + '</span>') + '</button>' +
+      '<div class="dl-txt" onclick="' + go + '"><b>' + esc(it.title) + '</b><small>' + esc(sub) + '</small></div>' +
       (it.type === 'serie' ? '<button class="dl-act" onclick="openDetail(\'' + it.id + '\')">' + IC.chev + '</button>'
         : '<button class="dl-act" onclick="askDelete(\'' + loc[0].id + '\')">' + IC.trash + '</button>') + '</div>';
   });
@@ -3286,8 +3487,10 @@ function libUpHtml(u){
 setInterval(function(){ if (tab === 'lib' && $('libUp') && App.uploadStatus) { try { $('libUp').innerHTML = libUpHtml(JSON.parse(App.uploadStatus())); } catch(e) {} } }, 1500);
 function libAdd(kind){ openSend(); send.kind = kind; refreshSheet(); if (kind === 'film') setTimeout(function(){ App.pickVideos(); }, 250); }
 
-var TAB_TITLE = {home: 'Accueil', new: 'Nouveautés', search: 'Recherche', me: 'Ma FLIXORA', series: 'Séries', films: 'Films', videos: 'Vidéos', lib: 'Mes films', genre: 'Catégories', dl: 'Téléchargements'};
+var TAB_TITLE = {season: 'Collection', clips: 'Extraits', home: 'Accueil', new: 'Nouveautés', search: 'Recherche', me: 'Ma FLIXORA', series: 'Séries', films: 'Films', videos: 'Vidéos', lib: 'Mes films', genre: 'Catégories', dl: 'Téléchargements'};
 function setTab(t){
+  clipsStop(); document.body.classList.toggle('on-clips', t === 'clips');
+  document.body.classList.toggle('on-sub', t === 'dl' || t === 'season' || t === 'genre');
   if (t === 'home' || t === 'new' || t === 'search' || t === 'me') prevTab = t === 'home' ? 'home' : prevTab;
   tab = t;
   var navTab = ({series: 'home', films: 'home', videos: 'home', genre: 'home', dl: 'me'})[t] || t;
