@@ -3057,21 +3057,38 @@ class Handler(BaseHTTPRequestHandler):
             return False
         ip = self._ip()
         now = time.time()
+        # une vraie connexion Discord passe toujours, même si ce téléphone a été bloqué avant (ancienne clé)
+        real = self._real_key(code)
         with _FAILS_LOCK:
             f = _FAILS.get(ip)
             if f and now - f[1] > 600:
                 _FAILS.pop(ip, None)
                 f = None
-            if f and f[0] >= 10:
+            if f and f[0] >= 10 and not real:
                 return False             # trop d'essais ratés : cette adresse attend 10 minutes
         ok = self._check_code(code)
-        if not ok:
+        if ok and real:
+            with _FAILS_LOCK:
+                _FAILS.pop(ip, None)
+        if not ok and not real and code not in (self.app.cfg.get("keys") or {}):   # une ancienne clé connue n'est pas une attaque
             with _FAILS_LOCK:
                 f = _FAILS.setdefault(ip, [0, now])
                 f[0] += 1
                 if f[0] == 10:
                     self.app.event("Trop de codes faux depuis %s : bloqué 10 minutes" % ip)
         return ok
+
+    def _real_key(self, code):
+        """clé Discord bien signée par FLIXORA (même si l'accès a été retiré) : jamais comptée comme une attaque"""
+        try:
+            if not code.startswith("dc:"):
+                return False
+            _, uid, sig = code.split(":", 2)
+            sec = (self.app.cfg.get("discord_bot") or {}).get("secret") or ""
+            good = hmac.new(sec.encode(), uid.encode(), hashlib.sha256).hexdigest()[:len(sig)]
+            return bool(sec) and len(sig) >= 16 and hmac.compare_digest(good, sig)
+        except Exception:
+            return False
 
     def _check_code(self, code):
         if self.public and code == self.app.cfg["code"]:
@@ -7804,7 +7821,11 @@ def run_gui():
 
     def refresh_remote():
         ts = tailscale_ip()
-        if ts:
+        if CF.get("url"):
+            remote_lbl.config(text="Actif par Cloudflare  ·  %s\nTes amis regardent depuis n'importe où (4G, 5G, autre Wi-Fi) en se connectant avec Discord. Rien à installer." % CF["url"], fg=OK)
+            ts_var.set("Actif (Cloudflare)")
+            ts_lbl.config(fg=OK)
+        elif ts:
             remote_lbl.config(text="Connecté  ·  %s:%d\nLes appareils autorisés peuvent regarder depuis n'importe quel réseau tant que ce PC est allumé." % (ts, PORT), fg=OK)
             ts_var.set("Actif (Tailscale %s)" % ts)
             ts_lbl.config(fg=OK)
@@ -7945,6 +7966,14 @@ def run_gui():
     b = section(p, "Inviter quelqu'un", "Donne l'accès à une personne qui n'habite pas chez toi. Elle reste connectée jusqu'à ce que tu la retires.")
     button(b, "Créer une invitation", open_invite, "primary")
     refresh_remote()
+
+    def _remote_loop():                      # l'adresse Cloudflare arrive quelques secondes après le démarrage
+        try:
+            refresh_remote()
+        except Exception:
+            pass
+        root.after(15000, _remote_loop)
+    root.after(8000, _remote_loop)
 
     # ================================================================== Annonces
     p = page("ann", "Annonces", "Annonces", "Annonce une nouvelle série, saison ou des épisodes à venir. Tous les téléphones reçoivent une notification.")
