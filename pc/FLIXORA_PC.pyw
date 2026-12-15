@@ -6123,6 +6123,10 @@ class DiscordBot:
             except Exception as e:
                 self.log("catalogue non envoyé au bot (%s)" % str(e)[:80])
             try:
+                self._news_redo()
+            except Exception as e:
+                self.log("nouveautés pas refaites (%s)" % str(e)[:80])
+            try:
                 self._now_watching()
             except Exception:
                 pass
@@ -6442,6 +6446,54 @@ class DiscordBot:
             await self._panel()
         except Exception:
             pass
+
+    def _news_redo(self):
+        """une seule fois : retire les anciennes cartes « Nouveau sur FLIXORA ! » de ✨・nouveautés
+        et les remet avec la nouvelle carte (ton affiche, titre, genres, sortie, résumé, bouton Regarder)"""
+        b = self.cfg.setdefault("discord_bot", {})
+        if b.get("news_v2"):
+            return
+        g = self.guild()
+        chans = self.rest("GET", "/guilds/%s/channels" % g["guild"]) or []
+        ch = next((c["id"] for c in chans if c.get("name") == "✨・nouveautés"), None)
+        if not ch:
+            return
+        me = (self.rest("GET", "/users/@me") or {}).get("id")
+        old, before = [], ""
+        for _ in range(10):
+            page = self.rest("GET", "/channels/%s/messages?limit=100%s" % (ch, "&before=" + before if before else "")) or []
+            if not page:
+                break
+            for m in page:
+                if (m.get("author") or {}).get("id") == me:
+                    old.append(m)
+            before = page[-1]["id"]
+            if len(page) < 100:
+                break
+        titles = []
+        for m in old:
+            for e in m.get("embeds") or []:
+                t = (e.get("title") or "").replace("🆕 Nouveau sur FLIXORA : ", "")
+                if t and t not in ("Nouveau film disponible !", "Nouvelle série disponible !") and t not in titles:
+                    titles.append(t)
+        for m in old:
+            try:
+                self.rest("DELETE", "/channels/%s/messages/%s" % (ch, m["id"]))
+                time.sleep(0.4)
+            except Exception:
+                pass
+        items = self._items()
+        by = {norm(it.get("title", "")): it for it in items}
+        again = [by[norm(t)] for t in reversed(titles) if norm(t) in by]     # du plus ancien au plus récent
+        for it in again:
+            try:
+                self._post_new(it)
+                time.sleep(1)
+            except Exception as e:
+                self.log("nouveauté « %s » pas reposée (%s)" % (it.get("title"), str(e)[:60]))
+        b["news_v2"] = True
+        save_config(self.cfg)
+        self.log("Nouveautés Discord refaites : %d ancienne(s) carte(s) retirée(s), %d remise(s) avec ton affiche" % (len(old), len(again)))
 
     def _post_new(self, it):
         """carte « Nouveau film / Nouvelle série disponible ! » dans ✨・nouveautés, avec TON affiche (façon HeiwaStream)"""
