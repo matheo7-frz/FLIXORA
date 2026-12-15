@@ -71,7 +71,7 @@ function guide() {
   return { embeds: [{ title: '📁 Guide FLIXORA', color: D.RED, fields: [
     { name: '1. Avoir l\'accès', value: 'Clique **🔑 Demander l\'accès**. Une fois accepté, tu reçois un message privé du bot.' },
     { name: '2. Installer', value: '📱 [FLIXORA.apk](https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.apk) pour Android · 💻 [FLIXORA.exe](https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.exe) pour Windows' },
-    { name: '3. Se connecter', value: '« Se connecter avec Discord » dans l\'appli, ou colle ton code (bouton « Recevoir mon code » en privé, après un petit captcha).' },
+    { name: '3. Se connecter', value: 'Dans l\'appli, appuie sur « Se connecter avec Discord ». Pas de clé, pas de code : ça marche en Wi-Fi, en 4G et en 5G.' },
     { name: '4. Regarder', value: 'Ton téléphone et ton PC sont reliés : tu reprends là où tu t\'es arrêté. Note les films 👍 pour aider les autres.' },
     { name: 'Un film manque ?', value: 'Clique **📝 Faire une demande d\'ajout**.' }
   ] }] };
@@ -136,18 +136,22 @@ async function cards(res, items, title, empty) {
 }
 
 function welcome() {
+  // plus de clé ni de captcha : on installe, on se connecte avec Discord, c'est tout
+  const dl = f => 'https://github.com/' + D.REPO + '/releases/latest/download/' + f;
   return {
     embeds: [{
-      title: '🎉 Bienvenue sur FLIXORA !', color: D.RED,
-      description: 'Ton accès est accepté. Pas de code : ouvre FLIXORA et **connecte-toi avec Discord**, c\'est tout.\n' +
-        'Ton téléphone et ton PC sont reliés : tu reprends ton film là où tu l\'as arrêté.',
-      fields: [
-        { name: '📱 Téléphone (Android)', value: '[Télécharger FLIXORA.apk](https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.apk)' },
-        { name: '💻 PC (Windows)', value: '[Télécharger FLIXORA.exe](https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.exe)' },
-        { name: '🔑 Code d\'invitation', value: 'Tu préfères un code à coller ? Clique « Recevoir mon code » (petite vérification d\'abord).' }
-      ]
+      author: { name: 'FLIXORA', icon_url: 'https://flixora-bot-discord.vercel.app/icone.png' },
+      title: 'Tu es accepté ! Bienvenue sur FLIXORA 🍿', color: D.RED,
+      description: '**1.** Installe FLIXORA avec un des boutons ci-dessous.\n' +
+        '**2.** Ouvre l\'appli et appuie sur **Se connecter avec Discord**.\n' +
+        '**3.** C\'est tout : tes films et séries, en Wi-Fi, en 4G ou en 5G.\n\n' +
+        'Pas de clé, pas de code. Ton téléphone et ton PC sont reliés à ton compte Discord : tu reprends là où tu t\'es arrêté.',
+      image: { url: 'https://flixora-bot-discord.vercel.app/banner.png' },
+      footer: { text: 'Propulsé par FLIXORA · fait par math_0235' }
     }],
-    components: [row(btn('Recevoir mon code', 'flx:code', 1, '🔑'))]
+    components: [{ type: 1, components: [
+      { type: 2, style: 5, label: 'Télécharger pour Android', url: dl('FLIXORA.apk'), emoji: { name: '📱' } },
+      { type: 2, style: 5, label: 'Télécharger pour PC', url: dl('FLIXORA.exe'), emoji: { name: '💻' } }] }]
   };
 }
 
@@ -211,8 +215,8 @@ async function askAccess(res, i) {
     catch (e) { return say(res, 'Impossible de te donner l\'accès pour le moment, réessaie.'); }
     let sent = true;
     try { await dm(u.id, welcome()); } catch (e) { sent = false; }
-    return say(res, sent ? '✅ Accès accepté automatiquement ! Regarde tes messages privés : clique « Recevoir mon code ».'
-      : '✅ Accès accepté ! Ouvre tes messages privés (Paramètres → Confidentialité) puis reclique ici pour recevoir ton code.');
+    return say(res, sent ? '✅ Accès accepté automatiquement ! Regarde tes messages privés : installe FLIXORA et connecte-toi avec Discord.'
+      : '✅ Accès accepté ! Installe FLIXORA, puis appuie sur « Se connecter avec Discord » dans l\'appli.');
   }
   const created = u.id ? new Date(Number((BigInt(u.id) >> 22n) + 1420070400000n)).toLocaleDateString('fr-BE') : '?';
   const av = u.avatar ? 'https://cdn.discordapp.com/avatars/' + u.id + '/' + u.avatar + '.png?size=128' : undefined;
@@ -394,7 +398,7 @@ async function handle(i, res) {
       if (id === 'flx:code') {
         const u = userOf(i);
         if (String(u.id) !== D.OWNER && !(await hasRole(u.id, i.member))) return say(res, 'Tu n\'as pas encore accès : clique d\'abord « Demander l\'accès ».');
-        return captcha(res, u.id);
+        return say(res, null, welcome());           // anciens messages : plus de code, juste les liens
       }
       if (id === 'flx:search') return reply(res, { type: 9, data: { custom_id: 'flx:searchq', title: 'Chercher sur FLIXORA', components: [row({ type: 4, custom_id: 'q', label: 'Titre du film ou de la série', style: 1, max_length: 80, required: true })] } });
       if (id === 'flx:req') return reply(res, { type: 9, data: { custom_id: 'flx:reqm', title: 'Demander un film ou une série', components: [
@@ -496,7 +500,7 @@ async function handle(i, res) {
         return say(res, null, { embeds: [{ title: '👥 ' + (u.global_name || u.username), color: D.RED,
           thumbnail: u.avatar ? { url: 'https://cdn.discordapp.com/avatars/' + u.id + '/' + u.avatar + '.png?size=128' } : undefined,
           fields: [{ name: 'Accès FLIXORA', value: has ? '✅ Accepté' : '🔒 Pas encore : clique « Demander l\'accès »' }].concat(has ? [{ name: '▶️ En cours', value: cont || '—' }] : []) }],
-          components: has ? [row(btn('Recevoir mon code', 'flx:code', 1, '🔑'))] : [row(btn('Demander l\'accès', 'flx:acces', 4, '🔑'))] });
+          components: has ? welcome().components : [row(btn('Demander l\'accès', 'flx:acces', 4, '🔑'))] });
       }
       if (id === 'flx:new') return cards(res, items.slice().sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 6), '🆕 Les derniers ajouts', 'La liste se charge, reclique dans 2 secondes.');
       if (id === 'flx:top') return cards(res, items.filter(x => x.score).sort((a, b) => b.score * 10 + (b.votes || 0) - a.score * 10 - (a.votes || 0)).slice(0, 6), '⭐ Les mieux notés', 'Personne n\'a encore noté de titre (👍 Noter dans l\'appli).');
