@@ -447,6 +447,8 @@ body.noel header .name{text-shadow:0 0 14px #d4a01788}
 #wp.endon #wpv{left:2.4vw;top:4vh;width:42vw;height:42vh;border-radius:6px;box-shadow:0 10px 40px #000c;z-index:3;cursor:pointer}
 #wp.endon .wp-ui,#wp.endon .wp-next{display:none}
 #wp.endon{cursor:default}
+.wpe-x{position:absolute;top:18px;right:18px;z-index:5;width:46px;height:46px;border-radius:50%;background:#000a;border:1.5px solid #fff;display:flex;align-items:center;justify-content:center;cursor:pointer}
+.wpe-x svg{width:24px;height:24px;fill:#fff}
 .wpe{position:absolute;inset:0;z-index:2;opacity:0;transition:opacity .5s;overflow:hidden;background:#000}
 .wpe.on{opacity:1}
 .wpe-art{position:absolute;right:0;top:0;width:62%;height:78%;background:center/cover no-repeat;opacity:.5;filter:saturate(1.1)}
@@ -948,9 +950,11 @@ html:not(.desktop) .sres b{flex:1;font-size:18px;font-weight:800;line-height:1.3
 .me-dl-go{flex:1;background:#000;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#ddd;font-size:15px;padding:10px}
 .me-dl-go span{width:52px;height:52px;border-radius:50%;border:2px solid #555;display:flex;align-items:center;justify-content:center}
 .me-dl-go svg{width:24px;height:24px;fill:#fff}
-/* ===== FLIXORA en noir et blanc (comme le logo) : texte noir sur les fonds blancs ===== */
-.btn.red{color:#000}.btn.red svg{fill:#000}
-.tag,.t10,.fx-top,.fx-new,.ann-kind,.me-dl-n,.wpe-c .bd,.badge.ok,.radio button.on,.steps li:before{color:#000}
+/* ===== FLIXORA en noir et blanc (comme le logo) : écriture blanche sur fond noir, contour blanc ===== */
+.btn.red,.btn.white,html:not(.desktop) .hero .btns .btn.white,.season-b button,.wpe-play{background:#000!important;color:#fff!important;border:1.5px solid #fff!important}
+.btn.red svg,.btn.white svg,.wpe-play svg{fill:#fff!important}
+.tag,.t10,.fx-top,.fx-new,.ann-kind,.me-dl-n,.wpe-c .bd,.badge.ok,.radio button.on,.steps li:before{background:#000!important;color:#fff!important;box-shadow:inset 0 0 0 1px #fff}
+.chips button.on,html:not(.desktop) .chips button.on{background:#000!important;color:#fff!important;border-color:#fff!important}
 .tog.on:after{background:#000}
 .secret{background:linear-gradient(135deg,#2a2a2a,#0d0d0d);border:1px solid #ffffff40}
 .old-key{border:1px solid #ffffff40}
@@ -1358,7 +1362,7 @@ var WebPlayer = (function(){
     else if (f.minutes) meta.push(f.minutes >= 60 ? Math.floor(f.minutes / 60) + ' h ' + ('0' + f.minutes % 60).slice(-2) : f.minutes + ' min');
     var box = $('wpEnd');
     if (!box) { box = document.createElement('div'); box.id = 'wpEnd'; box.className = 'wpe'; el.insertBefore(box, el.firstChild); }
-    box.innerHTML = '<div class="wpe-art"' + (S.imgs[f.id] ? ' style="background-image:url(\'' + S.imgs[f.id] + '\')"' : '') + '></div><div class="wpe-shade"></div>' +
+    box.innerHTML = '<button class="wpe-x" id="wpeX" aria-label="Fermer">' + IC.close + '</button><div class="wpe-art"' + (S.imgs[f.id] ? ' style="background-image:url(\'' + S.imgs[f.id] + '\')"' : '') + '></div><div class="wpe-shade"></div>' +
       '<div class="wpe-info"><small>' + (sagaNext ? 'LA SUITE' : serie ? 'SÉRIE · À REGARDER ENSUITE' : 'À REGARDER ENSUITE') + '</small>' +
       '<h2>' + esc(f.title) + '</h2><div class="m">' + meta.join(' &nbsp;·&nbsp; ') + '</div>' + (f.desc ? '<p>' + esc(f.desc) + '</p>' : '') +
       '<div class="wpe-b"><button class="wpe-play" id="wpePlay"><i id="wpeFill"></i><span>' + I.play + (serie ? 'Regarder la série' : 'Lecture') + '</span></button>' +
@@ -1370,6 +1374,7 @@ var WebPlayer = (function(){
       }).join('') + '</div></div>' : '');
     $('wpePlay').onclick = function(){ playPick(f); };
     $('wpeCred').onclick = function(){ endNo = true; hideEnd(); };
+    $('wpeX').onclick = function(e){ e.stopPropagation(); close(); };      // retour à l'accueil
     [].forEach.call(box.querySelectorAll('.wpe-c'), function(c){ c.onclick = function(){ playPick(l[+c.dataset.k]); }; });
     el.classList.add('endon'); el.classList.remove('ui');
     requestAnimationFrame(function(){ box.classList.add('on'); });
@@ -3466,6 +3471,7 @@ function refreshSheet(){
 }
 function closeAllSheets(){ sheetStack = []; drawSheet(); }
 window.goBack = function(){
+  if (window.WebPlayer && WebPlayer.isOpen()) { WebPlayer.close(); return true; }
   if (document.querySelector('.confirm')) { document.querySelector('.confirm').remove(); return true; }
   if (sheetStack.length) { sheetStack.pop(); drawSheet(); render(); return true; }
   if (document.querySelector('.reveal')) { document.querySelector('.reveal').remove(); return true; }
