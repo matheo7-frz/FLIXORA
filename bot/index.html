@@ -24,6 +24,7 @@
   .dc{background:#5865F2;color:#fff}
   .dc:hover{background:#4752c4}
   .grey{background:#2a2a2e;color:#ddd;margin-top:10px}
+  #force{background:#000;color:#fff;border:1.5px solid #fff;margin-top:10px}
   .msg{margin-top:14px;color:#aaa;font-size:14px;min-height:20px;white-space:pre-line}
   .err{color:#ff6b6b}
   .who{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:16px}
@@ -46,6 +47,7 @@
     <button id="go" class="dc" onclick="login()">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18.1a19.9 19.9 0 0 0 6 3l1.3-2.1a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.8 19.8 0 0 0 6-3c.5-5.2-.9-9.7-3.6-13.7zM8 15.4c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.6 8 10.6s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>
       Se connecter avec Discord</button>
+    <button id="force" class="hide" onclick="openPc(LAST)">Ouvrir FLIXORA quand même</button>
     <button id="retry" class="grey hide" onclick="enter()">Réessayer</button>
     <button id="out" class="grey hide" onclick="logout()">Changer de compte</button>
     <div id="msg" class="msg">Il faut avoir été accepté sur le serveur Discord FLIXORA.</div>
@@ -78,9 +80,15 @@ function showWho(){
 }
 
 // entrer : demander au bot l'adresse actuelle du PC FLIXORA, puis ouvrir tes films
+var LAST = '';
+function openPc(pc){
+  var code = st('flx_code'); if (!code || !pc) return;
+  try { sessionStorage.removeItem('flx_open'); } catch(e) {}
+  location.href = pc + '/app?k=' + encodeURIComponent(code) + '&n=' + encodeURIComponent(st('flx_user') || '') + (openId ? '&open=' + encodeURIComponent(openId) : '') + '#dc=' + encodeURIComponent(st('flx_prof') || '{}');
+}
 function enter(){
   var code = st('flx_code'); if (!code) return;
-  busy(true); $('retry').classList.add('hide'); $('go').classList.add('hide'); showWho();
+  busy(true); $('retry').classList.add('hide'); $('force').classList.add('hide'); $('go').classList.add('hide'); showWho();
   msg('Connexion à FLIXORA…');
   var tries = 0;
   function ping(u){
@@ -96,18 +104,22 @@ function enter(){
       var list = (d.all && d.all.length ? d.all : [d.pc]).filter(Boolean);
       if (d.pc) list = [d.pc].concat(list.filter(function(u){ return u !== d.pc; }));
       if (!list.length) throw new Error('off');
+      LAST = d.pc || list[0];
       return first(list, 0);
     }).catch(function(e){
-      if (++tries < 4) { msg('Connexion à FLIXORA… (essai ' + (tries + 1) + '/4)'); return new Promise(function(r){ setTimeout(r, 5000); }).then(look); }
+      if (++tries < 2) { msg('Connexion à FLIXORA… (essai 2/2)'); return new Promise(function(r){ setTimeout(r, 3000); }).then(look); }
       throw e;
     });
   }
-  look().then(function(pc){
-    try { sessionStorage.removeItem('flx_open'); } catch(e) {}
-    location.href = pc + '/app?k=' + encodeURIComponent(code) + '&n=' + encodeURIComponent(st('flx_user') || '') + (openId ? '&open=' + encodeURIComponent(openId) : '') + '#dc=' + encodeURIComponent(st('flx_prof') || '{}');
-  }).catch(function(){
+  look().then(openPc).catch(function(){
     busy(false); $('go').classList.add('hide'); $('retry').classList.remove('hide');
-    msg('Le PC FLIXORA est éteint pour le moment.\nRéessaie un peu plus tard.', true);
+    if (LAST) {
+      // le bot connaît une adresse : le test a pu être bloqué par le navigateur (bloqueur de pub…), on laisse essayer
+      $('force').classList.remove('hide');
+      msg('Le PC FLIXORA ne répond pas au test.\nSi tu as un bloqueur de pub, ouvre FLIXORA quand même.', true);
+    } else {
+      msg('Le PC FLIXORA est éteint pour le moment.\nRéessaie un peu plus tard.', true);
+    }
   });
 }
 
