@@ -82,12 +82,27 @@ function enter(){
   var code = st('flx_code'); if (!code) return;
   busy(true); $('retry').classList.add('hide'); $('go').classList.add('hide'); showWho();
   msg('Connexion à FLIXORA…');
-  fetch('/api/where?t=' + Date.now()).then(function(r){ return r.json(); }).then(function(d){
-    if (!d.pc) throw new Error('off');
-    // on vérifie que le PC répond avant d'y aller
-    var ctl = new AbortController(); setTimeout(function(){ ctl.abort(); }, 9000);
-    return fetch(d.pc + '/api/ping', { signal: ctl.signal, mode: 'no-cors', cache: 'no-store' }).then(function(){ return d.pc; });
-  }).then(function(pc){
+  var tries = 0;
+  function ping(u){
+    var ctl = new AbortController(); setTimeout(function(){ ctl.abort(); }, 8000);
+    return fetch(u + '/api/ping', { signal: ctl.signal, mode: 'no-cors', cache: 'no-store' }).then(function(){ return u; });
+  }
+  function first(list, i){            // la première adresse du PC qui répond (Cloudflare, puis Tailscale)
+    if (i >= list.length) return Promise.reject(new Error('off'));
+    return ping(list[i]).catch(function(){ return first(list, i + 1); });
+  }
+  function look(){
+    return fetch('/api/where?t=' + Date.now()).then(function(r){ return r.json(); }).then(function(d){
+      var list = (d.all && d.all.length ? d.all : [d.pc]).filter(Boolean);
+      if (d.pc) list = [d.pc].concat(list.filter(function(u){ return u !== d.pc; }));
+      if (!list.length) throw new Error('off');
+      return first(list, 0);
+    }).catch(function(e){
+      if (++tries < 4) { msg('Connexion à FLIXORA… (essai ' + (tries + 1) + '/4)'); return new Promise(function(r){ setTimeout(r, 5000); }).then(look); }
+      throw e;
+    });
+  }
+  look().then(function(pc){
     try { sessionStorage.removeItem('flx_open'); } catch(e) {}
     location.href = pc + '/app?k=' + encodeURIComponent(code) + '&n=' + encodeURIComponent(st('flx_user') || '') + (openId ? '&open=' + encodeURIComponent(openId) : '') + '#dc=' + encodeURIComponent(st('flx_prof') || '{}');
   }).catch(function(){
