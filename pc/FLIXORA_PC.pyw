@@ -6924,6 +6924,20 @@ class FlixoraServer:
         data = json.dumps({"h": all_hosts(), "c": self.new_key(who, "invite"), "n": socket.gethostname()}, separators=(",", ":"))
         return "FLIXORA-" + base64.urlsafe_b64encode(data.encode("utf-8")).decode().rstrip("=")
 
+    def _purge_old_keys(self):
+        """une seule fois : on retire TOUTES les anciennes invitations et clés. Tout le monde se connecte
+        avec Discord (.exe, APK ou FLIXORA Web) ; seuls ceux acceptés sur ton serveur Discord entrent."""
+        if self.cfg.get("keys_purged_v1"):
+            return
+        keys = self.cfg.get("keys") or {}
+        old = [k for k in keys if not k.startswith("dc:")]
+        for k in old:
+            keys.pop(k, None)
+        self.cfg["keys"] = keys
+        self.cfg["keys_purged_v1"] = True
+        save_config(self.cfg)
+        self.event("Anciennes invitations et clés retirées : %d appareil(s) déconnecté(s). Connexion avec Discord seulement." % len(old))
+
     def invites(self):
         out = []
         for k, v in list((self.cfg.get("keys") or {}).items()):
@@ -7025,6 +7039,7 @@ class FlixoraServer:
             threading.Thread(target=self.httpd_public.serve_forever, daemon=True).start()
         except OSError as e:
             self.event("Porte Internet indisponible : %s" % e)
+        self._purge_old_keys()
         if self.cfg.get("funnel"):
             # Tailscale (si tu l'avais) reste allumé en secours : les téléphones déjà reliés gardent leur adresse
             def _fun():
@@ -7963,8 +7978,8 @@ def run_gui():
     fun_btn = button(frow, "Activer l'accès par Internet", toggle_funnel, "primary")
     refresh_funnel()
 
-    b = section(p, "Inviter quelqu'un", "Donne l'accès à une personne qui n'habite pas chez toi. Elle reste connectée jusqu'à ce que tu la retires.")
-    button(b, "Créer une invitation", open_invite, "primary")
+    b = section(p, "Inviter quelqu'un", "Plus d'invitations ni de clés : la personne rejoint ton serveur Discord, tu l'acceptes, "
+                "puis elle se connecte avec Discord dans le .exe, l'APK ou FLIXORA Web.")
     refresh_remote()
 
     def _remote_loop():                      # l'adresse Cloudflare arrive quelques secondes après le démarrage
@@ -8073,13 +8088,12 @@ def run_gui():
     refresh_ann()
 
     # ================================================================== Téléphones invités
-    p = page("guests", "Invités", "Invités", "Toutes les personnes que tu as invitées à distance, sur téléphone ou sur PC.")
-    b = section(p, "Invitations")
+    p = page("guests", "Invités", "Invités", "Les personnes connectées avec Discord (acceptées sur ton serveur Discord), sur téléphone, PC ou FLIXORA Web.")
+    b = section(p, "Connectés avec Discord")
     gtop = tk.Frame(b, bg=PANEL)
     gtop.pack(fill="x", pady=(0, 10))
     g_count = tk.Label(gtop, text="", fg=DIM, bg=PANEL, font=(F, 9))
     g_count.pack(side="left")
-    button(gtop, "Nouvelle invitation", lambda: open_invite(), "primary", side="right", padx=(0, 0))
     guest_box = tk.Frame(b, bg=PANEL)
     guest_box.pack(fill="x")
 
