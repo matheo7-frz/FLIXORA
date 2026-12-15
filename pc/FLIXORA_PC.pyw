@@ -1534,6 +1534,9 @@ class YouTubeTrailers:
     sans jamais ouvrir YouTube. Une par film, une par saison pour les séries, en français si possible."""
     BAD = ("reaction", "réaction", "review", "critique", "fan made", "fanmade", "parodie", "concept", "explained",
            "résumé", "recap", "ending", "fin expliquée", "clip", "scene", "scène", "making of", "interview")
+    # vidéos de jeux vidéo (ex. « Spree » qui donnait une vidéo GTA) : jamais pour un film ou une série
+    GAME = re.compile(r"\b(gta|rockstar|gta ?v|gta ?5|gta ?6|gameplay|let'?s play|fortnite|minecraft|roblox|call of duty|warzone|fivem|rp|mod|mods|"
+                      r"ps4|ps5|xbox|nintendo|switch|steam|speedrun|walkthrough|jeu vid[ée]o|video ?game|in-?game|machinima)\b", re.I)
 
     def __init__(self, cache_dir_fn, ffmpeg_fn, enabled_fn, on_log=None):
         self.cache_dir_fn = cache_dir_fn
@@ -1599,7 +1602,10 @@ class YouTubeTrailers:
                 e = db.get(self.key(kind, title, year, sn)) or {}
                 f = e.get("f")
                 want_id = forced if forced and sn == wanted[0] else ""
-                stale = (want_id and e.get("src") != want_id) or (not want_id and e.get("v") != 2 and not e.get("none"))
+                game = not want_id and bool(self.GAME.search(e.get("name") or "")) and not self.GAME.search(title)
+                stale = (want_id and e.get("src") != want_id) or (not want_id and e.get("v") != 2 and not e.get("none")) or game
+                if game:
+                    f = None                          # la mauvaise vidéo (jeu vidéo) n'est plus montrée
                 if stale and self.enabled_fn() and time.time() - e.get("asked", 0) > 600:
                     e["asked"] = time.time()
                     ask.append((sn, want_id))
@@ -1708,6 +1714,12 @@ class YouTubeTrailers:
         low = t.lower()
         if any(b in low for b in self.BAD):
             return -1
+        if self.GAME.search(t) and not self.GAME.search(title):
+            return -1
+        if len(words) <= 1 and year and str(year) not in t and not re.search(r"\bfilm\b|movie|cin[ée]ma", t, re.I):
+            sc_short = -2                            # titre d'un seul mot : sans l'année ni « film », on se méfie
+        else:
+            sc_short = 0
         sc = 1.0
         if re.search(r"\bvf\b|fran[cç]ais|french|\bvff\b", t, re.I):
             sc += 2
@@ -1730,7 +1742,7 @@ class YouTubeTrailers:
             sc -= 4
         if "officiel" in low or "official" in low:
             sc += 0.5
-        return sc
+        return sc + sc_short
 
     def _fetch(self, kind, title, year, sn, force_id=""):
         if not self.enabled_fn():
