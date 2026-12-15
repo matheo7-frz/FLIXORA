@@ -839,6 +839,32 @@ header .name.who+.sp{flex:0 0 0}
 .off-card{display:flex;gap:12px;align-items:center;margin:16px 14px 4px;padding:14px;border-radius:8px;background:#1f1f1fcc;border:1px solid #333}
 .off-card b{display:block;font-size:16px}.off-card small{color:var(--dim);font-size:12.5px;line-height:1.4}
 .off-ic svg{width:30px;height:30px;fill:#fff}
+/* ===== style « nouveau Netflix » sur téléphone ===== */
+html:not(.desktop) header{padding:14px 16px 8px}
+html:not(.desktop) header .logo{width:40px;height:40px}
+html:not(.desktop) header .name{color:#fff;font-size:28px;font-weight:800;letter-spacing:0;text-shadow:0 2px 14px #0008}
+html:not(.desktop) .chips{top:66px;gap:10px;padding:6px 16px 12px;overflow-x:auto;scrollbar-width:none}
+html:not(.desktop) .chips::-webkit-scrollbar{display:none}
+html:not(.desktop) .chips button{border:1px solid #ffffff26;background:#ffffff1f;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-radius:16px;padding:11px 18px;font-size:15px;font-weight:700;color:#eee}
+html:not(.desktop) .chips button.on{background:#fff;color:#000;border-color:#fff}
+html:not(.desktop) .chips .ch-grid{padding:9px 13px;display:flex;align-items:center}
+html:not(.desktop) .chips .ch-grid svg{width:22px;height:22px;fill:#eee}
+html:not(.desktop) .hero{margin:128px 16px 0;border-radius:22px;max-height:none;aspect-ratio:auto;height:calc(100vw * 1.32);max-height:78vh}
+html:not(.desktop) .hero .info{bottom:16px;padding:0 16px}
+html:not(.desktop) .hero h1{font-size:34px;margin-bottom:10px}
+html:not(.desktop) .hero .genres{font-size:15px;color:#ddd;margin-bottom:16px}
+html:not(.desktop) .hero .genres b{color:#fff;font-weight:700}
+html:not(.desktop) .hero .genres .sep{margin:0 8px;opacity:.6}
+html:not(.desktop) .hero .btns{flex-direction:column;gap:10px}
+html:not(.desktop) .hero .btns .btn{width:100%;padding:14px 0;border-radius:8px;font-size:18px;font-weight:800}
+html:not(.desktop) .hero .btns .btn.grey{background:#ffffff2e;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);color:#fff}
+html:not(.desktop) nav{left:14px;right:14px;bottom:12px;border-radius:34px;border:1px solid #ffffff1f;padding:6px;
+  background:#1c1c1ccc;backdrop-filter:blur(22px) saturate(1.4);-webkit-backdrop-filter:blur(22px) saturate(1.4);box-shadow:0 10px 30px #000a}
+html:not(.desktop) nav button{border-radius:28px;padding:7px 0 6px;font-size:11px;color:#9a9a9a;transition:background .2s}
+html:not(.desktop) nav button.on{background:#ffffff1c;color:#fff}
+html:not(.desktop) nav .navme{border-radius:50%}
+html:not(.desktop) main{padding-bottom:110px}
 </style>
 </head>
 <body>
@@ -854,7 +880,7 @@ header .name.who+.sp{flex:0 0 0}
   <button class="icon-btn" onclick="setTab('search')" aria-label="Rechercher"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
   <button class="icon-btn fs-btn" id="fsBtn" onclick="toggleFull()" aria-label="Plein écran" title="Plein écran (F)"></button>
 </header>
-<div class="chips" id="chips"><button data-t="series" onclick="setTab(tab==='series'?'home':'series')">Séries</button><button data-t="films" onclick="setTab(tab==='films'?'home':'films')">Films</button><button data-t="videos" onclick="setTab(tab==='videos'?'home':'videos')">Vidéos</button><button data-t="genre" onclick="openCats()">Catégories ▾</button></div>
+<div class="chips" id="chips"><button class="ch-grid" data-t="genre" onclick="openCats()" aria-label="Catégories"><svg viewBox="0 0 24 24"><path d="M5 3h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v4h4V5zm10-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2zm0 2v4h4V5zM5 13h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zm0 2v4h4v-4zm10-2h4a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2h-4a2 2 0 0 1-2-2v-4a2 2 0 0 1 2-2zm0 2v4h4v-4z"/></svg></button><button data-t="series" onclick="setTab(tab==='series'?'home':'series')">Séries</button><button data-t="films" onclick="setTab(tab==='films'?'home':'films')">Films</button><button data-t="videos" onclick="setTab(tab==='videos'?'home':'videos')">Vidéos</button></div>
 
 <div id="updBar" class="hidden"><span id="updTxt"></span><button class="btn red" id="updBtn" onclick="doUpdate()">Mettre à jour</button></div>
 <div id="glow"><img id="glowImg" alt=""></div>
@@ -1505,7 +1531,7 @@ function contTile(c){
 function contRow(){
   var cont = contList();
   if (!cont.length) return '';
-  return '<div class="row-title">' + (DISCORD && DISCORD.name ? 'Reprendre avec ' + esc(DISCORD.name) : 'Reprendre la lecture') + '</div><div class="slider">' + cont.map(contTile).join('') + '</div>';
+  return '<div class="row-title">' + (DISCORD && DISCORD.name ? 'Reprendre avec le profil de ' + esc(DISCORD.name) : 'Reprendre la lecture') + '</div><div class="slider">' + cont.map(contTile).join('') + '</div>';
 }
 function contMenu(id){
   var it = findItem(id); if (!it) return;
@@ -1824,8 +1850,8 @@ function heroInfo(){
   el.innerHTML = (tr ? '<div class="hero-top"><span class="t10"><small>TOP</small>10</span>N° ' + tr[0] + ' ' + tr[1] + ' sur FLIXORA</div>' : '') +
     '<h1>' + esc(it.title) + '</h1>' + (REV[it.id] && REV[it.id].n ? '<div class="hero-sc">' + scoreBadge(it.id) + '<span>des spectateurs aiment</span></div>' : '') +
     (desc ? '<p class="hero-desc">' + esc(desc) + '</p>' : '') +
-    '<div class="genres">' + (g.length ? g.map(esc).join('<span class="sep">•</span>') : (it.type === 'serie' ? 'Série' : 'Film') + (it.year ? '<span class="sep">•</span>' + it.year : '')) + '</div>' +
-    '<div class="btns"><button class="btn white" onclick="App.play(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : 'Lecture') + '</button>' +
+    '<div class="genres"><b>' + (it.type === 'serie' ? 'Série' : 'Film') + '</b>' + (g.length ? g : (it.year ? [it.year] : [])).map(function(x){ return '<span class="sep">•</span>' + esc(x); }).join('') + '</div>' +
+    '<div class="btns"><button class="btn white" onclick="App.play(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : (it.type === 'serie' ? 'Regarder la série' : 'Regarder le film')) + '</button>' +
     '<button class="btn grey" onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + 'Ma liste</button></div>';
   $('heroBox').onclick = function(e){ if (e.target.closest('button')) return; openDetail(it.id); };
 }
@@ -2601,7 +2627,7 @@ function earnTickets(){
 
 function applyLook(){
   var hn = $('hdrName');
-  if (hn && !window.DESKTOP) { hn.textContent = DISCORD && DISCORD.name ? 'Pour ' + DISCORD.name : 'FLIXORA'; hn.classList.toggle('who', !!(DISCORD && DISCORD.name)); }
+  if (hn && !document.documentElement.classList.contains('desktop')) hn.textContent = TAB_TITLE[tab] || 'FLIXORA';
   FUN.theme = 'rouge'; FUN.fx = {}; FUN.avatar = 'logo';
   var th = THEMES.rouge;
   document.documentElement.style.setProperty('--red', th.c);
@@ -3260,11 +3286,13 @@ function libUpHtml(u){
 setInterval(function(){ if (tab === 'lib' && $('libUp') && App.uploadStatus) { try { $('libUp').innerHTML = libUpHtml(JSON.parse(App.uploadStatus())); } catch(e) {} } }, 1500);
 function libAdd(kind){ openSend(); send.kind = kind; refreshSheet(); if (kind === 'film') setTimeout(function(){ App.pickVideos(); }, 250); }
 
+var TAB_TITLE = {home: 'Accueil', new: 'Nouveautés', search: 'Recherche', me: 'Ma FLIXORA', series: 'Séries', films: 'Films', videos: 'Vidéos', lib: 'Mes films', genre: 'Catégories', dl: 'Téléchargements'};
 function setTab(t){
   if (t === 'home' || t === 'new' || t === 'search' || t === 'me') prevTab = t === 'home' ? 'home' : prevTab;
   tab = t;
   var navTab = ({series: 'home', films: 'home', videos: 'home', genre: 'home', dl: 'me'})[t] || t;
   [].forEach.call(document.querySelectorAll('nav button'), function(b){ b.classList.toggle('on', b.dataset.tab === navTab); });
+  var hn = $('hdrName'); if (hn && !document.documentElement.classList.contains('desktop')) hn.textContent = TAB_TITLE[t] || 'FLIXORA';
   render(); window.scrollTo(0, 0);
   if (t === 'search') setTimeout(function(){ var q = $('q'); if (q && !query) q.focus(); }, 100);
 }
