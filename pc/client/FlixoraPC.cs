@@ -170,6 +170,7 @@ namespace Flixora
             tsBtn.BackColor = PANEL;
             tsBtn.ForeColor = TXT;
             tsBtn.Click += delegate { OpenTailscale(); };
+            tsBtn.Visible = false;               // Tailscale n'est plus nécessaire (Cloudflare + Discord)
             Controls.Add(tsBtn);
             RefreshTsButton();
 
@@ -195,7 +196,7 @@ namespace Flixora
 
         void RefreshTsButton()
         {
-            tsBtn.Text = TailscaleExe() != null ? "Pas chez lui ? Ouvrir Tailscale" : "Pas chez lui ? Installer Tailscale (gratuit)";
+            tsBtn.Visible = false;
         }
 
         void OpenTailscale()
