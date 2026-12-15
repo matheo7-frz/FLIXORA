@@ -25,13 +25,91 @@ namespace Flixora
     static class Program
     {
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { }   // TLS 1.2 pour l'adresse https
+            if (Array.IndexOf(args, "--update") >= 0) { Updater.Check(); return; }   // tâche Windows : mise à jour sans fenêtre
+            Updater.Start();
             Engine.Prepare();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
             Application.Run(new MainForm());
+        }
+    }
+
+    /// <summary>Mise à jour automatique : au démarrage, toutes les 3 h, et par une tâche Windows même quand FLIXORA est fermé.</summary>
+    static class Updater
+    {
+        public const int BUILD = 0;            // remplacé par le numéro de version au moment de la construction
+        const string API = "https://api.github.com/repos/matheo7-frz/FLIXORA/releases/latest";
+        const string TASK = "FLIXORA mise a jour";
+        static readonly object gate = new object();
+
+        static string Me { get { return Assembly.GetExecutingAssembly().Location; } }
+
+        public static void Start()
+        {
+            try { if (File.Exists(Me + ".old")) File.Delete(Me + ".old"); } catch { }
+            if (BUILD <= 0) return;            // version de test : pas de mise à jour
+            new Thread(delegate ()
+            {
+                Schedule();
+                while (true) { Check(); Thread.Sleep(TimeSpan.FromHours(3)); }
+            }) { IsBackground = true }.Start();
+        }
+
+        /// <summary>tâche Windows (sans droits administrateur) qui lance « FLIXORA.exe --update » toutes les 3 h</summary>
+        static void Schedule()
+        {
+            try
+            {
+                var psi = new ProcessStartInfo("schtasks.exe",
+                    "/Create /F /SC HOURLY /MO 3 /TN \"" + TASK + "\" /TR \"\\\"" + Me + "\\\" --update\"")
+                { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden };
+                using (var p = Process.Start(psi)) p.WaitForExit(15000);
+            }
+            catch { }
+        }
+
+        public static void Check()
+        {
+            lock (gate)
+            {
+                try
+                {
+                    if (BUILD <= 0) return;
+                    string json;
+                    using (var wc = new WebClient())
+                    {
+                        wc.Headers[HttpRequestHeader.UserAgent] = "FLIXORA";
+                        wc.Encoding = Encoding.UTF8;
+                        json = wc.DownloadString(API);
+                    }
+                    var rel = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
+                    string tag = Convert.ToString(rel["tag_name"]);            // v1.0.208
+                    int n;
+                    if (!int.TryParse(tag.Substring(tag.LastIndexOf('.') + 1), out n) || n <= BUILD) return;
+                    string url = null;
+                    foreach (object o in (ArrayList)rel["assets"])
+                    {
+                        var a = (Dictionary<string, object>)o;
+                        if (Convert.ToString(a["name"]) == "FLIXORA.exe") url = Convert.ToString(a["browser_download_url"]);
+                    }
+                    if (url == null) return;                                   // le .exe de cette version n'est pas encore prêt
+                    string tmp = Me + ".new";
+                    using (var wc = new WebClient())
+                    {
+                        wc.Headers[HttpRequestHeader.UserAgent] = "FLIXORA";
+                        wc.DownloadFile(url, tmp);
+                    }
+                    if (new FileInfo(tmp).Length < 200000) { File.Delete(tmp); return; }
+                    // Windows laisse renommer un programme ouvert : l'ancien devient .old, le nouveau prend sa place
+                    if (File.Exists(Me + ".old")) File.Delete(Me + ".old");
+                    File.Move(Me, Me + ".old");
+                    File.Move(tmp, Me);
+                }
+                catch { }
+            }
         }
     }
 

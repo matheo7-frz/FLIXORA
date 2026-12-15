@@ -121,6 +121,11 @@ jobs:
           $wf = Join-Path $lib "Microsoft.Web.WebView2.WinForms.dll"
           $loader = "wv2\runtimes\win-x64\native\WebView2Loader.dll"
           foreach ($f in @($core, $wf, $loader)) { if (!(Test-Path $f)) { Write-Error "manque $f"; exit 1 } }
+          # numéro de version dans le .exe (pour sa mise à jour automatique)
+          $src = Get-Content pc\client\FlixoraPC.cs -Raw -Encoding UTF8
+          $src = $src.Replace("public const int BUILD = 0;", "public const int BUILD = ${{ github.run_number }};")
+          if ($src -notmatch "BUILD = ${{ github.run_number }};") { Write-Error "version pas mise"; exit 1 }
+          [IO.File]::WriteAllText("pc\client\FlixoraPC.cs", $src, (New-Object Text.UTF8Encoding $true))
           $fw = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319"
           & "$fw\csc.exe" /nologo /target:winexe /optimize+ /platform:x64 /out:FLIXORA.exe /win32icon:pc\flixora.ico `
             /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:"$fw\System.Web.Extensions.dll" `
