@@ -3204,7 +3204,7 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_json({"error": "owner"}, 403)
                 return self._send_json({"invites": self.app.invites()})
             if path in ("/app", "/app/") and (query.get("k") or [""])[0]:
-                # FLIXORA pour PC (FLIXORA.exe) : l'interface Netflix, avec la clé de l'invité
+                # FLIXORA Web (navigateur) : l'interface Netflix, avec la connexion Discord de la personne
                 k = (query.get("k") or [""])[0]
                 keys = self.app.cfg.get("keys") or {}
                 if k.startswith("dc:") and not self._check_code2(k):     # lien « Regarder » de Discord : clé créée à la 1re visite
@@ -6381,7 +6381,7 @@ class DiscordBot:
         items = self._items()
         nf = sum(1 for i in items if i.get("type") != "serie")
         e = d.Embed(title="FLIXORA", color=self.RED,
-                    description="Films et séries en streaming, sur téléphone (appli Android) et sur PC (FLIXORA.exe).\n\n"
+                    description="Films et séries en streaming, sur téléphone (appli Android) et dans le navigateur (FLIXORA Web).\n\n"
                                 "🎬 **Demander l'accès** : ta demande part en privé, tu reçois ton code si elle est acceptée.\n"
                                 "🆕 **Nouveautés** : les derniers ajouts.\n"
                                 "🔎 **Chercher un titre** : voir si un film ou une série est dispo.\n"
@@ -6617,9 +6617,8 @@ class DiscordBot:
         e.add_field(name="📱 Sur téléphone (Android)",
                     value="[Télécharger FLIXORA.apk](https://github.com/%s/releases/latest/download/FLIXORA.apk) → "
                           "ouvre l'appli → « J'ai un code d'invitation » → colle le code." % REPO, inline=False)
-        e.add_field(name="💻 Sur PC (Windows)",
-                    value="[Télécharger FLIXORA.exe](https://github.com/%s/releases/latest/download/FLIXORA.exe) → "
-                          "lance-le → colle le code." % REPO, inline=False)
+        e.add_field(name="🌐 iPhone, Mac, PC, tablette",
+                    value="[FLIXORA Web](%s) → « Se connecter avec Discord »." % "https://flixora-bot-discord.vercel.app/", inline=False)
         return e
 
     async def _component(self, inter, cid):
@@ -7805,7 +7804,7 @@ def run_gui():
                        "Dans la console Tailscale, partage ce PC avec elle (Share). Elle ne voit que ce PC.",
                        "Envoie-lui le code d'invitation ci-dessous.  (Plus simple : active « Accès par Internet ».)"))
         for i, s_ in enumerate(steps_list + (
-                                "Téléphone : FLIXORA → « J'ai un code d'invitation » → coller.  PC : lancer FLIXORA.exe → coller le code.",)):
+                                "Téléphone : FLIXORA → « J'ai un code d'invitation » → coller.  Autre appareil : FLIXORA Web → Se connecter avec Discord.",)):
             r = tk.Frame(steps, bg=PANEL)
             r.pack(fill="x", pady=3)
             tk.Label(r, text=str(i + 1), fg="white", bg=RED, font=(FS, 9), width=2).pack(side="left", anchor="n")
@@ -7841,8 +7840,8 @@ def run_gui():
         crow.pack(anchor="w", padx=24, pady=4)
         cb = button(crow, "Créer et copier le code", copy, "primary")
         button(crow, "Partager ce PC dans Tailscale", lambda: __import__("webbrowser").open("https://login.tailscale.com/admin/machines"))
-        button(crow, "Lien FLIXORA.exe", lambda: (root.clipboard_clear(), root.clipboard_append(
-            "https://github.com/%s/releases/latest/download/FLIXORA.exe" % REPO), server.event("✓ Lien de FLIXORA.exe copié")))
+        button(crow, "Lien FLIXORA Web", lambda: (root.clipboard_clear(), root.clipboard_append(
+            "https://flixora-bot-discord.vercel.app/"), server.event("✓ Lien de FLIXORA Web copié")))
         button(crow, "Fermer", w.destroy, "ghost")
 
     # ---- accès par Internet (Tailscale Funnel) : tes invités n'ont rien à installer à part FLIXORA
@@ -8151,7 +8150,7 @@ def run_gui():
              "Mets tes films ailleurs que sur ce PC : ils apparaissent quand même dans FLIXORA.")
     b = section(p, "Autres serveurs FLIXORA",
                 "Un autre PC (chez toi ou ailleurs) avec FLIXORA Server garde ses films sur son disque. "
-                "Ici, ils s'ajoutent à ta bibliothèque : téléphones et FLIXORA.exe voient tout au même endroit.\n"
+                "Ici, ils s'ajoutent à ta bibliothèque : téléphones et FLIXORA Web voient tout au même endroit.\n"
                 "Sur l'autre PC : Invités → Inviter → copie le code FLIXORA-…, puis colle-le ici.")
     peers_box = tk.Frame(b, bg=PANEL)
     peers_box.pack(fill="x")

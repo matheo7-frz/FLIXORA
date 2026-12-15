@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>FLIXORA Web</title>
+<meta name="theme-color" content="#0b0b0d">
+<link rel="icon" href="/icone.png">
+<link rel="apple-touch-icon" href="/icone.png">
+<meta property="og:title" content="FLIXORA Web">
+<meta property="og:description" content="Tes films et séries FLIXORA, dans ton navigateur.">
+<meta property="og:image" content="https://flixora-bot-discord.vercel.app/banner.png">
+<style>
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%;background:#0b0b0d;color:#eee;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+  body{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:28px 18px;
+    background:radial-gradient(900px 500px at 50% -10%,rgba(229,9,20,.28),transparent 70%),#0b0b0d}
+  .c{width:100%;max-width:420px;text-align:center}
+  img.logo{width:96px;height:96px}
+  h1{margin:12px 0 0;color:#e50914;font-size:44px;letter-spacing:4px;font-weight:900}
+  .sub{color:#aaa;margin:4px 0 30px;letter-spacing:3px;font-size:13px}
+  .card{background:#18181b;border:1px solid #2a2a2e;border-radius:14px;padding:22px}
+  button{width:100%;border:0;border-radius:10px;padding:15px;font:700 16px system-ui,sans-serif;cursor:pointer;display:flex;align-items:center;justify-content:center;gap:10px}
+  .dc{background:#5865F2;color:#fff}
+  .dc:hover{background:#4752c4}
+  .grey{background:#2a2a2e;color:#ddd;margin-top:10px}
+  .msg{margin-top:14px;color:#aaa;font-size:14px;min-height:20px;white-space:pre-line}
+  .err{color:#ff6b6b}
+  .who{display:flex;align-items:center;gap:12px;justify-content:center;margin-bottom:16px}
+  .who img{width:44px;height:44px;border-radius:50%}
+  .spin{width:34px;height:34px;border:4px solid #333;border-top-color:#e50914;border-radius:50%;margin:8px auto;animation:s 1s linear infinite}
+  @keyframes s{to{transform:rotate(360deg)}}
+  .foot{margin-top:26px;color:#666;font-size:12px}
+  .foot a{color:#999}
+  .hide{display:none}
+</style>
+</head>
+<body>
+<div class="c">
+  <img class="logo" src="/icone.png" alt="">
+  <h1>FLIXORA</h1>
+  <div class="sub">FILMS · SÉRIES · ANIMÉS</div>
+  <div class="card">
+    <div id="who" class="who hide"></div>
+    <div id="wait" class="hide"><div class="spin"></div></div>
+    <button id="go" class="dc" onclick="login()">
+      <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18.1a19.9 19.9 0 0 0 6 3l1.3-2.1a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.8 19.8 0 0 0 6-3c.5-5.2-.9-9.7-3.6-13.7zM8 15.4c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.6 8 10.6s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>
+      Se connecter avec Discord</button>
+    <button id="retry" class="grey hide" onclick="enter()">Réessayer</button>
+    <button id="out" class="grey hide" onclick="logout()">Changer de compte</button>
+    <div id="msg" class="msg">Il faut avoir été accepté sur le serveur Discord FLIXORA.</div>
+  </div>
+  <div class="foot">Sur Android ? <a href="https://github.com/matheo7-frz/FLIXORA/releases/latest/download/FLIXORA.apk">Télécharge l'appli FLIXORA</a><br>FLIXORA · fait par math_0235</div>
+</div>
+<script>
+var CLIENT = '1577735928166748383';
+var SITE = location.origin + '/';
+var $ = function(id){ return document.getElementById(id); };
+var st = function(k, v){ try { if (v === undefined) return localStorage.getItem(k); if (v === null) localStorage.removeItem(k); else localStorage.setItem(k, v); } catch(e) { return null; } };
+var openId = (function(){ try { var o = new URLSearchParams(location.search).get('open') || sessionStorage.getItem('flx_open') || ''; return /^[A-Za-z0-9_.-]{1,80}$/.test(o) ? o : ''; } catch(e) { return ''; } })();
+
+function msg(t, err){ $('msg').textContent = t || ''; $('msg').className = 'msg' + (err ? ' err' : ''); }
+function busy(on){ $('wait').classList.toggle('hide', !on); $('go').classList.toggle('hide', on); }
+
+function login(){
+  var state = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  try { sessionStorage.setItem('flx_state', state); if (openId) sessionStorage.setItem('flx_open', openId); } catch(e) {}
+  location.href = 'https://discord.com/oauth2/authorize?client_id=' + CLIENT + '&response_type=token&scope=identify' +
+    '&redirect_uri=' + encodeURIComponent(SITE) + '&state=' + state;
+}
+function logout(){ st('flx_code', null); st('flx_user', null); st('flx_av', null); location.replace(SITE); }
+
+function showWho(){
+  var u = st('flx_user'); if (!u) return;
+  $('who').innerHTML = (st('flx_av') ? '<img src="' + st('flx_av') + '" alt="">' : '') + '<div style="text-align:left"><b></b><br><small style="color:#888">connecté avec Discord</small></div>';
+  $('who').querySelector('b').textContent = u;
+  $('who').classList.remove('hide'); $('out').classList.remove('hide');
+}
+
+// entrer : demander au bot l'adresse actuelle du PC FLIXORA, puis ouvrir tes films
+function enter(){
+  var code = st('flx_code'); if (!code) return;
+  busy(true); $('retry').classList.add('hide'); $('go').classList.add('hide'); showWho();
+  msg('Connexion à FLIXORA…');
+  fetch('/api/where?t=' + Date.now()).then(function(r){ return r.json(); }).then(function(d){
+    if (!d.pc) throw new Error('off');
+    // on vérifie que le PC répond avant d'y aller
+    var ctl = new AbortController(); setTimeout(function(){ ctl.abort(); }, 9000);
+    return fetch(d.pc + '/api/ping', { signal: ctl.signal, mode: 'no-cors', cache: 'no-store' }).then(function(){ return d.pc; });
+  }).then(function(pc){
+    try { sessionStorage.removeItem('flx_open'); } catch(e) {}
+    location.href = pc + '/app?k=' + encodeURIComponent(code) + '&n=' + encodeURIComponent(st('flx_user') || '') + (openId ? '&open=' + encodeURIComponent(openId) : '');
+  }).catch(function(){
+    busy(false); $('go').classList.add('hide'); $('retry').classList.remove('hide');
+    msg('Le PC FLIXORA est éteint pour le moment.\nRéessaie un peu plus tard.', true);
+  });
+}
+
+(function start(){
+  var h = new URLSearchParams(location.hash.slice(1));
+  if (h.get('access_token')) {
+    var ok = true; try { ok = h.get('state') === sessionStorage.getItem('flx_state'); } catch(e) {}
+    history.replaceState(null, '', SITE + (openId ? '?open=' + openId : ''));
+    if (!ok) { msg('La connexion a expiré, réessaie.', true); return; }
+    busy(true); msg('Vérification de ton accès…');
+    fetch('/api/connect', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ token: h.get('access_token') }) })
+      .then(function(r){ return r.json().then(function(d){ d._s = r.status; return d; }); })
+      .then(function(d){
+        if (!d.code) { busy(false); msg(d.error || 'Connexion refusée.', true); return; }
+        st('flx_code', d.code); st('flx_user', d.user || ''); st('flx_av', d.avatar || '');
+        enter();
+      }).catch(function(){ busy(false); msg('Oups, Discord ne répond pas. Réessaie.', true); });
+    return;
+  }
+  if (h.get('error') || new URLSearchParams(location.search).get('error')) { history.replaceState(null, '', SITE); msg('Connexion annulée.', true); return; }
+  if (st('flx_code')) enter();
+})();
+</script>
+</body>
+</html>

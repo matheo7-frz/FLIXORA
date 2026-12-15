@@ -1,4 +1,4 @@
-// Lien « Regarder » du bot : vérifie que la personne est acceptée, puis ouvre le film dans l'APK ou dans le navigateur (PC).
+// Lien « Regarder » du bot : vérifie que la personne est acceptée, puis ouvre le film dans l'APK ou sur FLIXORA Web.
 const crypto = require('crypto');
 const D = require('../lib/discord');
 
@@ -30,14 +30,12 @@ module.exports = async (req, res) => {
     const c = await D.catalog();
     const it = (c.items || []).find(x => x.id === id) || {};
     const pc = String(c.pc || '').replace(/\/$/, '');
-    let nm = '';
-    try { const u = await D.api('GET', '/users/' + uid); nm = u.global_name || u.username || ''; } catch (e) {}
-    const web = pc ? pc + '/app?k=' + encodeURIComponent(D.userKey(uid)) + '&open=' + encodeURIComponent(id) + (nm ? '&n=' + encodeURIComponent(nm) : '') : '';
     const apk = 'intent://open?id=' + encodeURIComponent(id) + '#Intent;scheme=flixora;package=com.math0235.flixora;S.browser_fallback_url=' +
       encodeURIComponent('https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.apk') + ';end';
     const android = /android/i.test(req.headers['user-agent'] || '');
-    const bApk = '<a class=b href="' + esc(apk) + '">📱 Ouvrir dans l\'appli FLIXORA</a>';
-    const bWeb = web ? '<a class="b' + (android ? ' g' : '') + '" href="' + esc(web) + '">💻 Regarder dans le navigateur</a>' : '<p>Le PC FLIXORA est éteint pour le moment.</p>';
+    const bApk = '<a class=b href="' + esc(apk) + '">📱 Regarder sur l\'APK</a>';
+    const site = 'https://flixora-bot-discord.vercel.app/?open=' + encodeURIComponent(id);      // FLIXORA Web : connexion Discord, pas de clé dans le lien
+    const bWeb = pc ? '<a class="b' + (android ? ' g' : '') + '" href="' + esc(site) + '">🌐 Regarder sur FLIXORA Web</a>' : '<p>Le PC FLIXORA est éteint pour le moment.</p>';
     return page(res, 200, '<h2>' + esc(it.title || 'Ton film') + (it.year ? ' <small>(' + esc(it.year) + ')</small>' : '') + '</h2>' +
       '<p>' + esc((it.desc || '').slice(0, 160)) + '</p>' + (android ? bApk + bWeb : bWeb + bApk) +
       '<p><small>Si l\'appli ne s\'ouvre pas, installe-la puis reclique sur le lien.</small></p>');

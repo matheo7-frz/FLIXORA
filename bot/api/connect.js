@@ -21,10 +21,10 @@ module.exports = async (req, res) => {
   const g = await D.guildInfo();
   let ok = String(me.id) === D.OWNER;
   if (!ok && g.role) {
-    try { const m = await D.api('GET', '/guilds/' + g.guild + '/members/' + me.id); ok = (m.roles || []).includes(g.role); } catch (e) { ok = false; }
+    try { const m = await D.api('GET', '/guilds/' + g.guild + '/members/' + me.id); ok = (m.roles || []).includes(g.role) || (!!g.friends && (m.roles || []).includes(g.friends)); } catch (e) { ok = false; }
   }
   if (!ok) return res.status(403).json({ error: 'Tu n\'as pas encore accès. Va sur le serveur Discord, salon FLIXORA, et clique « Demander l\'accès ».', ask: true });
   const c = await D.catalog();
   return res.status(200).json({ code: D.userKey(me.id), hosts: c.hosts || [], name: c.name || 'FLIXORA', id: me.id,
-    user: me.global_name || me.username });
+    user: me.global_name || me.username, avatar: me.avatar ? 'https://cdn.discordapp.com/avatars/' + me.id + '/' + me.avatar + '.png?size=96' : '' });
 };

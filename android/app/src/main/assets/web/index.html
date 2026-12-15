@@ -462,6 +462,16 @@ body.noel header .name{text-shadow:0 0 14px #d4a01788}
 .wpe-play span{position:relative;display:flex;align-items:center;gap:10px}.wpe-play svg{width:22px;height:22px;fill:#000;color:#000;filter:none}
 .wpe-cred{background:#6d6d6db3;color:#fff;border-radius:4px;padding:12px 24px;font-weight:700;font-size:17px}
 .wpe-play:hover,.wpe-cred:hover{filter:brightness(1.15)}
+/* FLIXORA Web sur un téléphone : écran de fin empilé */
+@media (max-width:700px){
+  .wpe-art{width:100%;height:45%;opacity:.45}
+  .wpe-shade{background:linear-gradient(0deg,#000 50%,#000c 62%,#0000 85%)}
+  .wpe-info{left:5vw;right:5vw;top:auto;bottom:34%}
+  .wpe-info h2{font-size:28px}
+  .wpe-b{flex-direction:column;gap:10px}
+  .wpe-play,.wpe-cred{width:100%;justify-content:center;font-size:16px;padding:12px}
+  .wpe-play span{justify-content:center}
+}
 .wpe-row{position:absolute;left:2.4vw;right:0;bottom:4vh}
 .wpe-row b{display:block;font-size:20px;margin:0 0 10px 2px}
 .wpe-list{display:flex;gap:8px;overflow-x:auto;padding:6px 2px 10px;scrollbar-width:none}.wpe-list::-webkit-scrollbar{display:none}
@@ -1026,7 +1036,9 @@ if (window.DESKTOP && !window.App) (function(){
   }
   setInterval(pullAccount, 20000);
   window.addEventListener('focus', function(){ setTimeout(pullAccount, 300); });
-  document.documentElement.classList.add('desktop');
+  // grand écran : présentation Netflix PC ; téléphone ou petite tablette (FLIXORA Web) : présentation de l'appli
+  function lay(){ document.documentElement.classList.toggle('desktop', Math.min(innerWidth, screen.width || innerWidth) >= 820); }
+  lay(); window.addEventListener('resize', lay);
 })();
 
 /* ---------- lecteur Netflix pour ordinateur ---------- */
@@ -2810,7 +2822,7 @@ function agoTxt(t){
 function invitesHtml(){
   var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="form">' +
     '<div style="font-size:26px;font-weight:900">Inviter quelqu\'un</div>' +
-    '<p class="dim" style="margin:6px 0 14px">Chaque personne a sa propre clé : tu peux lui retirer l\'accès à tout moment. Elle regarde sur son téléphone ou sur PC (FLIXORA.exe).</p>' +
+    '<p class="dim" style="margin:6px 0 14px">Chaque personne a sa propre clé : tu peux lui retirer l\'accès à tout moment. Elle regarde sur son téléphone ou sur FLIXORA Web.</p>' +
     '<input id="invName" placeholder="Prénom (ex : Papa, Lucas…)" maxlength="40" autocomplete="off">' +
     '<button class="btn red" style="width:100%;margin-top:10px;padding:13px" onclick="sendInvite()">Créer et envoyer l\'invitation</button>' +
     '<div style="font-size:19px;font-weight:800;margin:26px 0 8px">Mes invités</div>';
