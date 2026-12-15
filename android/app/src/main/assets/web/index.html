@@ -950,6 +950,22 @@ html:not(.desktop) .sres b{flex:1;font-size:18px;font-weight:800;line-height:1.3
 .me-dl-go{flex:1;background:#000;border-radius:8px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;text-align:center;color:#ddd;font-size:15px;padding:10px}
 .me-dl-go span{width:52px;height:52px;border-radius:50%;border:2px solid #555;display:flex;align-items:center;justify-content:center}
 .me-dl-go svg{width:24px;height:24px;fill:#fff}
+/* ===== version PC façon nouveau Netflix : onglets en pilules, grande carte arrondie ===== */
+html.desktop body{background:#141414}
+html.desktop #nav button{height:auto;align-self:center;padding:9px 17px;border-radius:24px;transition:background .2s}
+html.desktop #nav button:hover{background:#ffffff14}
+html.desktop #nav button.on{background:#ffffff2e;font-weight:800}
+html.desktop .hero{margin:84px 3% 0;border-radius:22px;height:calc(100vh - 150px);min-height:520px;max-height:860px;overflow:hidden;
+  box-shadow:0 24px 70px #000d!important;border:1px solid #ffffff1f!important}
+html.desktop .hero:after{content:'';position:absolute;top:28px;left:4%;width:44px;height:44px;border-radius:50%;background:#000 url(logo.png) center/cover;z-index:4;box-shadow:0 2px 12px #0008}
+html.desktop .hero .info{bottom:11%}
+html.desktop .hero .dots{top:auto!important;bottom:26px!important;left:auto!important;right:4%!important;width:220px!important}
+html.desktop .rows{margin-top:28px!important}
+html.desktop .hero .genres{font-weight:700}
+html.desktop .hero .genres .sep{margin:0 9px;opacity:.7}
+html.desktop .hero .btns .btn{border-radius:30px;padding:13px 30px}
+html.desktop .hero .btns .btn.grey{background:#ffffff26!important;color:#fff;border:0!important;backdrop-filter:blur(10px)}
+html.desktop .hero .hero-desc{font-size:19px;line-height:1.45;max-width:640px}
 /* ===== FLIXORA en noir et blanc (comme le logo) : écriture blanche sur fond noir, contour blanc ===== */
 .btn.red,.btn.white,html:not(.desktop) .hero .btns .btn.white,.season-b button,.wpe-play{background:#000!important;color:#fff!important;border:1.5px solid #fff!important}
 .btn.red svg,.btn.white svg,.wpe-play svg{fill:#fff!important}
@@ -1981,9 +1997,12 @@ function heroInfo(){
   el.innerHTML = (tr ? '<div class="hero-top"><span class="t10"><small>TOP</small>10</span>N° ' + tr[0] + ' ' + tr[1] + ' sur FLIXORA</div>' : '') +
     '<h1>' + esc(it.title) + '</h1>' + (REV[it.id] && REV[it.id].n ? '<div class="hero-sc">' + scoreBadge(it.id) + '<span>des spectateurs aiment</span></div>' : '') +
     (desc ? '<p class="hero-desc">' + esc(desc) + '</p>' : '') +
-    '<div class="genres"><b>' + (it.type === 'serie' ? 'Série' : 'Film') + '</b>' + (g.length ? g : (it.year ? [it.year] : [])).map(function(x){ return '<span class="sep">•</span>' + esc(x); }).join('') + '</div>' +
+    '<div class="genres"><b>' + (it.type === 'serie' ? 'Série' : 'Film') + '</b>' + g.slice(0, 2).concat(it.year ? [it.year] : [], it.type === 'serie' && (it.seasons || []).length ? [it.seasons.length + (it.seasons.length > 1 ? ' saisons' : ' saison')] : [])
+      .map(function(x){ return '<span class="sep">•</span>' + esc(x); }).join('') + '</div>' +
     '<div class="btns"><button class="btn white" onclick="App.play(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : (it.type === 'serie' ? 'Regarder la série' : 'Regarder le film')) + '</button>' +
-    '<button class="btn grey" onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + 'Ma liste</button></div>';
+    (document.documentElement.classList.contains('desktop')
+      ? '<button class="btn grey" onclick="openDetail(\'' + it.id + '\')">' + IC.info + 'Plus d\'infos</button>'
+      : '<button class="btn grey" onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + 'Ma liste</button>') + '</div>';
   $('heroBox').onclick = function(e){ if (e.target.closest('button')) return; openDetail(it.id); };
 }
 function heroNext(){ heroShow(hero.i + 1); }
