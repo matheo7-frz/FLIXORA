@@ -64,6 +64,7 @@ const PLAN = [
     { name: '🎬・sortie-de-la-semaine', ro: true, topic: 'Ajoutés cette semaine.' },
     { name: '🎬・sortie-du-mois', ro: true, topic: 'Ajoutés ce mois-ci.' },
     { name: '⭐・avis', topic: 'Ton avis sur ce que tu as regardé (sans spoil !).', rename: ['⭐・critiques'] },
+    { name: '🔐・codes', ro: true, topic: 'Les codes secrets FLIXORA : tape le numéro dans la recherche de l\'appli.' },
     { name: '📊・versus', ro: true, vote: true, topic: 'Duels de films : vote pour ton préféré !' },
     { name: '📨・demandes', topic: 'Demande un film ou une série (ou bouton « Faire une demande d\'ajout »).', rename: ['🙋・suggestions'] } ] },
   { cat: CAT('JEUX'), acc: 'mem', chans: [
@@ -236,6 +237,11 @@ async function install(gid, extras, log) {
   } catch (e) { log('⚠️ Membres déjà présents : active « Server Members Intent » dans le portail Discord, puis relance /installer'); }
   await once('🎭・rôles', { ...E('Choisis tes rôles', '🔔 **Nouveautés** : être prévenu quand un film ou une série arrive.\n🎉 **Giveaways** : être prévenu des concours.\n\nClique encore pour enlever le rôle.'),
     components: [{ type: 1, components: [{ type: 2, style: 2, label: 'Nouveautés', custom_id: 'flx:role:🔔 Nouveautés', emoji: { name: '🔔' } }, { type: 2, style: 2, label: 'Giveaways', custom_id: 'flx:role:🎉 Giveaways', emoji: { name: '🎉' } }] }] });
+  await once('🔐・codes', E('Codes secrets FLIXORA', 'Tape un de ces numéros dans la **recherche** de l\'appli (ou de FLIXORA Web) : tu tombes direct sur le genre caché.\n\n' +
+    [['6548', 'Comédie'], ['8711', 'Horreur'], ['1365', 'Action'], ['5763', 'Drame'], ['1492', 'Science-fiction'], ['7424', 'Animés'], ['4698', 'Animation'],
+     ['783', 'Familial'], ['8883', 'Romance'], ['8933', 'Thriller'], ['6839', 'Documentaires'], ['9744', 'Fantastique'], ['5824', 'Policier'], ['7442', 'Aventure'],
+     ['11714', 'Guerre'], ['1701', 'Musique'], ['9994', 'Mystère'], ['7700', 'Western'], ['5349', 'Histoire'], ['107985', 'Films de Noël']]
+      .map(function(c){ return '`' + c[0] + '` · ' + c[1]; }).join('\n') + '\n\nGarde-les pour toi 🤫'));
   await once('🚀・boosts', E('Merci pour les boosts 🚀', 'Chaque boost rend le serveur plus beau. Les remerciements s\'affichent ici.'));
   await once('🤖・commandes', E('Les commandes', '`/film` chercher un titre\n`/nouveautes` les derniers ajouts\n`/continuer` reprendre où tu t\'étais arrêté\n`/flixora` le panneau en privé'));
   if (extras && extras.panel) await once('📁・catalogue', extras.panel);
