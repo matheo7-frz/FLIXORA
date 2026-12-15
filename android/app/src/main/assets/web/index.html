@@ -2596,7 +2596,9 @@ function settingsHtml(){
       ? '✓ Regarder de loin activé (Tailscale) : tes films marchent aussi à l\'école, tant que ton PC est allumé.' + (S.away ? '<br>Tu es connecté à ton PC à distance en ce moment.' : '')
       : 'Pour regarder ce qui est sur ton PC loin de chez toi : installe <b>Tailscale</b> (gratuit) sur ton PC et ton téléphone avec le même compte, puis appuie sur « Synchroniser ».') + '</div>' +
     '<div style="height:10px"></div><button class="btn red wide" onclick="doSync()">' + IC.restart + 'Synchroniser maintenant</button>';
-  h += '</div>' + connectBox().replace('padding:0 18px 30px', 'padding:0 18px') + '<div class="form" style="padding-top:0">';
+  // déjà connecté avec Discord (et accès valable) : pas de bouton ; déconnecté ou ancienne clé : le bouton revient
+  var dcOk = DISCORD && DISCORD.kind !== 'pc' && !(App.needsDiscordAccess && App.needsDiscordAccess()) && S.host;
+  h += '</div>' + (dcOk ? '' : connectBox().replace('padding:0 18px 30px', 'padding:0 18px')) + '<div class="form" style="padding-top:0">';
   h += '<h3>Copie</h3><div class="box"><div class="switch"><p>Tout télécharger automatiquement<br><small>Désactivé : rien ne se télécharge tout seul, tu choisis avec le bouton « Télécharger » sur chaque film ou épisode, comme Netflix. Activé : tous les films et épisodes arrivent sur le téléphone dès qu\'il est sur le même Wi-Fi que le PC.</small></p>' +
     '<button class="tog' + (S.auto ? ' on' : '') + '" onclick="toggleAuto(this)"></button></div>' +
     '<div class="switch" style="margin-top:14px"><p>Téléchargements intelligents<br><small>Désactivé par défaut. Activé : quand tu as fini un épisode téléchargé, il est supprimé et le suivant se télécharge tout seul.</small></p>' +
