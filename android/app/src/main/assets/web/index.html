@@ -460,7 +460,7 @@ body.noel header .name{text-shadow:0 0 14px #d4a01788}
 .wpe-info p{color:#ddd;font-size:15px;line-height:1.45;margin:12px 0 0;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
 .wpe-b{display:flex;gap:12px;margin-top:20px}
 .wpe-play{position:relative;overflow:hidden;background:#9a9a9a;color:#000;border-radius:4px;padding:12px 30px;font-weight:800;font-size:18px}
-.wpe-play i{position:absolute;left:0;top:0;bottom:0;width:100%;background:#fff}
+.wpe-play i{position:absolute;left:0;top:0;bottom:0;width:100%;background:#ffffff38}
 .wpe-play span{position:relative;display:flex;align-items:center;gap:10px}.wpe-play svg{width:22px;height:22px;fill:#000;color:#000;filter:none}
 .wpe-cred{background:#6d6d6db3;color:#fff;border-radius:4px;padding:12px 24px;font-weight:700;font-size:17px}
 .wpe-play:hover,.wpe-cred:hover{filter:brightness(1.15)}
@@ -473,6 +473,29 @@ body.noel header .name{text-shadow:0 0 14px #d4a01788}
   .wpe-b{flex-direction:column;gap:10px}
   .wpe-play,.wpe-cred{width:100%;justify-content:center;font-size:16px;padding:12px}
   .wpe-play span{justify-content:center}
+}
+/* FLIXORA Web sur téléphone : lecteur comme l'APK (boutons plus petits, rien de coupé) */
+@media (max-width:900px) and (pointer:coarse){
+  .wp-back{top:14px;left:12px}
+  .wp-bottom{left:12px;right:12px;bottom:8px}
+  .wp-ui button{width:42px;height:42px}
+  .wp-ui svg{width:26px;height:26px}
+  .wp-row{gap:2px;margin-top:6px}
+  .wp-title{font-size:14px;padding:0 4px}
+  .wp-vol input,.wp-vol:hover input{display:none}
+  .wp-qb{height:26px!important;font-size:13px;margin:0 4px}
+  .wp-ui button:hover{transform:none}
+}
+@media (max-width:900px) and (pointer:coarse) and (orientation:portrait){
+  .wp-title{display:none}
+  .wp-row{justify-content:space-between}
+  .wp-ui button{width:36px;height:36px}
+  .wp-ui svg{width:23px;height:23px}
+  #wp.endon #wpv{left:0;top:0;width:100vw;height:30vh;border-radius:0;box-shadow:none}
+  #wp.endon .wpe-art{display:none}
+  #wp.endon .wpe-info{bottom:auto;top:calc(30vh + 16px);right:68px}
+  #wp.endon .wpe-row{bottom:2vh}
+  #wp.endon .wpe-x{top:calc(30vh + 12px);right:14px}
 }
 .wpe-row{position:absolute;left:2.4vw;right:0;bottom:4vh}
 .wpe-row b{display:block;font-size:20px;margin:0 0 10px 2px}
@@ -1433,7 +1456,7 @@ var WebPlayer = (function(){
     var multi = (f.it.seasons || []).length > 1;
     $('wpTitle').innerHTML = '<b>' + esc(f.it.title) + '</b>' + (f.s ? '&nbsp; ' + (multi ? 'S' + f.s.n + ':' : '') + 'É' + f.e.n + '&nbsp; ' + esc(f.e.title) : '');
     $('wpNext').style.display = nextEp ? '' : 'none'; $('wpEps').style.display = f.s ? '' : 'none';
-    el.classList.add('on'); stopHero();
+    el.classList.add('on'); stopHero(); phoneFull();
     if (f.e.ac && !/^(aac|mp3|opus|vorbis|flac)$/.test(String(f.e.ac).split(',')[0]) && window.DESKTOP) {
       // son pas lisible par le navigateur (E-AC3, AC3, DTS…) : FLIXORA PC le convertit pendant la lecture
       msg('Préparation du son…'); showUi(); goLive(); return;
@@ -1458,10 +1481,15 @@ var WebPlayer = (function(){
     trailerMode = true; live = false; cur = null; el.classList.add('trailer'); nextEp = null; hideNext();
     $('wpTitle').innerHTML = '<b>' + esc(title) + '</b>&nbsp; Bande-annonce';
     $('wpNext').style.display = 'none'; $('wpEps').style.display = 'none';
-    el.classList.add('on'); stopHero(); v.src = url; v.play().catch(function(){}); msg('Chargement…'); showUi();
+    el.classList.add('on'); stopHero(); phoneFull(); v.src = url; v.play().catch(function(){}); msg('Chargement…'); showUi();
   }
   function playNext(){ if (!nextEp) return; var n = nextEp; if (cur && D() && D() - T() < 60) App.saveProgress(cur, item.id, D() * 1000, D() * 1000); else save(); cur = null; open(n.id); }
-  function close(){ if (!el) return; clearTimeout(watchT); hideEnd(); save(); v.pause(); v.removeAttribute('src'); v.load(); el.classList.remove('on'); panel(); if (document.fullscreenElement === el) document.exitFullscreen(); cur = null; refreshAll(); }
+  function phoneFull(){       // FLIXORA Web sur téléphone : plein écran en paysage, comme l'APK
+    if (window.App || !matchMedia('(pointer:coarse)').matches || document.fullscreenElement) return;
+    try { var fp = el.requestFullscreen && el.requestFullscreen({navigationUI: 'hide'});
+      if (fp && fp.then) fp.then(function(){ try { screen.orientation.lock('landscape').catch(function(){}); } catch(e) {} }).catch(function(){}); } catch(e) {}
+  }
+  function close(){ if (!el) return; clearTimeout(watchT); hideEnd(); save(); v.pause(); v.removeAttribute('src'); v.load(); el.classList.remove('on'); panel(); try { screen.orientation.unlock(); } catch(e) {} if (document.fullscreenElement === el) document.exitFullscreen(); cur = null; refreshAll(); }
   function panel(title, rows){
     var p = $('wpP');
     if (!title) { p.classList.remove('on'); return; }
