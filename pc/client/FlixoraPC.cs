@@ -97,7 +97,8 @@ namespace Flixora
     class MainForm : Form
     {
         static readonly Color BG = Color.FromArgb(14, 14, 16), PANEL = Color.FromArgb(28, 28, 32),
-            RED = Color.FromArgb(229, 9, 20), TXT = Color.FromArgb(242, 242, 243), DIM = Color.FromArgb(161, 161, 170);
+            RED = Color.White,   // noir et blanc, comme le logo
+            TXT = Color.FromArgb(242, 242, 243), DIM = Color.FromArgb(161, 161, 170);
 
         Label status, title;
         TextBox codeBox;
@@ -226,7 +227,7 @@ namespace Flixora
             b.FlatStyle = FlatStyle.Flat;
             b.FlatAppearance.BorderSize = 0;
             b.BackColor = primary ? RED : BG;
-            b.ForeColor = primary ? Color.White : DIM;
+            b.ForeColor = primary ? Color.Black : DIM;
             b.Font = new Font("Segoe UI Semibold", primary ? 11f : 9f);
             b.Cursor = Cursors.Hand;
             return b;
@@ -631,7 +632,7 @@ namespace Flixora
 
             wait = new Label();
             wait.Text = "FLIXORA";
-            wait.ForeColor = Color.FromArgb(229, 9, 20);
+            wait.ForeColor = Color.White;
             wait.BackColor = Color.Black;
             wait.Font = new Font("Segoe UI", 34f, FontStyle.Bold);
             wait.TextAlign = ContentAlignment.MiddleCenter;

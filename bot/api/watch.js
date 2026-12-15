@@ -10,9 +10,9 @@ function page(res, code, body) {
   res.setHeader('Cache-Control', 'no-store');
   res.send('<!doctype html><html lang=fr><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><title>FLIXORA</title>' +
     '<style>body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#0b0b0d;color:#eee;font:16px system-ui,Segoe UI,sans-serif}' +
-    '.c{max-width:420px;padding:28px;text-align:center}img{width:84px;height:84px}h1{color:#e50914;letter-spacing:2px;margin:10px 0 4px}h2{margin:18px 0 6px;font-size:22px}' +
-    'p{color:#aaa;line-height:1.5}a.b{display:block;margin:12px 0;padding:15px;border-radius:8px;text-decoration:none;font-weight:700;color:#fff;background:#e50914}' +
-    'a.g{background:#2a2a2e}small{color:#666}</style><div class=c><img src="/icone.png" alt=""><h1>FLIXORA</h1>' + body + '</div></html>');
+    '.c{max-width:420px;padding:28px;text-align:center}img{width:84px;height:84px}h1{color:#fff;letter-spacing:2px;margin:10px 0 4px}h2{margin:18px 0 6px;font-size:22px}' +
+    'p{color:#aaa;line-height:1.5}a.b{display:block;margin:12px 0;padding:15px;border-radius:8px;text-decoration:none;font-weight:700;color:#000;background:#fff}' +
+    'a.g{background:#2a2a2e;color:#fff}small{color:#666}</style><div class=c><img src="/icone.png" alt=""><h1>FLIXORA</h1>' + body + '</div></html>');
 }
 
 module.exports = async (req, res) => {
