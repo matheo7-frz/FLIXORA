@@ -70,7 +70,7 @@ function catalogPage(items, page, kind) {
 function guide() {
   return { embeds: [{ title: '📁 Guide FLIXORA', color: D.RED, fields: [
     { name: '1. Avoir l\'accès', value: 'Clique **🔑 Demander l\'accès**. Une fois accepté, tu reçois un message privé du bot.' },
-    { name: '2. Installer', value: '📱 [FLIXORA.apk](https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.apk) pour Android · 🌐 [FLIXORA Web](https://flixora-bot-discord.vercel.app/) pour iPhone, Mac, PC et tablette (dans le navigateur)' },
+    { name: '2. Installer', value: '📱 [FLIXORA.apk](https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.apk) pour Android · 💻 [FLIXORA.exe](https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.exe) pour PC Windows · 🌐 [FLIXORA Web](https://flixora-bot-discord.vercel.app/) pour iPhone, Mac et tablette' },
     { name: '3. Se connecter', value: 'Dans l\'appli, appuie sur « Se connecter avec Discord ». Pas de clé, pas de code : ça marche en Wi-Fi, en 4G et en 5G.' },
     { name: '4. Regarder', value: 'Ton téléphone et ton PC sont reliés : tu reprends là où tu t\'es arrêté. Note les films 👍 pour aider les autres.' },
     { name: 'Un film manque ?', value: 'Clique **📝 Faire une demande d\'ajout**.' }
@@ -142,7 +142,7 @@ function welcome() {
     embeds: [{
       author: { name: 'FLIXORA', icon_url: 'https://flixora-bot-discord.vercel.app/icone.png' },
       title: 'Tu es accepté ! Bienvenue sur FLIXORA 🍿', color: D.RED,
-      description: '**1.** Sur Android : installe l\'appli FLIXORA. Sur iPhone, Mac, PC ou tablette : ouvre **FLIXORA Web**.\n' +
+      description: '**1.** Android : installe l\'appli. PC Windows : installe FLIXORA.exe. iPhone, Mac ou tablette : ouvre **FLIXORA Web**.\n' +
         '**2.** Appuie sur **Se connecter avec Discord**.\n' +
         '**3.** C\'est tout : tes films et séries, en Wi-Fi, en 4G ou en 5G.\n\n' +
         'Pas de clé, pas de code. Ton téléphone et ton PC sont reliés à ton compte Discord : tu reprends là où tu t\'es arrêté.',
@@ -151,6 +151,7 @@ function welcome() {
     }],
     components: [{ type: 1, components: [
       { type: 2, style: 5, label: 'Télécharger pour Android', url: dl('FLIXORA.apk'), emoji: { name: '📱' } },
+      { type: 2, style: 5, label: 'Télécharger pour PC', url: dl('FLIXORA.exe'), emoji: { name: '💻' } },
       { type: 2, style: 5, label: 'FLIXORA Web', url: 'https://flixora-bot-discord.vercel.app/', emoji: { name: '🌐' } }] }]
   };
 }

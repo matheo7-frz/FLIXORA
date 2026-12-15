@@ -85,7 +85,7 @@ jobs:
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" pc-update
           # retirer le programme PC de toutes les anciennes versions publiques
           gh release list -R "${{ github.repository }}" --limit 300 --json tagName -q '.[].tagName' | while read t; do
-            for a in FLIXORA_PC.pyw FLIXORA_PC.pyw.sig FLIXORA.exe; do   # FLIXORA.exe n'existe plus : remplacé par FLIXORA Web gh release delete-asset "$t" "$a" -y -R "${{ github.repository }}" >/dev/null 2>&1 || true; done
+            for a in FLIXORA_PC.pyw FLIXORA_PC.pyw.sig; do gh release delete-asset "$t" "$a" -y -R "${{ github.repository }}" >/dev/null 2>&1 || true; done
           done
 
       - name: Publier
@@ -96,6 +96,41 @@ jobs:
           body: |
             FLIXORA 1.0.${{ github.run_number }}
             Téléphone : FLIXORA.apk
-            iPhone, Mac, PC, tablette : FLIXORA Web → https://flixora-bot-discord.vercel.app/
+            PC Windows : FLIXORA.exe
+            iPhone, Mac, tablette : FLIXORA Web → https://flixora-bot-discord.vercel.app/
           files: |
             FLIXORA.apk
+
+  windows:
+    needs: construire
+    if: github.repository == 'matheo7-frz/FLIXORA'
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: Construire FLIXORA.exe (appli PC pour les invités)
+        shell: pwsh
+        run: |
+          # moteur d'affichage de Windows (WebView2) : rangé DANS FLIXORA.exe, pas de navigateur
+          $idx = Invoke-RestMethod https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/index.json
+          $ver = ($idx.versions | Where-Object { $_ -notmatch '-' })[-1]
+          Write-Host "WebView2 $ver"
+          Invoke-WebRequest "https://api.nuget.org/v3-flatcontainer/microsoft.web.webview2/$ver/microsoft.web.webview2.$ver.nupkg" -OutFile wv2.zip
+          Expand-Archive wv2.zip -DestinationPath wv2
+          $lib = (Get-ChildItem wv2\lib -Directory | Where-Object { $_.Name -like 'net4*' } | Sort-Object Name | Select-Object -Last 1).FullName
+          $core = Join-Path $lib "Microsoft.Web.WebView2.Core.dll"
+          $wf = Join-Path $lib "Microsoft.Web.WebView2.WinForms.dll"
+          $loader = "wv2\runtimes\win-x64\native\WebView2Loader.dll"
+          foreach ($f in @($core, $wf, $loader)) { if (!(Test-Path $f)) { Write-Error "manque $f"; exit 1 } }
+          $fw = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319"
+          & "$fw\csc.exe" /nologo /target:winexe /optimize+ /platform:x64 /out:FLIXORA.exe /win32icon:pc\flixora.ico `
+            /r:System.Windows.Forms.dll /r:System.Drawing.dll /r:"$fw\System.Web.Extensions.dll" `
+            "/r:$core" "/r:$wf" `
+            "/resource:$core,wv2.core" "/resource:$wf,wv2.winforms" "/resource:$((Resolve-Path $loader).Path),wv2.loader" `
+            pc\client\FlixoraPC.cs
+          if (!(Test-Path FLIXORA.exe)) { exit 1 }
+          Write-Host ("FLIXORA.exe : {0:N0} octets" -f (Get-Item FLIXORA.exe).Length)
+      - name: Ajouter à la version
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v1.0.${{ github.run_number }}
+          files: FLIXORA.exe
