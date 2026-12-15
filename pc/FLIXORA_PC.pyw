@@ -6431,17 +6431,22 @@ class DiscordBot:
             b["seen"] = now
             save_config(self.cfg)
             return
-        new = [it for it in items if it.get("id") not in seen][:5]
+        loop = asyncio.get_event_loop()
+        try:
+            await loop.run_in_executor(None, self._news_fix)     # cartes sans affiche : refaites quand les infos arrivent
+        except Exception as e:
+            self.log("nouveautés à compléter (%s)" % str(e)[:80])
+        # on attend que l'affiche et les infos soient trouvées sur Internet (30 min au plus)
+        new = [it for it in items if it.get("id") not in seen and self._news_ready(it)][:5]
         if not new:
             return
-        loop = asyncio.get_event_loop()
         for it in new:
             try:
                 await loop.run_in_executor(None, self._post_new, it)
             except Exception as e:
                 self.log("nouveauté non annoncée (%s)" % str(e)[:80])
             seen.add(it.get("id"))
-        b["seen"] = list(seen | set(now)) if len(new) < 5 else list(seen)
+        b["seen"] = list(seen & set(now) | set(x.get("id") for x in new))
         save_config(self.cfg)
         try:
             await self._panel()
@@ -6496,7 +6501,43 @@ class DiscordBot:
         save_config(self.cfg)
         self.log("Nouveautés Discord refaites : %d ancienne(s) carte(s) retirée(s), %d remise(s) avec ton affiche" % (len(old), len(again)))
 
-    def _post_new(self, it):
+    def _news_ready(self, it):
+        p = self.server.library.images.get(it.get("id"))
+        if p and os.path.isfile(p):
+            return True
+        added = float(it.get("added") or 0)
+        added = added / 1000 if added > 1e12 else added
+        return not added or time.time() - added > 1800
+
+    def _news_fix(self):
+        """cartes de ✨・nouveautés postées sans affiche : refaites (sans re-notifier) dès que l'affiche est trouvée"""
+        g = self.guild()
+        chans = self.rest("GET", "/guilds/%s/channels" % g["guild"]) or []
+        ch = next((c["id"] for c in chans if c.get("name") == "✨・nouveautés"), None)
+        if not ch:
+            return
+        me = (self.rest("GET", "/users/@me") or {}).get("id")
+        by = {norm(it.get("title", "")): it for it in self._items()}
+        done = 0
+        for m in self.rest("GET", "/channels/%s/messages?limit=40" % ch) or []:
+            if done >= 3 or (m.get("author") or {}).get("id") != me:
+                continue
+            e = (m.get("embeds") or [{}])[0]
+            if e.get("image") or e.get("thumbnail"):
+                continue
+            mt = re.search(r"\*\*Titre :\*\* (.+)", e.get("description") or "")
+            it = by.get(norm(mt.group(1).strip())) if mt else None
+            p = it and self.server.library.images.get(it.get("id"))
+            if not it or not p or not os.path.isfile(p):
+                continue
+            self.rest("DELETE", "/channels/%s/messages/%s" % (ch, m["id"]))
+            self._post_new(it, ping=False)
+            done += 1
+            time.sleep(1)
+        if done:
+            self.log("Nouveautés Discord : %d carte(s) complétée(s) avec l'affiche" % done)
+
+    def _post_new(self, it, ping=True):
         """carte « Nouveau film / Nouvelle série disponible ! » dans ✨・nouveautés, avec TON affiche (façon HeiwaStream)"""
         g = self.guild()
         gid = g.get("guild")
@@ -6506,7 +6547,7 @@ class DiscordBot:
         if not ch:
             return
         roles = self.rest("GET", "/guilds/%s/roles" % gid) if gid else []
-        ping = next((r["id"] for r in roles or [] if r.get("name") == "🔔 Nouveautés"), None)
+        ping = next((r["id"] for r in roles or [] if r.get("name") == "🔔 Nouveautés"), None) if ping else None
         serie = it.get("type") == "serie"
         lines = ["**Titre :** %s" % it.get("title", "?")]
         if it.get("genres"):
