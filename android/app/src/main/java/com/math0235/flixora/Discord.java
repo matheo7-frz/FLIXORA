@@ -36,7 +36,24 @@ public class Discord {
 
     static String info(Context c) { return Store.prefs(c).getString("discord", ""); }
 
-    static void logout(Context c) { Store.prefs(c).edit().remove("discord").apply(); }
+    static void logout(Context c) { Store.prefs(c).edit().remove("discord").remove("dc_tok").remove("dc_prof_t").apply(); }
+
+    /** remet à jour ta photo, ta bannière et ta déco Discord (toutes les 6 h, en arrière-plan) ; cb reçoit le profil */
+    static void refresh(final Context c, final boolean force, final Done cb) {
+        final String tok = Store.prefs(c).getString("dc_tok", "");
+        if (tok.isEmpty() || info(c).isEmpty()) return;
+        long last = Store.prefs(c).getLong("dc_prof_t", 0);
+        if (!force && System.currentTimeMillis() - last < 6 * 3600 * 1000L) return;
+        Store.prefs(c).edit().putLong("dc_prof_t", System.currentTimeMillis()).apply();
+        new Thread(new Runnable() { public void run() {
+            try {
+                String old = new JSONObject(info(c)).optString("id");
+                fetch(c, tok, new Done() { public void done(String json, String err) {
+                    try { if (json != null && new JSONObject(json).optString("id").equals(old)) cb.done(json, null); } catch (Exception ignored) { }
+                } });
+            } catch (Exception ignored) { }
+        } }).start();
+    }
 
     static void login(final Activity a, final Done cb) {
         if (CLIENT_ID.isEmpty()) {
@@ -60,6 +77,8 @@ public class Discord {
                 final String token = u.getQueryParameter("access_token");
                 if (token == null) { cb.done(null, "Connexion Discord annulée"); return true; }
                 lastToken = token;
+                // gardé dans le téléphone (accès « identify » seulement) : sert à remettre ton profil à jour tout seul
+                Store.prefs(a).edit().putString("dc_tok", token).putLong("dc_tok_t", System.currentTimeMillis()).apply();
                 new Thread(new Runnable() { public void run() { fetch(a, token, cb); } }).start();
                 return true;
             }

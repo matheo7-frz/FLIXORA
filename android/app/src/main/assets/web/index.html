@@ -2920,6 +2920,8 @@ function shopHtml(){
     '<p style="color:var(--dim);font-size:13px;margin:10px 0 6px;line-height:1.4;text-align:center">+5 tickets par film ou épisode regardé jusqu\'au bout, +2 chaque jour.</p>';
   // photo et bannière : celles de Discord, ou une image à toi (gratuit)
   var mini = function(src){ return '<span class="shop-ic"><span class="pp pp-mini"><img src="' + esc(src) + '" alt=""></span></span>'; };
+  if (DISCORD && (App.refreshDiscord || DISCORD.kind === 'web')) h += '<div style="text-align:center;margin-top:10px"><button class="btn grey" onclick="' + (App.refreshDiscord ? 'App.refreshDiscord();toast(\'Mise à jour depuis Discord…\')' : 'discordLogout()') + '">' + DISCORD_IC + ' Actualiser depuis Discord</button></div>' +
+    '<p style="color:var(--dim);font-size:12px;margin:6px 0 0;text-align:center">Tu as changé ta photo, ta bannière ou ta déco sur Discord ? Appuie ici.</p>';
   h += '<h3 style="margin-top:14px">Photo de profil</h3>';
   h += '<div class="shop-i">' + mini(DISCORD && DISCORD.avatar ? DISCORD.avatar : 'logo.png') + '<span class="shop-n">' + (DISCORD && DISCORD.avatar ? 'Ma photo Discord' : 'Logo FLIXORA') + '</span>' +
     '<button class="btn ' + (!FUN.pimg ? 'grey' : 'white') + '" onclick="FUN.pimg=\'\';saveFun();applyLook();render();refreshSheet()">' + (!FUN.pimg ? 'Équipé' : 'Équiper') + '</button></div>';

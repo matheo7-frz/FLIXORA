@@ -114,6 +114,10 @@ public class MainActivity extends Activity {
     }
     String posterFor = "";
     boolean pickForFun = false;
+    /** profil Discord remis à jour (photo, bannière, déco) : la page se redessine sans rien dire */
+    final Discord.Done profileDone = new Discord.Done() { public void done(String json, String err) {
+        if (json != null) js("window.onDiscordSilent && onDiscordSilent(" + JSONObject.quote(json) + ");window.applyLook && applyLook();window.render && render();window.refreshSheet && refreshSheet()");
+    } };
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -228,6 +232,7 @@ public class MainActivity extends Activity {
         web.onResume();
         if (!firstResume) js("window.onAppResume && onAppResume()");
         firstResume = false;
+        Discord.refresh(this, false, profileDone);
         // même compte sur le PC ou un autre téléphone : « Reprendre » et « Ma liste » à jour tout de suite
         Store.pullFromPcAsync(this, new Runnable() { public void run() { js("window.onAppResume && onAppResume()"); } });
         autoSync.run();
@@ -333,6 +338,10 @@ public class MainActivity extends Activity {
                 js("onDiscord(null," + JSONObject.quote(e.getMessage() == null ? "Connexion impossible" : e.getMessage()) + ")");
             }
         }
+
+        /** « Actualiser depuis Discord » : reprend tout de suite ta photo, ta bannière et ta déco */
+        @JavascriptInterface
+        public void refreshDiscord() { Discord.refresh(MainActivity.this, true, profileDone); }
 
         /** Personnaliser : photo de profil ou bannière perso (à la place de celles de Discord) */
         @JavascriptInterface
