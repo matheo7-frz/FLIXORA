@@ -662,6 +662,11 @@ def cf_start(log=None, on_url=None):
                     m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", line)
                     if m:
                         pending = m.group(0)    # pas encore utilisable : on attend que le tunnel soit branché
+                    if log and re.search(r"\b(ERR|WRN)\b", line) and not re.search(r"(?i)cert\.pem|origincert|update", line):
+                        k = re.sub(r"^\S+\s+", "", line.strip())[:140]
+                        if k != CF.get("lasterr"):    # erreurs de Cloudflare dans le journal (sans répéter la même)
+                            CF["lasterr"] = k
+                            log("Cloudflare : " + k)
                     if pending and pending != CF["url"] and re.search(r"(?i)registered tunnel connection", line):
                         CF["url"] = PUBLIC_URL = pending
                         wait = 5
@@ -673,6 +678,8 @@ def cf_start(log=None, on_url=None):
                             except Exception:
                                 pass
                 pr.wait()
+                if log and CF["on"]:
+                    log("Accès par Internet : le tunnel Cloudflare s'est arrêté (code %s), il redémarre…" % pr.returncode)
             except Exception as e:
                 if log:
                     log("Accès par Internet : %s" % str(e)[:80])
