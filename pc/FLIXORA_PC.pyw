@@ -3110,6 +3110,19 @@ class Handler(BaseHTTPRequestHandler):
                 keys[code] = {"who": "Discord " + code.split(":")[1][-4:], "t": time.time(), "kind": "invite",
                               "acc_id": code.split(":")[1], "discord": code.split(":")[1]}
                 save_config(self.app.cfg)
+            k0 = keys.get(code) or {}
+            if str(k0.get("who", "")).startswith("Discord ") and not k0.get("named"):
+                k0["named"] = True                  # le vrai pseudo Discord, une fois (en arrière-plan)
+                def _name(k0=k0, uid=code.split(":")[1]):
+                    try:
+                        u = self.app.bot.rest("GET", "/users/%s" % uid) or {}
+                        n = u.get("global_name") or u.get("username")
+                        if n:
+                            k0["who"] = n
+                            save_config(self.app.cfg)
+                    except Exception:
+                        k0["named"] = False
+                threading.Thread(target=_name, daemon=True).start()
         k = (self.app.cfg.get("keys") or {}).get(code)
         if k is None:
             return False
