@@ -48,15 +48,7 @@ module.exports = async (req, res) => {
       return done;
     });
 
-    await step('nouveautes', async () => {
-      const c = ch('✨・nouveautés'); if (!c || !items.length) return 'rien';
-      const seen = new Set((await lastBot(c, 100)).flatMap(m => (m.embeds || []).map(e => e.title)));
-      const notif = roles.find(r => r.name === '🔔 Nouveautés');
-      const nw = items.filter(i => Date.now() - ms(i.added) < 3 * DAY && !seen.has(i.title)).sort((a, b) => ms(a.added) - ms(b.added)).slice(0, 5);
-      for (const it of nw) await D.api('POST', '/channels/' + c.id + '/messages', skin({ content: (notif ? '<@&' + notif.id + '> ' : '') + '🍿 **Nouveau sur FLIXORA !**',
-        allowed_mentions: { roles: notif ? [notif.id] : [] }, embeds: [cardOf(it)] }));
-      return nw.map(i => i.title);
-    });
+    // les nouveautés sont postées par ton PC (il a tes affiches) : voir _post_new dans FLIXORA_PC.pyw
 
     await step('film_du_jour', () => daily('🎲・film-du-jour', () => {
       const l = items.filter(i => i.desc); if (!l.length) return null;

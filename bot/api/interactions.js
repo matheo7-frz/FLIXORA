@@ -319,7 +319,7 @@ const SLOW_BTN = ['flx:ticket', 'flx:install', 'flx:new', 'flx:top', 'flx:cont',
 const SLOW_MODAL = ['flx:searchq', 'flx:reqm', 'flx:quizm'];
 function isSlow(i) {
   if (i.type === 2) return SLOW_CMD.includes(i.data.name);
-  if (i.type === 3) return SLOW_BTN.includes(i.data.custom_id) || i.data.custom_id.startsWith('flx:catp:');
+  if (i.type === 3) return SLOW_BTN.includes(i.data.custom_id) || i.data.custom_id.startsWith('flx:catp:') || i.data.custom_id.startsWith('flx:watch:');
   if (i.type === 5) return SLOW_MODAL.includes(i.data.custom_id) || i.data.custom_id.startsWith('flx:quizm:');
   return false;
 }
@@ -462,6 +462,12 @@ async function handle(i, res) {
       if (id.startsWith('flx:radd:') || id.startsWith('flx:rno:')) return requestDone(res, i, id.startsWith('flx:radd:'), id.split(':')[2]);
       const items = (await D.catalog()).items || [];
       if (id.startsWith('flx:cat:')) return say(res, null, catalogPage(items, 0, ''));
+      if (id.startsWith('flx:watch:')) {                      // bouton « Regarder » des cartes de nouveautés
+        const it = items.find(x => x.id === id.slice(10));
+        if (!it) return say(res, 'Ce titre n\'est plus sur FLIXORA (ou la liste se charge : reclique dans 2 secondes).');
+        if (!(await canWatch())) return say(res, '🔒 Pour regarder **' + it.title + '**, il faut d\'abord l\'accès FLIXORA.', { components: [row(btn('Demander l\'accès', 'flx:acces', 4, '🔑'))] });
+        return say(res, null, { embeds: [card(it)], components: await watchRows([it]) });
+      }
       if (id.startsWith('flx:catp:')) { const [, , k, pg] = id.split(':'); return reply(res, { type: 7, data: catalogPage(items, Number(pg) || 0, k === 'all' ? '' : k) }); }
       if (id === 'flx:random') {
         if (!items.length) return say(res, 'La liste se charge, reclique dans 2 secondes.');

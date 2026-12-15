@@ -6338,15 +6338,12 @@ class DiscordBot:
         new = [it for it in items if it.get("id") not in seen][:5]
         if not new:
             return
-        ch = await self._channel()
+        loop = asyncio.get_event_loop()
         for it in new:
-            if ch:
-                e = self._card(it)
-                e.title = "🆕 Nouveau sur FLIXORA : " + it.get("title", "")
-                f = self._poster(it, "affiche.jpg")
-                if f:
-                    e.set_image(url="attachment://affiche.jpg")
-                await ch.send(embed=e, file=f) if f else await ch.send(embed=e)
+            try:
+                await loop.run_in_executor(None, self._post_new, it)
+            except Exception as e:
+                self.log("nouveauté non annoncée (%s)" % str(e)[:80])
             seen.add(it.get("id"))
         b["seen"] = list(seen | set(now)) if len(new) < 5 else list(seen)
         save_config(self.cfg)
@@ -6354,6 +6351,49 @@ class DiscordBot:
             await self._panel()
         except Exception:
             pass
+
+    def _post_new(self, it):
+        """carte « Nouveau film / Nouvelle série disponible ! » dans ✨・nouveautés, avec TON affiche (façon HeiwaStream)"""
+        g = self.guild()
+        gid = g.get("guild")
+        chans = self.rest("GET", "/guilds/%s/channels" % gid) if gid else []
+        ch = next((c["id"] for c in chans or [] if c.get("name") == "✨・nouveautés"), None) or \
+            next((c["id"] for c in chans or [] if "nouveaut" in c.get("name", "") and c.get("type") in (0, 5)), None) or self.channel_id()
+        if not ch:
+            return
+        roles = self.rest("GET", "/guilds/%s/roles" % gid) if gid else []
+        ping = next((r["id"] for r in roles or [] if r.get("name") == "🔔 Nouveautés"), None)
+        serie = it.get("type") == "serie"
+        lines = ["**Titre :** %s" % it.get("title", "?")]
+        if it.get("genres"):
+            lines.append("**Genres :** %s" % ", ".join((it.get("genres") or [])[:4]))
+        if it.get("year"):
+            lines.append("**Sortie :** %s" % it["year"])
+        if serie:
+            ss = it.get("seasons") or []
+            ne = sum(len(x.get("episodes") or []) for x in ss)
+            lines.append("**Saisons :** %d · %d épisode%s" % (len(ss), ne, "s" if ne > 1 else ""))
+        desc = (it.get("desc") or "").strip()
+        if desc:
+            desc = desc if len(desc) <= 330 else desc[:330].rsplit(" ", 1)[0] + "…"
+            lines.append("")
+            lines.append("\n".join("> " + x for x in desc.splitlines() if x.strip()))
+        e = {"color": self.RED, "author": {"name": "FLIXORA", "icon_url": "https://flixora-bot-discord.vercel.app/icone.png"},
+             "title": "Nouvelle série disponible !" if serie else "Nouveau film disponible !",
+             "description": "\n".join(lines), "footer": {"text": "Ajouté par math_0235"},
+             "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}
+        body = {"content": ("<@&%s>" % ping) if ping else "", "allowed_mentions": {"roles": [ping] if ping else []}, "embeds": [e],
+                "components": [{"type": 1, "components": [{"type": 2, "style": 2, "label": "Regarder la série" if serie else "Regarder le film",
+                                                           "custom_id": "flx:watch:" + str(it.get("id", ""))[:60], "emoji": {"name": "▶️"}}]}]}
+        files = None
+        p = self.server.library.images.get(it.get("id"))
+        if p and os.path.isfile(p) and os.path.getsize(p) < 8 * 1024 * 1024:
+            ext = os.path.splitext(p)[1].lower().lstrip(".") or "jpg"
+            ext = ext if ext in ("jpg", "jpeg", "png", "webp") else "jpg"
+            with open(p, "rb") as f:
+                files = [("affiche." + ext, f.read(), "image/" + ("jpeg" if ext == "jpg" else ext))]
+            e["image"] = {"url": "attachment://affiche." + ext}
+        self.rest("POST", "/channels/%s/messages" % ch, body, files=files)
 
     def _search(self, q):
         qn = norm(q)
