@@ -113,6 +113,7 @@ public class MainActivity extends Activity {
         runOnUiThread(new Runnable() { public void run() { Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show(); } });
     }
     String posterFor = "";
+    boolean pickForFun = false;
 
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
@@ -121,8 +122,14 @@ public class MainActivity extends Activity {
             if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
             final boolean banner = requestCode == PICK_BANNER;
             final android.net.Uri u = data.getData();
+            final boolean forFun = pickForFun; pickForFun = false;
             new Thread(new Runnable() { public void run() {
                 try {
+                    if (forFun) {      // compte Discord : la photo choisie va dans « Personnaliser »
+                        String img = EmailAccount.imageData(MainActivity.this, u, banner);
+                        js("window.onPickedImage && onPickedImage('" + (banner ? "banner" : "avatar") + "'," + JSONObject.quote(img) + ")");
+                        return;
+                    }
                     String info = EmailAccount.setImage(MainActivity.this, banner ? "banner" : "avatar",
                             EmailAccount.imageData(MainActivity.this, u, banner));
                     js("window.onProfile && onProfile(" + JSONObject.quote(info) + ")");
@@ -326,6 +333,10 @@ public class MainActivity extends Activity {
                 js("onDiscord(null," + JSONObject.quote(e.getMessage() == null ? "Connexion impossible" : e.getMessage()) + ")");
             }
         }
+
+        /** Personnaliser : photo de profil ou bannière perso (à la place de celles de Discord) */
+        @JavascriptInterface
+        public void pickImage(final String which) { pickForFun = true; pickProfile(which); }
 
         /** choisir sa photo de profil ou sa bannière dans la galerie */
         @JavascriptInterface
