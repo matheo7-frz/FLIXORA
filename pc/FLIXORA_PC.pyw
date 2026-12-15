@@ -563,6 +563,7 @@ def funnel_start(log=None):
     url = funnel_url()
     if url:
         PUBLIC_URL = url
+        CF["funnel"] = url
     elif log:
         log("Accès par Internet : %s" % out.strip()[:160])
     return url, (m.group(0) if m else "")
@@ -601,7 +602,7 @@ def funnel_stop():
 # ---- accès par Internet SANS Tailscale : tunnel Cloudflare gratuit, sans compte ----------------------------
 # Le PC télécharge cloudflared tout seul et ouvre une adresse https://….trycloudflare.com vers la porte Internet.
 # L'adresse change à chaque démarrage : elle est envoyée au bot Discord, et les applis la lui redemandent.
-CF = {"proc": None, "url": "", "on": False}
+CF = {"proc": None, "url": "", "on": False, "funnel": ""}
 
 
 def cloudflared_exe(log=None):
@@ -708,6 +709,8 @@ def all_hosts():
         hosts.append("%s:%d" % (dns, PORT))
     if PUBLIC_URL:
         hosts.append(PUBLIC_URL)          # par Internet : marche de partout, sans Tailscale
+    if CF.get("funnel") and CF["funnel"] not in hosts:
+        hosts.append(CF["funnel"])        # Tailscale Funnel en secours si Cloudflare ne répond pas
     return hosts
 
 
