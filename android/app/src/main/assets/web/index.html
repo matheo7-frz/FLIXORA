@@ -885,6 +885,9 @@ html:not(.desktop) #updNowBtn:has(.upd-dot.hidden){display:none}
 html:not(.desktop) header .name{font-size:26px}
 html:not(.desktop) body.on-sub header .name{font-size:22px}
 .dl-row2 .dl-txt b{white-space:normal;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.old-key{margin:128px 16px 0;padding:16px;border-radius:16px;background:linear-gradient(135deg,#b00710,#5a0a10);box-shadow:0 8px 24px #0008}
+.old-key b{font-size:18px}.old-key p{margin:6px 0 12px;font-size:14px;line-height:1.4;color:#f3f3f3}.old-key .btn{width:100%;justify-content:center}
+.old-key .btn svg{width:22px;height:22px}
 /* ---- codes secrets */
 .secret{display:flex;align-items:center;gap:14px;margin:8px 14px 16px;padding:14px 16px;border-radius:14px;background:linear-gradient(135deg,var(--red),#5a0a10);box-shadow:0 8px 24px #0008}
 .secret span svg{width:30px;height:30px;fill:#fff}.secret b{display:block;font-size:18px}.secret small{opacity:.9;font-size:14px}
@@ -1836,6 +1839,8 @@ function homeRows(){
   var items = avail(S.items);
   var off = isOffline();
   var h = off ? offlineCard() : linkCard();
+  if (App.needsDiscordAccess && App.needsDiscordAccess()) h = '<div class="old-key"><b>Reconnecte-toi avec Discord</b><p>Ce téléphone utilise une ancienne clé, qui ne marche plus. Appuie ici pour retrouver tous les films et séries.</p>' +
+    '<button class="btn white" onclick="App.discordConnect()">' + DISCORD_IC + ' Se connecter avec Discord</button></div>' + h;
   if (off) {
     h += row('Tes téléchargements', sorted(items));
     if (!items.length) h += '<div class="empty">Rien n\'est téléchargé sur ce téléphone pour l\'instant.<br>Avec du réseau, ouvre un film et appuie sur <b>Télécharger</b>.</div>';
@@ -2264,7 +2269,7 @@ function mePage(){
       '<div class="me-dl-go"><span>' + IC.dl + '</span>Voir ce que tu peux télécharger</div></div></div>';
   }
   h += '<div class="menu">' +
-    (DISCORD && DISCORD.kind !== 'pc' ? '' : '<button class="dc-btn" onclick="App.discordLogin()"><span class="mi">' + DISCORD_IC + '</span><span>Se connecter avec Discord<small>Ton pseudo et ta photo Discord dans FLIXORA</small></span>' + IC.chev + '</button>') +
+    ((DISCORD && DISCORD.kind !== 'pc') && !(App.needsDiscordAccess && App.needsDiscordAccess()) ? '' : '<button class="dc-btn" onclick="App.discordLogin()"><span class="mi">' + DISCORD_IC + '</span><span>Se connecter avec Discord<small>Ton pseudo et ta photo Discord dans FLIXORA</small></span>' + IC.chev + '</button>') +
     (false ? '<button onclick="openSend()"><span class="mi">' + IC.dl.replace('M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z','M5 20h14v-2H5zm0-10h4v6h6v-6h4l-7-7z') + '</span><span>Gérer mes films et séries<small>Envoie des vidéos sur ton PC ou ta clé USB, crée une série</small></span>' + IC.chev + '</button>' : '') +
     (App.isOwner && App.isOwner() && App.listInvites ? '<button onclick="openInvites()"><span class="mi">' + IC.user + '</span><span>Inviter et gérer les accès<small>Invite quelqu\'un, vois tes invités, retire un accès</small></span>' + IC.chev + '</button>' : '') +
     (DISCORD && DISCORD.kind === 'email' && App.pickProfile ? '<button onclick="App.pickProfile(\'avatar\')"><span class="mi">' + IC.user + '</span><span>Changer ma photo de profil<small>Choisis une image dans ta galerie</small></span>' + IC.chev + '</button>' +
@@ -2350,6 +2355,7 @@ function doInvite(){
 }
 function setMsg(t, ok){ var m = $('connMsg'); if (!m) return; m.textContent = t; m.className = 'msg' + (ok === true ? ' ok' : ok === false ? ' err' : ''); }
 window.onConnect = function(ok, text){
+  if (!$('connMsg') && text) toast(text);
   setMsg(text, ok);
   if (ok) setTimeout(function(){ load(); closeAllSheets(); render(); }, 700);
 };

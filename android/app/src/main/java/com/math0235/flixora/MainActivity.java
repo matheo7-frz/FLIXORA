@@ -401,15 +401,15 @@ public class MainActivity extends Activity {
             } });
         }
 
+        /** « Se connecter avec Discord » partout : profil ET accès aux films (plus jamais d'ancienne clé) */
         @JavascriptInterface
-        public void discordLogin() {
-            ui.post(new Runnable() { public void run() {
-                Discord.login(MainActivity.this, new Discord.Done() {
-                    public void done(String json, String err) {
-                        js("window.onDiscord && onDiscord(" + JSONObject.quote(json == null ? "null" : json) + "," + JSONObject.quote(err == null ? "" : err) + ")");
-                    }
-                });
-            } });
+        public void discordLogin() { discordConnect(); }
+
+        /** ce téléphone utilise encore une ancienne clé (refusée par le PC) : il faut se reconnecter avec Discord */
+        @JavascriptInterface
+        public boolean needsDiscordAccess() {
+            String c = Store.code(MainActivity.this);
+            return c != null && !c.isEmpty() && !c.startsWith("dc:");
         }
 
 
