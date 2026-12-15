@@ -6104,9 +6104,18 @@ class DiscordBot:
         gs = self.rest("GET", "/users/@me/guilds") or []
         if not gs:
             raise RuntimeError("le bot n'est sur aucun serveur")
-        gid = gs[0]["id"]
+        gid, chans = gs[0]["id"], None
+        for gg in gs:                          # le serveur qui a le salon #flixora-donnees (comme le bot)
+            try:
+                cs = self.rest("GET", "/guilds/%s/channels" % gg["id"]) or []
+            except Exception:
+                continue
+            if any(c.get("name") == "flixora-donnees" for c in cs):
+                gid, chans = gg["id"], cs
+                break
         roles = self.rest("GET", "/guilds/%s/roles" % gid) or []
-        chans = self.rest("GET", "/guilds/%s/channels" % gid) or []
+        if chans is None:
+            chans = self.rest("GET", "/guilds/%s/channels" % gid) or []
         g.update({"guild": gid, "role": next((r["id"] for r in roles if r.get("name") == "FLIXORA" and not r.get("managed")), ""),
                   "friends": next((r["id"] for r in roles if r.get("name") == "Amis FLIXORA" and not r.get("managed")), ""),
                   "data": next((c["id"] for c in chans if c.get("name") == "flixora-donnees"), ""), "at": time.time()})
@@ -6146,7 +6155,8 @@ class DiscordBot:
         """envoie au bot cloud le catalogue (pour qu'il réponde PC éteint) et « en train de regarder »"""
         last = ""
         while True:
-            time.sleep(30)
+            self._push_now.wait(30)               # toutes les 30 s, ou tout de suite quand l'adresse Internet change
+            self._push_now.clear()
             if not (self.token() and self.cloud()):
                 continue
             try:
@@ -6161,6 +6171,12 @@ class DiscordBot:
                 self._now_watching()
             except Exception:
                 pass
+
+    _push_now = threading.Event()
+    _sent_url = ""
+
+    def push_soon(self):
+        self._push_now.set()
 
     def _push_catalog(self, last):
         rv = reviews_summary()
@@ -6183,6 +6199,9 @@ class DiscordBot:
             return last
         g = self.guild()
         if not g.get("data"):
+            if not g.get("warned"):
+                g["warned"] = True
+                self.log("salon #flixora-donnees introuvable : l'adresse du PC n'est pas envoyée au bot (refais /installer)")
             return last
         m = self.rest("POST", "/channels/%s/messages" % g["data"], {"content": "Catalogue FLIXORA (%d titres)" % len(items)},
                       files=[("catalogue.json", blob, "application/json")])
@@ -6191,6 +6210,9 @@ class DiscordBot:
         old = b.get("data_msg")
         b["data_msg"] = m.get("id")
         save_config(self.cfg)
+        if PUBLIC_URL and PUBLIC_URL != self._sent_url:
+            self._sent_url = PUBLIC_URL
+            self.log("✓ Adresse Internet envoyée au bot : " + PUBLIC_URL)
         if old:
             try:
                 self.rest("DELETE", "/channels/%s/messages/%s" % (g["data"], old))
@@ -7066,7 +7088,13 @@ class FlixoraServer:
             threading.Thread(target=_fun, daemon=True).start()
         if self.cfg.get("cloud_tunnel", True):
             # accès Internet par Cloudflare, sans rien installer
-            cf_start(self.event, lambda u: self.library.scan())
+            def _new_url(u):
+                self.library.scan()
+                try:
+                    self.bot.push_soon()          # le bot connaît la nouvelle adresse tout de suite
+                except Exception:
+                    pass
+            cf_start(self.event, _new_url)
         threading.Thread(target=self._discovery, daemon=True).start()
         threading.Thread(target=self.peers.loop, daemon=True).start()
         threading.Thread(target=self.dav.loop, daemon=True).start()
