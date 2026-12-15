@@ -636,20 +636,33 @@ def cf_start(log=None, on_url=None):
     def run():
         global PUBLIC_URL
         wait = 5
+        proto = "http2"          # passe par le port 443 normal (QUIC/UDP est souvent bloqué par les box)
         while CF["on"]:
             exe = cloudflared_exe(log)
             if not exe:
                 time.sleep(300)
                 continue
             try:
-                pr = subprocess.Popen([exe, "tunnel", "--no-autoupdate", "--url", "http://127.0.0.1:%d" % PUBLIC_PORT],
+                pr = subprocess.Popen([exe, "tunnel", "--no-autoupdate", "--protocol", proto,
+                                       "--url", "http://127.0.0.1:%d" % PUBLIC_PORT],
                                       stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True, errors="ignore",
                                       creationflags=NO_WINDOW)
                 CF["proc"] = pr
+                pending, t0 = "", time.time()
+
+                def _watch(p=pr):           # adresse donnée mais tunnel jamais branché : on relance
+                    time.sleep(45)
+                    if CF["proc"] is p and not CF["url"] and p.poll() is None:
+                        if log:
+                            log("Accès par Internet : Cloudflare ne se branche pas, nouvel essai…")
+                        p.terminate()
+                threading.Thread(target=_watch, daemon=True).start()
                 for line in pr.stdout:
                     m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", line)
-                    if m and m.group(0) != CF["url"]:
-                        CF["url"] = PUBLIC_URL = m.group(0)
+                    if m:
+                        pending = m.group(0)    # pas encore utilisable : on attend que le tunnel soit branché
+                    if pending and pending != CF["url"] and re.search(r"(?i)registered tunnel connection", line):
+                        CF["url"] = PUBLIC_URL = pending
                         wait = 5
                         if log:
                             log("✓ Accès par Internet actif (sans Tailscale) : " + PUBLIC_URL)
