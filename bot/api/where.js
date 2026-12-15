@@ -23,6 +23,8 @@ module.exports = async (req, res) => {
       const s = String(u || '').replace(/\/$/, '');
       if (/^https:\/\//.test(s) && !list.includes(s)) list.push(s);
     }
+    // l'adresse Tailscale Funnel (….ts.net) est fixe et stable : elle passe devant Cloudflare
+    list.sort((a, b) => (/\.ts\.net$/.test(b) ? 1 : 0) - (/\.ts\.net$/.test(a) ? 1 : 0));
     if (!list.length) return res.status(200).json({ ok: false, pc: '' });
     const ok = await Promise.all(list.map(alive));
     const i = ok.indexOf(true);
