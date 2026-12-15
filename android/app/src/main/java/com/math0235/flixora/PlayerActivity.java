@@ -757,7 +757,26 @@ public class PlayerActivity extends Activity {
                 }
                 // le PC répond : on relance une fois (ou quand il revient), sans boucler sur un film qui charge
                 if (!pcWasDown && watchTries > 1) {
-                    centerMsg.setText("Ton PC prépare le film…");
+                    if (watchTries == 2 || watchTries == 5) {
+                        // le fichier tel quel ne démarre pas (format pas pris en charge) : le PC le convertit pendant la lecture
+                        centerMsg.setText("Ton PC convertit le film pour ce téléphone…");
+                        centerMsg.setVisibility(View.VISIBLE);
+                        video.clearShift(); shiftAsked = false;
+                        startShift(Math.max(0, resumeAt));
+                    } else if (watchTries >= 9) {
+                        centerMsg.setText("Ce titre ne veut pas démarrer.\nTouche ici pour réessayer.");
+                        centerMsg.setVisibility(View.VISIBLE);
+                        centerMsg.setOnClickListener(new View.OnClickListener() { public void onClick(View x) {
+                            centerMsg.setOnClickListener(null);
+                            watchTries = 0; pcWasDown = false;
+                            centerMsg.setText("Ton PC convertit le film pour ce téléphone…");
+                            video.clearShift(); shiftAsked = false;
+                            startShift(Math.max(0, resumeAt));
+                            h.removeCallbacks(loadWatch); h.postDelayed(loadWatch, 15000);
+                        } });
+                        showControls(true);
+                        return;
+                    }
                     if (watchTries < 60) h.postDelayed(loadWatch, 15000);
                     return;
                 }

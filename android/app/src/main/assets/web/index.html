@@ -1035,15 +1035,28 @@ var WebPlayer = (function(){
   function D(){ return live ? ldur : v.duration; }
   function T(){ return live ? off + v.currentTime : v.currentTime; }
   // l'image d'origine (HEVC) seulement si ce PC sait la lire ; sinon le PC la convertit
-  var noCopy = (function(){ try { var t = document.createElement('video');
-    return !(t.canPlayType('video/mp4; codecs="hvc1.1.6.L120.90"') || t.canPlayType('video/mp4; codecs="hev1.1.6.L120.90"')); } catch(e) { return true; } })();
-  var watchT = null;
-  function watchdog(){                         // rien après 15 s : on passe à la version convertie
+  var noCopy0 = (function(){ try { var t = document.createElement('video');
+    return !(t.canPlayType('video/mp4; codecs="hvc1.1.6.L120.90"') || t.canPlayType('video/mp4; codecs="hev1.1.6.L120.90"')); } catch(e) { return true; } })(), noCopy = noCopy0;
+  // Filet de sécurité : un film ne reste JAMAIS bloqué sur « Chargement… ».
+  // 1) fichier tel quel → 2) image d'origine passée par le PC → 3) image convertie par le PC → 4) un nouvel essai → 5) message + bouton
+  var watchT = null, retried = false;
+  function watchdog(){
     clearTimeout(watchT);
+    var wait = !live ? 10000 : (!noCopy && !qsel ? 15000 : 45000);
     watchT = setTimeout(function(){
-      if (!v || trailerMode || v.readyState >= 2) return;
-      if (live && !noCopy && !qsel) { noCopy = true; msg('Préparation de la vidéo…'); v.src = liveUrl(off); v.play().catch(function(){}); watchdog(); }
-    }, 15000);
+      if (!v || trailerMode || !cur || v.readyState >= 2) return;
+      if (!live) { goLive(); return; }
+      if (!noCopy && !qsel) { noCopy = true; msg('Préparation de la vidéo…'); v.src = liveUrl(off); v.play().catch(function(){}); watchdog(); return; }
+      if (!retried) { retried = true; msg('Ça prend du temps, j\'essaie encore…'); v.src = liveUrl(off) + '&r=' + Date.now(); v.play().catch(function(){}); watchdog(); return; }
+      stuck();
+    }, wait);
+  }
+  function stuck(){
+    msg('Ce titre ne veut pas démarrer.\nVérifie que ton PC FLIXORA est allumé, puis clique ici pour réessayer.');
+    $('wpm').style.cursor = 'pointer';
+    $('wpm').onclick = function(){ $('wpm').onclick = null; $('wpm').style.cursor = ''; retried = false; noCopy = true; live = true;
+      if (!ldur) { var r = probeDur(); ldur = (r && r.dur) || 0; }
+      msg('Préparation de la vidéo…'); v.src = liveUrl(off) + '&r=' + Date.now(); v.play().catch(function(){}); watchdog(); };
   }
   function liveUrl(t){ return '/live/' + cur + '?c=' + encodeURIComponent(window.DESKTOP ? DESKTOP.code : '') + '&t=' + t.toFixed(1) + (qsel ? '&q=' + qsel : (noCopy ? '' : '&copy=1')); }
   function setT(x){ x = Math.max(0, Math.min((D() || 0) - 0.5, x)); if (live) { off = x; v.src = liveUrl(x); v.play().catch(function(){}); watchdog(); } else v.currentTime = x; }
@@ -1103,8 +1116,9 @@ var WebPlayer = (function(){
       if (!trailerMode && !live && cur && window.DESKTOP) { goLive(); return; }
       // l'image d'origine (HEVC) n'est pas lisible ici : le PC la convertit en haute qualité
       if (!trailerMode && live && !noCopy && !qsel && cur && window.DESKTOP) { noCopy = true; msg('Préparation de la vidéo…'); v.src = liveUrl(off); v.play().catch(function(){}); return; }
-      msg(trailerMode ? 'Bande-annonce indisponible (il faut internet).' :
-      'Cette vidéo ne peut pas être lue ici.\nFLIXORA PC installe ffmpeg tout seul : réessaie dans quelques minutes.'); });
+      if (trailerMode) { msg('Bande-annonce indisponible (il faut internet).'); return; }
+      if (live && !retried) { retried = true; msg('Ça prend du temps, j\'essaie encore…'); setTimeout(function(){ v.src = liveUrl(off) + '&r=' + Date.now(); v.play().catch(function(){}); watchdog(); }, 2000); return; }
+      clearTimeout(watchT); stuck(); });
     v.addEventListener('loadeddata', function(){ msg(''); clearTimeout(watchT); });
     el.addEventListener('mousemove', function(){ showUi(); });
     document.addEventListener('keydown', key);
@@ -1263,7 +1277,7 @@ var WebPlayer = (function(){
     var f = findVideo(id); if (!f) { toast('Vidéo introuvable'); return; }
     if (cur) save();
     hideEnd(); endNo = false; curE = f.e;
-    el.classList.remove('trailer'); trailerMode = false; live = false; noCopy = false; off = 0; ldur = 0; qsel = 0; forced = false; credits = false; srcH = (f.e.q || 0); if ($('wpQ')) $('wpQ').textContent = srcH >= 2000 ? '4K' : 'HD'; hideNext(); cur = id; item = f.it; nextEp = nextOf(f);
+    el.classList.remove('trailer'); trailerMode = false; live = false; retried = false; noCopy = noCopy0; off = 0; $('wpm').onclick = null; ldur = 0; qsel = 0; forced = false; credits = false; srcH = (f.e.q || 0); if ($('wpQ')) $('wpQ').textContent = srcH >= 2000 ? '4K' : 'HD'; hideNext(); cur = id; item = f.it; nextEp = nextOf(f);
     var multi = (f.it.seasons || []).length > 1;
     $('wpTitle').innerHTML = '<b>' + esc(f.it.title) + '</b>' + (f.s ? '&nbsp; ' + (multi ? 'S' + f.s.n + ':' : '') + 'É' + f.e.n + '&nbsp; ' + esc(f.e.title) : '');
     $('wpNext').style.display = nextEp ? '' : 'none'; $('wpEps').style.display = f.s ? '' : 'none';
@@ -1285,7 +1299,7 @@ var WebPlayer = (function(){
       }, 2500);
     });
     v.onloadedmetadata = function(){ var pos = p && !p.w ? p.p / 1000 : 0; if (pos > 5 && pos < v.duration - 20) v.currentTime = pos; v.play().catch(function(){}); v.onloadedmetadata = null; };
-    msg('Chargement…'); showUi();
+    msg('Chargement…'); showUi(); watchdog();
   }
   function trailer(url, title){
     if (!el) build();
@@ -1295,7 +1309,7 @@ var WebPlayer = (function(){
     el.classList.add('on'); stopHero(); v.src = url; v.play().catch(function(){}); msg('Chargement…'); showUi();
   }
   function playNext(){ if (!nextEp) return; var n = nextEp; if (cur && D() && D() - T() < 60) App.saveProgress(cur, item.id, D() * 1000, D() * 1000); else save(); cur = null; open(n.id); }
-  function close(){ if (!el) return; hideEnd(); save(); v.pause(); v.removeAttribute('src'); v.load(); el.classList.remove('on'); panel(); if (document.fullscreenElement === el) document.exitFullscreen(); cur = null; refreshAll(); }
+  function close(){ if (!el) return; clearTimeout(watchT); hideEnd(); save(); v.pause(); v.removeAttribute('src'); v.load(); el.classList.remove('on'); panel(); if (document.fullscreenElement === el) document.exitFullscreen(); cur = null; refreshAll(); }
   function panel(title, rows){
     var p = $('wpP');
     if (!title) { p.classList.remove('on'); return; }
