@@ -7008,16 +7008,20 @@ class FlixoraServer:
             threading.Thread(target=self.httpd_public.serve_forever, daemon=True).start()
         except OSError as e:
             self.event("Porte Internet indisponible : %s" % e)
-        if self.cfg.get("cloud_tunnel", True):
-            # par défaut : accès Internet par Cloudflare, sans rien installer (Tailscale n'est plus nécessaire)
-            cf_start(self.event, lambda u: self.library.scan())
-        elif self.cfg.get("funnel"):
+        if self.cfg.get("funnel"):
+            # Tailscale (si tu l'avais) reste allumé en secours : les téléphones déjà reliés gardent leur adresse
             def _fun():
+                global PUBLIC_URL
                 url, _ = funnel_start(self.event)
                 if url:
-                    self.event("✓ Accès par Internet actif : %s" % url)
+                    if CF.get("url"):
+                        PUBLIC_URL = CF["url"]           # Cloudflare passe devant quand il marche
+                    self.event("✓ Accès par Internet (Tailscale, en secours) : %s" % url)
                     self.library.scan()
             threading.Thread(target=_fun, daemon=True).start()
+        if self.cfg.get("cloud_tunnel", True):
+            # accès Internet par Cloudflare, sans rien installer
+            cf_start(self.event, lambda u: self.library.scan())
         threading.Thread(target=self._discovery, daemon=True).start()
         threading.Thread(target=self.peers.loop, daemon=True).start()
         threading.Thread(target=self.dav.loop, daemon=True).start()
