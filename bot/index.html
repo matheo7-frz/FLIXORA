@@ -68,7 +68,7 @@ function login(){
   location.href = 'https://discord.com/oauth2/authorize?client_id=' + CLIENT + '&response_type=token&scope=identify' +
     '&redirect_uri=' + encodeURIComponent(SITE) + '&state=' + state;
 }
-function logout(){ st('flx_code', null); st('flx_user', null); st('flx_av', null); location.replace(SITE); }
+function logout(){ st('flx_code', null); st('flx_user', null); st('flx_av', null); st('flx_prof', null); location.replace(SITE); }
 
 function showWho(){
   var u = st('flx_user'); if (!u) return;
@@ -89,7 +89,7 @@ function enter(){
     return fetch(d.pc + '/api/ping', { signal: ctl.signal, mode: 'no-cors', cache: 'no-store' }).then(function(){ return d.pc; });
   }).then(function(pc){
     try { sessionStorage.removeItem('flx_open'); } catch(e) {}
-    location.href = pc + '/app?k=' + encodeURIComponent(code) + '&n=' + encodeURIComponent(st('flx_user') || '') + (openId ? '&open=' + encodeURIComponent(openId) : '');
+    location.href = pc + '/app?k=' + encodeURIComponent(code) + '&n=' + encodeURIComponent(st('flx_user') || '') + (openId ? '&open=' + encodeURIComponent(openId) : '') + '#dc=' + encodeURIComponent(st('flx_prof') || '{}');
   }).catch(function(){
     busy(false); $('go').classList.add('hide'); $('retry').classList.remove('hide');
     msg('Le PC FLIXORA est éteint pour le moment.\nRéessaie un peu plus tard.', true);
@@ -107,12 +107,13 @@ function enter(){
       .then(function(r){ return r.json().then(function(d){ d._s = r.status; return d; }); })
       .then(function(d){
         if (!d.code) { busy(false); msg(d.error || 'Connexion refusée.', true); return; }
-        st('flx_code', d.code); st('flx_user', d.user || ''); st('flx_av', d.avatar || '');
+        st('flx_code', d.code); st('flx_user', d.user || ''); st('flx_av', d.avatar || ''); st('flx_prof', JSON.stringify(d.profile || {}));
         enter();
       }).catch(function(){ busy(false); msg('Oups, Discord ne répond pas. Réessaie.', true); });
     return;
   }
   if (h.get('error') || new URLSearchParams(location.search).get('error')) { history.replaceState(null, '', SITE); msg('Connexion annulée.', true); return; }
+  if (new URLSearchParams(location.search).get('logout')) { logout(); return; }
   if (st('flx_code')) enter();
 })();
 </script>
