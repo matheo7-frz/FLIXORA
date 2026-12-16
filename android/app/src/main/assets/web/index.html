@@ -1029,7 +1029,7 @@ html.desktop .hero .hero-desc{font-size:19px;line-height:1.45;max-width:640px}
 .st-slpp{position:absolute;right:30px;top:50%;transform:translateY(-58%);z-index:2}
 .st-slt{position:absolute;left:16px;bottom:16px;right:16px;z-index:3}
 .st-slt b{display:block;font-size:38px;font-weight:900;font-style:italic;letter-spacing:-1px;text-shadow:0 4px 20px #000}
-.st-slt small{display:block;color:#ddd;font-size:13px;margin-top:2px}
+.st-slt small{display:block;color:#ddd;font-size:13px;margin-top:2px;max-width:62%;line-height:1.35}
 .st-lot{display:inline-flex;align-items:center;gap:5px;margin-top:8px;background:#000b;border:1px solid #fff;border-radius:10px;padding:5px 10px;font-weight:800;font-size:13px}
 .st-lot .tk,.st-buylot .tk,.st-pr .tk,.st-act .tk{width:16px;height:16px;vertical-align:-3px}
 .st-lot s,.st-buylot s{opacity:.55;font-weight:600}
@@ -1102,7 +1102,7 @@ html.desktop .ph2-id,html.desktop .ph2-bd,html.desktop .ph2-btns{padding-left:56
 .ph2-top small{display:block;margin-top:6px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#ffffffcc;text-shadow:0 1px 6px #000}
 .ph2-more{position:absolute;right:14px;top:70px;z-index:3;width:46px;height:46px;border-radius:50%;background:#000a;backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center}
 .ph2-more svg{width:22px;height:22px;fill:#fff}
-.ph2-id{position:relative;z-index:3;display:flex;align-items:flex-end;gap:14px;padding:0 18px;margin-top:-92px}
+.ph2-id{position:relative;z-index:3;display:flex;align-items:flex-end;gap:30px;padding:0 18px;margin-top:-92px}
 .pp-ph2{width:128px;height:128px;flex:0 0 auto;border:5px solid #141414}
 html.desktop .pp-ph2{width:150px;height:150px}
 .ph2-nm{min-width:0;padding-bottom:16px}
@@ -1137,8 +1137,30 @@ html.desktop .pbx{margin:22px 56px 0;max-width:720px}
 .gnr-l{flex:1;min-width:0}.gnr-l div{display:flex;align-items:center;gap:9px;padding:6px 0;font-size:14px}
 .gnr-l i{flex:0 0 11px;height:11px;border-radius:4px}.gnr-l span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gnr-l b{color:#bbb}
 .goal{display:flex;align-items:center;gap:14px;padding:8px 0}
-.goal-ic{display:flex}.goal-r{flex:1}.goal-r>div:first-child{display:flex;justify-content:space-between;font-size:15px}.goal-r span{color:#aaa}
+.goal-ic{display:flex}.goal-r{flex:1}.goal-r>div:first-child{display:flex;justify-content:space-between;font-size:15px}.goal-n{color:#bbb!important}.goal-n b{color:#fff}
+.bd-tiers{display:flex;gap:6px;margin-top:6px}.goal-r span{color:#aaa}
 .goal-bar{height:8px;border-radius:5px;background:#2a2a2a;margin-top:8px;overflow:hidden}.goal-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#9a9a9a,#fff)}
+.frx.front{z-index:2}
+.a-swing{transform-box:fill-box;transform-origin:20% 0;animation:swg 2.6s ease-in-out infinite}@keyframes swg{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(10deg)}}
+.a-blk{transform-box:fill-box;transform-origin:center;animation:blk 4s infinite}@keyframes blk{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
+.a-ear{transform-origin:72px 12px;animation:ear 3.2s ease-in-out infinite}@keyframes ear{0%,70%,100%{transform:rotate(0)}76%{transform:rotate(14deg)}82%{transform:rotate(-4deg)}88%{transform:rotate(8deg)}}
+.a-wob{transform-origin:50px 108px;animation:wob 2.4s ease-in-out infinite}@keyframes wob{0%,60%,100%{transform:rotate(0)}66%{transform:rotate(-9deg)}72%{transform:rotate(8deg)}78%{transform:rotate(-5deg)}84%{transform:rotate(3deg)}}
+.a-peek{animation:peek 3.4s ease-in-out infinite}@keyframes peek{0%,100%{transform:translateY(5px)}40%,75%{transform:translateY(-2px)}}
+.a-flk{animation:flk .25s steps(2) infinite alternate}@keyframes flk{from{opacity:1}to{opacity:.65}}
+.a-orb{transform-origin:50px 50px;animation:spin 5s linear infinite}
+.a-flap{transform-box:fill-box;transform-origin:center;animation:flap .32s ease-in-out infinite alternate}@keyframes flap{from{transform:scaleY(1)}to{transform:scaleY(.35)}}
+.a-spider{animation:spd 4.5s ease-in-out infinite}@keyframes spd{0%,100%{transform:translateY(0)}50%{transform:translateY(22px)}}
+.a-hrt{animation:hrt 3.4s ease-in infinite;opacity:0}@keyframes hrt{0%{transform:translateY(0) scale(.6);opacity:0}15%{opacity:1}100%{transform:translateY(-130px) scale(1.2);opacity:0}}
+.a-petal{animation:ptl 3.2s ease-in infinite}@keyframes ptl{0%{transform:translate(0,0) rotate(0);opacity:1}100%{transform:translate(-14px,90px) rotate(200deg);opacity:0}}
+.st-story{margin:6px 0 0;color:#e6e6e6;font-size:14px;line-height:1.4;max-width:58%}
+.st-off{color:#aaa!important}
+/* badges façon Discord, à côté du pseudo */
+.nb{display:inline-flex;gap:5px;vertical-align:middle;margin-left:8px;position:relative}
+.nb span{display:flex;width:26px;height:26px;border-radius:8px;background:#000c;border:1px solid #ffffff22;align-items:center;justify-content:center;cursor:pointer}
+.nb svg{width:18px;height:18px}
+.nb-tip{position:fixed;z-index:999;background:#111;border:1px solid #ffffff33;color:#fff;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px #000a;pointer-events:none;animation:fadein .15s;max-width:240px}
+.nb-tip small{display:block;color:#aaa;font-weight:500;margin-top:2px}
+.ph2-nm .nb{margin:8px 0 0;display:flex}
 .btn.red,.btn.white,html:not(.desktop) .hero .btns .btn.white,.season-b button,.wpe-play{background:#000!important;color:#fff!important;border:1.5px solid #fff!important}
 .btn.red svg,.btn.white svg,.wpe-play svg{fill:#fff!important}
 .tag,.t10,.fx-top,.fx-new,.ann-kind,.me-dl-n,.wpe-c .bd,.badge.ok,.radio button.on,.steps li:before{background:#000!important;color:#fff!important;box-shadow:inset 0 0 0 1px #fff}
@@ -2469,6 +2491,7 @@ function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(
 function mePage(){
   setTimeout(runCode, 60);
   var st = {}; try { st = JSON.parse(App.storage()); } catch(e) {}
+  trackDay(); markEvents();
   var h = profHero();
   h += contRow().replace('Reprendre avec le profil de ' + esc(DISCORD && DISCORD.name || ''), 'Reprendre');
   if (!window.DESKTOP) {                       // carte « Téléchargements » façon Netflix
@@ -3429,7 +3452,7 @@ function allItems(){
   for (var f in FRAMES) if (!PFR[f]) l.push(itemInfo('f:' + f));
   return l;
 }
-function frameSvg(k){ return PFR[k] ? '<span class="frx"><svg viewBox="-40 -40 180 180" aria-hidden="true">' + PFR[k].s + '</svg></span>' : ''; }
+function frameSvg(k){ return PFR[k] ? '<span class="frx' + (PFR[k].fr ? ' front' : '') + '"><svg viewBox="-40 -40 180 180" aria-hidden="true">' + PFR[k].s + '</svg></span>' : ''; }
 function ppWith(cls, k){ return '<span class="pp ' + cls + (k && !PFR[k] ? ' fr-' + k : '') + '">' + frameSvg(k) + '<img src="' + esc(ppSrc()) + '" alt=""></span>'; }
 function bfxHtml(b){ return '<div class="bfx bfx-' + b + '">' + (b === 'code' ? '<canvas class="codecv"></canvas>' : '<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>') + '</div>'; }
 function itemPrev(it, big){
@@ -3465,10 +3488,10 @@ function storeHtml(){
     cols.forEach(function(c){
       var it = c.items.map(itemInfo).filter(Boolean), lp = lotPrice(c);
       h += '<div class="st-sl" style="background:' + c.bg + '" onclick="ST.f=\'c:' + c.id + '\';refreshSheet()">' +
-        (c.id === 'noel' ? '<div class="st-snow">' + bfxHtml('neige') + '</div>' : '') +
+        (c.snow ? '<div class="st-snow">' + bfxHtml('neige') + '</div>' : '') +
         (c.end ? '<span class="st-left">Plus que ' + daysLeft(c) + ' jour' + (daysLeft(c) > 1 ? 's' : '') + '</span>' : '<span class="st-left st-new">Collection</span>') +
         '<div class="st-slpp">' + ppWith('pp-st-hero', c.prev) + '</div>' +
-        '<div class="st-slt"><b>' + esc(c.n) + '</b><small>' + esc(c.sub) + ' · ' + it.length + ' objets</small>' +
+        '<div class="st-slt"><b>' + esc(c.n) + '</b><small class="st-sts">' + esc(c.story) + '</small>' +
         (lp.n > 1 ? '<span class="st-lot">Lot complet ' + TICKET + fmtN(lp.p) + ' <s>' + fmtN(lp.full) + '</s></span>' : lp.n ? '' : '<span class="st-lot">Tout possédé ✓</span>') + '</div></div>';
     });
     h += '</div><div class="st-dots" id="stDots">' + cols.map(function(_, i){ return '<i' + (i === 0 ? ' class="on"' : '') + '></i>'; }).join('') + '</div>';
@@ -3480,8 +3503,8 @@ function storeHtml(){
   if (ST.f === 'coll' && !ST.q) {
     COLLS.filter(collOn).forEach(function(c){
       var it = c.items.map(itemInfo).filter(Boolean), lp = lotPrice(c);
-      h += '<div class="st-wide" style="background:' + c.bg + '" onclick="ST.f=\'c:' + c.id + '\';refreshSheet()">' + (c.id === 'noel' ? '<div class="st-snow">' + bfxHtml('neige') + '</div>' : '') +
-        '<div class="st-wt"><b>' + esc(c.n) + '</b><p>' + esc(c.sub) + '.</p>' + (lp.n > 1 ? '<span class="st-lot">Lot ' + TICKET + fmtN(lp.p) + ' <s>' + fmtN(lp.full) + '</s></span>' : '') + '</div>' +
+      h += '<div class="st-wide" style="background:' + c.bg + '" onclick="ST.f=\'c:' + c.id + '\';refreshSheet()">' + (c.snow ? '<div class="st-snow">' + bfxHtml('neige') + '</div>' : '') +
+        '<div class="st-wt"><b>' + esc(c.n) + '</b><p>' + esc(c.story) + '</p>' + (lp.n > 1 ? '<span class="st-lot">Lot ' + TICKET + fmtN(lp.p) + ' <s>' + fmtN(lp.full) + '</s></span>' : '') + '</div>' +
         '<div class="st-wpp">' + ppWith('pp-st-w', c.prev) + '</div>' + (c.end ? '<span class="st-left st-lr">Plus que ' + daysLeft(c) + ' jour' + (daysLeft(c) > 1 ? 's' : '') + '</span>' : '') + '</div>' +
         '<div class="st-grid">' + sortL(it).map(stCard).join('') + '</div>';
     });
@@ -3513,6 +3536,7 @@ function gridHtml(){
   else if (ST.f === 'favs') l = l.filter(function(i){ return isFav(i.id); });
   else if (ST.f.indexOf('c:') === 0) { var c = COLLS.filter(function(x){ return 'c:' + x.id === ST.f; })[0]; l = c ? c.items.map(itemInfo).filter(Boolean) : []; }
   if (q) l = l.filter(function(i){ return i.n.toLowerCase().indexOf(q) >= 0; });
+  l = l.filter(function(i){ return owns(i.id) || !itemSeasonOff(i.id); });
   l = sortL(l);
   if (ST.seed && !ST.sort) { var s = ST.seed; l = l.map(function(i, n){ return [Math.sin(n * 99.1 + s * 1000), i]; }).sort(function(a, b){ return a[0] - b[0]; }).map(function(x){ return x[1]; }); }
   if (!l.length) return '<p class="st-empty">' + (ST.f === 'favs' ? 'Touche le cœur d\'un objet pour le garder ici.' : ST.f === 'mes' ? 'Tu n\'as encore rien pris. Choisis un objet qui te plaît !' : 'Rien trouvé.') + '</p>';
@@ -3549,13 +3573,14 @@ function storeModal(id){
     '<div class="st-inf"><b>' + esc(it.n) + '</b>' + (it.anim ? '<span class="st-tag">Animé</span>' : '') + '<p>' + esc(it.d) + '</p></div>' +
     (on ? '<button class="st-act grey" onclick="unequip(\'' + id + '\')">Retirer</button>'
         : have ? '<button class="st-act" onclick="equip(\'' + id + '\')">Équiper</button>'
+        : itemSeasonOff(id) ? '<button class="st-act grey">Revient pour ' + esc(itemSeasonOff(id).n) + '</button>'
         : '<button class="st-act' + (can ? '' : ' grey') + '" onclick="buyItem(\'' + id + '\')">' + (can ? 'Prendre pour ' + TICKET + fmtN(it.p) : 'Il te manque ' + TICKET + fmtN(it.p - FUN.tickets)) + '</button>') +
     '</div></div>';
 }
 function equip(id){ var it = itemInfo(id); if (!it || !owns(id)) return; if (it.t === 'f') { FUN.frame = it.k; FUN.deco = false; } else FUN.bfx = it.k; saveFun(); applyLook(); ST.open = ''; refreshSheet(); render && render(); toast('« ' + it.n + ' » équipé'); }
 function unequip(id){ var it = itemInfo(id); if (!it) return; if (it.t === 'f') FUN.frame = ''; else FUN.bfx = ''; saveFun(); applyLook(); refreshSheet(); render && render(); }
 function buyItem(id){
-  var it = itemInfo(id); if (!it || owns(id)) return;
+  var it = itemInfo(id); if (!it || owns(id) || itemSeasonOff(id)) return;
   if (FUN.tickets < it.p) { toast('Il te manque ' + (it.p - FUN.tickets) + ' tickets'); return; }
   FUN.tickets -= it.p; give(id); saveFun(); updTickets(); stBurst(); equip(id);
 }
@@ -3637,7 +3662,7 @@ function profHero(){
   return '<div class="ph2"><div class="ph2-ban" style="' + bg + '">' + (FUN.bfx ? bfxHtml(FUN.bfx) : '') + '<div class="ph2-sh"></div>' +
       (top && !own ? '<div class="ph2-top"><b>' + esc(top.title) + '</b><small>Ton titre le plus regardé</small></div>' : '') +
       '<button class="ph2-more" onclick="openShop()" aria-label="Personnaliser">' + IC.dots + '</button></div>' +
-    '<div class="ph2-id">' + ppHtml('pp-ph2') + '<div class="ph2-nm"><b style="color:' + esc(nameCol) + '">' + esc(ppName()) + '</b><small>' + sinceTxt() + '</small></div></div>' +
+    '<div class="ph2-id">' + ppHtml('pp-ph2') + '<div class="ph2-nm"><b style="color:' + esc(nameCol) + '">' + esc(ppName()) + '</b><small>' + sinceTxt() + '</small>' + nbHtml() + '</div></div>' +
     (bl.length ? '<div class="ph2-bd" onclick="openBadges()">' + shown.map(function(b){ return '<span title="' + esc(b.n) + '">' + badgeIc(b, 46) + '</span>'; }).join('') + (more > 0 ? '<span class="ph2-plus">+' + more + '</span>' : '') + '</div>'
                 : '<div class="ph2-bd ph2-bd0" onclick="openBadges()">Regarde un film jusqu\'au bout pour gagner ton premier badge</div>') +
     '<div class="ph2-btns"><button onclick="openShop()">' + IC.edit + 'Modifier le profil</button><button onclick="openStore()">' + TICKET + 'Boutique</button></div></div>';
@@ -3691,6 +3716,207 @@ function goalsBlock(){
   return '<div class="pbx"><b class="pbx-t">Mes badges en cours</b>' + g.map(function(x){
     return '<div class="goal"><span class="goal-ic">' + badgeIc(x.b, 46).replace('<svg ', '<svg style="filter:grayscale(.6) brightness(.8)" ') + '</span><div class="goal-r"><div><b>' + esc(x.n) + '</b><span>' + x.v + ' / ' + x.m + '</span></div><div class="goal-bar"><i style="width:' + Math.min(100, Math.round(x.v * 100 / x.m)) + '%"></i></div></div></div>';
   }).join('') + '</div>';
+}
+
+/* ===== cadres illustrés (saisons) : fr = au-dessus de la photo ===== */
+var ART = {};
+ART.fantome = {n: 'Le fantôme de Noël', p: 1300, c: 'noel', fr: 1, d: 'Le fantôme de FLIXORA a mis son bonnet et s\'accroche à ta photo.',
+  s: '<defs><radialGradient id="ghb" cx=".4" cy=".3" r=".8"><stop offset="0" stop-color="#fff"/><stop offset=".7" stop-color="#e9edf5"/><stop offset="1" stop-color="#b9c2d3"/></radialGradient>' +
+     '<linearGradient id="htr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff4b4b"/><stop offset="1" stop-color="#9e0f1f"/></linearGradient>' +
+     '<linearGradient id="frs" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset="1" stop-color="#a9dcff"/></linearGradient></defs>' +
+     '<circle cx="50" cy="50" r="52" fill="none" stroke="url(#frs)" stroke-width="4"/>' +
+     [200, 225, 250, 275, 300, 325, 160, 135].map(function(a, i){ var l = [9, 6, 11, 7, 10, 6, 8, 5][i]; return '<path transform="rotate(' + a + ' 50 50)" d="M50 102L47.5 ' + (102 + 0) + 'L50 ' + (102 + l) + 'L52.5 102Z" fill="url(#frs)" opacity=".95"/>'; }).join('') +
+     '<g class="a-float"><g transform="translate(92 4) rotate(18) scale(1.5)">' +
+       '<path d="M-20 14C-21-14 21-14 20 14L20 34Q15 29 10 34Q5 39 0 34Q-5 39-10 34Q-15 29-20 34Z" fill="url(#ghb)" stroke="#3a4152" stroke-width="1.2"/>' +
+       '<g class="a-blk"><ellipse cx="-7" cy="8" rx="3.2" ry="4.4" fill="#151820"/><ellipse cx="7" cy="8" rx="3.2" ry="4.4" fill="#151820"/><circle cx="-6" cy="6.5" r="1.1" fill="#fff"/><circle cx="8" cy="6.5" r="1.1" fill="#fff"/></g>' +
+       '<ellipse cx="-12" cy="15" rx="3" ry="1.8" fill="#ff9fb0" opacity=".7"/><ellipse cx="12" cy="15" rx="3" ry="1.8" fill="#ff9fb0" opacity=".7"/>' +
+       '<path d="M-4 15Q0 19 4 15" fill="none" stroke="#151820" stroke-width="1.6" stroke-linecap="round"/>' +
+       '<path d="M-19 0C-16-14 6-20 20-6C24-2 26 4 30 10C24 8 20 4 17 2Z" fill="url(#htr)" stroke="#5a0710" stroke-width="1"/>' +
+       '<path d="M-22 2C-14-4 10-6 22 0C23 3 22 6 20 7C8 2-10 2-21 8C-23 6-23 4-22 2Z" fill="#fff" stroke="#c9ced8" stroke-width=".8"/>' +
+       '<g class="a-swing"><circle cx="31" cy="12" r="5" fill="#fff" stroke="#c9ced8" stroke-width=".8"/></g>' +
+       '<ellipse cx="-16" cy="30" rx="6" ry="4.5" fill="url(#ghb)" stroke="#3a4152" stroke-width="1" transform="rotate(-30 -16 30)"/>' +
+     '</g></g>' +
+     [[6, 10], [-6, 60], [104, 80], [30, 104]].map(function(p, i){ return '<path class="a-twk" style="animation-delay:' + (i * .5) + 's" transform="translate(' + p[0] + ' ' + p[1] + ')" d="M0-5L1.2-1.2L5 0L1.2 1.2L0 5L-1.2 1.2L-5 0L-1.2-1.2Z" fill="#fff"/>'; }).join('')};
+ART.bonnet = {n: 'Bonnet de Noël', p: 600, c: 'noel', fr: 1, d: 'Un vrai bonnet en velours, posé de travers, avec son pompon qui se balance.',
+  s: '<defs><linearGradient id="bvr" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5a5a"/><stop offset=".6" stop-color="#c4142a"/><stop offset="1" stop-color="#6e0613"/></linearGradient>' +
+     '<radialGradient id="bfu" cx=".4" cy=".35"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d7dbe3"/></radialGradient></defs>' +
+     '<g transform="translate(26 6) rotate(-28)"><path d="M-30 6C-26-22 8-40 34-30C46-25 52-14 60-2C52-6 44-10 38-12C30 0 20 6-30 6Z" fill="url(#bvr)" stroke="#4a040c" stroke-width="1.2"/>' +
+     '<path d="M-14-6C-2-20 14-26 30-24" fill="none" stroke="#ff8a8a" stroke-width="2" opacity=".5" stroke-linecap="round"/>' +
+     '<path d="M-34 4C-20-2 20-4 40 2C42 7 41 12 38 14C18 8-18 8-34 16C-37 12-37 8-34 4Z" fill="url(#bfu)" stroke="#aab1be" stroke-width="1"/>' +
+     '<g class="a-swing" style="transform-origin:58px -2px"><circle cx="62" cy="2" r="8" fill="url(#bfu)" stroke="#aab1be" stroke-width="1"/></g></g>'};
+ART.lapin = {n: 'Oreilles de lapin', p: 700, c: 'paques', d: 'Deux grandes oreilles toutes douces. Une des deux bouge toute seule.',
+  s: '<defs><linearGradient id="lpo" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9d9de"/><stop offset=".5" stop-color="#fff"/><stop offset="1" stop-color="#d4d4da"/></linearGradient><linearGradient id="lpi" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffc2d4"/><stop offset="1" stop-color="#ff8fb1"/></linearGradient></defs>' +
+     '<g transform="rotate(-14 30 10)"><path d="M18 14C8-30 14-58 28-60C42-58 44-28 38 14Z" fill="url(#lpo)" stroke="#8a8a94" stroke-width="1.2"/><path d="M23 8C17-26 21-48 28-50C35-48 37-24 33 8Z" fill="url(#lpi)"/></g>' +
+     '<g class="a-ear"><g transform="rotate(16 70 10)"><path d="M62 14C56-30 64-58 78-60C92-58 90-28 82 14Z" fill="url(#lpo)" stroke="#8a8a94" stroke-width="1.2"/><path d="M67 8C63-26 69-48 77-50C84-48 84-24 78 8Z" fill="url(#lpi)"/></g></g>' +
+     '<circle cx="50" cy="50" r="52" fill="none" stroke="#fff" stroke-width="3"/><circle cx="50" cy="50" r="56" fill="none" stroke="#ffc2d4" stroke-width="1.2" stroke-dasharray="2 4"/>'};
+ART.oeufs = {n: 'Nid d\'œufs', p: 800, c: 'paques', fr: 1, d: 'Un nid de paille avec trois œufs peints à la main. Celui du milieu bouge…',
+  s: '<defs><linearGradient id="nid" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#e8c27a"/><stop offset="1" stop-color="#8a5c22"/></linearGradient>' +
+     '<linearGradient id="e1" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#9fd8ff"/></linearGradient><linearGradient id="e2" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffb3cf"/></linearGradient><linearGradient id="e3" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#ffe08a"/></linearGradient></defs>' +
+     '<circle cx="50" cy="50" r="52" fill="none" stroke="#fff" stroke-width="3"/>' +
+     '<g><ellipse cx="28" cy="98" rx="10" ry="13" fill="url(#e1)" stroke="#5a7a90" stroke-width="1" transform="rotate(-16 28 98)"/><path d="M19 96Q28 92 37 96M19 101Q28 97 37 101" stroke="#3a8fd0" stroke-width="1.6" fill="none" transform="rotate(-16 28 98)"/></g>' +
+     '<g class="a-wob"><ellipse cx="50" cy="96" rx="11" ry="14.5" fill="url(#e2)" stroke="#906070" stroke-width="1"/><path d="M40 92l5 4 5-4 5 4 5-4" stroke="#e0457b" stroke-width="1.8" fill="none"/><circle cx="46" cy="102" r="1.6" fill="#e0457b"/><circle cx="54" cy="102" r="1.6" fill="#e0457b"/></g>' +
+     '<g><ellipse cx="72" cy="98" rx="10" ry="13" fill="url(#e3)" stroke="#8a7a40" stroke-width="1" transform="rotate(16 72 98)"/><circle cx="69" cy="95" r="1.8" fill="#e0a800"/><circle cx="75" cy="99" r="1.8" fill="#e0a800"/><circle cx="70" cy="103" r="1.8" fill="#e0a800"/></g>' +
+     '<path d="M10 100C18 118 82 118 90 100C88 112 72 122 50 122C28 122 12 112 10 100Z" fill="url(#nid)" stroke="#5a3a10" stroke-width="1"/>' +
+     '<path d="M14 106Q30 112 46 108M40 114Q58 118 84 106M20 112Q34 118 52 116" stroke="#f5dc9e" stroke-width="1.2" fill="none" opacity=".8"/>'};
+ART.poussin = {n: 'Le poussin', p: 900, c: 'paques', fr: 1, d: 'Il vient de sortir de sa coquille et il te regarde.',
+  s: '<defs><radialGradient id="pch" cx=".4" cy=".35"><stop offset="0" stop-color="#fff6a8"/><stop offset="1" stop-color="#f2b705"/></radialGradient><linearGradient id="egg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#d9dce3"/></linearGradient></defs>' +
+     '<circle cx="50" cy="50" r="52" fill="none" stroke="#fff3b0" stroke-width="3"/>' +
+     '<g transform="translate(94 94) scale(1.3)"><g class="a-peek"><circle cx="0" cy="-8" r="13" fill="url(#pch)" stroke="#9a6a00" stroke-width="1"/><path d="M-4-22Q0-30 3-21" fill="#f2b705" stroke="#9a6a00" stroke-width=".8"/>' +
+       '<g class="a-blk"><circle cx="-5" cy="-10" r="2.2" fill="#1a1a1a"/><circle cx="5" cy="-10" r="2.2" fill="#1a1a1a"/><circle cx="-4.4" cy="-10.8" r=".7" fill="#fff"/><circle cx="5.6" cy="-10.8" r=".7" fill="#fff"/></g>' +
+       '<path d="M-3-5L0-1L3-5Z" fill="#ff8a1e" stroke="#a04a00" stroke-width=".6"/><ellipse cx="-9" cy="-5" rx="2.4" ry="1.4" fill="#ff9f7a" opacity=".7"/><ellipse cx="9" cy="-5" rx="2.4" ry="1.4" fill="#ff9f7a" opacity=".7"/></g>' +
+       '<path d="M-17-2L-12-8L-7-1L-1-9L5-1L10-8L17-2C17 12 9 20 0 20C-9 20-17 12-17-2Z" fill="url(#egg)" stroke="#8a8f99" stroke-width="1.1"/><path d="M-10 8Q0 13 10 8" stroke="#c4c8d0" stroke-width="1" fill="none"/></g>' +
+     '<path d="M70 -4l-6 4m14 2l-3 6" stroke="#fff" stroke-width="1.5" stroke-linecap="round" opacity=".7"/>'};
+ART.citrouille = {n: 'Citrouille', p: 900, c: 'halloween', fr: 1, d: 'Une citrouille sculptée qui veille sur ta photo. Sa bougie tremble.',
+  s: '<defs><radialGradient id="ptk" cx=".4" cy=".35"><stop offset="0" stop-color="#ffb347"/><stop offset=".7" stop-color="#e8650c"/><stop offset="1" stop-color="#8a3300"/></radialGradient><radialGradient id="pgl"><stop offset="0" stop-color="#fff3a0"/><stop offset="1" stop-color="#ffb300"/></radialGradient></defs>' +
+     '<circle cx="50" cy="50" r="52" fill="none" stroke="#3a1a5c" stroke-width="5"/><circle cx="50" cy="50" r="52" fill="none" stroke="#ff8a1e" stroke-width="1.2" stroke-dasharray="1 5"/>' +
+     '<g transform="translate(94 96) scale(1.25)"><path d="M-2-20C-2-26 2-30 6-31" stroke="#3d5a1e" stroke-width="3.5" fill="none" stroke-linecap="round"/>' +
+     '<ellipse cx="-9" cy="0" rx="11" ry="17" fill="url(#ptk)" stroke="#6a2600" stroke-width="1"/><ellipse cx="9" cy="0" rx="11" ry="17" fill="url(#ptk)" stroke="#6a2600" stroke-width="1"/><ellipse cx="0" cy="0" rx="10" ry="18" fill="url(#ptk)" stroke="#6a2600" stroke-width="1"/>' +
+     '<g class="a-flk"><path d="M-11-6L-5-8L-7-2Z M11-6L5-8L7-2Z" fill="url(#pgl)"/><path d="M-12 4Q-6 12 0 7Q6 12 12 4Q6 8 0 5Q-6 8-12 4Z" fill="url(#pgl)"/></g></g>'};
+ART.chauves = {n: 'Chauves-souris', p: 750, c: 'halloween', d: 'Trois chauves-souris tournent autour de toi en battant des ailes.',
+  s: '<circle cx="50" cy="50" r="52" fill="none" stroke="#6a3aa0" stroke-width="2.5"/>' +
+     [[0, 6, 2, 62], [2, 7.5, 1.6, 70], [4, 5.2, 1.3, 58]].map(function(b){ var r = b[3]; return '<g><animateMotion dur="' + b[1] + 's" begin="-' + b[0] + 's" repeatCount="indefinite" path="M' + (50 + r) + ' 50A' + r + ' ' + (r * .8) + ' 0 1 1 ' + (50 - r) + ' 50A' + r + ' ' + (r * .8) + ' 0 1 1 ' + (50 + r) + ' 50"/><g transform="scale(' + b[2] + ')"><g class="a-flap"><path d="M0 0C-4-6-10-8-16-4C-14-2-14 1-12 3C-10 1-8 1-6 4C-4 1-2 1 0 3C2 1 4 1 6 4C8 1 10 1 12 3C14 1 14-2 16-4C10-8 4-6 0 0Z" fill="#111" stroke="#9a7ac0" stroke-width=".5"/></g><circle cx="-1.5" cy="-1" r=".8" fill="#ffd24a"/><circle cx="1.5" cy="-1" r=".8" fill="#ffd24a"/></g></g>'; }).join('')};
+ART.toile = {n: 'La toile', p: 650, c: 'halloween', fr: 1, d: 'Une araignée descend sur son fil, dans le coin de ta photo.',
+  s: '<g transform="translate(-6 -6) scale(1.35) translate(6 6)"><g stroke="#fff" stroke-opacity=".75" fill="none" stroke-width=".8">' + [0, 18, 36, 54, 72, 90].map(function(a){ return '<line x1="-6" y1="-6" x2="' + (-6 + 52 * Math.cos(a * Math.PI / 180)).toFixed(1) + '" y2="' + (-6 + 52 * Math.sin(a * Math.PI / 180)).toFixed(1) + '"/>'; }).join('') +
+     [12, 22, 32, 42].map(function(r){ var p = []; for (var a = 0; a <= 90; a += 18) p.push((-6 + r * Math.cos(a * Math.PI / 180)).toFixed(1) + ' ' + (-6 + r * Math.sin(a * Math.PI / 180)).toFixed(1)); return '<path d="M' + p.join(' L') + '"/>'; }).join('') + '</g></g>' +
+     '<g class="a-spider"><line x1="40" y1="-16" x2="40" y2="14" stroke="#fff" stroke-width=".6" opacity=".7"/><g transform="translate(40 18) scale(1.5)"><ellipse rx="4" ry="5" fill="#111" stroke="#444" stroke-width=".6"/><circle cy="-5" r="2.6" fill="#111"/>' +
+     '<path d="M-3-2l-6-4M-3 0l-7 0M-3 2l-6 4M3-2l6-4M3 0l7 0M3 2l6 4" stroke="#111" stroke-width="1.2" stroke-linecap="round"/><circle cx="-1" cy="-5.5" r=".6" fill="#ff3030"/><circle cx="1" cy="-5.5" r=".6" fill="#ff3030"/></g></g>' +
+     '<circle cx="50" cy="50" r="52" fill="none" stroke="#fff" stroke-opacity=".5" stroke-width="1.5"/>'};
+ART.coeurs = {n: 'Cœurs qui s\'envolent', p: 700, c: 'valentin', d: 'Des petits cœurs montent de ta photo, sans jamais s\'arrêter.',
+  s: '<defs><linearGradient id="hrt" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ffd1e0"/><stop offset="1" stop-color="#e8336b"/></linearGradient></defs><circle cx="50" cy="50" r="52" fill="none" stroke="url(#hrt)" stroke-width="3.5"/>' +
+     [[2, 0, 1.8], [24, 1, 1.3], [84, .5, 1.6], [100, 1.6, 1.2], [-8, 2.2, 1.4], [62, 2.8, 1.1]].map(function(h){ return '<g class="a-hrt" style="animation-delay:' + h[1] + 's"><path transform="translate(' + h[0] + ' 96) scale(' + h[2] + ')" d="M0 4C-6-2-10-6-6-10C-3-12 0-10 0-7C0-10 3-12 6-10C10-6 6-2 0 4Z" fill="url(#hrt)"/></g>'; }).join('')};
+ART.rose = {n: 'Couronne de roses', p: 850, c: 'valentin', fr: 1, d: 'Des roses rouges en bas de ta photo, avec quelques pétales qui tombent.',
+  s: '<circle cx="50" cy="50" r="52" fill="none" stroke="#7a0a1e" stroke-width="2.5"/>' +
+     [130, 108, 90, 72, 50].map(function(a, i){ var r = 52, x = 50 + r * Math.cos(a * Math.PI / 180), y = 50 + r * Math.sin(a * Math.PI / 180), s = i === 2 ? 1.25 : 1;
+       return '<g transform="translate(' + x.toFixed(1) + ' ' + y.toFixed(1) + ') scale(' + s + ')"><ellipse cx="-7" cy="3" rx="6" ry="3" fill="#2f6a2a" transform="rotate(30 -7 3)"/><circle r="7.5" fill="#c4102e" stroke="#5a0010" stroke-width=".8"/><path d="M-4-1C-3-5 3-5 4-1C3 2-3 2-4-1Z M-2 1C0-2 3 0 2 3" fill="none" stroke="#ff6a84" stroke-width="1"/><path d="M-6 2C-5 6 5 6 6 2" fill="none" stroke="#7a0018" stroke-width="1"/></g>'; }).join('') +
+     '<g class="a-petal"><ellipse cx="80" cy="20" rx="2.5" ry="4" fill="#d81b40"/></g><g class="a-petal" style="animation-delay:1.6s"><ellipse cx="18" cy="30" rx="2.2" ry="3.6" fill="#e8335a"/></g>'};
+for (var _a in ART) { PFR[_a] = ART[_a]; FRAMES[_a] = {n: ART[_a].n, p: ART[_a].p, anim: true}; }
+/* collections : chacune a son histoire, celles de saison ne sont là qu'à leur période */
+function easter(y){ var a = y % 19, b = Math.floor(y / 100), c = y % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3), h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451), mo = Math.floor((h + l - 7 * m + 114) / 31), da = ((h + l - 7 * m + 114) % 31) + 1; return new Date(y, mo - 1, da); }
+function win(from, to){ var n = new Date(); return n >= from && n < to ? to : null; }
+COLLS = [
+  {id: 'noel', n: 'Noël', story: 'Le fantôme de FLIXORA a mis son bonnet, et le givre prend sur les bords de ton profil.', sub: 'Fantôme, bonnet et givre',
+   when: function(){ var n = new Date(), y = n.getFullYear(); return n.getMonth() === 0 ? win(new Date(y - 1, 11, 1), new Date(y, 0, 3)) : win(new Date(y, 11, 1), new Date(y + 1, 0, 3)); },
+   bg: 'radial-gradient(120% 90% at 70% 0%,#1d3a63 0%,#0b1626 55%,#05080d 100%)', items: ['f:fantome', 'f:bonnet', 'f:givre', 'f:houx', 'b:neige'], prev: 'fantome', snow: 1},
+  {id: 'paques', n: 'Pâques', story: 'Les lapins ont caché des œufs partout… même autour de ta photo. Un poussin vient d\'éclore.', sub: 'Lapin, œufs et poussin',
+   when: function(){ var y = new Date().getFullYear(), e = easter(y); return win(new Date(e - 21 * 864e5), new Date(+e + 8 * 864e5)); },
+   bg: 'radial-gradient(120% 90% at 70% 0%,#3d5a3a 0%,#1a2618 55%,#080c08 100%)', items: ['f:lapin', 'f:oeufs', 'f:poussin'], prev: 'poussin'},
+  {id: 'halloween', n: 'Halloween', story: 'Une citrouille veille dans le noir, une araignée descend et les chauves-souris tournent.', sub: 'Citrouille, toile et chauves-souris',
+   when: function(){ var y = new Date().getFullYear(); return win(new Date(y, 9, 1), new Date(y, 10, 3)); },
+   bg: 'radial-gradient(120% 90% at 70% 0%,#4a2a10 0%,#1a0e1e 55%,#07040a 100%)', items: ['f:citrouille', 'f:toile', 'f:chauves', 'b:braises'], prev: 'citrouille'},
+  {id: 'valentin', n: 'Saint-Valentin', story: 'Des roses en bas de ta photo, et des cœurs qui s\'envolent de ton profil.', sub: 'Roses et cœurs',
+   when: function(){ var y = new Date().getFullYear(); return win(new Date(y, 1, 1), new Date(y, 1, 16)); },
+   bg: 'radial-gradient(120% 90% at 70% 0%,#5a1028 0%,#200810 55%,#0a0305 100%)', items: ['f:rose', 'f:coeurs', 'b:sakura'], prev: 'rose'},
+  {id: 'cine', n: 'Cinéma', story: 'Le clap claque, la pellicule tourne et les projecteurs s\'allument : c\'est ton avant-première.', sub: 'Clap, pellicule et projecteur',
+   bg: 'radial-gradient(120% 90% at 30% 0%,#3a3a3a 0%,#121212 60%,#000 100%)', items: ['f:clap', 'f:pellicule', 'f:projecteur', 'f:popcorn', 'b:code'], prev: 'clap'},
+  {id: 'cosmos', n: 'Cosmos', story: 'Trois planètes tournent autour de toi pendant qu\'une comète traverse ton profil.', sub: 'Planètes, comète et éclipse',
+   bg: 'radial-gradient(120% 90% at 80% 10%,#2a1f55 0%,#0d0a20 55%,#000 100%)', items: ['f:orbite', 'f:comete', 'f:eclipse', 'b:etoiles', 'b:aurore'], prev: 'orbite'},
+  {id: 'enfer', n: 'Paradis & Enfer', story: 'Un halo au-dessus de ta tête… ou des cornes et de la fumée. À toi de choisir ton camp.', sub: 'Halo, cornes et fumée',
+   bg: 'linear-gradient(115deg,#2b2412 0%,#120f08 45%,#1a0505 75%,#3a0a0a 100%)', items: ['f:halo', 'f:cornes', 'f:fumee', 'b:feu'], prev: 'cornes'}
+];
+COLLS.forEach(function(c){ if (c.when) c.end = c.when; });
+collOn = function(c){ return !c.when || !!c.when() || /[?&]saisons\b/.test(location.search); };
+daysLeft = function(c){ var e = c.when && c.when(); return e ? Math.max(1, Math.ceil((e - new Date()) / 864e5)) : 0; };
+/* objet d'une saison passée : on garde ceux qu'on a, mais on ne peut plus les prendre */
+function itemSeasonOff(id){ for (var i = 0; i < COLLS.length; i++) { var c = COLLS[i]; if (c.items.indexOf(id) >= 0 && c.when && !collOn(c)) return c; } return null; }
+
+/* ===== badges à niveaux (Bronze → Argent → Or → Diamant) ===== */
+var TIERS = [{n: 'Bronze', sh: 'hexa', a: '#f6dcc0', b: '#8a5530'}, {n: 'Argent', sh: 'goutte', a: '#ffffff', b: '#8c95a3'}, {n: 'Or', sh: 'etoile', a: '#fff4b8', b: '#b8860b'}, {n: 'Diamant', sh: 'diamant', a: '#effcff', b: '#4fb0d6'}];
+var EMB = {
+  cine: '<path d="M4 6h16v12H4z M4 9h16M8 6v3M12 6v3M16 6v3" fill="none" stroke="#fff" stroke-width="2"/>',
+  serie: '<path d="M5 7h14v10H5z M9 4l3 3 3-3" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/>',
+  nuit: '<path d="M15 4a8 8 0 1 0 5 13A7 7 0 0 1 15 4z" fill="#fff"/>',
+  fidele: '<path d="M12 20s-7-4.3-8.8-8.5C1.8 8.3 3.8 5 7.2 5c2 0 3.2 1 4.8 2.6C13.6 6 14.8 5 16.8 5c3.4 0 5.4 3.3 4 6.5C19 15.7 12 20 12 20z" fill="#fff"/>',
+  explo: '<circle cx="12" cy="12" r="8" fill="none" stroke="#fff" stroke-width="2"/><path d="M15.5 8.5l-2 5-5 2 2-5z" fill="#fff"/>',
+  collec: '<path d="M3 8a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v1.5a2.5 2.5 0 0 0 0 5V16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-1.5a2.5 2.5 0 0 0 0-5z" fill="#fff"/>'
+};
+function trackDay(){
+  FUN.days = FUN.days || []; var d = new Date().toISOString().slice(0, 10);
+  if (FUN.days[FUN.days.length - 1] !== d) { FUN.days.push(d); if (FUN.days.length > 400) FUN.days = FUN.days.slice(-400); saveFun(); }
+}
+function famVals(){
+  var w = 0, ser = {}, night = 0, gen = {}, col = 0;
+  for (var id in S.progress) { var p = S.progress[id] || {}; if (!p.w) continue; w++;
+    var it = (p.s && findItem(p.s)) || epOwner(id); if (it && it.type !== 'film') ser[it.id] = 1;
+    if (it) (it.genres || []).forEach(function(g){ gen[g] = 1; });
+    if (p.t) { var h = new Date(p.t).getHours(); if (h < 5) night++; } }
+  allItems().forEach(function(i){ if (owns(i.id)) col++; });
+  return {cine: w, serie: Object.keys(ser).length, nuit: night, fidele: (FUN.days || []).length, explo: Object.keys(gen).length, collec: col};
+}
+var FAMS = [
+  {k: 'cine', n: 'Cinéphile', d: 'films ou épisodes regardés jusqu\'au bout', t: [10, 50, 150, 500]},
+  {k: 'serie', n: 'Sériephile', d: 'séries différentes regardées', t: [3, 10, 25, 50]},
+  {k: 'nuit', n: 'Noctambule', d: 'séances finies après minuit', t: [3, 15, 40, 100]},
+  {k: 'fidele', n: 'Fidèle', d: 'jours passés sur FLIXORA', t: [7, 30, 100, 365]},
+  {k: 'explo', n: 'Explorateur', d: 'genres différents regardés', t: [3, 6, 10, 15]},
+  {k: 'collec', n: 'Collectionneur', d: 'objets de la boutique', t: [3, 8, 15, 25]}
+];
+function tierBadge(f, ti, sz, dim){
+  var T = TIERS[ti], g = 'tg' + f.k + ti + (dim ? 'd' : '');
+  return '<svg class="bdg" viewBox="0 0 24 24" width="' + sz + '" height="' + sz + '"' + (dim ? ' style="filter:grayscale(1) brightness(.55)"' : '') + '><defs><linearGradient id="' + g + '" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="' + T.a + '"/><stop offset="1" stop-color="' + T.b + '"/></linearGradient></defs>' +
+    '<g fill="url(#' + g + ')" stroke="#0007" stroke-width=".8">' + BADGE_SHAPES[T.sh] + '</g><path d="M6 5.5Q9 3.5 12 4" stroke="#fff" stroke-width="1.2" fill="none" opacity=".6" stroke-linecap="round"/>' +
+    '<g transform="translate(7.2 7.4) scale(.4)" opacity=".95" style="filter:drop-shadow(0 0 1px #0008)">' + EMB[f.k] + '</g></svg>';
+}
+myBadges = function(){
+  var v = famVals(), l = [];
+  FAMS.forEach(function(f){ var ti = -1; f.t.forEach(function(x, i){ if (v[f.k] >= x) ti = i; }); if (ti >= 0) l.push({f: f, ti: ti, n: f.n + ' ' + TIERS[ti].n, d: v[f.k] + ' ' + f.d + '.'}); });
+  return l.sort(function(a, b){ return b.ti - a.ti; });
+};
+badgeIc = function(b, sz){ return b.f ? tierBadge(b.f, b.ti, sz) : ''; };
+goalsBlock = function(){
+  var v = famVals(), g = [];
+  FAMS.forEach(function(f){ for (var i = 0; i < f.t.length; i++) if (v[f.k] < f.t[i]) { g.push({f: f, ti: i, v: v[f.k], m: f.t[i], r: v[f.k] / f.t[i]}); break; } });
+  g.sort(function(a, b){ return b.r - a.r; }); g = g.slice(0, 3);
+  if (!g.length) return '';
+  return '<div class="pbx"><b class="pbx-t">Mes badges en cours</b>' + g.map(function(x){
+    return '<div class="goal"><span class="goal-ic">' + tierBadge(x.f, x.ti, 46, x.ti === 0 || true) + '</span><div class="goal-r"><div><span class="goal-n"><b>' + esc(x.f.n) + '</b> vers ' + TIERS[x.ti].n + '</span><span>' + x.v + ' / ' + x.m + '</span></div><div class="goal-bar"><i style="width:' + Math.min(100, Math.round(x.v * 100 / x.m)) + '%"></i></div></div></div>';
+  }).join('') + '</div>';
+};
+badgesHtml = function(){
+  var v = famVals();
+  return '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="form"><div style="font-size:26px;font-weight:900">Mes badges</div>' +
+    '<p style="color:var(--dim);font-size:13px;margin:6px 0 10px">Chaque badge monte de niveau : Bronze, Argent, Or, puis Diamant.</p>' +
+    (nameBadges().length ? '<h3>Sur ton profil</h3>' + nameBadges().map(function(b){ return '<div class="bd-i"><span class="nb" style="margin:0"><span style="width:44px;height:44px;border-radius:12px">' + b.ic.replace('<svg ', '<svg style="width:28px;height:28px" ') + '</span></span><span><b>' + esc(b.n) + '</b><small>' + esc(b.d) + '</small></span></div>'; }).join('') : '') +
+    '<h3 style="margin-top:16px">Badges à niveaux</h3>' +
+    FAMS.map(function(f){ var ti = -1; f.t.forEach(function(x, i){ if (v[f.k] >= x) ti = i; }); var nx = f.t[ti + 1];
+      return '<div class="bd-i">' + tierBadge(f, Math.max(0, ti), 46, ti < 0) + '<span style="flex:1"><b>' + esc(f.n) + (ti >= 0 ? ' · ' + TIERS[ti].n : '') + '</b><small>' + v[f.k] + ' ' + esc(f.d) + (nx ? ' · prochain niveau à ' + nx : ' · niveau max !') + '</small>' +
+        '<span class="bd-tiers">' + TIERS.map(function(T, i){ return tierBadge(f, i, 22, i > ti); }).join('') + '</span></span></div>'; }).join('') + '</div>';
+};
+/* petits badges façon Discord, à côté du pseudo */
+var NBI = {
+  fondateur: '<svg viewBox="0 0 24 24"><path d="M3 8l4.5 4L12 5l4.5 7L21 8l-2 11H5z" fill="#fff"/></svg>',
+  discord: DISCORD_IC.replace('fill:#5865F2', 'fill:#fff'),
+  pionnier: '<svg viewBox="0 0 24 24"><path d="M12 2l3 6.5 7 .8-5.2 4.7 1.5 7L12 17.5 5.7 21l1.5-7L2 9.3l7-.8z" fill="none" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>',
+  noel: '<svg viewBox="0 0 24 24"><path d="M12 2v20M3.3 7l17.4 10M3.3 17L20.7 7" stroke="#cfeaff" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="12" r="2.5" fill="#fff"/></svg>',
+  paques: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="13" rx="7" ry="9" fill="#fff"/><path d="M5.5 12l3-2 3 2 3-2 3 2" stroke="#ff8fb1" stroke-width="1.6" fill="none"/></svg>',
+  halloween: '<svg viewBox="0 0 24 24"><ellipse cx="12" cy="14" rx="9" ry="7" fill="#ff8a1e"/><path d="M8 12l2 1-2 1zM16 12l-2 1 2 1zM8 16q4 2 8 0" fill="#111" stroke="#111"/><path d="M12 7V4" stroke="#3d5a1e" stroke-width="2"/></svg>',
+  diamant: '<svg viewBox="0 0 24 24"><path d="M6 3.5H18L22 9 12 21 2 9Z" fill="#bff1ff"/></svg>'
+};
+function nameBadges(){
+  var l = [], ev = FUN.events || {};
+  if (App.isOwner && App.isOwner()) l.push({k: 'fondateur', n: 'Fondateur', d: 'Le créateur de FLIXORA.'});
+  if (DISCORD && DISCORD.id) l.push({k: 'discord', n: 'Membre Discord', d: 'Accepté sur le serveur Discord FLIXORA.'});
+  if (FUN.since && new Date(FUN.since) < new Date(2027, 2, 1)) l.push({k: 'pionnier', n: 'Pionnier', d: 'Était là dès les débuts de FLIXORA.'});
+  ['noel', 'paques', 'halloween'].forEach(function(e){ if (ev[e]) l.push({k: e, n: {noel: 'Noël', paques: 'Pâques', halloween: 'Halloween'}[e] + ' ' + ev[e], d: 'Était sur FLIXORA pendant cet événement.'}); });
+  if (myBadges().some(function(b){ return b.ti === 3; })) l.push({k: 'diamant', n: 'Diamant', d: 'A monté un badge jusqu\'au niveau Diamant.'});
+  l.forEach(function(b){ b.ic = NBI[b.k]; });
+  return l;
+}
+function markEvents(){
+  FUN.events = FUN.events || {}; var y = new Date().getFullYear(), ch = false;
+  COLLS.forEach(function(c){ if (c.when && c.when() && ['noel', 'paques', 'halloween'].indexOf(c.id) >= 0) { var yy = c.id === 'noel' && new Date().getMonth() === 0 ? y - 1 : y; if (!FUN.events[c.id]) { FUN.events[c.id] = yy; ch = true; } } });
+  if (ch) saveFun();
+}
+function nbHtml(){
+  var l = nameBadges(); if (!l.length) return '';
+  return '<span class="nb">' + l.map(function(b, i){ return '<span onclick="nbTip(event,' + i + ')">' + b.ic + '</span>'; }).join('') + '</span>';
+}
+function nbTip(ev, i){
+  ev.stopPropagation(); var b = nameBadges()[i]; if (!b) return;
+  [].forEach.call(document.querySelectorAll('.nb-tip'), function(e){ e.remove(); });
+  var t = document.createElement('div'); t.className = 'nb-tip'; t.innerHTML = esc(b.n) + '<small>' + esc(b.d) + '</small>';
+  document.body.appendChild(t); var r = ev.currentTarget.getBoundingClientRect();
+  t.style.left = Math.max(8, Math.min(innerWidth - t.offsetWidth - 8, r.left + r.width / 2 - t.offsetWidth / 2)) + 'px'; t.style.top = (r.top - t.offsetHeight - 8) + 'px';
+  setTimeout(function(){ t.remove(); }, 2200);
 }
 
 function openShop(){ pushSheet({type: 'shop'}); }
