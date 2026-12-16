@@ -1362,7 +1362,7 @@ if (window.DESKTOP && !window.App) (function(){
     },
     syncStatus: function(){ return '{"running":false}'; },
     apiAsync: function(path, body, cb){ setTimeout(function(){ var r = req(body ? 'POST' : 'GET', path, body ? JSON.parse(body) : undefined); if (window[cb]) window[cb](r); }, 0); },
-    sync: function(){ setTimeout(function(){ refreshAll(); toast('Bibliothèque à jour'); }, 50); },
+    sync: function(){ setTimeout(function(){ refreshAll(true); toast('Bibliothèque à jour'); }, 50); },
     stopSync: function(){}, download: function(){}, deleteLocal: function(){}, deleteAll: function(){},
     play: function(id){ WebPlayer.open(id); },
     playTrailer: function(url, title){ WebPlayer.trailer(url, title); },
@@ -1799,9 +1799,13 @@ function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(
 function size(b){ if(!b) return ''; var g = b/1073741824; return g >= 1 ? g.toFixed(1).replace('.', ',') + ' Go' : Math.max(1, Math.round(b/1048576)) + ' Mo'; }
 function hash(s){ var h = 0; for (var i = 0; i < s.length; i++) h = (h*31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
 function phColor(id){ var hues = [0, 350, 10, 270, 220, 200, 330, 20]; var h = hues[hash(id) % hues.length]; return 'background:linear-gradient(160deg,hsl(' + h + ' 70% 32%),hsl(' + h + ' 60% 10%) 70%,#000)'; }
+var IMGOK = {};
 function art(id, title, fallbackId){
   var src = S.imgs[id] || (fallbackId && S.imgs[fallbackId]);
-  if (src) return '<img loading="lazy" src="' + esc(src) + '" alt="">';
+  if (src) {
+    if (/\/img\//.test(src) && src.indexOf('&w=') < 0) src += '&w=' + (document.documentElement.classList.contains('desktop') ? 420 : 300);
+    return '<img ' + (IMGOK[src] ? '' : 'loading="lazy" ') + 'decoding="async" src="' + esc(src) + '" onload="IMGOK[this.getAttribute(\'src\')]=1" alt="">';
+  }
   return '<div class="ph" style="' + phColor(fallbackId || id) + '">' + esc(title) + '</div>';
 }
 function toast(m){ var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 2200); }
@@ -1967,6 +1971,8 @@ function toggleList(id){
 var prevTab = 'home', genreFilter = '';
 function render(){
   var m = $('main');
+  var keep = {}; [].forEach.call(m.querySelectorAll('.slider'), function(sl){ var t = sl.previousElementSibling; if (sl.scrollLeft && t) keep[t.textContent] = sl.scrollLeft; });
+  setTimeout(function(){ [].forEach.call(m.querySelectorAll('.slider'), function(sl){ var t = sl.previousElementSibling; if (t && keep[t.textContent]) sl.scrollLeft = keep[t.textContent]; }); }, 0);
   if (!S.host && !S.items.length) {
     stopHero(); m.innerHTML = welcome(); $('nav').classList.add('hidden'); $('hdr').classList.add('hidden'); $('chips').classList.add('hidden');
     searching = false; findPc(); return;
@@ -2037,7 +2043,7 @@ window.onWake = function(state, text){
   var m = $('wakeMsg'); if (m) m.textContent = text;
   var box = $('wakeBox');
   if (box) box.classList.toggle('done', state === 'ok' || state === 'fail');
-  if (state === 'ok') { pcDown = false; toast('Ton PC est allumé !'); setTimeout(function(){ if (box) box.remove(); refreshAll(); }, 1500); }
+  if (state === 'ok') { pcDown = false; toast('Ton PC est allumé !'); setTimeout(function(){ if (box) box.remove(); refreshAll(true); }, 1500); }
 };
 /* « Vidéos » et « Musique » : tes vidéos perso et ta musique, lues comme des vidéos */
 function isClip(i){ return i.kind === 'video' || i.kind === 'music'; }
@@ -4431,9 +4437,16 @@ window.addEventListener('online', function(){ if (tab === 'home') render(); });
 window.addEventListener('offline', function(){ if (tab === 'home') render(); });
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape' && !(window.WebPlayer && WebPlayer.isOpen())) goBack(); });
 
-function refreshAll(){
+var lastSig = '';
+function stateSig(){
+  try { return JSON.stringify([S.items.map(function(i){ return i.id + ':' + (i.img || '') + ':' + (i.added || '') + ':' + ((i.episodes || i.videos || []).length || 0); }), S.imgs, S.progress, myList, (S.announces || []).length, S.host, S.pcName, S.local, S.ignored, S.dl, S.downloads]); } catch(e) { return String(Math.random()); }
+}
+function refreshAll(force){
   load();
   try { myList = JSON.parse(App.getMyList ? App.getMyList() : '[]') || []; } catch(e) {}
+  var sig = stateSig();
+  if (!force && sig === lastSig) return;       // rien de neuf : on ne redessine pas (les affiches ne clignotent plus)
+  lastSig = sig;
   var focused = document.activeElement && document.activeElement.tagName === 'INPUT';
   if (!focused) { render(); refreshSheet(); }
   else if (tab === 'search') doSearch();
@@ -4491,7 +4504,7 @@ function pollSync(){
 document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute"><filter id="wavy"><feTurbulence type="fractalNoise" baseFrequency="0.015 0.09" numOctaves="1" seed="3"><animate attributeName="baseFrequency" dur="5s" values="0.015 0.09;0.02 0.13;0.015 0.09" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" scale="5"/></filter></svg>');
 load(); earnTickets(); applyLook(); setTimeout(loadReviews, 400); setTimeout(loadShop, 600);
 if (FUN.fx.intro && owns('e:intro')) { $('splashX').textContent = 'Joyeux Noël'; $('splash').classList.add('xmas'); snow(true); setTimeout(function(){ applyLook(); }, 2300); }
-render(); pollSync(); discordGate();
+render(); lastSig = stateSig(); pollSync(); discordGate();
 try { var st0 = App.startTab ? App.startTab() : ''; if (st0) setTab(st0); } catch(e) {}
 // lien « Regarder » du bot Discord : ouvre directement la fiche du film ou de la série
 window.openFromLink = function(oid){

@@ -3634,7 +3634,27 @@ class Handler(BaseHTTPRequestHandler):
                     return self._send_json({"error": "introuvable"}, 404)
                 ext = os.path.splitext(p)[1].lower()
                 ctype = {".png": "image/png", ".webp": "image/webp"}.get(ext, "image/jpeg")
-                return self._send_file(p, ctype, None)
+                q = query
+                try:
+                    w = int((q.get("w") or ["0"])[0])
+                except Exception:
+                    w = 0
+                if w:   # vignette allégée (affiches des rangées) : faite une fois, gardée sur le disque
+                    th = _thumb(p, max(120, min(800, w)))
+                    if th:
+                        p, ctype = th, "image/jpeg"
+                try:
+                    with open(p, "rb") as f:
+                        data = f.read()
+                    self.send_response(200)
+                    self.send_header("Content-Type", ctype)
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "public, max-age=31536000, immutable")   # l'adresse change avec l'image (?v=)
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+                except (ConnectionError, BrokenPipeError, socket.timeout):
+                    return
             self._send_json({"error": "?"}, 404)
         except (ConnectionError, BrokenPipeError, socket.timeout):
             pass
@@ -7447,6 +7467,39 @@ def restart_program():
 
 
 # ----------------------------------------------------------------- démarrage avec Windows
+_THUMB_LOCK = threading.Lock()
+
+
+def _thumb(src, w):
+    """Copie allégée d'une affiche (largeur w, JPEG). Rien si Pillow n'est pas là."""
+    try:
+        from PIL import Image
+    except Exception:
+        return None
+    try:
+        st = os.stat(src)
+        d = os.path.join(BASE, "flixora_vignettes")
+        os.makedirs(d, exist_ok=True)
+        key = "%x_%x_%d.jpg" % (abs(hash(src)) & 0xffffffff, int(st.st_mtime), w)
+        out = os.path.join(d, key)
+        if os.path.isfile(out):
+            return out
+        with _THUMB_LOCK:
+            if os.path.isfile(out):
+                return out
+            im = Image.open(src)
+            im.draft("RGB", (w, w * 2))
+            im = im.convert("RGB")
+            if im.width > w:
+                im = im.resize((w, int(im.height * w / im.width)), Image.LANCZOS)
+            tmp = out + ".tmp"
+            im.save(tmp, "JPEG", quality=82, optimize=True, progressive=True)
+            os.replace(tmp, out)
+        return out
+    except Exception:
+        return None
+
+
 def startup_file():
     appdata = os.environ.get("APPDATA", "")
     return os.path.join(appdata, "Microsoft", "Windows", "Start Menu", "Programs",
