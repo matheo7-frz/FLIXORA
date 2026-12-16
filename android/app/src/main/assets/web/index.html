@@ -3851,7 +3851,10 @@ COLLS = [
   {id: 'enfer', n: 'Paradis & Enfer', story: 'Un halo au-dessus de ta tête… ou des cornes et de la fumée. À toi de choisir ton camp.', sub: 'Halo, cornes et fumée',
    bg: 'linear-gradient(115deg,#2b2412 0%,#120f08 45%,#1a0505 75%,#3a0a0a 100%)', items: ['f:halo', 'f:cornes', 'f:fumee', 'b:feu'], prev: 'cornes'}
 ];
-COLLS.forEach(function(c){ if (c.when) c.end = c.when; c.items = c.items.filter(function(i){ return i.indexOf('b:') !== 0; }); });
+/* on ne garde que les cadres en image (ceux de math_0235) : les cadres dessinés en code sont retirés */
+for (var _r in PFR) if (!PFR[_r].img) { delete PFR[_r]; delete FRAMES[_r]; }
+COLLS.forEach(function(c){ if (c.when) c.end = c.when; c.items = c.items.filter(function(i){ return i.indexOf('b:') !== 0 && (i.indexOf('f:') !== 0 || PFR[i.slice(2)]); }); });
+COLLS = COLLS.filter(function(c){ return c.items.length; });
 /* anciens anneaux de couleur et effets de bannière retirés : on les enlève s'ils étaient mis */
 if (FUN.bfx) { FUN.bfx = ''; saveFun(); }
 if (FUN.frame && !PFR[FUN.frame] && !/^u/.test(FUN.frame)) { FUN.frame = ''; saveFun(); }
