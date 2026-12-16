@@ -3504,8 +3504,7 @@ function allItems(){
   for (var k in PFR) l.push(itemInfo('f:' + k));
   for (var nn in NFX) l.push(itemInfo('n:' + nn));
   for (var pp in PFX) l.push(itemInfo('p:' + pp));
-  for (var b in BFX) l.push(itemInfo('b:' + b));
-  for (var f in FRAMES) if (!PFR[f]) l.push(itemInfo('f:' + f));
+
   return l;
 }
 function frameSvg(k){ if (PFR[k] && PFR[k].img) return '<span class="frx front frimg' + (PFR[k].big ? ' big' : '') + '"><img class="frx-img" src="' + PFR[k].img + '" alt=""></span>'; return PFR[k] ? '<span class="frx' + (PFR[k].fr ? ' front' : '') + '"><svg viewBox="-40 -40 180 180" aria-hidden="true">' + PFR[k].s + '</svg></span>' : ''; }
@@ -3555,7 +3554,7 @@ function storeHtml(){
     });
     h += '</div><div class="st-dots" id="stDots">' + cols.map(function(_, i){ return '<i' + (i === 0 ? ' class="on"' : '') + '></i>'; }).join('') + '</div>';
   }
-  var chips = [['tout', 'À la une'], ['coll', 'Tout'], ['f', 'Cadres'], ['n', 'Pseudo'], ['p', 'Effets de profil'], ['b', 'Bannières'], ['mes', 'Mes objets']];
+  var chips = [['tout', 'À la une'], ['coll', 'Tout'], ['f', 'Cadres'], ['n', 'Pseudo'], ['p', 'Effets de profil'], ['mes', 'Mes objets']];
   var SORTS = ['', 'Prix ↑', 'Prix ↓', 'A → Z'];
   h += '<div class="st-chips"><button class="' + (ST.sort ? 'on' : '') + '" onclick="ST.sort=((ST.sort||0)+1)%4;refreshSheet()">' + SORTIC + (ST.sort ? SORTS[ST.sort] : 'Trier') + '</button>' +
     chips.map(function(c){ return '<button class="' + (ST.f === c[0] ? 'on' : '') + '" onclick="ST.f=\'' + c[0] + '\';refreshSheet()">' + c[1] + '</button>'; }).join('') + '</div>';
@@ -3568,7 +3567,8 @@ function storeHtml(){
         '<div class="st-grid">' + sortL(it).map(stCard).join('') + '</div>';
     });
     var inColl = {}; COLLS.forEach(function(c){ c.items.forEach(function(i){ inColl[i] = 1; }); });
-    h += '<div class="st-hd"><b>Classiques</b></div><div class="st-grid">' + sortL(allItems().filter(function(i){ return !inColl[i.id]; })).map(stCard).join('') + '</div>';
+    var rest = allItems().filter(function(i){ return !inColl[i.id]; });
+    if (rest.length) h += '<div class="st-hd"><b>Autres</b></div><div class="st-grid">' + sortL(rest).map(stCard).join('') + '</div>';
     h += '<p class="st-how">' + TICKET + ' Tu gagnes des tickets en regardant : +5 par film ou épisode fini, +2 chaque jour. Tout est gratuit.</p>';
     if (ST.open) h += storeModal(ST.open);
     setTimeout(runCode, 40);
@@ -3851,7 +3851,10 @@ COLLS = [
   {id: 'enfer', n: 'Paradis & Enfer', story: 'Un halo au-dessus de ta tête… ou des cornes et de la fumée. À toi de choisir ton camp.', sub: 'Halo, cornes et fumée',
    bg: 'linear-gradient(115deg,#2b2412 0%,#120f08 45%,#1a0505 75%,#3a0a0a 100%)', items: ['f:halo', 'f:cornes', 'f:fumee', 'b:feu'], prev: 'cornes'}
 ];
-COLLS.forEach(function(c){ if (c.when) c.end = c.when; });
+COLLS.forEach(function(c){ if (c.when) c.end = c.when; c.items = c.items.filter(function(i){ return i.indexOf('b:') !== 0; }); });
+/* anciens anneaux de couleur et effets de bannière retirés : on les enlève s'ils étaient mis */
+if (FUN.bfx) { FUN.bfx = ''; saveFun(); }
+if (FUN.frame && !PFR[FUN.frame] && !/^u/.test(FUN.frame)) { FUN.frame = ''; saveFun(); }
 collOn = function(c){ return !c.when || !!c.when() || /[?&]saisons\b/.test(location.search); };
 daysLeft = function(c){ var e = c.when && c.when(); return e ? Math.max(1, Math.ceil((e - new Date()) / 864e5)) : 0; };
 /* objet d'une saison passée : on garde ceux qu'on a, mais on ne peut plus les prendre */
@@ -4058,42 +4061,9 @@ function shopHtml(){
     '<button class="btn ' + (!FUN.bcust && !FUN.bimg ? 'grey' : 'white') + '" onclick="FUN.bcust=\'\';FUN.bimg=\'\';saveFun();refreshSheet();render()">' + (!FUN.bcust && !FUN.bimg ? 'Équipé' : 'Équiper') + '</button></div>';
   h += '<div class="shop-i"><span class="shop-ic">' + (FUN.bcust ? '<span class="bfx-mini" style="background-image:url(' + FUN.bcust + ')"></span>' : IC.img) + '</span><span class="shop-n">' + (FUN.bcust ? 'Ma bannière perso' : 'Une image à moi') + '</span>' +
     '<button class="btn white" onclick="pickImg(\'banner\')">' + (FUN.bcust ? 'Changer' : 'Choisir…') + '</button></div>';
-  h += '<h3 style="margin-top:18px">Cadre de la photo</h3>';
-  h += '<div class="shop-i" onclick="FUN.frame=\'\';saveFun();applyLook();refreshSheet()"><span class="shop-ic"><span class="pp pp-mini"><img src="' + esc(ppSrc()) + '" alt=""></span></span><span class="shop-n">Sans cadre</span>' +
-    '<span class="shop-own">' + (!FUN.frame ? 'Équipé' : 'Équiper') + '</span></div>';
   if (DISCORD && DISCORD.deco) h += '<h3 style="margin-top:18px">Décoration Discord</h3><div class="shop-i"><span class="shop-ic"><span class="pp pp-mini"><img src="' + esc(ppSrc()) + '" alt=""><img class="pp-deco" src="' + DISCORD.deco + '" alt=""></span></span><span class="shop-n">Ma décoration Discord</span>' +
     '<button class="btn ' + (FUN.deco !== false ? 'grey' : 'white') + '" onclick="FUN.deco=' + (FUN.deco !== false ? 'false' : 'true') + ';saveFun();applyLook();refreshSheet()">' + (FUN.deco !== false ? 'Retirer' : 'Mettre') + '</button></div>';
-  h += '<h3 style="margin-top:18px">Cadres de PP</h3>' + (DISCORD && DISCORD.deco && FUN.deco !== false ? '<p style="color:var(--dim);font-size:12px;margin:-4px 0 6px">Retire ta décoration Discord pour voir un cadre FLIXORA.</p>' : '');
-  h += '<button class="btn grey wide" style="margin:2px 0 8px" onclick="openStore()">' + TICKET + ' Cadres animés : ouvrir la Boutique</button>';
-  for (var k in FRAMES) {
-    if (PFR[k] && !owns('f:' + k)) continue;
-    var f = FRAMES[k], have = owns('f:' + k);
-    h += '<div class="shop-i"><span class="shop-ic"><span class="pp pp-mini fr-' + k + '"><img src="' + esc(ppSrc()) + '" alt=""></span></span><span class="shop-n">' + esc(f.n) + '</span>' +
-      (have ? '<button class="btn ' + (FUN.frame === k ? 'grey' : 'white') + '" onclick="FUN.frame=\'' + k + '\';saveFun();applyLook();refreshSheet()">' + (FUN.frame === k ? 'Équipé' : 'Équiper') + '</button>'
-            : '<button class="btn ' + (FUN.tickets >= f.p ? 'red' : 'grey') + '" onclick="buyFrame(\'' + k + '\')">' + TICKET + f.p + '</button>') + '</div>';
-  }
-  h += '<h3 style="margin-top:22px">Effets de bannière</h3>';
-  h += '<div class="shop-i"><span class="shop-ic"><span class="bfx-mini" style="' + bannerStyle() + '"></span></span><span class="shop-n">Sans effet</span>' +
-    '<button class="btn ' + (!FUN.bfx ? 'grey' : 'white') + '" onclick="FUN.bfx=\'\';saveFun();refreshSheet()">' + (!FUN.bfx ? 'Équipé' : 'Équiper') + '</button></div>';
-  for (var b in BFX) {
-    var e = BFX[b], got = owns('b:' + b);
-    h += '<div class="shop-i"><span class="shop-ic"><span class="bfx-mini bfx bfx-' + b + '" style="' + bannerStyle() + '">' + (b === 'code' ? '<canvas class="codecv"></canvas>' : '<i></i><i></i><i></i><i></i><i></i>') + '</span></span><span class="shop-n">' + esc(e.n) + '</span>' +
-      (got ? '<button class="btn ' + (FUN.bfx === b ? 'grey' : 'white') + '" onclick="FUN.bfx=\'' + b + '\';saveFun();refreshSheet()">' + (FUN.bfx === b ? 'Équipé' : 'Équiper') + '</button>'
-           : '<button class="btn ' + (FUN.tickets >= e.p ? 'red' : 'grey') + '" onclick="buyBfx(\'' + b + '\')">' + TICKET + e.p + '</button>') + '</div>';
-  }
-  // bannières tirées des affiches de tes films et séries
-  var col = S.items.filter(function(it){ return S.imgs[it.id]; });
-  if (col.length) {
-    h += '<h3 style="margin-top:22px">Bannières de ta collection</h3><p style="color:var(--dim);font-size:12px;margin:-4px 0 6px">L\'affiche d\'un de tes films ou séries en image de fond.</p>';
-    h += '<div class="shop-i"><span class="shop-ic"><span class="bfx-mini" style="' + (DISCORD && DISCORD.banner ? 'background-image:url(' + DISCORD.banner + ')' : 'background:linear-gradient(135deg,#ffffff,#141414)') + '"></span></span><span class="shop-n">' + (DISCORD && DISCORD.banner ? 'Ma bannière Discord' : 'Couleur de base') + '</span>' +
-      '<button class="btn ' + (!FUN.bimg ? 'grey' : 'white') + '" onclick="FUN.bimg=\'\';saveFun();refreshSheet()">' + (!FUN.bimg ? 'Équipé' : 'Équiper') + '</button></div>';
-    col.forEach(function(it){
-      var got = owns('i:' + it.id);
-      h += '<div class="shop-i"><span class="shop-ic"><span class="bfx-mini" style="background-image:url(' + esc(S.imgs[it.id]) + ');background-position:center 30%"></span></span><span class="shop-n">' + esc(it.title) + '</span>' +
-        (got ? '<button class="btn ' + (FUN.bimg === it.id ? 'grey' : 'white') + '" onclick="FUN.bimg=\'' + it.id + '\';FUN.bcust=\'\';saveFun();refreshSheet()">' + (FUN.bimg === it.id ? 'Équipé' : 'Équiper') + '</button>'
-             : '<button class="btn ' + (FUN.tickets >= 80 ? 'red' : 'grey') + '" onclick="buyBimg(\'' + it.id + '\')">' + TICKET + '80</button>') + '</div>';
-    });
-  }
+  h += '<button class="btn grey wide" style="margin-top:22px" onclick="openStore()">' + TICKET + ' Cadres, styles de pseudo et effets : ouvrir la Boutique</button>';
   setTimeout(runCode, 50);
   return h + '</div>';
 }
