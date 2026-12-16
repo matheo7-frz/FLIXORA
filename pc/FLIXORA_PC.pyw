@@ -32,6 +32,7 @@ import secrets
 import hmac
 import hashlib
 import threading
+import base64
 import asyncio
 import subprocess
 import urllib.parse
@@ -295,6 +296,155 @@ def _reviews():
         except Exception:
             _REV["data"] = {}
     return _REV["data"]
+
+
+# ---------------------------------------------------------------- Atelier boutique
+# Les cadres que math_0235 ajoute dans FLIXORA Server : une image, un nom, un prix, une case.
+SHOP_DIR = os.path.join(BASE, "flixora_boutique")
+SHOP_FILE = os.path.join(SHOP_DIR, "boutique.json")
+SHOP_COLLS = ["Noël", "Démon", "Pâques", "Halloween", "Saint-Valentin", "Cinéma", "Cosmos", "Paradis & Enfer"]
+_shop_lock = threading.Lock()
+_shop_cache = {"v": None, "data": None}
+
+
+def shop_load():
+    try:
+        with open(SHOP_FILE, encoding="utf-8") as f:
+            d = json.load(f)
+        if isinstance(d, dict):
+            d.setdefault("v", 1)
+            d.setdefault("items", [])
+            return d
+    except Exception:
+        pass
+    return {"v": 1, "items": []}
+
+
+def shop_save(d):
+    os.makedirs(SHOP_DIR, exist_ok=True)
+    d["v"] = int(d.get("v", 1)) + 1
+    tmp = SHOP_FILE + ".tmp"
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump(d, f, ensure_ascii=False, indent=1)
+    os.replace(tmp, SHOP_FILE)
+
+
+def _shop_mask(img, col):
+    from PIL import ImageChops
+    r, g, b = img.split()
+    m = r.point(lambda v: 255 if v == col[0] else 0)
+    m = ImageChops.multiply(m, g.point(lambda v: 255 if v == col[1] else 0))
+    return ImageChops.multiply(m, b.point(lambda v: 255 if v == col[2] else 0))
+
+
+def shop_cutout(src, dst):
+    """Détoure le cadre : fond et rond du milieu deviennent transparents, le rond est mis à la taille de la photo."""
+    from PIL import Image, ImageDraw, ImageFilter, ImageChops
+    im = Image.open(src)
+    try:
+        im.seek(0)
+    except Exception:
+        pass
+    alpha_in = im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info)
+    im = im.convert("RGBA")
+    if max(im.size) > 1400:
+        k = 1400.0 / max(im.size)
+        im = im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS)
+    w, h = im.size
+    S = (255, 0, 255)
+    if alpha_in and im.getextrema()[3][0] < 20:
+        # image déjà transparente : on garde sa transparence
+        a = im.split()[3]
+        work = Image.new("RGB", (w, h), (0, 0, 0))
+        work.paste((255, 255, 255), mask=a.point(lambda v: 255 if v > 40 else 0))
+        ImageDraw.floodfill(work, (w // 2, h // 2), S, thresh=10)
+        hole = _shop_mask(work, S)
+        alpha = a
+    else:
+        rgb = im.convert("RGB")
+        out = rgb.copy()
+        for xy in ((0, 0), (w - 1, 0), (0, h - 1), (w - 1, h - 1)):
+            if out.getpixel(xy) != S:
+                ImageDraw.floodfill(out, xy, S, thresh=45)
+        outside = _shop_mask(out, S)
+        mid = rgb.copy()
+        ImageDraw.floodfill(mid, (w // 2, h // 2), S, thresh=45)
+        hole = _shop_mask(mid, S)
+        bg = ImageChops.lighter(outside, hole).filter(ImageFilter.MaxFilter(5))
+        alpha = ImageChops.invert(bg).filter(ImageFilter.GaussianBlur(1.2))
+    bb = hole.getbbox()
+    if bb:
+        cx, cy = (bb[0] + bb[2]) / 2.0, (bb[1] + bb[3]) / 2.0
+        r = ((bb[2] - bb[0]) + (bb[3] - bb[1])) / 4.0
+    if not bb or r < w * 0.1 or r > w * 0.46:
+        cx, cy, r = w / 2.0, h / 2.0, w * 284.4 / 1024     # rond pas trouvé : on suppose le gabarit FLIXORA
+    im.putalpha(alpha)
+    C = 1400
+    s = 284.4 / r
+    big = im.resize((max(1, int(w * s)), max(1, int(h * s))), Image.LANCZOS)
+    can = Image.new("RGBA", (C, C), (0, 0, 0, 0))
+    can.paste(big, (int(round(C / 2 - cx * s)), int(round(C / 2 - cy * s))), big)
+    can = can.resize((1024, 1024), Image.LANCZOS)
+    try:
+        can.save(dst, "WEBP", quality=86, method=5)
+        return "image/webp"
+    except Exception:
+        can.save(dst, "PNG")
+        return "image/png"
+
+
+def shop_add(src, name, price, coll, desc=""):
+    os.makedirs(SHOP_DIR, exist_ok=True)
+    iid = "%x" % int(time.time() * 1000)
+    dst = os.path.join(SHOP_DIR, iid + ".img")
+    mime = shop_cutout(src, dst)
+    with _shop_lock:
+        d = shop_load()
+        d["items"].append({"id": iid, "n": name.strip()[:60] or "Cadre", "p": max(0, int(price)), "c": coll.strip()[:40] or "Collection",
+                           "d": desc.strip()[:200], "m": mime, "t": int(time.time())})
+        shop_save(d)
+    return iid
+
+
+def shop_edit(iid, **kw):
+    with _shop_lock:
+        d = shop_load()
+        for it in d["items"]:
+            if it["id"] == iid:
+                it.update(kw)
+        shop_save(d)
+
+
+def shop_remove(iid):
+    with _shop_lock:
+        d = shop_load()
+        d["items"] = [it for it in d["items"] if it["id"] != iid]
+        shop_save(d)
+    try:
+        os.remove(os.path.join(SHOP_DIR, iid + ".img"))
+    except Exception:
+        pass
+
+
+def shop_public(known=""):
+    """Ce que les applis reçoivent : les cadres avec leur image (rien si elles ont déjà la bonne version)."""
+    d = shop_load()
+    if known and str(d["v"]) == str(known):
+        return {"same": True, "v": d["v"]}
+    if _shop_cache["v"] == d["v"]:
+        return _shop_cache["data"]
+    items = []
+    for it in d["items"]:
+        try:
+            with open(os.path.join(SHOP_DIR, it["id"] + ".img"), "rb") as f:
+                b = base64.b64encode(f.read()).decode()
+            items.append({"id": it["id"], "n": it["n"], "p": it["p"], "c": it["c"], "d": it.get("d", ""),
+                          "img": "data:%s;base64,%s" % (it.get("m", "image/webp"), b)})
+        except Exception:
+            pass
+    out = {"v": d["v"], "items": items}
+    _shop_cache.update(v=d["v"], data=out)
+    return out
 
 
 def reviews_summary(me=""):
@@ -3433,6 +3583,8 @@ class Handler(BaseHTTPRequestHandler):
                     if len(rows) >= 8:
                         break
                 return self._send_json({"items": rows})
+            if path == "/api/shop":
+                return self._send_json(shop_public((query.get("v") or [""])[0] if isinstance(query.get("v"), list) else query.get("v", "")))
             if path == "/api/reviews":
                 return self._send_json(reviews_summary(self._reviewer(query)))
             if path.startswith(("/media/", "/live/")):
@@ -8053,6 +8205,158 @@ def run_gui():
             pass
         root.after(15000, _remote_loop)
     root.after(8000, _remote_loop)
+
+    # ================================================================== Boutique (atelier)
+    p = page("shop", "Boutique", "Boutique", "Mets tes propres cadres dans la boutique FLIXORA : une image, un nom, un prix. "
+             "Ils arrivent chez tout le monde (APK, .exe, FLIXORA Web).")
+    b = section(p, "Ajouter un cadre", "Choisis ton image (PNG, JPG ou WebP). Le fond et le rond du milieu deviennent transparents tout seuls, "
+                "et le rond est mis à la taille de la photo. Le mieux : dessiner avec le gabarit FLIXORA (rond vide au centre).")
+    shop_state = {"src": None}
+    prev_lbl = tk.Label(b, text="Aucune image", fg=MUTED, bg=PANEL2, font=(F, 9), width=26, height=12)
+    prev_lbl.pack(side="left", padx=(0, 18), anchor="n")
+    sform = tk.Frame(b, bg=PANEL)
+    sform.pack(side="left", fill="x", expand=True, anchor="n")
+    sform.grid_columnconfigure(1, weight=1)
+
+    def slabel(r, t_):
+        tk.Label(sform, text=t_, fg=DIM, bg=PANEL, font=(F, 10), anchor="w").grid(row=r, column=0, sticky="w", pady=6, padx=(0, 14))
+
+    def sentry(r, var):
+        e = tk.Entry(sform, textvariable=var, bg=PANEL2, fg=TXT, insertbackground=TXT, relief="flat", highlightthickness=0, bd=0, font=(F, 10))
+        e.grid(row=r, column=1, sticky="ew", ipady=7, ipadx=8)
+        return e
+    s_name, s_price, s_coll, s_desc = tk.StringVar(), tk.StringVar(value="1000"), tk.StringVar(value="Noël"), tk.StringVar()
+    slabel(0, "Nom"); sentry(0, s_name)
+    slabel(1, "Prix (tickets)"); sentry(1, s_price)
+    slabel(2, "Case")
+    cbox = ttk.Combobox(sform, textvariable=s_coll, font=(F, 10))
+    cbox.grid(row=2, column=1, sticky="ew", ipady=4)
+    slabel(3, "Petite histoire"); sentry(3, s_desc)
+    tk.Label(sform, text="Case : choisis-en une ou écris un nouveau nom pour créer une nouvelle case.", fg=MUTED, bg=PANEL, font=(F, 8)).grid(row=4, column=1, sticky="w")
+    sbtns = tk.Frame(sform, bg=PANEL)
+    sbtns.grid(row=5, column=1, sticky="w", pady=(12, 0))
+    s_msg = tk.Label(sform, text="", fg=DIM, bg=PANEL, font=(F, 9))
+    s_msg.grid(row=6, column=1, sticky="w", pady=(8, 0))
+
+    def coll_values():
+        vals = list(SHOP_COLLS)
+        for it in shop_load()["items"]:
+            if it["c"] not in vals:
+                vals.append(it["c"])
+        cbox["values"] = vals
+
+    def show_prev(path):
+        try:
+            from PIL import Image as _I, ImageTk as _IT
+            tmp = os.path.join(SHOP_DIR, "_apercu.img")
+            os.makedirs(SHOP_DIR, exist_ok=True)
+            shop_cutout(path, tmp)
+            im = _I.open(tmp).convert("RGBA").resize((200, 200), _I.LANCZOS)
+            bgim = _I.new("RGBA", (200, 200), (24, 24, 28, 255))
+            from PIL import ImageDraw as _D
+            _D.Draw(bgim).ellipse([100 - 56, 100 - 56, 100 + 56, 100 + 56], fill=(90, 90, 110, 255))
+            bgim.alpha_composite(im)
+            ph = _IT.PhotoImage(bgim)
+            prev_lbl.configure(image=ph, text="", width=200, height=200)
+            prev_lbl._ph = ph
+            s_msg.configure(text="Aperçu : le rond gris = la photo de profil.", fg=DIM)
+        except Exception as e:
+            s_msg.configure(text="Image impossible à lire : %s" % e, fg=ERR)
+
+    def pick_img():
+        pth = filedialog.askopenfilename(title="Choisir l'image du cadre", filetypes=[("Images", "*.png *.jpg *.jpeg *.webp *.gif"), ("Tous", "*.*")])
+        if not pth:
+            return
+        shop_state["src"] = pth
+        if not s_name.get().strip():
+            s_name.set(os.path.splitext(os.path.basename(pth))[0][:40])
+        s_msg.configure(text="Détourage…", fg=DIM)
+        root.after(50, lambda: show_prev(pth))
+
+    def add_item():
+        if not shop_state["src"]:
+            s_msg.configure(text="Choisis d'abord une image.", fg=ERR)
+            return
+        try:
+            price = int(s_price.get().strip().replace(" ", ""))
+        except Exception:
+            s_msg.configure(text="Le prix doit être un nombre (par exemple 1200).", fg=ERR)
+            return
+        src, name, coll, desc = shop_state["src"], s_name.get(), s_coll.get(), s_desc.get()
+        s_msg.configure(text="Ajout dans la boutique…", fg=DIM)
+
+        def run():
+            try:
+                shop_add(src, name, price, coll, desc)
+                ok = True
+            except Exception as e:
+                ok = e
+
+            def done():
+                if ok is True:
+                    s_msg.configure(text="✓ « %s » est dans la boutique (case %s, %s tickets)." % (name, coll, price), fg=OK)
+                    server.event("Boutique : nouveau cadre « %s »" % name)
+                    shop_state["src"] = None
+                    s_name.set(""); s_desc.set("")
+                    prev_lbl.configure(image="", text="Aucune image", width=26, height=12)
+                    refresh_shop()
+                else:
+                    s_msg.configure(text="Erreur : %s" % ok, fg=ERR)
+            root.after(0, done)
+        threading.Thread(target=run, daemon=True).start()
+    button(sbtns, "Choisir une image…", pick_img)
+    button(sbtns, "Mettre dans la boutique", add_item, "primary")
+
+    b = section(p, "Mes cadres", "Ce que tu as mis dans la boutique. Tu peux changer le prix ou retirer un cadre.")
+    shop_list = tk.Frame(b, bg=PANEL)
+    shop_list.pack(fill="x")
+
+    def refresh_shop():
+        coll_values()
+        for w in shop_list.winfo_children():
+            w.destroy()
+        items = shop_load()["items"]
+        if not items:
+            tk.Label(shop_list, text="Aucun cadre pour l'instant.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
+            return
+        try:
+            from PIL import Image as _I, ImageTk as _IT
+        except Exception:
+            _I = None
+        for i, it in enumerate(items):
+            if i:
+                tk.Frame(shop_list, bg=LINE, height=1).pack(fill="x", pady=6)
+            r = tk.Frame(shop_list, bg=PANEL)
+            r.pack(fill="x")
+            if _I:
+                try:
+                    im = _I.open(os.path.join(SHOP_DIR, it["id"] + ".img")).convert("RGBA").resize((56, 56), _I.LANCZOS)
+                    ph = _IT.PhotoImage(im)
+                    l = tk.Label(r, image=ph, bg=PANEL)
+                    l._ph = ph
+                    l.pack(side="left", padx=(0, 12))
+                except Exception:
+                    pass
+            info = tk.Frame(r, bg=PANEL)
+            info.pack(side="left", fill="x", expand=True)
+            tk.Label(info, text=it["n"], fg=TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w")
+            tk.Label(info, text="Case %s  ·  %s tickets" % (it["c"], it["p"]), fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
+
+            def ask_price(it=it):
+                from tkinter import simpledialog
+                v = simpledialog.askinteger("Prix", "Nouveau prix de « %s » (en tickets) :" % it["n"], initialvalue=it["p"], minvalue=0, parent=root)
+                if v is not None:
+                    shop_edit(it["id"], p=v)
+                    refresh_shop()
+
+            def ask_rm(it=it):
+                if messagebox.askyesno("FLIXORA Server", "Retirer « %s » de la boutique ?\nCeux qui l'ont déjà le perdront." % it["n"]):
+                    shop_remove(it["id"])
+                    server.event("Boutique : « %s » retiré" % it["n"])
+                    refresh_shop()
+            button(r, "Retirer", ask_rm, "danger", side="right", padx=(8, 0))
+            button(r, "Changer le prix", ask_price, side="right", padx=(8, 0))
+    refresh_shop()
 
     # ================================================================== Annonces
     p = page("ann", "Annonces", "Annonces", "Annonce une nouvelle série, saison ou des épisodes à venir. Tous les téléphones reçoivent une notification.")

@@ -3890,6 +3890,38 @@ function nbTip(ev, i){
   setTimeout(function(){ t.remove(); }, 2200);
 }
 
+/* cadres ajoutés dans l'Atelier de FLIXORA Server : ils arrivent ici avec leur image */
+var USHOP = null;
+function shopNorm(t){ return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ''); }
+function applyShop(d){
+  if (!d || !d.items) return;
+  USHOP = d;
+  d.items.forEach(function(x){
+    var k = 'u' + x.id;
+    PFR[k] = {n: x.n, p: x.p, c: x.c, fr: 1, big: 1, img: x.img, d: x.d || 'Un cadre dessiné par math_0235.'};
+    FRAMES[k] = {n: x.n, p: x.p, anim: true};
+    var c = COLLS.filter(function(cc){ return shopNorm(cc.n) === shopNorm(x.c) || cc.id === shopNorm(x.c); })[0];
+    if (!c) {
+      c = {id: 'u_' + shopNorm(x.c), n: x.c, story: 'Une collection imaginée par math_0235.', sub: x.c, bg: 'radial-gradient(120% 90% at 70% 0%,#3a3a3a 0%,#141414 55%,#000 100%)', items: [], prev: k};
+      COLLS.splice(0, 0, c);
+    }
+    if (c.items.indexOf('f:' + k) < 0) c.items.unshift('f:' + k);
+    if (c.id.indexOf('u_') === 0 || !c.items.length) c.prev = k;
+  });
+  if (sheetStack.length && sheetStack[sheetStack.length - 1].type === 'store') refreshSheet();
+  if (tab === 'me') render();
+}
+window.onShop = function(r){
+  if (!r) return;
+  if (r.same) return;
+  try { localStorage.setItem('flx_shop', JSON.stringify(r)); } catch(e) {}
+  applyShop(r);
+};
+function loadShop(){
+  try { var c = JSON.parse(localStorage.getItem('flx_shop') || 'null'); if (c) applyShop(c); } catch(e) {}
+  try { if (App.apiAsync) App.apiAsync('/api/shop?v=' + (USHOP ? USHOP.v : ''), '', 'onShop'); } catch(e) {}
+}
+
 function openShop(){ pushSheet({type: 'shop'}); }
 function shopHtml(){
   var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="form"><div style="font-size:26px;font-weight:900">Boutique de PP</div>' +
@@ -4269,7 +4301,7 @@ function refreshAll(){
   if (!focused) { render(); refreshSheet(); }
   else if (tab === 'search') doSearch();
 }
-window.onAppResume = function(){ refreshAll(); earnTickets(); loadReviews(); };
+window.onAppResume = function(){ refreshAll(); earnTickets(); loadReviews(); loadShop(); };
 
 /* ---------- synchro */
 function doSync(){
@@ -4319,7 +4351,7 @@ function pollSync(){
   }
 }
 
-load(); earnTickets(); applyLook(); setTimeout(loadReviews, 400);
+load(); earnTickets(); applyLook(); setTimeout(loadReviews, 400); setTimeout(loadShop, 600);
 if (FUN.fx.intro && owns('e:intro')) { $('splashX').textContent = 'Joyeux Noël'; $('splash').classList.add('xmas'); snow(true); setTimeout(function(){ applyLook(); }, 2300); }
 render(); pollSync(); discordGate();
 try { var st0 = App.startTab ? App.startTab() : ''; if (st0) setTab(st0); } catch(e) {}
