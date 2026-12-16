@@ -1819,6 +1819,21 @@ function load(){
     if (it.trailer) it.trailer = trUrl(it.trailer);
     (it.trailers || []).forEach(function(t){ t.u = trUrl(t.u); });
   });
+  S.items = dedupeItems(S.items);
+}
+/* même titre deux fois (deux dossiers, une copie…) : on n'en montre qu'un, celui qui a le plus d'épisodes et les plus récents */
+function dedupeItems(list){
+  var best = {}, out = [];
+  function key(it){ return String(it.title || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/\(.*?\)|\[.*?\]/g, '').replace(/[^a-z0-9]+/g, ''); }
+  function score(it){ return (it.videos || []).length * 1e12 + (it.added || 0); }
+  list.forEach(function(it){
+    var k = key(it); if (!k) { out.push(it); return; }
+    var b = best[k];
+    if (!b) { best[k] = it; out.push(it); return; }
+    if (score(it) > score(b)) { out[out.indexOf(b)] = it; best[k] = it; if (!S.imgs[it.id] && S.imgs[b.id]) S.imgs[it.id] = S.imgs[b.id]; }
+    else if (!S.imgs[b.id] && S.imgs[it.id]) S.imgs[b.id] = S.imgs[it.id];
+  });
+  return out;
 }
 /* bandes-annonces gardées sur le PC (« /trailer/… ») : adresse complète du PC + code */
 function trUrl(u){
