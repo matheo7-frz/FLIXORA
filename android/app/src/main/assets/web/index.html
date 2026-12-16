@@ -1119,6 +1119,26 @@ html.desktop .pp-ph2{width:150px;height:150px}
 html.desktop .ph2-btns{max-width:560px}
 .bd-i{display:flex;align-items:center;gap:14px;padding:12px 0;border-bottom:1px solid #ffffff14}
 .bd-i b{display:block;font-size:16px}.bd-i small{color:var(--dim);font-size:13px}
+.pbx{margin:18px 14px 0;background:#161616;border:1px solid #ffffff12;border-radius:24px;padding:20px 18px}
+html.desktop .pbx{margin:22px 56px 0;max-width:720px}
+.pbx-t{display:block;font-size:22px;font-weight:900;margin-bottom:14px}
+.hist{position:relative}
+.hist-i{position:relative;display:flex;align-items:center;gap:14px;padding:7px 0 7px 30px;cursor:pointer}
+.hist-i>i{position:absolute;left:4px;top:50%;width:14px;height:14px;margin-top:-9px;border-radius:50%;border:3px solid #fff;background:#161616;z-index:1}
+.hist-i:first-child>i{background:#fff}
+.hist-i:before{content:'';position:absolute;left:11px;top:0;bottom:0;width:2px;background:#ffffff26}
+.hist-i:first-child:before{top:50%}.hist-i:last-child:before{bottom:50%}
+.hist-p{flex:0 0 46px;height:66px;border-radius:8px;overflow:hidden;background:#222}.hist-p img,.hist-p .ph{width:100%;height:100%;object-fit:cover;font-size:8px}
+.hist-n{min-width:0}.hist-n b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.hist-n small{color:#888;font-size:12px}
+.gnr{display:flex;align-items:center;gap:18px}
+.gnr-d{position:relative;flex:0 0 140px;height:140px}.gnr-d svg{width:100%;height:100%}
+.gnr-d span{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.gnr-d b{font-size:26px;font-weight:900;font-style:italic}.gnr-d small{color:#999;font-size:11px;max-width:80px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.gnr-l{flex:1;min-width:0}.gnr-l div{display:flex;align-items:center;gap:9px;padding:6px 0;font-size:14px}
+.gnr-l i{flex:0 0 11px;height:11px;border-radius:4px}.gnr-l span{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.gnr-l b{color:#bbb}
+.goal{display:flex;align-items:center;gap:14px;padding:8px 0}
+.goal-ic{display:flex}.goal-r{flex:1}.goal-r>div:first-child{display:flex;justify-content:space-between;font-size:15px}.goal-r span{color:#aaa}
+.goal-bar{height:8px;border-radius:5px;background:#2a2a2a;margin-top:8px;overflow:hidden}.goal-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#9a9a9a,#fff)}
 .btn.red,.btn.white,html:not(.desktop) .hero .btns .btn.white,.season-b button,.wpe-play{background:#000!important;color:#fff!important;border:1.5px solid #fff!important}
 .btn.red svg,.btn.white svg,.wpe-play svg{fill:#fff!important}
 .tag,.t10,.fx-top,.fx-new,.ann-kind,.me-dl-n,.wpe-c .bd,.badge.ok,.radio button.on,.steps li:before{background:#000!important;color:#fff!important;box-shadow:inset 0 0 0 1px #fff}
@@ -2469,6 +2489,7 @@ function mePage(){
     (!S.remote && !(App.hasTailscale && App.hasTailscale()) ? '<button onclick="App.openTailscale()"><span class="mi">' + IC.pc + '</span><span>Regarder hors de chez moi<small>Installer Tailscale</small></span>' + IC.chev + '</button>' : '') +
     '<button onclick="checkUpd(true)"><span class="mi">' + IC.restart + '</span><span>Rechercher une mise à jour</span>' + IC.chev + '</button>' +
     (DISCORD && DISCORD.kind !== 'pc' ? '<button onclick="discordLogout()"><span class="mi">' + (DISCORD.kind === 'email' ? IC.mail : DISCORD_IC) + '</span><span>Se déconnecter<small>' + esc(DISCORD.name) + (DISCORD.kind === 'email' ? ' · ' + esc(DISCORD.email || '') : '') + '</small></span>' + IC.chev + '</button>' : '') + '</div>';
+  h += histBlock() + genreBlock() + goalsBlock();
   var liked = S.items.filter(function(it){ return (REV[it.id] || {}).mine >= 1; });
   if (liked.length) h += row('Séries et films que tu as aimés', liked);
   h += row('Ma liste', myList.map(findItem).filter(Boolean));
@@ -3620,6 +3641,56 @@ function profHero(){
     (bl.length ? '<div class="ph2-bd" onclick="openBadges()">' + shown.map(function(b){ return '<span title="' + esc(b.n) + '">' + badgeIc(b, 46) + '</span>'; }).join('') + (more > 0 ? '<span class="ph2-plus">+' + more + '</span>' : '') + '</div>'
                 : '<div class="ph2-bd ph2-bd0" onclick="openBadges()">Regarde un film jusqu\'au bout pour gagner ton premier badge</div>') +
     '<div class="ph2-btns"><button onclick="openShop()">' + IC.edit + 'Modifier le profil</button><button onclick="openStore()">' + TICKET + 'Boutique</button></div></div>';
+}
+
+/* historique, genres et badges en cours (bas de la page profil) */
+function histList(n){
+  var seen = {}, l = [];
+  Object.keys(S.progress).map(function(id){ var p = S.progress[id] || {}; var f = p.s ? findItem(p.s) : null; if (!f) { try { f = (WebPlayer.find ? WebPlayer.find(id) : null); } catch(e) {} } return {it: f || epOwner(id), t: p.t || 0}; })
+    .filter(function(x){ return x.it; }).sort(function(a, b){ return b.t - a.t; })
+    .forEach(function(x){ if (!seen[x.it.id] && l.length < n) { seen[x.it.id] = 1; l.push(x); } });
+  return l;
+}
+function epOwner(id){
+  for (var i = 0; i < S.items.length; i++) { var it = S.items[i]; if (it.id === id) return it;
+    var ss = it.seasons || []; for (var a = 0; a < ss.length; a++) for (var b = 0; b < (ss[a].episodes || []).length; b++) if (ss[a].episodes[b].id === id) return it; }
+  return null;
+}
+function agoTxt(t){ if (!t) return ''; var d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? 'Aujourd\'hui' : d === 1 ? 'Hier' : d < 7 ? 'Il y a ' + d + ' jours' : d < 30 ? 'Il y a ' + Math.floor(d / 7) + ' sem.' : 'Il y a ' + Math.floor(d / 30) + ' mois'; }
+function histBlock(){
+  var l = histList(5); if (!l.length) return '';
+  return '<div class="pbx"><b class="pbx-t">Mon historique</b><div class="hist">' + l.map(function(x){
+    return '<div class="hist-i" onclick="openDetail(\'' + x.it.id + '\')"><i></i><span class="hist-p">' + art(x.it.id, x.it.title) + '</span><span class="hist-n"><b>' + esc(x.it.title) + '</b><small>' + agoTxt(x.t) + '</small></span></div>';
+  }).join('') + '</div></div>';
+}
+function genreBlock(){
+  var c = {}, tot = 0, seen = {};
+  histList(400).forEach(function(x){ if (seen[x.it.id]) return; seen[x.it.id] = 1; (x.it.genres || []).slice(0, 2).forEach(function(g){ c[g] = (c[g] || 0) + 1; tot++; }); });
+  var l = Object.keys(c).map(function(g){ return [g, c[g]]; }).sort(function(a, b){ return b[1] - a[1]; });
+  if (!l.length) return '';
+  if (l.length > 4) { var rest = l.slice(3).reduce(function(s, x){ return s + x[1]; }, 0); l = l.slice(0, 3).concat([['Autres', rest]]); }
+  var cols = ['#ffffff', '#b5b5b5', '#7a7a7a', '#4a4a4a'], a0 = 0, R = 40, C = 2 * Math.PI * R, segs = '';
+  l.forEach(function(x, i){ var f = x[1] / tot, len = f * C; segs += '<circle cx="50" cy="50" r="' + R + '" fill="none" stroke="' + cols[i] + '" stroke-width="13" stroke-dasharray="' + Math.max(0, len - 1.5).toFixed(2) + ' ' + C.toFixed(2) + '" stroke-dashoffset="' + (-a0).toFixed(2) + '" transform="rotate(-90 50 50)"/>'; a0 += len; });
+  var pc = function(x){ return Math.round(x[1] * 100 / tot); };
+  return '<div class="pbx"><b class="pbx-t">Mes genres</b><div class="gnr"><div class="gnr-d"><svg viewBox="0 0 100 100">' + segs + '</svg><span><b>' + pc(l[0]) + ' %</b><small>' + esc(l[0][0]) + '</small></span></div>' +
+    '<div class="gnr-l">' + l.map(function(x, i){ return '<div><i style="background:' + cols[i] + '"></i><span>' + esc(x[0]) + '</span><b>' + pc(x) + ' %</b></div>'; }).join('') + '</div></div></div>';
+}
+function badgeGoals(){
+  var w = watchedCount(), ser = {}, col = 0;
+  for (var id in S.progress) { var p = S.progress[id] || {}; if (p.w && p.s) ser[p.s] = 1; }
+  allItems().forEach(function(i){ if (owns(i.id)) col++; });
+  var ns = Object.keys(ser).length, g = [];
+  var steps = [[1, 'debut', 'Première séance', 'goutte', '#dff6ff', '#5aa9c9'], [10, 'cine', 'Cinéphile', 'rond', '#ffd9f1', '#b45a9a'], [50, 'marathon', 'Marathonien', 'hexa', '#f3dcc2', '#9a6b3d'], [200, 'legende', 'Légende', 'etoile', '#fff2b8', '#b08a1e']];
+  for (var i = 0; i < steps.length; i++) if (w < steps[i][0]) { var s = steps[i]; g.push({b: {k: s[1], sh: s[3], a: s[4], b: s[5]}, n: s[2], v: w, m: s[0]}); break; }
+  if (ns < 3) g.push({b: {k: 'series', sh: 'nuage', a: '#e2d4ff', b: '#7a55d6'}, n: 'Sériephile', v: ns, m: 3});
+  if (col < 3) g.push({b: {k: 'collec', sh: 'ticket', a: '#ffffff', b: '#7a7a7a'}, n: 'Collectionneur', v: col, m: 3});
+  return g;
+}
+function goalsBlock(){
+  var g = badgeGoals(); if (!g.length) return '';
+  return '<div class="pbx"><b class="pbx-t">Mes badges en cours</b>' + g.map(function(x){
+    return '<div class="goal"><span class="goal-ic">' + badgeIc(x.b, 46).replace('<svg ', '<svg style="filter:grayscale(.6) brightness(.8)" ') + '</span><div class="goal-r"><div><b>' + esc(x.n) + '</b><span>' + x.v + ' / ' + x.m + '</span></div><div class="goal-bar"><i style="width:' + Math.min(100, Math.round(x.v * 100 / x.m)) + '%"></i></div></div></div>';
+  }).join('') + '</div>';
 }
 
 function openShop(){ pushSheet({type: 'shop'}); }
