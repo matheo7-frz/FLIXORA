@@ -6356,7 +6356,7 @@ class DiscordBot:
     def _push_catalog(self, last):
         rv = reviews_summary()
         items = []
-        for it in self.server.library.local_items or []:
+        for it in getattr(self.server.library, "local_items", None) or []:
             if it.get("type") not in ("film", "serie"):
                 continue
             ss = it.get("seasons") or []
@@ -8859,7 +8859,7 @@ def run_gui():
     shown = {"items": [], "it": None, "img": None}
 
     def titles():
-        its = [i for i in (server.library.local_items or []) if i.get("type") in ("film", "serie")]
+        its = [i for i in (getattr(server.library, "local_items", None) or []) if i.get("type") in ("film", "serie")]
         qn = norm(q_var.get())
         if qn:
             its = [i for i in its if qn in norm(i.get("title", ""))]
