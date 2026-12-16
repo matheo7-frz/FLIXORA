@@ -84,7 +84,7 @@ jobs:
           git -c user.name="flixora" -c user.email="flixora@users.noreply.github.com" commit -qm "Programme PC ${{ github.run_number }}"
           git push -qf "https://x-access-token:${GH_TOKEN}@github.com/${{ github.repository }}.git" pc-update
           # retirer le programme PC de toutes les anciennes versions publiques
-          gh release list -R "${{ github.repository }}" --limit 300 --json tagName -q '.[].tagName' | while read t; do
+          gh release list -R "${{ github.repository }}" --limit 5 --json tagName -q '.[].tagName' | while read t; do
             for a in FLIXORA_PC.pyw FLIXORA_PC.pyw.sig; do gh release delete-asset "$t" "$a" -y -R "${{ github.repository }}" >/dev/null 2>&1 || true; done
           done
 
