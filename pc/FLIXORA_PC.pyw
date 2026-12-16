@@ -7239,6 +7239,20 @@ class FlixoraServer:
             self.on_stats(*self.library.stats())
 
     def start(self):
+        if IS_WIN:
+            try:   # le PC ne se met pas en veille tant que FLIXORA Server tourne (l'écran, lui, peut s'éteindre)
+                import ctypes
+                ctypes.windll.kernel32.SetThreadExecutionState(0x80000000 | 0x00000001)
+            except Exception:
+                pass
+            if not self.cfg.get("autostart_v1"):   # une seule fois : démarrer avec Windows (désactivable dans Paramètres)
+                try:
+                    set_startup(True)
+                    self.event("FLIXORA Server démarrera tout seul avec Windows (tu peux le couper dans Paramètres).")
+                except Exception:
+                    pass
+                self.cfg["autostart_v1"] = True
+                save_config(self.cfg)
         self.httpd = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
         self.httpd.daemon_threads = True
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
