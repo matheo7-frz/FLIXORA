@@ -1141,6 +1141,11 @@ html.desktop .pbx{margin:22px 56px 0;max-width:720px}
 .bd-tiers{display:flex;gap:6px;margin-top:6px}.goal-r span{color:#aaa}
 .goal-bar{height:8px;border-radius:5px;background:#2a2a2a;margin-top:8px;overflow:hidden}.goal-bar i{display:block;height:100%;border-radius:5px;background:linear-gradient(90deg,#9a9a9a,#fff)}
 .frx.front{z-index:2}
+/* cadres en image : l'ensemble reste compact (1,5× la photo), la photo rétrécit dans le rond */
+.frx.frimg{inset:-25%}
+.pp:has(.frx.frimg)>img:not(.pp-deco){transform:scale(.833)}
+.pp:has(.frx.frimg.big)>img:not(.pp-deco){transform:scale(.61)}
+.pp-st:has(.frimg){width:128px;height:128px}.pp-st-hero:has(.frimg){width:150px;height:150px}.pp-st-w:has(.frimg){width:118px;height:118px}
 .pp .frx img.frx-img{position:absolute;inset:0;width:100%;height:100%;border-radius:0;object-fit:contain;z-index:auto}
 .a-swing{transform-box:fill-box;transform-origin:20% 0;animation:swg 2.6s ease-in-out infinite}@keyframes swg{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(10deg)}}
 .a-blk{transform-box:fill-box;transform-origin:center;animation:blk 4s infinite}@keyframes blk{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
@@ -3453,7 +3458,7 @@ function allItems(){
   for (var f in FRAMES) if (!PFR[f]) l.push(itemInfo('f:' + f));
   return l;
 }
-function frameSvg(k){ if (PFR[k] && PFR[k].img) return '<span class="frx front"' + (PFR[k].big ? ' style="inset:-73%"' : '') + '><img class="frx-img" src="' + PFR[k].img + '" alt=""></span>'; return PFR[k] ? '<span class="frx' + (PFR[k].fr ? ' front' : '') + '"><svg viewBox="-40 -40 180 180" aria-hidden="true">' + PFR[k].s + '</svg></span>' : ''; }
+function frameSvg(k){ if (PFR[k] && PFR[k].img) return '<span class="frx front frimg' + (PFR[k].big ? ' big' : '') + '"><img class="frx-img" src="' + PFR[k].img + '" alt=""></span>'; return PFR[k] ? '<span class="frx' + (PFR[k].fr ? ' front' : '') + '"><svg viewBox="-40 -40 180 180" aria-hidden="true">' + PFR[k].s + '</svg></span>' : ''; }
 function ppWith(cls, k){ return '<span class="pp ' + cls + (k && !PFR[k] ? ' fr-' + k : '') + '">' + frameSvg(k) + '<img src="' + esc(ppSrc()) + '" alt=""></span>'; }
 function bfxHtml(b){ return '<div class="bfx bfx-' + b + '">' + (b === 'code' ? '<canvas class="codecv"></canvas>' : '<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>') + '</div>'; }
 function itemPrev(it, big){
