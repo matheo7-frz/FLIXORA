@@ -1097,16 +1097,16 @@ body.tab-me header:not(.solid){background:linear-gradient(#0009,#0000)!important
 body.tab-me header:not(.solid) #hdrName{opacity:0}
 html.desktop .ph2-id,html.desktop .ph2-bd,html.desktop .ph2-btns{padding-left:56px}
 .pp-ph2{border-color:#000!important}
-.ph2-top{position:absolute;right:18px;top:40%;z-index:2;text-align:right;max-width:60%}
+.ph2-top{position:absolute;right:18px;top:92px;z-index:2;text-align:right;max-width:60%}
 .ph2-top b{display:block;font-size:34px;font-weight:900;line-height:1;letter-spacing:-1px;text-shadow:0 3px 18px #000;font-style:italic}
 .ph2-top small{display:block;margin-top:6px;font-size:11px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:#ffffffcc;text-shadow:0 1px 6px #000}
 .ph2-more{position:absolute;right:14px;top:70px;z-index:3;width:46px;height:46px;border-radius:50%;background:#000a;backdrop-filter:blur(8px);display:flex;align-items:center;justify-content:center}
 .ph2-more svg{width:22px;height:22px;fill:#fff}
 .ph2-id{position:relative;z-index:3;display:flex;align-items:flex-end;gap:30px;padding:0 18px;margin-top:-92px}
-.pp-ph2{width:128px;height:128px;flex:0 0 auto;border:5px solid #141414}
+.pp-ph2{width:112px;height:112px;flex:0 0 auto;border:5px solid #141414}
 html.desktop .pp-ph2{width:150px;height:150px}
-.ph2-nm{min-width:0;padding-bottom:16px}
-.ph2-nm b{display:block;font-size:34px;font-weight:900;line-height:1.05;letter-spacing:-.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 2px 12px #000}
+.ph2-nm{min-width:0;flex:1;padding-bottom:16px}
+.ph2-nm b{display:block;font-size:30px;font-weight:900;line-height:1.05;letter-spacing:-.5px;overflow-wrap:anywhere;text-shadow:0 2px 12px #000}
 .ph2-nm small{display:block;color:#bdbdbd;font-size:15px;margin-top:4px}
 .ph2-bd{display:flex;align-items:center;gap:14px;padding:22px 22px 4px;cursor:pointer}
 .ph2-bd span{display:flex;filter:drop-shadow(0 3px 6px #000a);transition:transform .2s}
@@ -1143,6 +1143,7 @@ html.desktop .pbx{margin:22px 56px 0;max-width:720px}
 .frx.front{z-index:2}
 /* cadres en image : l'ensemble reste compact (1,5× la photo), la photo rétrécit dans le rond */
 .frx.frimg{inset:-25%}
+.pp.navme .frx{display:none}.pp.navme>img{transform:none!important}
 .pp:has(.frx.frimg)>img:not(.pp-deco){transform:scale(.833)}
 .pp:has(.frx.frimg.big)>img:not(.pp-deco){transform:scale(.61)}
 .pp-st:has(.frimg){width:128px;height:128px}.pp-st-hero:has(.frimg){width:150px;height:150px}.pp-st-w:has(.frimg){width:118px;height:118px}
@@ -4287,7 +4288,7 @@ function setTab(t){
   var navTab = ({series: 'home', films: 'home', videos: 'home', genre: 'home', dl: 'me'})[t] || t;
   [].forEach.call(document.querySelectorAll('nav button'), function(b){ b.classList.toggle('on', b.dataset.tab === navTab); });
   var hn = $('hdrName'); if (hn && !document.documentElement.classList.contains('desktop')) hn.textContent = TAB_TITLE[t] || 'FLIXORA';
-  render(); window.scrollTo(0, 0);
+  render(); window.scrollTo(0, 0); onScroll();
   if (t === 'search') setTimeout(function(){ var q = $('q'); if (q && !query) q.focus(); }, 100);
 }
 function onScroll(){
