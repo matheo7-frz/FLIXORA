@@ -1146,7 +1146,7 @@ html.desktop .pbx{margin:22px 56px 0;max-width:720px}
 .pp.navme .frx{display:none}.pp.navme>img{transform:none!important}
 .pp:has(.frx.frimg)>img:not(.pp-deco){transform:scale(.833)}
 .pp:has(.frx.frimg.big)>img:not(.pp-deco){transform:scale(.61)}
-.pp-st:has(.frimg){width:128px;height:128px}.pp-st-hero:has(.frimg){width:150px;height:150px}.pp-st-w:has(.frimg){width:118px;height:118px}
+.pp-st:has(.frimg){width:128px;height:128px}.pp-st-hero:has(.frimg){width:124px;height:124px}.pp-st-w:has(.frimg){width:118px;height:118px}
 .pp .frx img.frx-img{position:absolute;inset:0;width:100%;height:100%;border-radius:0;object-fit:contain;z-index:auto}
 .a-swing{transform-box:fill-box;transform-origin:20% 0;animation:swg 2.6s ease-in-out infinite}@keyframes swg{0%,100%{transform:rotate(-8deg)}50%{transform:rotate(10deg)}}
 .a-blk{transform-box:fill-box;transform-origin:center;animation:blk 4s infinite}@keyframes blk{0%,92%,100%{transform:scaleY(1)}95%{transform:scaleY(.1)}}
@@ -1168,6 +1168,50 @@ html.desktop .pbx{margin:22px 56px 0;max-width:720px}
 .nb-tip{position:fixed;z-index:999;background:#111;border:1px solid #ffffff33;color:#fff;border-radius:10px;padding:8px 12px;font-size:13px;font-weight:700;box-shadow:0 8px 24px #000a;pointer-events:none;animation:fadein .15s;max-width:240px}
 .nb-tip small{display:block;color:#aaa;font-weight:500;margin-top:2px}
 .ph2-nm .nb{margin:8px 0 0;display:flex}
+/* styles de pseudo */
+.nfx{--nc:#fff}
+.nfx-neon{color:var(--nc)!important;text-shadow:0 0 4px var(--nc),0 0 12px var(--nc),0 0 24px var(--nc)!important;animation:nneon 2.4s ease-in-out infinite;font-family:'Courier New',monospace}
+@keyframes nneon{0%,100%{opacity:1}45%{opacity:.85}48%{opacity:.4}50%{opacity:1}}
+.nfx-dechiffre{color:var(--nc)!important;font-family:'Courier New',monospace;text-shadow:0 0 10px var(--nc)!important}
+.nfx-eau{color:var(--nc)!important;filter:url(#wavy) drop-shadow(0 0 8px var(--nc));animation:neau 3s ease-in-out infinite}
+@keyframes neau{0%,100%{transform:translateY(0) skewX(0)}50%{transform:translateY(-2px) skewX(-3deg)}}
+.nfx-biolum{color:var(--nc)!important;animation:nbio 2.8s ease-in-out infinite}
+@keyframes nbio{0%,100%{text-shadow:0 0 2px var(--nc);opacity:.75}50%{text-shadow:0 0 14px var(--nc),0 0 30px var(--nc);opacity:1}}
+.nfx-gothique{color:var(--nc)!important;font-family:'Old English Text MT','UnifrakturMaguntia','Luminari',fantasy,serif;font-weight:400!important;text-shadow:0 0 12px var(--nc),0 2px 0 #000!important;letter-spacing:0!important}
+.nfx-vhs{color:#fff!important;text-shadow:-2px 0 #ff2a6d,2px 0 #05d9e8!important;animation:nvhs 1.6s steps(1) infinite;font-family:'Courier New',monospace}
+@keyframes nvhs{0%,100%{transform:none}20%{transform:translateX(-1px) skewX(4deg)}22%{transform:translateX(2px)}60%{transform:none;opacity:.9}62%{transform:translateY(1px);text-shadow:-3px 0 #ff2a6d,3px 0 #05d9e8}}
+.nfx-or,.nfx-feu,.nfx-glace,.nfx-arc{-webkit-background-clip:text!important;background-clip:text!important;-webkit-text-fill-color:transparent;background-size:250% 100%!important;text-shadow:none!important}
+.nfx-or{background:linear-gradient(100deg,#8a6a12 0%,#ffd76a 30%,#fff8d6 45%,#ffd76a 60%,#8a6a12 100%);animation:nshine 3s linear infinite;filter:drop-shadow(0 2px 6px #b8860b88)}
+.nfx-feu{background:linear-gradient(0deg,#ff2a00,#ff9a1a 45%,#ffe66a 80%);background-size:100% 220%!important;animation:nfire .9s ease-in-out infinite alternate;filter:drop-shadow(0 0 8px #ff5a00)}
+.nfx-glace{background:linear-gradient(100deg,#7cc7ff 0%,#e8f8ff 40%,#fff 48%,#bfe9ff 60%,#5aa9e0 100%);animation:nshine 4s linear infinite;filter:drop-shadow(0 0 6px #9fdcff)}
+.nfx-arc{background:linear-gradient(90deg,#ff4d4d,#ffb84d,#fff24d,#4dff88,#4dc3ff,#b84dff,#ff4d4d);animation:nshine 3s linear infinite}
+@keyframes nshine{from{background-position:120% 0}to{background-position:-120% 0}}
+@keyframes nfire{from{background-position:0 0}to{background-position:0 100%}}
+/* effets de profil */
+.ph2{overflow:hidden}
+.pfx{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden}
+.pfx i{position:absolute;left:var(--x);display:block}
+.pfx-lucioles i{top:var(--y);width:5px;height:5px;border-radius:50%;background:#fff6a0;box-shadow:0 0 8px 3px #ffe95a99;animation:luc 5s ease-in-out infinite;animation-delay:var(--d)}
+@keyframes luc{0%,100%{transform:translate(0,0);opacity:.1}25%{opacity:1}50%{transform:translate(18px,-22px);opacity:.6}75%{transform:translate(-12px,-8px);opacity:1}}
+.pfx-bulles i{bottom:-20px;width:calc(14px * var(--s));height:calc(14px * var(--s));border-radius:50%;border:1.5px solid #ffffffaa;background:radial-gradient(circle at 30% 30%,#ffffff88,#ffffff10 60%);animation:bub 7s ease-in infinite;animation-delay:var(--d)}
+@keyframes bub{0%{transform:translateY(0)}100%{transform:translateY(-110vh) translateX(20px)}}
+.pfx-pluie i{top:-30px;width:1.5px;height:22px;background:linear-gradient(#fff0,#cfe6ffcc);animation:rain .9s linear infinite;animation-delay:calc(var(--d) / 4)}
+@keyframes rain{to{transform:translate(-30px,110vh)}}
+.pfx-brume i{top:calc(var(--y) * .8);left:-60%;width:120%;height:140px;border-radius:50%;background:radial-gradient(ellipse,#ffffff2a,#fff0 70%);filter:blur(10px);animation:fog 16s linear infinite;animation-delay:calc(var(--d) * -3)}
+@keyframes fog{from{transform:translateX(-20%)}to{transform:translateX(90%)}}
+.pfx-confettis i{top:-14px;width:7px;height:11px;background:hsl(calc(var(--s) * 300deg),90%,60%);animation:conf 3.6s linear infinite;animation-delay:var(--d)}
+@keyframes conf{0%{transform:translateY(0) rotate(0)}100%{transform:translateY(110vh) rotate(720deg) translateX(30px)}}
+.pfx-flocons i{top:-16px;width:calc(8px * var(--s));height:calc(8px * var(--s));border-radius:50%;background:#fff;box-shadow:0 0 6px #fff;animation:snowf 6s linear infinite;animation-delay:var(--d)}
+@keyframes snowf{0%{transform:translate(0,0)}50%{transform:translate(18px,55vh)}100%{transform:translate(-10px,110vh)}}
+.pfx-etincelles i{top:var(--y);width:12px;height:12px;background:#fff;clip-path:polygon(50% 0,60% 40%,100% 50%,60% 60%,50% 100%,40% 60%,0 50%,40% 40%);animation:spk 2.2s ease-in-out infinite;animation-delay:var(--d)}
+@keyframes spk{0%,100%{transform:scale(0);opacity:0}50%{transform:scale(var(--s));opacity:1}}
+.pfx-coeurs i{bottom:-20px;width:16px;height:16px;background:#ff5d8f;clip-path:path('M8 15C3 11 0 8 0 4.5 0 2 2 0 4.4 0 6 0 7.3.9 8 2.2 8.7.9 10 0 11.6 0 14 0 16 2 16 4.5 16 8 13 11 8 15Z');animation:bub 6s ease-in infinite;animation-delay:var(--d);opacity:.85}
+.st-pn{background:radial-gradient(circle at 50% 45%,#232323,#0e0e0e 70%)}
+.st-pn b{font-size:44px;font-weight:900;letter-spacing:-1px}
+.st-pp{background:#0e0e0e}.st-pp .st-mini{overflow:hidden}
+.st-cols{display:flex;gap:6px;margin-top:5px}.st-cols i{width:14px;height:14px;border-radius:50%;border:1px solid #0008}
+.st-colpick{display:flex;gap:10px;margin-top:12px}.st-colpick button{width:34px;height:34px;border-radius:50%;border:2px solid #333}.st-colpick button.on{border-color:#fff;box-shadow:0 0 0 2px #000 inset}
+.st-card .nfx{font-size:22px}
 .btn.red,.btn.white,html:not(.desktop) .hero .btns .btn.white,.season-b button,.wpe-play{background:#000!important;color:#fff!important;border:1.5px solid #fff!important}
 .btn.red svg,.btn.white svg,.wpe-play svg{fill:#fff!important}
 .tag,.t10,.fx-top,.fx-new,.ann-kind,.me-dl-n,.wpe-c .bd,.badge.ok,.radio button.on,.steps li:before{background:#000!important;color:#fff!important;box-shadow:inset 0 0 0 1px #fff}
@@ -3450,11 +3494,15 @@ function itemInfo(id){
   var t = id.slice(0, 1), k = id.slice(2);
   if (t === 'f' && FRAMES[k]) return {id: id, k: k, t: 'f', n: FRAMES[k].n, p: FRAMES[k].p, anim: !!PFR[k] && !PFR[k].img, d: PFR[k] ? PFR[k].d : 'Un cadre de couleur autour de ta photo.'};
   if (t === 'b' && BFX[k]) return {id: id, k: k, t: 'b', n: BFX[k].n, p: BFX[k].p, d: 'Un effet animé sur la bannière de ton profil.'};
+  if (t === 'n' && NFX[k]) return {id: id, k: k, t: 'n', n: NFX[k].n, p: NFX[k].p, d: NFX[k].d, cols: NFX[k].cols, anim: true};
+  if (t === 'p' && PFX[k]) return {id: id, k: k, t: 'p', n: PFX[k].n, p: PFX[k].p, d: PFX[k].d, anim: true};
   return null;
 }
 function allItems(){
   var l = [];
   for (var k in PFR) l.push(itemInfo('f:' + k));
+  for (var nn in NFX) l.push(itemInfo('n:' + nn));
+  for (var pp in PFX) l.push(itemInfo('p:' + pp));
   for (var b in BFX) l.push(itemInfo('b:' + b));
   for (var f in FRAMES) if (!PFR[f]) l.push(itemInfo('f:' + f));
   return l;
@@ -3462,7 +3510,10 @@ function allItems(){
 function frameSvg(k){ if (PFR[k] && PFR[k].img) return '<span class="frx front frimg' + (PFR[k].big ? ' big' : '') + '"><img class="frx-img" src="' + PFR[k].img + '" alt=""></span>'; return PFR[k] ? '<span class="frx' + (PFR[k].fr ? ' front' : '') + '"><svg viewBox="-40 -40 180 180" aria-hidden="true">' + PFR[k].s + '</svg></span>' : ''; }
 function ppWith(cls, k){ return '<span class="pp ' + cls + (k && !PFR[k] ? ' fr-' + k : '') + '">' + frameSvg(k) + '<img src="' + esc(ppSrc()) + '" alt=""></span>'; }
 function bfxHtml(b){ return '<div class="bfx bfx-' + b + '">' + (b === 'code' ? '<canvas class="codecv"></canvas>' : '<i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i>') + '</div>'; }
+function isOn(it){ return it.t === 'f' ? FUN.frame === it.k : it.t === 'b' ? FUN.bfx === it.k : it.t === 'n' ? FUN.nfx === it.k : FUN.pfx === it.k; }
 function itemPrev(it, big){
+  if (it.t === 'n') return '<div class="st-pv st-pn">' + nameHtml('Aa', it.k, 0) + '</div>';
+  if (it.t === 'p') return '<div class="st-pv st-pp"><div class="st-mini"><div class="st-mban" style="' + bannerStyle() + '"></div>' + ppWith('pp-st-s', FUN.frame) + '<i></i><i></i>' + pfxHtml(it.k) + '</div></div>';
   if (it.t === 'f') return '<div class="st-pv st-pf">' + ppWith(big ? 'pp-st-big' : 'pp-st', it.k) + '</div>';
   return '<div class="st-pv st-pb"><div class="st-mini"><div class="st-mban" style="' + bannerStyle() + '">' + bfxHtml(it.k) + '</div>' + ppWith('pp-st-s', FUN.frame) + '<i></i><i></i></div></div>';
 }
@@ -3471,11 +3522,11 @@ function togFav(id, ev){ if (ev) ev.stopPropagation(); FUN.favs = FUN.favs || []
 var HEART = '<svg viewBox="0 0 24 24"><path d="M12 21s-7.5-4.6-9.6-9.2C.9 8.4 3 4.5 6.7 4.5c2.1 0 3.4 1.1 4.3 2.4.9-1.3 2.2-2.4 4.3-2.4 3.7 0 5.8 3.9 4.3 7.3C19.5 16.4 12 21 12 21z"/></svg>';
 var SHUF = '<svg viewBox="0 0 24 24"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function stCard(it){
-  var have = owns(it.id), on = it.t === 'f' ? FUN.frame === it.k : FUN.bfx === it.k;
+  var have = owns(it.id), on = isOn(it);
   return '<div class="st-c" onclick="storeOpen(\'' + it.id + '\')">' + itemPrev(it) +
     '<button class="st-fav' + (isFav(it.id) ? ' on' : '') + '" onclick="togFav(\'' + it.id + '\',event)">' + HEART + '</button>' +
     (it.anim ? '<span class="st-tag">Animé</span>' : '') +
-    '<div class="st-ci"><b>' + esc(it.n) + '</b><span class="st-pr">' + (on ? 'Équipé' : have ? 'Possédé' : TICKET + fmtN(it.p)) + '</span></div></div>';
+    '<div class="st-ci"><b>' + esc(it.n) + '</b>' + (it.cols && it.cols.length > 1 ? '<span class="st-cols">' + it.cols.map(function(c){ return '<i style="background:' + c + '"></i>'; }).join('') + '</span>' : '') + '<span class="st-pr">' + (on ? 'Équipé' : have ? 'Possédé' : TICKET + fmtN(it.p)) + '</span></div></div>';
 }
 function fmtN(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, '\u202f'); }
 function lotPrice(c){ var t = 0, n = 0; c.items.forEach(function(id){ var it = itemInfo(id); if (it && !owns(id)) { t += it.p; n++; } }); return {full: t, p: Math.round(t * .8 / 10) * 10, n: n}; }
@@ -3497,13 +3548,13 @@ function storeHtml(){
       h += '<div class="st-sl" style="background:' + c.bg + '" onclick="ST.f=\'c:' + c.id + '\';refreshSheet()">' +
         (c.snow ? '<div class="st-snow">' + bfxHtml('neige') + '</div>' : '') +
         (c.end ? '<span class="st-left">Plus que ' + daysLeft(c) + ' jour' + (daysLeft(c) > 1 ? 's' : '') + '</span>' : '<span class="st-left st-new">Collection</span>') +
-        '<div class="st-slpp">' + ppWith('pp-st-hero', c.prev) + '</div>' +
+        (c.pfxp ? pfxHtml(c.pfxp) : '') + '<div class="st-slpp">' + (c.ptxt ? '<div class="st-pn" style="background:none">' + nameHtml('Aa', c.ptxt.slice(2), 0, 'font-size:64px;font-weight:900') + '</div>' : ppWith('pp-st-hero', c.prev)) + '</div>' +
         '<div class="st-slt"><b>' + esc(c.n) + '</b><small class="st-sts">' + esc(c.story) + '</small>' +
         (lp.n > 1 ? '<span class="st-lot">Lot complet ' + TICKET + fmtN(lp.p) + ' <s>' + fmtN(lp.full) + '</s></span>' : lp.n ? '' : '<span class="st-lot">Tout possédé ✓</span>') + '</div></div>';
     });
     h += '</div><div class="st-dots" id="stDots">' + cols.map(function(_, i){ return '<i' + (i === 0 ? ' class="on"' : '') + '></i>'; }).join('') + '</div>';
   }
-  var chips = [['tout', 'À la une'], ['coll', 'Tout'], ['anim', 'Cadres animés'], ['f', 'Cadres'], ['b', 'Effets'], ['mes', 'Mes objets']];
+  var chips = [['tout', 'À la une'], ['coll', 'Tout'], ['f', 'Cadres'], ['n', 'Pseudo'], ['p', 'Effets de profil'], ['b', 'Bannières'], ['mes', 'Mes objets']];
   var SORTS = ['', 'Prix ↑', 'Prix ↓', 'A → Z'];
   h += '<div class="st-chips"><button class="' + (ST.sort ? 'on' : '') + '" onclick="ST.sort=((ST.sort||0)+1)%4;refreshSheet()">' + SORTIC + (ST.sort ? SORTS[ST.sort] : 'Trier') + '</button>' +
     chips.map(function(c){ return '<button class="' + (ST.f === c[0] ? 'on' : '') + '" onclick="ST.f=\'' + c[0] + '\';refreshSheet()">' + c[1] + '</button>'; }).join('') + '</div>';
@@ -3512,7 +3563,7 @@ function storeHtml(){
       var it = c.items.map(itemInfo).filter(Boolean), lp = lotPrice(c);
       h += '<div class="st-wide" style="background:' + c.bg + '" onclick="ST.f=\'c:' + c.id + '\';refreshSheet()">' + (c.snow ? '<div class="st-snow">' + bfxHtml('neige') + '</div>' : '') +
         '<div class="st-wt"><b>' + esc(c.n) + '</b><p>' + esc(c.story) + '</p>' + (lp.n > 1 ? '<span class="st-lot">Lot ' + TICKET + fmtN(lp.p) + ' <s>' + fmtN(lp.full) + '</s></span>' : '') + '</div>' +
-        '<div class="st-wpp">' + ppWith('pp-st-w', c.prev) + '</div>' + (c.end ? '<span class="st-left st-lr">Plus que ' + daysLeft(c) + ' jour' + (daysLeft(c) > 1 ? 's' : '') + '</span>' : '') + '</div>' +
+        (c.pfxp ? pfxHtml(c.pfxp) : '') + '<div class="st-wpp">' + (c.ptxt ? nameHtml('Aa', c.ptxt.slice(2), 0, 'font-size:54px;font-weight:900') : ppWith('pp-st-w', c.prev)) + '</div>' + (c.end ? '<span class="st-left st-lr">Plus que ' + daysLeft(c) + ' jour' + (daysLeft(c) > 1 ? 's' : '') + '</span>' : '') + '</div>' +
         '<div class="st-grid">' + sortL(it).map(stCard).join('') + '</div>';
     });
     var inColl = {}; COLLS.forEach(function(c){ c.items.forEach(function(i){ inColl[i] = 1; }); });
@@ -3531,6 +3582,7 @@ function storeHtml(){
   h += '<div class="st-grid" id="stGrid">' + gridHtml() + '</div>';
   h += '<p class="st-how">' + TICKET + ' Tu gagnes des tickets en regardant : +5 par film ou épisode fini, +2 chaque jour. Tout est gratuit.</p>';
   if (ST.open) h += storeModal(ST.open);
+  setTimeout(runDecode, 60);
   setTimeout(function(){ runCode(); var cr = $('stCar'); if (cr && ST.slide) cr.scrollLeft = ST.slide * cr.clientWidth; stAuto(); }, 40);
   return h + '</div>';
 }
@@ -3539,6 +3591,8 @@ function gridHtml(){
   if (ST.f === 'anim') l = l.filter(function(i){ return i.anim; });
   else if (ST.f === 'f') l = l.filter(function(i){ return i.t === 'f'; });
   else if (ST.f === 'b') l = l.filter(function(i){ return i.t === 'b'; });
+  else if (ST.f === 'n') l = l.filter(function(i){ return i.t === 'n'; });
+  else if (ST.f === 'p') l = l.filter(function(i){ return i.t === 'p'; });
   else if (ST.f === 'mes') l = l.filter(function(i){ return owns(i.id); });
   else if (ST.f === 'favs') l = l.filter(function(i){ return isFav(i.id); });
   else if (ST.f.indexOf('c:') === 0) { var c = COLLS.filter(function(x){ return 'c:' + x.id === ST.f; })[0]; l = c ? c.items.map(itemInfo).filter(Boolean) : []; }
@@ -3556,7 +3610,7 @@ function sortL(l){
   if (ST.sort === 3) return l.slice().sort(function(a, b){ return a.n.localeCompare(b.n); });
   return l;
 }
-function stGrid(){ var g = $('stGrid'); if (g) { g.innerHTML = gridHtml(); runCode(); } }
+function stGrid(){ var g = $('stGrid'); if (g) { g.innerHTML = gridHtml(); runCode(); runDecode(); } }
 var stTimer = null;
 function stDots(){ var cr = $('stCar'), d = $('stDots'); if (!cr || !d) return; var i = Math.round(cr.scrollLeft / cr.clientWidth); ST.slide = i; [].forEach.call(d.children, function(e, n){ e.className = n === i ? 'on' : ''; }); }
 function stAuto(){
@@ -3571,12 +3625,13 @@ function stAuto(){
 function storeOpen(id){ ST.open = id; refreshSheet(); }
 function storeModal(id){
   var it = itemInfo(id); if (!it) return '';
-  var have = owns(id), on = it.t === 'f' ? FUN.frame === it.k : FUN.bfx === it.k, can = FUN.tickets >= it.p;
+  var have = owns(id), on = isOn(it), can = FUN.tickets >= it.p;
   // aperçu : ta carte de profil avec l'objet dessus
   var ban = '<div class="st-mban" style="' + bannerStyle() + '">' + (it.t === 'b' ? bfxHtml(it.k) : FUN.bfx ? bfxHtml(FUN.bfx) : '') + '</div>';
   return '<div class="st-mod" onclick="if(event.target===this){ST.open=\'\';refreshSheet()}"><div class="st-box">' +
     '<button class="st-x" onclick="ST.open=\'\';refreshSheet()">' + IC.close + '</button>' +
-    '<div class="st-card">' + ban + ppWith('pp-st-card', it.t === 'f' ? it.k : FUN.frame) + '<b>' + esc(ppName()) + '</b><small>Aperçu sur ton profil</small></div>' +
+    '<div class="st-card" style="position:relative;overflow:hidden">' + ban + ppWith('pp-st-card', it.t === 'f' ? it.k : FUN.frame) + '<div style="margin-top:22px">' + nameHtml(ppName(), it.t === 'n' ? it.k : FUN.nfx, it.t === 'n' ? (FUN.ncol || 0) : FUN.ncol, 'font-size:20px;font-weight:900') + '</div><small>Aperçu sur ton profil</small>' + pfxHtml(it.t === 'p' ? it.k : '') + '</div>' +
+    (it.t === 'n' && it.cols.length > 1 && have ? '<div class="st-colpick">' + it.cols.map(function(c, i){ return '<button class="' + ((FUN.ncol || 0) === i ? 'on' : '') + '" style="background:' + c + '" onclick="FUN.ncol=' + i + ';saveFun();refreshSheet()"></button>'; }).join('') + '</div>' : '') +
     '<div class="st-inf"><b>' + esc(it.n) + '</b>' + (it.anim ? '<span class="st-tag">Animé</span>' : '') + '<p>' + esc(it.d) + '</p></div>' +
     (on ? '<button class="st-act grey" onclick="unequip(\'' + id + '\')">Retirer</button>'
         : have ? '<button class="st-act" onclick="equip(\'' + id + '\')">Équiper</button>'
@@ -3584,8 +3639,8 @@ function storeModal(id){
         : '<button class="st-act' + (can ? '' : ' grey') + '" onclick="buyItem(\'' + id + '\')">' + (can ? 'Prendre pour ' + TICKET + fmtN(it.p) : 'Il te manque ' + TICKET + fmtN(it.p - FUN.tickets)) + '</button>') +
     '</div></div>';
 }
-function equip(id){ var it = itemInfo(id); if (!it || !owns(id)) return; if (it.t === 'f') { FUN.frame = it.k; FUN.deco = false; } else FUN.bfx = it.k; saveFun(); applyLook(); ST.open = ''; refreshSheet(); render && render(); toast('« ' + it.n + ' » équipé'); }
-function unequip(id){ var it = itemInfo(id); if (!it) return; if (it.t === 'f') FUN.frame = ''; else FUN.bfx = ''; saveFun(); applyLook(); refreshSheet(); render && render(); }
+function equip(id){ var it = itemInfo(id); if (!it || !owns(id)) return; if (it.t === 'f') { FUN.frame = it.k; FUN.deco = false; } else if (it.t === 'n') FUN.nfx = it.k; else if (it.t === 'p') FUN.pfx = it.k; else FUN.bfx = it.k; saveFun(); applyLook(); ST.open = ''; refreshSheet(); render && render(); toast('« ' + it.n + ' » équipé'); }
+function unequip(id){ var it = itemInfo(id); if (!it) return; if (it.t === 'f') FUN.frame = ''; else if (it.t === 'n') FUN.nfx = ''; else if (it.t === 'p') FUN.pfx = ''; else FUN.bfx = ''; saveFun(); applyLook(); refreshSheet(); render && render(); }
 function buyItem(id){
   var it = itemInfo(id); if (!it || owns(id) || itemSeasonOff(id)) return;
   if (FUN.tickets < it.p) { toast('Il te manque ' + (it.p - FUN.tickets) + ' tickets'); return; }
@@ -3666,10 +3721,11 @@ function profHero(){
   var bg = own ? bannerStyle() : top && S.imgs[top.id] ? 'background-image:url(' + S.imgs[top.id] + ');background-position:center 22%' : bannerStyle();
   var bl = myBadges(), shown = bl.slice(0, 4), more = bl.length - shown.length;
   var nameCol = DISCORD && DISCORD.color && DISCORD.color !== '#000000' ? DISCORD.color : '#fff';
-  return '<div class="ph2"><div class="ph2-ban" style="' + bg + '">' + (FUN.bfx ? bfxHtml(FUN.bfx) : '') + '<div class="ph2-sh"></div>' +
+  setTimeout(runDecode, 60);
+  return '<div class="ph2">' + (FUN.pfx && owns('p:' + FUN.pfx) ? pfxHtml(FUN.pfx) : '') + '<div class="ph2-ban" style="' + bg + '">' + (FUN.bfx ? bfxHtml(FUN.bfx) : '') + '<div class="ph2-sh"></div>' +
       (top && !own ? '<div class="ph2-top"><b>' + esc(top.title) + '</b><small>Ton titre le plus regardé</small></div>' : '') +
       '<button class="ph2-more" onclick="openShop()" aria-label="Personnaliser">' + IC.dots + '</button></div>' +
-    '<div class="ph2-id">' + ppHtml('pp-ph2') + '<div class="ph2-nm"><b style="color:' + esc(nameCol) + '">' + esc(ppName()) + '</b><small>' + sinceTxt() + '</small>' + nbHtml() + '</div></div>' +
+    '<div class="ph2-id">' + ppHtml('pp-ph2') + '<div class="ph2-nm">' + nameHtml(ppName(), FUN.nfx && owns('n:' + FUN.nfx) ? FUN.nfx : '', FUN.ncol, 'color:' + esc(nameCol)) + '<small>' + sinceTxt() + '</small>' + nbHtml() + '</div></div>' +
     (bl.length ? '<div class="ph2-bd" onclick="openBadges()">' + shown.map(function(b){ return '<span title="' + esc(b.n) + '">' + badgeIc(b, 46) + '</span>'; }).join('') + (more > 0 ? '<span class="ph2-plus">+' + more + '</span>' : '') + '</div>'
                 : '<div class="ph2-bd ph2-bd0" onclick="openBadges()">Regarde un film jusqu\'au bout pour gagner ton premier badge</div>') +
     '<div class="ph2-btns"><button onclick="openShop()">' + IC.edit + 'Modifier le profil</button><button onclick="openStore()">' + TICKET + 'Boutique</button></div></div>';
@@ -3783,6 +3839,10 @@ COLLS = [
    bg: 'radial-gradient(120% 90% at 70% 0%,#5a1028 0%,#200810 55%,#0a0305 100%)', items: ['f:rose', 'f:coeurs', 'b:sakura'], prev: 'rose'},
   {id: 'demon', n: 'Démon', story: 'Trois démons sortent de l\'ombre : le guerrier de la foudre, le seigneur aux cornes rouges et l\'empereur des glaces maudit.', sub: 'Guerrier rouge et empereur des glaces',
    bg: 'radial-gradient(120% 90% at 70% 0%,#5a0a0a 0%,#1a0505 55%,#050101 100%)', items: ['f:foudre', 'f:sombre', 'f:empereur'], prev: 'empereur'},
+  {id: 'pseudo', n: 'Styles de pseudo', story: 'Néon, code secret, sous l\'eau, or massif… Ton pseudo ne passera plus inaperçu.', sub: 'Pseudo',
+   bg: 'radial-gradient(120% 90% at 70% 0%,#123a2a 0%,#0a1612 55%,#030605 100%)', items: ['n:dechiffre', 'n:neon', 'n:vhs', 'n:eau', 'n:biolum', 'n:gothique', 'n:or', 'n:feu', 'n:glace', 'n:arc'], prev: '', ptxt: 'n:dechiffre'},
+  {id: 'effets', n: 'Effets de profil', story: 'Des lucioles, de la pluie, des confettis… Une animation sur tout ton profil, comme sur Discord.', sub: 'Effets',
+   bg: 'radial-gradient(120% 90% at 70% 0%,#2a2a4a 0%,#0e0e1a 55%,#030308 100%)', items: ['p:lucioles', 'p:etincelles', 'p:flocons', 'p:bulles', 'p:pluie', 'p:brume', 'p:confettis', 'p:coeurs'], prev: '', pfxp: 'lucioles'},
   {id: 'cine', n: 'Cinéma', story: 'Le clap claque, la pellicule tourne et les projecteurs s\'allument : c\'est ton avant-première.', sub: 'Clap, pellicule et projecteur',
    bg: 'radial-gradient(120% 90% at 30% 0%,#3a3a3a 0%,#121212 60%,#000 100%)', items: ['f:clap', 'f:pellicule', 'f:projecteur', 'f:popcorn', 'b:code'], prev: 'clap'},
   {id: 'cosmos', n: 'Cosmos', story: 'Trois planètes tournent autour de toi pendant qu\'une comète traverse ton profil.', sub: 'Planètes, comète et éclipse',
@@ -3926,6 +3986,55 @@ window.onShop = function(r){
 function loadShop(){
   try { var c = JSON.parse(localStorage.getItem('flx_shop') || 'null'); if (c) applyShop(c); } catch(e) {}
   try { if (App.apiAsync) App.apiAsync('/api/shop?v=' + (USHOP ? USHOP.v : ''), '', 'onShop'); } catch(e) {}
+}
+
+/* ===== styles de pseudo et effets de profil ===== */
+var NFX = {
+  neon: {n: 'Néon', p: 600, cols: ['#4dff88', '#ffb347', '#e8f4ff'], d: 'Ton pseudo brille comme une enseigne de cinéma.'},
+  dechiffre: {n: 'Déchiffrage', p: 900, cols: ['#7dffb0'], d: 'Des lettres au hasard qui se transforment en ton pseudo, comme un code qu\'on casse.'},
+  eau: {n: 'Sous l\'eau', p: 700, cols: ['#6fb8ff', '#5fe0c8', '#ff9f80'], d: 'Ton pseudo ondule doucement, comme vu à travers l\'eau.'},
+  biolum: {n: 'Bioluminescence', p: 700, cols: ['#5ff0ff', '#7dff8a', '#c08bff'], d: 'Une lumière vivante qui pulse dans les lettres.'},
+  gothique: {n: 'Gothique', p: 800, cols: ['#e8334a', '#b06bff', '#7ddc5a'], d: 'Des lettres anciennes, comme sur un vieux grimoire.'},
+  vhs: {n: 'VHS', p: 750, cols: ['#ffffff'], d: 'Ton pseudo tremble comme une vieille cassette vidéo.'},
+  or: {n: 'Or massif', p: 1000, cols: ['#ffd76a'], d: 'Un reflet doré passe sur ton pseudo.'},
+  feu: {n: 'En feu', p: 950, cols: ['#ff7a1a'], d: 'Des flammes qui dansent dans les lettres.'},
+  glace: {n: 'Givré', p: 800, cols: ['#bfe9ff'], d: 'Ton pseudo est pris dans la glace et scintille.'},
+  arc: {n: 'Arc-en-ciel', p: 850, cols: ['#ff4d4d'], d: 'Toutes les couleurs défilent dans ton pseudo.'}
+};
+var PFX = {
+  lucioles: {n: 'Lucioles', p: 900, d: 'Des petites lumières flottent sur tout ton profil.'},
+  bulles: {n: 'Bulles', p: 800, d: 'Des bulles montent doucement sur ton profil.'},
+  pluie: {n: 'Pluie', p: 700, d: 'Une pluie fine tombe sur ton profil.'},
+  brume: {n: 'Brume', p: 850, d: 'Une brume qui passe lentement devant ton profil.'},
+  confettis: {n: 'Confettis', p: 900, d: 'Une pluie de confettis pour faire la fête.'},
+  flocons: {n: 'Tempête de neige', p: 950, d: 'De gros flocons tombent sur tout ton profil.'},
+  etincelles: {n: 'Étincelles', p: 1000, d: 'Des étincelles brillent partout autour de toi.'},
+  coeurs: {n: 'Cœurs', p: 800, d: 'Des cœurs montent sur ton profil.'}
+};
+function nfxClass(k, ci){ return k && NFX[k] ? ' nfx nfx-' + k : ''; }
+function nfxStyle(k, ci){ var x = NFX[k]; if (!x) return ''; var c = x.cols[Math.min(ci || 0, x.cols.length - 1)]; return '--nc:' + c + ';'; }
+function nameHtml(txt, k, ci, extra){
+  return '<b class="' + (nfxClass(k) || '').trim() + '" style="' + nfxStyle(k, ci) + (extra || '') + '" data-t="' + esc(txt) + '">' + esc(txt) + '</b>';
+}
+function pfxHtml(k){
+  if (!PFX[k]) return '';
+  var n = {lucioles: 14, bulles: 12, pluie: 26, brume: 3, confettis: 22, flocons: 18, etincelles: 16, coeurs: 10}[k], h = '';
+  for (var i = 0; i < n; i++) h += '<i style="--x:' + ((i * 37 + 11) % 100) + '%;--y:' + ((i * 53 + 7) % 100) + '%;--d:' + ((i * .73) % 6).toFixed(2) + 's;--s:' + (0.6 + (i * 17 % 10) / 12).toFixed(2) + '"></i>';
+  return '<div class="pfx pfx-' + k + '">' + h + '</div>';
+}
+/* le texte « déchiffrage » : lettres au hasard puis le vrai pseudo */
+var decT = null;
+function runDecode(){
+  clearInterval(decT);
+  var els = document.querySelectorAll('.nfx-dechiffre'); if (!els.length) return;
+  var ch = 'アイウエオカキクケコ01#$%&ABCDEFGHJKLMNXYZ', t = 0;
+  decT = setInterval(function(){
+    t++;
+    [].forEach.call(document.querySelectorAll('.nfx-dechiffre'), function(e){
+      var s = e.getAttribute('data-t') || '', cyc = t % 70, ok = Math.floor(cyc / 2);
+      e.textContent = s.split('').map(function(c, i){ return i < ok || c === ' ' ? c : ch[Math.floor(Math.random() * ch.length)]; }).join('');
+    });
+  }, 70);
 }
 
 function openShop(){ pushSheet({type: 'shop'}); }
@@ -4357,6 +4466,7 @@ function pollSync(){
   }
 }
 
+document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute"><filter id="wavy"><feTurbulence type="fractalNoise" baseFrequency="0.015 0.09" numOctaves="1" seed="3"><animate attributeName="baseFrequency" dur="5s" values="0.015 0.09;0.02 0.13;0.015 0.09" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" scale="5"/></filter></svg>');
 load(); earnTickets(); applyLook(); setTimeout(loadReviews, 400); setTimeout(loadShop, 600);
 if (FUN.fx.intro && owns('e:intro')) { $('splashX').textContent = 'Joyeux Noël'; $('splash').classList.add('xmas'); snow(true); setTimeout(function(){ applyLook(); }, 2300); }
 render(); pollSync(); discordGate();
