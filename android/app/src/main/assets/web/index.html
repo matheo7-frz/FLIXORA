@@ -1803,7 +1803,7 @@ var IMGOK = {};
 function art(id, title, fallbackId){
   var src = S.imgs[id] || (fallbackId && S.imgs[fallbackId]);
   if (src) {
-    if (/\/img\//.test(src) && src.indexOf('&w=') < 0) src += '&w=' + (document.documentElement.classList.contains('desktop') ? 420 : 300);
+    if (/\/img\//.test(src) && src.indexOf('?') > 0 && src.indexOf('flixora.local') < 0 && src.indexOf('&w=') < 0) src += '&w=' + (document.documentElement.classList.contains('desktop') ? 420 : 300);
     return '<img ' + (IMGOK[src] ? '' : 'loading="lazy" ') + 'decoding="async" src="' + esc(src) + '" onload="IMGOK[this.getAttribute(\'src\')]=1" alt="">';
   }
   return '<div class="ph" style="' + phColor(fallbackId || id) + '">' + esc(title) + '</div>';
