@@ -3673,8 +3673,15 @@ class Handler(BaseHTTPRequestHandler):
                     return self._proxy_url(p, vid, client)          # film rangé sur un site de stockage
                 if not p or not os.path.isfile(p):
                     return self._send_json({"error": "introuvable"}, 404)
-                if not local and up and up.phone_file(vid):
+                if not local and up and up.phone_file(vid) and not audio_pick(p):
                     p = up.phone_file(vid)      # version 1080p plus légère pour le téléphone
+                else:
+                    try:
+                        fx = audio_fixed(p, self.app.library.cache_dir(), self.app.event)
+                        if fx:
+                            p = fx              # même film, avec la bonne piste audio en premier
+                    except Exception:
+                        pass
                 key = (client, vid)
                 st = self.app.streams.get(key)
                 if not st:
@@ -4187,7 +4194,7 @@ class Handler(BaseHTTPRequestHandler):
                     "-pix_fmt", "yuv420p"]
         else:
             venc = ["-c:v", "libx264", "-preset", "veryfast", "-crf", "18", "-tune", "film", "-pix_fmt", "yuv420p"]
-        cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-ss", "%.2f" % t, "-i", ff_source(p), "-map", "0:v:0", "-map", "0:a:0?"] + vf + venc + [
+        cmd = [ffmpeg, "-hide_banner", "-loglevel", "error", "-ss", "%.2f" % t, "-i", ff_source(p), "-map", "0:v:0", "-map", "0:a:%d?" % audio_pick(p)] + vf + venc + [
             "-af", "aresample=async=1:first_pts=0,alimiter=limit=0.97:level=false", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-f", "mp4", "-movflags", "frag_keyframe+empty_moov+default_base_moof", "pipe:1"]
         try:
             proc = subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
@@ -4845,7 +4852,7 @@ class Upscaler:
         fmt = "format=nv12" if (self.turbo and self.hw == "h264_qsv") else "format=yuv420p"
         vf = "scale=-2:'min(1080,ih)':flags=lanczos," + fmt
         tail = ["-af", "aresample=async=1:first_pts=0,alimiter=limit=0.97:level=false", "-c:a", "aac", "-b:a", "192k", "-ac", "2", "-movflags", "+faststart", "-progress", "pipe:1", "-nostats", "-f", "mp4", tmp]
-        head = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf]
+        head = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a:%d?" % audio_pick(path), "-vf", vf]
         soft = ["-c:v", "libx264", "-preset", "veryfast" if fast else "medium", "-crf", "18", "-tune", "film", "-profile:v", "high", "-level", "4.2"]
         dur = self.probe_dur(path)
         ok = False
@@ -4855,7 +4862,7 @@ class Upscaler:
             src = {}
         if src.get("codec") == "h264" and src.get("h", 0) <= 1100 and src.get("pix", "") in ("yuv420p", "yuvj420p"):
             # image déjà lisible : on la garde telle quelle (aucune perte), seul le son est refait
-            cp = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a:0?", "-c:v", "copy"]
+            cp = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a:%d?" % audio_pick(path), "-c:v", "copy"]
             ok = self._run(cp + tail, dur, name + " (téléphone)", force=True)
         if not ok and self.turbo and self.hw:
             ok = self._run(head + self._hw_args(18) + tail, dur, name + " (téléphone)", force=True)
@@ -5284,7 +5291,7 @@ def make_1080p(src, dst, max_bytes=0, on_progress=None, stop=None):
     dur = inf.get("dur") or 0
     vf = "scale=-2:'min(1080,ih)':flags=lanczos"
     cmd = [ff, "-y", "-loglevel", "error", "-progress", "pipe:1", "-nostats", "-i", src,
-           "-map", "0:v:0", "-map", "0:a:0?", "-vf", vf, "-c:v", "libx264", "-preset", "veryfast",
+           "-map", "0:v:0", "-map", "0:a:%d?" % audio_pick(src), "-vf", vf, "-c:v", "libx264", "-preset", "veryfast",
            "-pix_fmt", "yuv420p", "-af", "aresample=async=1:first_pts=0,alimiter=limit=0.97:level=false", "-c:a", "aac", "-b:a", "160k", "-ac", "2", "-movflags", "+faststart"]
     if max_bytes and dur:
         kbps = int((max_bytes * 0.93 * 8 / dur - 160000) / 1000)
@@ -7530,6 +7537,114 @@ def restart_program():
 
 
 # ----------------------------------------------------------------- démarrage avec Windows
+# ---------------------------------------------------------------- bonne piste audio
+# Certains fichiers ont l'audiodescription (une voix qui décrit l'image) ou un commentaire en première piste.
+# On choisit la piste normale, de préférence en français, sans jamais toucher au fichier d'origine.
+AUDIO_BAD = re.compile(r"audio ?-?desc|\bAD\b|descri|malvoyant|mal-voyant|non ?-?voyant|visually|commentaire|commentary|r[ée]alisateur|director", re.I)
+_AUD = {}
+_AUD_BUSY = set()
+
+
+def audio_pick(path):
+    """numéro de la bonne piste audio (0 = la première)"""
+    try:
+        k = (path, os.path.getmtime(path))
+    except Exception:
+        return 0
+    if k in _AUD:
+        return _AUD[k]
+    best = 0
+    fp = find_tool("ffprobe")
+    if fp:
+        try:
+            out = subprocess.run([fp, "-v", "error", "-select_streams", "a", "-show_entries",
+                                  "stream=index,channels:stream_tags=language,title,handler_name:stream_disposition=default,visual_impaired,comment,hearing_impaired",
+                                  "-of", "json", ff_source(path)], capture_output=True, text=True, timeout=40, creationflags=NO_WINDOW).stdout
+            sts = json.loads(out or "{}").get("streams") or []
+            scores = []
+            for i, st in enumerate(sts):
+                tg = st.get("tags") or {}
+                dp = st.get("disposition") or {}
+                label = " ".join(str(tg.get(x, "")) for x in ("title", "handler_name"))
+                lang = str(tg.get("language", "")).lower()
+                sc = 0.0
+                if AUDIO_BAD.search(label) or dp.get("visual_impaired") or dp.get("comment"):
+                    sc -= 10
+                if lang in ("fre", "fra", "fr"):
+                    sc += 3
+                elif lang in ("", "und"):
+                    sc += 1
+                if dp.get("default"):
+                    sc += 0.5
+                sc -= i * 0.01
+                scores.append(sc)
+            if scores:
+                best = max(range(len(scores)), key=lambda i: scores[i])
+                if scores[best] - scores[0] < 1:      # la première piste va très bien : on n'y touche pas
+                    best = 0
+        except Exception:
+            best = 0
+    _AUD[k] = best
+    return best
+
+
+def audio_fixed(path, cache_dir, on_log=None):
+    """copie (sans reconversion) avec la bonne piste audio en premier, gardée dans le cache ; None si pas besoin / pas prête"""
+    ai = audio_pick(path)
+    if not ai:
+        return None
+    ext = os.path.splitext(path)[1].lower() or ".mkv"
+    try:
+        st = os.stat(path)
+    except Exception:
+        return None
+    d = os.path.join(cache_dir, "son")
+    os.makedirs(d, exist_ok=True)
+    out = os.path.join(d, hashlib.sha1(("%s|%s|%s" % (path, int(st.st_mtime), ai)).encode("utf-8")).hexdigest()[:16] + ext)
+    if os.path.isfile(out):
+        return out
+    if out in _AUD_BUSY:
+        return None
+    _AUD_BUSY.add(out)
+
+    def run():
+        try:
+            ff = find_tool("ffmpeg")
+            fp = find_tool("ffprobe")
+            n = 0
+            try:
+                o = subprocess.run([fp, "-v", "error", "-select_streams", "a", "-show_entries", "stream=index", "-of", "csv=p=0",
+                                    ff_source(path)], capture_output=True, text=True, timeout=40, creationflags=NO_WINDOW).stdout
+                n = len([x for x in (o or "").splitlines() if x.strip()])
+            except Exception:
+                pass
+            maps = ["-map", "0:v:0", "-map", "0:a:%d" % ai] + sum([["-map", "0:a:%d" % i] for i in range(n) if i != ai], [])
+            if ext == ".mkv":
+                maps += ["-map", "0:s?"]
+            tmp = out + ".part" + ext
+            cmd = [ff, "-y", "-hide_banner", "-loglevel", "error", "-i", ff_source(path)] + maps + [
+                "-c", "copy", "-disposition:a", "0", "-disposition:a:0", "default", "-map_metadata", "0"]
+            if ext in (".mp4", ".m4v", ".mov"):
+                cmd += ["-movflags", "+faststart"]
+            subprocess.run(cmd + [tmp], timeout=3 * 3600, creationflags=NO_WINDOW,
+                           stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            if os.path.isfile(tmp) and os.path.getsize(tmp) > st.st_size * 0.5:
+                os.replace(tmp, out)
+                if on_log:
+                    on_log("Bonne piste audio choisie (sans audiodescription) : %s" % os.path.basename(path))
+            else:
+                try:
+                    os.remove(tmp)
+                except Exception:
+                    pass
+        except Exception:
+            pass
+        finally:
+            _AUD_BUSY.discard(out)
+    threading.Thread(target=run, daemon=True).start()
+    return None
+
+
 _THUMB_LOCK = threading.Lock()
 
 

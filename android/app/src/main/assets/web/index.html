@@ -1735,7 +1735,7 @@ var WebPlayer = (function(){
     try { var fp = el.requestFullscreen && el.requestFullscreen({navigationUI: 'hide'});
       if (fp && fp.then) fp.then(function(){ try { screen.orientation.lock('landscape').catch(function(){}); } catch(e) {} }).catch(function(){}); } catch(e) {}
   }
-  function close(){ if (!el) return; clearTimeout(watchT); hideEnd(); save(); v.pause(); v.removeAttribute('src'); v.load(); el.classList.remove('on'); panel(); try { screen.orientation.unlock(); } catch(e) {} if (document.fullscreenElement === el) document.exitFullscreen(); cur = null; refreshAll(); }
+  function close(){ if (!el) return; clearTimeout(watchT); hideEnd(); save(); v.pause(); v.removeAttribute('src'); v.load(); el.classList.remove('on'); FILM_ON = 0; panel(); try { screen.orientation.unlock(); } catch(e) {} if (document.fullscreenElement === el) document.exitFullscreen(); cur = null; refreshAll(); }
   function panel(title, rows){
     var p = $('wpP');
     if (!title) { p.classList.remove('on'); return; }
@@ -1908,7 +1908,7 @@ function isNew(it){ return it.added && (Date.now()/1000 - it.added) < 7*86400; }
 function tile(it, extra){
   var r = extra && extra.resume;
   var cls = 'tile' + (extra && extra.wide ? ' wide' : '');
-  var h = '<button class="' + cls + '" onclick="' + (r ? "App.play('" + r.vid + "')" : "openDetail('" + it.id + "')") + '">';
+  var h = '<button class="' + cls + '" onclick="' + (r ? "playV('" + r.vid + "')" : "openDetail('" + it.id + "')") + '">';
   h += art(it.id, it.title);
   h += '<span class="fx-f">F</span>';
   if (!r && TOPS[it.id] && !(extra && extra.notop)) h += '<span class="fx-top"><small>TOP</small>10</span>';
@@ -1929,7 +1929,7 @@ function contList(){
 }
 function contTile(c){
   var it = c.it, r = c.r;
-  return '<div class="ct"><button class="ct-img" onclick="App.play(\'' + r.vid + '\')">' + art(it.id, it.title) +
+  return '<div class="ct"><button class="ct-img" onclick="playV(\'' + r.vid + '\')">' + art(it.id, it.title) +
     '<span class="ct-play">' + IC.play + '</span><span class="pbar"><i style="width:' + Math.max(3, r.pct) + '%"></i></span></button>' +
     '<div class="ct-bar"><button onclick="openDetail(\'' + it.id + '\')">' + IC.info + '</button>' +
     '<span>' + (r.label || (it.kind === 'music' ? 'Musique' : it.kind === 'video' ? 'Vidéo' : it.type === 'film' ? 'Film' : '')) + '</span>' +
@@ -1949,7 +1949,7 @@ function contMenu(id){
     '<button id="m3">' + IC.close + 'Retirer de la rangée</button></div>';
   document.body.appendChild(c);
   c.onclick = function(e){ if (e.target === c) c.remove(); };
-  $('m1').onclick = function(){ c.remove(); App.play(r.vid); };
+  $('m1').onclick = function(){ c.remove(); playV(r.vid); };
   $('m2').onclick = function(){ c.remove(); openDetail(id); };
   $('m3').onclick = function(){ c.remove(); FUN.hiddenCont = FUN.hiddenCont || {}; FUN.hiddenCont[id] = r.t || Date.now(); saveFun(); toast('Retiré de la rangée'); render(); };
 }
@@ -2248,6 +2248,7 @@ function heroList(){
   return l.length ? l : S.items.slice();
 }
 function heroShow(i){
+  if (FILM_ON) return;
   var box = $('heroBox'); if (!box) return;
   clearTimeout(hero.timer);
   hero.list = avail(heroList());
@@ -2295,7 +2296,7 @@ function heroInfo(){
     (desc ? '<p class="hero-desc">' + esc(desc) + '</p>' : '') +
     '<div class="genres"><b>' + (it.type === 'serie' ? 'Série' : 'Film') + '</b>' + g.slice(0, 2).concat(it.year ? [it.year] : [], it.type === 'serie' && (it.seasons || []).length ? [it.seasons.length + (it.seasons.length > 1 ? ' saisons' : ' saison')] : [])
       .map(function(x){ return '<span class="sep">•</span>' + esc(x); }).join('') + '</div>' +
-    '<div class="btns"><button class="btn white" onclick="App.play(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : (it.type === 'serie' ? 'Regarder la série' : 'Regarder le film')) + '</button>' +
+    '<div class="btns"><button class="btn white" onclick="playV(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : (it.type === 'serie' ? 'Regarder la série' : 'Regarder le film')) + '</button>' +
     (document.documentElement.classList.contains('desktop')
       ? '<button class="btn grey" onclick="openDetail(\'' + it.id + '\')">' + IC.info + 'Plus d\'infos</button>'
       : '<button class="btn grey" onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + 'Ma liste</button>') + '</div>';
@@ -2306,8 +2307,18 @@ function heroMute(b){
   var v = $('heroBox').querySelector('video'); hero.muted = !hero.muted;
   if (v) v.muted = hero.muted; b.innerHTML = hero.muted ? IC.mute : IC.sound;
 }
+/* un film démarre : on coupe toutes les autres vidéos (bande-annonce de la fiche, de l'accueil, extraits) */
+var FILM_ON = 0;
+function silenceAll(){
+  FILM_ON = Date.now();
+  try { clearTimeout(hero.timer); hero.timer = null; } catch(e) {}
+  [].forEach.call(document.querySelectorAll('video,audio'), function(v){ if (v.id !== 'wpv') { try { v.muted = true; v.pause(); } catch(e) {} } });
+  try { if (window.clipsStop) clipsStop(); } catch(e) {}
+}
+function playV(vid){ silenceAll(); return App.play(vid); }
 function stopHero(){ clearTimeout(hero.timer); var v = document.querySelector('#heroBox video'); if (v) v.pause(); }
 function heroResume(){
+  if (FILM_ON) return;
   var v = document.querySelector('#heroBox video');
   if (v && v.paused && !document.querySelector('#sheet .sheet')) { var p = v.play(); if (p && p.catch) p.catch(function(){}); }
   else if (!v && !hero.timer) heroShow(hero.i);
@@ -2450,7 +2461,7 @@ function newPage(){
       (it.trailer ? '<span class="bigplay">' + IC.play + '</span><span class="balabel">Bande-annonce</span>' : '') + '</div>' +
       '<div class="nh-top"><h4>' + esc(it.title) + '</h4><div class="nh-acts">' +
       '<button onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + '<span>Ma liste</span></button>' +
-      '<button onclick="App.play(\'' + r.vid + '\')">' + IC.play + '<span>Lecture</span></button></div></div>' +
+      '<button onclick="playV(\'' + r.vid + '\')">' + IC.play + '<span>Lecture</span></button></div></div>' +
       (it.desc ? '<p onclick="openDetail(\'' + it.id + '\')">' + esc(it.desc) + '</p>' : '') +
       '<div class="nh-g">' + (g.length ? g.map(esc).join('<span class="sep">•</span>') : (it.type === 'serie' ? 'Série' : 'Film')) + '</div></div></div>';
   });
@@ -2571,7 +2582,7 @@ function doSearch(){
     var g = genresOf(best).slice(0, 3);
     h2 += '<div class="sbest" onclick="openDetail(\'' + best.id + '\')"><div class="sb-img">' + art(best.id, best.title) + '</div><div class="sb-t"><small>Meilleur résultat</small><b>' + esc(best.title) + '</b>' +
       '<span>' + (best.type === 'serie' ? 'Série' : 'Film') + (best.year ? ' · ' + best.year : '') + (g.length ? ' · ' + g.map(esc).join(', ') : '') + scoreBadge(best.id) + '</span>' +
-      '<button class="btn white" onclick="event.stopPropagation();App.play(\'' + resumeOf(best).vid + '\')">' + IC.play + 'Lecture</button></div></div>';
+      '<button class="btn white" onclick="event.stopPropagation();playV(\'' + resumeOf(best).vid + '\')">' + IC.play + 'Lecture</button></div></div>';
     res = res.slice(1);
   }
   if (res.length) h2 += '<div class="srow-t">' + (year ? 'Sortis en ' + year : h2 ? 'Autres résultats' : 'Résultats') + ' <small>(' + res.length + ')</small></div><div class="grid">' + res.map(function(it){ return tile(it); }).join('') + '</div>';
@@ -2579,7 +2590,7 @@ function doSearch(){
 }
 function sresRow(it){
   return '<div class="sres" onclick="openDetail(\'' + it.id + '\')"><div class="th">' + art(it.id, it.title) + '</div><b>' + esc(it.title) + '</b>' +
-    '<button onclick="event.stopPropagation();App.play(\'' + resumeOf(it).vid + '\')">' + IC.playc + '</button></div>';
+    '<button onclick="event.stopPropagation();playV(\'' + resumeOf(it).vid + '\')">' + IC.playc + '</button></div>';
 }
 function norm(s){ return String(s || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ' ').trim(); }
 
@@ -2703,7 +2714,7 @@ function detailHtml(id){
     (it.year ? '<span>' + it.year + '</span>' : '') + (it.rating ? '<span class="age">' + esc(it.rating) + '</span>' : '') +
     (duration(it) ? '<span>' + duration(it) + '</span>' : '') + qualBadge(it) + scoreBadge(it.id) + '</div>';
   if (st !== 'none') h += '<div class="dl-line">' + IC.okc + (st === 'all' ? 'Téléchargé : marche sans réseau' : 'En partie téléchargé') + '</div>';
-  h += '<div class="d-btns"><button class="btn white wide" onclick="App.play(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : 'Lecture') + (it.type === 'serie' ? ' ' + r.label : '') + '</button>';
+  h += '<div class="d-btns"><button class="btn white wide" onclick="playV(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : 'Lecture') + (it.type === 'serie' ? ' ' + r.label : '') + '</button>';
   if (r.started && r.pct > 0) h += '<div class="pbar" style="position:static;border-radius:2px;margin:-2px 0 2px"><i style="width:' + r.pct + '%"></i></div>';
   if (st !== 'all' && !window.DESKTOP) {
     var downloading = sync.running && it.videos.some(function(v){ return v.id === sync.id; });
@@ -2839,9 +2850,9 @@ function episodesHtml(it){
     '</select><span>' + season.episodes.length + ' épisode' + (season.episodes.length > 1 ? 's' : '') + '</span></div>';
   season.episodes.forEach(function(e){
     var p = prog(e.id), pc = pct(e.id);
-    h += '<div class="ep"><button class="th" onclick="App.play(\'' + e.id + '\')">' + art(e.id, e.title, it.id) +
+    h += '<div class="ep"><button class="th" onclick="playV(\'' + e.id + '\')">' + art(e.id, e.title, it.id) +
       '<span class="play"><span>' + IC.play + '</span></span>' + (pc ? '<span class="pbar"><i style="width:' + pc + '%"></i></span>' : '') + '</button>' +
-      '<div class="tx" onclick="App.play(\'' + e.id + '\')"><b>' + e.n + '. ' + esc(e.title) + '</b><small>' +
+      '<div class="tx" onclick="playV(\'' + e.id + '\')"><b>' + e.n + '. ' + esc(e.title) + '</b><small>' +
       (e.minutes ? e.minutes + ' min' : size(e.size)) + (p && p.w ? ' • <span class="watched">Vu</span>' : '') + '</small></div>' +
       epState(e) + (e.desc ? '<p class="ep-d">' + esc(e.desc) + '</p>' : '') + '</div>';
   });
@@ -2890,7 +2901,7 @@ function dlPage(){
     var loc = it.videos.filter(function(v){ return isLocal(v.id); }), sz = 0;
     loc.forEach(function(v){ sz += v.size || 0; });
     var sub = it.type === 'serie' ? loc.length + ' épisode' + (loc.length > 1 ? 's' : '') + (sz ? ' | ' + size(sz) : '') : (sz ? size(sz) : 'Film');
-    var go = it.type === 'serie' ? 'openDetail(\'' + it.id + '\')' : 'App.play(\'' + loc[0].id + '\')';
+    var go = it.type === 'serie' ? 'openDetail(\'' + it.id + '\')' : 'playV(\'' + loc[0].id + '\')';
     h += '<div class="dl-row2"><button class="dl-th" onclick="' + go + '">' + art(it.id, it.title) + (it.type === 'serie' ? '' : '<span class="dl-play">' + IC.play + '</span>') + '</button>' +
       '<div class="dl-txt" onclick="' + go + '"><b>' + esc(it.title) + '</b><small>' + esc(sub) + '</small></div>' +
       (it.type === 'serie' ? '<button class="dl-act" onclick="openDetail(\'' + it.id + '\')">' + IC.chev + '</button>'
@@ -4361,7 +4372,7 @@ function toggleFull(){
         '<div class="hov-g">' + (g.length ? g.map(esc).join('<span class="sep">•</span>') : (it.type === 'serie' ? 'Série' : 'Film')) + '</div></div>';
       document.body.appendChild(card);
       var bs = card.querySelectorAll('.hb');
-      bs[0].onclick = function(){ kill(); App.play(rr.vid); };
+      bs[0].onclick = function(){ kill(); playV(rr.vid); };
       bs[1].onclick = function(){ toggleList(it.id); bs[1].innerHTML = inList(it.id) ? IC.ok : IC.plus; };
       bs[2].onclick = function(){ kill(); openDetail(it.id); };
       card.querySelector('.hov-img').onclick = function(){ kill(); openDetail(it.id); };
@@ -4466,7 +4477,7 @@ function refreshAll(force){
   if (!focused) { render(); refreshSheet(); }
   else if (tab === 'search') doSearch();
 }
-window.onAppResume = function(){ refreshAll(); earnTickets(); loadReviews(); loadShop(); };
+window.onAppResume = function(){ FILM_ON = 0; refreshAll(); earnTickets(); loadReviews(); loadShop(); };
 
 /* ---------- synchro */
 function doSync(){
