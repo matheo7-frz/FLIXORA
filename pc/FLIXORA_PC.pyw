@@ -3106,6 +3106,91 @@ def discord_profile(token):
             "color": color, "deco": deco, "user": u.get("username", "")}
 
 
+# ---------------------------------------------------------------- profil Discord de chaque compte (pour le .exe et le site)
+_DPROF = {"data": None, "lock": threading.Lock()}
+
+
+def _dprof_file():
+    return os.path.join(BASE, "flixora_profils_discord.json")
+
+
+def _dprof_all():
+    if _DPROF["data"] is None:
+        try:
+            with open(_dprof_file(), "r", encoding="utf-8") as f:
+                _DPROF["data"] = json.load(f)
+        except Exception:
+            _DPROF["data"] = {}
+    return _DPROF["data"]
+
+
+def dprof_clean(pr, acc):
+    """garde seulement des liens d'images Discord et une couleur : rien d'autre ne passe"""
+    if not isinstance(pr, dict) or str(pr.get("id", "")) != str(acc):
+        return None
+
+    def url(u):
+        u = str(u or "")
+        return u if re.match(r"^https://(cdn|media)\.discordapp\.(com|net)/[A-Za-z0-9_./?=&-]{1,300}$", u) else ""
+    col = str(pr.get("color") or "")
+    return {"id": str(acc), "name": str(pr.get("name") or "")[:40], "user": re.sub(r"[^A-Za-z0-9_.]", "", str(pr.get("user") or ""))[:32],
+            "avatar": url(pr.get("avatar")), "banner": url(pr.get("banner")), "deco": url(pr.get("deco")),
+            "color": col if re.match(r"^#[0-9a-fA-F]{6}$", col) else "", "t": int(time.time())}
+
+
+def dprof_set(acc, pr):
+    pr = dprof_clean(pr, acc)
+    if not pr:
+        return False
+    with _DPROF["lock"]:
+        d = _dprof_all()
+        d[str(acc)] = pr
+        try:
+            tmp = _dprof_file() + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(d, f)
+            os.replace(tmp, _dprof_file())
+        except Exception:
+            pass
+    return True
+
+
+def dprof_fetch(acc, bot_token):
+    """le bot FLIXORA demande à Discord la photo, la bannière, la déco et la couleur de ce compte"""
+    if not bot_token or not re.match(r"^\d{5,25}$", str(acc)):
+        return None
+    try:
+        req = urllib.request.Request("https://discord.com/api/v10/users/" + str(acc),
+                                     headers={"Authorization": "Bot " + bot_token, "User-Agent": "FLIXORA (privé, 1.0)"})
+        with urllib.request.urlopen(req, timeout=6) as r:
+            u = json.loads(r.read().decode("utf-8"))
+    except Exception:
+        return None
+    cdn = "https://cdn.discordapp.com/"
+
+    def img(kind, h, size):
+        return (cdn + "%s/%s/%s.%s?size=%d" % (kind, acc, h, "gif" if h.startswith("a_") else "png", size)) if h else ""
+    dd = u.get("avatar_decoration_data") or {}
+    accent = u.get("accent_color") if u.get("accent_color") is not None else u.get("banner_color")
+    color = ("#%06x" % (accent & 0xFFFFFF)) if isinstance(accent, int) else (accent or "")
+    pr = {"id": str(acc), "name": u.get("global_name") or u.get("username") or "", "user": u.get("username", ""),
+          "avatar": img("avatars", u.get("avatar") or "", 256), "banner": img("banners", u.get("banner") or "", 600),
+          "deco": (cdn + "avatar-decoration-presets/%s.png?size=240&passthrough=true" % dd["asset"]) if dd.get("asset") else "",
+          "color": color}
+    dprof_set(acc, pr)
+    return dprof_clean(pr, acc)
+
+
+def dprof_get(acc, bot_token=""):
+    """profil gardé ; redemandé à Discord en fond s'il a plus de 6 h (photo changée…)"""
+    pr = _dprof_all().get(str(acc))
+    if not pr:
+        return dprof_fetch(acc, bot_token)
+    if time.time() - pr.get("t", 0) > 6 * 3600 and bot_token:
+        threading.Thread(target=dprof_fetch, args=(acc, bot_token), daemon=True).start()
+    return pr
+
+
 _FAILS = {}          # adresse → [nombre d'essais ratés, depuis quand]
 _FAILS_LOCK = threading.Lock()
 
@@ -3891,9 +3976,15 @@ class Handler(BaseHTTPRequestHandler):
                 dc = k.startswith("dc:")
                 if dc:
                     acc = k.split(":")[1]          # connecté par Discord : même compte que sur son téléphone
-                inject = ('<script>window.DESKTOP={code:%s,name:%s,who:%s,acc:%s,dc:%s};</script>' % (
+                prof = None
+                if dc:
+                    try:
+                        prof = dprof_get(acc, self.app.bot.token())
+                    except Exception:
+                        prof = None
+                inject = ('<script>window.DESKTOP={code:%s,name:%s,who:%s,acc:%s,dc:%s,prof:%s};</script>' % (
                     json.dumps(k), json.dumps(socket.gethostname()), json.dumps(who), json.dumps(acc),
-                    "true" if dc else "false")).encode("utf-8")
+                    "true" if dc else "false", json.dumps(prof).replace("</", "<\\/"))).encode("utf-8")
                 html = html.replace(b"<head>", b"<head>" + inject, 1)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -4214,6 +4305,20 @@ class Handler(BaseHTTPRequestHandler):
             if who:
                 self.app.event("Accès retiré depuis le téléphone : " + who)
             return self._send_json({"ok": bool(who)})
+        if path == "/api/dprof":
+            # FLIXORA Web envoie le profil Discord qu'il a reçu : le .exe l'aura aussi
+            q_ = urllib.parse.parse_qs(url.query)
+            if not self._authorized(q_):
+                return self._send_json({"error": "code"}, 403)
+            k_ = self.headers.get("X-Code") or (q_.get("c") or [""])[0]
+            if not k_.startswith("dc:"):
+                return self._send_json({"ok": False})
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                pr = json.loads(self.rfile.read(min(n, 20000)).decode("utf-8") or "{}")
+            except ValueError:
+                pr = {}
+            return self._send_json({"ok": dprof_set(k_.split(":")[1], pr)})
         if path == "/api/discord":
             # FLIXORA pour PC : le profil Discord (pseudo, photo, bannière) à partir du jeton de connexion
             if not self._authorized(urllib.parse.parse_qs(url.query)):
@@ -4691,7 +4796,8 @@ class Handler(BaseHTTPRequestHandler):
             left = length
             pos = start
             sock = self.connection
-            far = net_far(self)       # par Internet : passe par l'envoi de ta box
+            # par Internet : passe par l'envoi de ta box (seulement les films : les affiches ne sont jamais freinées)
+            far = net_far(self) and getattr(self, "_stream", None) is not None
             # par Internet : envoi par morceaux, dans la part de connexion de FLIXORA (et plus doux pendant un jeu)
             while left > 0 and far and (GAME["on"] or net_cap() > 0):
                 t0 = time.time()
@@ -8122,7 +8228,7 @@ def _thumb(src, w):
         st = os.stat(src)
         d = os.path.join(BASE, "flixora_vignettes")
         os.makedirs(d, exist_ok=True)
-        key = "%x_%x_%d.jpg" % (abs(hash(src)) & 0xffffffff, int(st.st_mtime), w)
+        key = "%s_%x_%d.jpg" % (hashlib.md5(src.encode("utf-8", "replace")).hexdigest()[:10], int(st.st_mtime), w)
         out = os.path.join(d, key)
         if os.path.isfile(out):
             return out

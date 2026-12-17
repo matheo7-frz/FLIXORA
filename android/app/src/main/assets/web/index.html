@@ -1253,6 +1253,156 @@ html.desktop .hdr-me:hover{border-color:#fff}
 .tog.on:after{background:#000}
 .secret{background:linear-gradient(135deg,#2a2a2a,#0d0d0d);border:1px solid #ffffff40}
 .old-key{border:1px solid #ffffff40}
+
+/* ---- Modifier le profil (façon Discord) ---- */
+.ed{padding:8px 4px 40px;max-width:1080px;margin:0 auto}
+.ed-head{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:6px 56px 22px 0}
+.ed-head h2{font-size:28px;font-weight:900;margin:0;flex:1}
+.ed-sync{display:flex;align-items:center;gap:8px;background:#000;color:#fff;border:1.5px solid #fff;border-radius:999px;padding:9px 16px;font-weight:800;font-size:13px;cursor:pointer}
+.ed-sync svg{width:18px;height:18px}
+.ed-grid{display:grid;grid-template-columns:340px 1fr;gap:28px;align-items:start}
+.ed-side{position:sticky;top:10px}
+.ed-card{position:relative;overflow:hidden;background:#111;border:1px solid #2a2a2a;border-radius:16px;padding-bottom:18px}
+.ed-ban{height:120px;background-size:cover;background-position:center}
+.pp-ed{width:96px;height:96px;margin:-48px 0 0 18px;border:6px solid #111;position:relative;z-index:2}
+.ed-who{padding:8px 18px 0;position:relative;z-index:2}
+.ed-who small{display:block;color:#a8a8a8;font-size:13px;margin-top:2px}
+.ed-badges{margin-top:8px}
+.ed-card .pfx{z-index:1}
+.ed-tk{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin-top:12px;padding:12px 16px;background:#111;border:1px solid #2a2a2a;border-radius:12px;font-size:14px}
+.ed-tk b{font-size:18px}.ed-tk small{flex-basis:100%;color:#8c8c8c;font-size:12px}
+.ed-main section{margin-bottom:22px}
+.ed-main h3{font-size:12px;letter-spacing:.12em;text-transform:uppercase;color:#a8a8a8;margin:0 0 10px;font-weight:800}
+.ed-row{display:flex;flex-wrap:wrap;gap:10px}
+.ed-t{position:relative;width:112px;background:#111;border:1.5px solid #2a2a2a;border-radius:12px;padding:10px 8px 8px;color:#fff;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:8px;transition:border-color .15s,transform .15s}
+.ed-t:hover{border-color:#777;transform:translateY(-2px)}
+.ed-t.on{border-color:#fff;box-shadow:0 0 0 1px #fff inset}
+.ed-t.wide{width:176px}
+.ed-tv{height:72px;width:100%;display:flex;align-items:center;justify-content:center;position:relative}
+.ed-tl{font-size:12px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ed-ok{position:absolute;top:6px;right:6px;width:20px;height:20px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center}
+.ed-ok svg{width:14px;height:14px;fill:#000}
+.pp-et{width:56px;height:56px}
+.ed-add{width:48px;height:48px;border-radius:50%;border:1.5px dashed #666;display:flex;align-items:center;justify-content:center}
+.ed-add svg{width:22px;height:22px;fill:#bbb}
+.ed-ban-t,.ed-fx{position:relative;overflow:hidden;width:100%;height:64px;border-radius:8px;background-size:cover;background-position:center;background-color:#1c1c1c}
+.ed-nm{font-size:26px;font-weight:900}
+.ed-t.more{border-style:dashed}
+@media (max-width:760px){
+  .ed-grid{grid-template-columns:1fr}
+  .ed-side{position:static}
+  .ed-t{width:calc(33.3% - 7px)}.ed-t.wide{width:calc(50% - 5px)}
+  .ed-head h2{font-size:24px}
+}
+
+/* ---- Boutique plein écran (PC) ---- */
+html.desktop .sheet.full{left:0;top:0;bottom:0;width:auto;max-width:none;transform:none;border-radius:0;box-shadow:none;background:#0a0a0a}
+.sheet.full>.close{display:none}
+.sx{background:#0a0a0a}
+.sx-top{position:sticky;top:0;z-index:8;display:flex;align-items:center;gap:10px;padding:14px max(24px,calc(50% - 680px));background:#0a0a0aee;backdrop-filter:blur(10px);border-bottom:1px solid #1f1f1f}
+.sx-top>b{font-size:22px;font-weight:900;margin-right:22px}
+.sx-top .sx-tabs{display:flex;gap:4px;flex:1}
+.sx-top .sx-tabs button{background:none;color:#a3a3a3;font-weight:700;font-size:15px;padding:10px 12px;position:relative;cursor:pointer}
+.sx-top .sx-tabs button:hover{color:#fff}
+.sx-top .sx-tabs button.on{color:#fff}
+.sx-top .sx-tabs button.on:after{content:'';position:absolute;left:12px;right:12px;bottom:-15px;height:2px;background:#fff}
+.sx-q{display:flex;align-items:center;gap:8px;background:#161616;border:1px solid #262626;border-radius:10px;padding:0 12px;height:40px;width:220px}
+.sx-q svg{width:17px;height:17px;fill:#8a8a8a;flex:0 0 auto}
+.sx-q input{background:none;border:0;outline:0;color:#fff;font-size:14px;width:100%}
+.sx-b{display:flex;align-items:center;gap:7px;height:40px;padding:0 14px;background:#161616;border:1px solid #262626;border-radius:10px;color:#fff;font-weight:800;font-size:14px;cursor:pointer;white-space:nowrap}
+.sx-b.sq{width:40px;padding:0;justify-content:center}
+.sx-b svg{width:18px;height:18px;fill:#fff}
+.sx-b.on{background:#fff;color:#000}.sx-b.on svg{fill:#000}
+.sx-tk svg{width:20px;height:20px}
+.sx-hero{position:relative;overflow:hidden;min-height:430px;display:flex;align-items:center;padding:40px max(24px,calc(50% - 680px)) 150px;border-bottom:1px solid #ffffff10}
+.sx-hero .st-snow,.sx-chead .st-snow,.sx-cc .st-snow{position:absolute;inset:0;opacity:.8}
+.sx-ht{position:relative;z-index:2;max-width:560px}
+.sx-pill{display:inline-block;background:#fff;color:#000;font-weight:900;font-size:12px;letter-spacing:.04em;text-transform:uppercase;padding:5px 10px;border-radius:999px}
+.sx-hero h1,.sx-chead h1{font-family:Georgia,'Times New Roman',serif;font-style:italic;font-size:clamp(52px,6vw,88px);font-weight:700;margin:10px 0 8px;line-height:1;text-shadow:0 0 24px #ffffff55,0 4px 18px #000}
+.sx-ht p,.sx-chead p{font-size:16px;line-height:1.5;color:#e6e6e6;margin:0 0 22px;text-shadow:0 2px 8px #000}
+.sx-hb{display:flex;gap:10px;flex-wrap:wrap}
+.sx-white{background:#fff;color:#000;border-radius:10px;padding:13px 22px;font-weight:900;font-size:15px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.sx-white svg,.sx-ghost svg{width:18px;height:18px}
+.sx-ghost{background:#000a;color:#fff;border:1.5px solid #fff;border-radius:10px;padding:12px 18px;font-weight:800;font-size:14px;cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+.sx-white s,.sx-ghost s{opacity:.55;font-weight:600}
+.sx-dots{display:flex;gap:6px;margin-top:26px}.sx-dots i{width:26px;height:4px;border-radius:2px;background:#ffffff44;cursor:pointer}.sx-dots i.on{background:#fff}
+.sx-hp{position:absolute;right:max(40px,calc(50% - 640px));top:40px;z-index:1}
+.sx-pc{position:relative;width:230px;height:330px;border-radius:18px;background:#141414;border:1px solid #ffffff30;transform:rotate(7deg);box-shadow:0 30px 60px #000c;overflow:hidden}
+.sx-pcb{position:relative;height:110px;background-size:cover;background-position:center;overflow:hidden}
+.pp-sx{width:96px;height:96px;margin:-48px 0 0 16px;border:5px solid #141414;position:relative;z-index:2}
+.sx-pcn{padding:8px 18px 0;font-weight:900;font-size:20px}
+.sx-pc>i{display:block;height:9px;border-radius:5px;background:#262626;margin:12px 18px 0;width:70%}.sx-pc>i+i{width:50%}.sx-pc>i+i+i{width:80%;height:46px;border-radius:10px}
+.sx-in{padding:0 max(24px,calc(50% - 680px)) 40px}
+.sx-up{margin-top:-120px;position:relative;z-index:3}
+.sx .st-grid{padding:0;gap:16px;grid-template-columns:repeat(auto-fill,minmax(240px,1fr))}
+.sx .st-grid+.st-grid{margin-top:16px}
+.sx .sx-row{grid-template-columns:repeat(4,1fr)}
+.sx .st-c{border-radius:20px;background:linear-gradient(180deg,#1a1a1a,#0d0d0d);border:1px solid #ffffff1c;box-shadow:0 18px 40px #0008}
+.sx .st-c:hover{transform:translateY(-4px);border-color:#ffffff55}
+.sx .st-pv{height:250px;background:radial-gradient(circle at 50% 42%,#262626,#0d0d0d 70%)}
+.sx .pp-st{width:120px;height:120px}
+.sx .st-pn b,.sx .st-pn .nfx{font-size:64px}
+.sx .st-mini{width:170px;height:200px}
+.sx .st-ci{padding:14px 16px 16px}.sx .st-ci b{font-size:17px}
+.sx-h2{display:flex;align-items:center;justify-content:space-between;margin:44px 0 16px}.sx-h2.first{margin-top:30px}
+.sx-h2 b{font-size:24px;font-weight:900}
+.sx-cols2{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+.sx-cols3{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+.sx-cc{position:relative;overflow:hidden;height:180px;border-radius:20px;border:1px solid #ffffff1c;cursor:pointer;display:flex;align-items:center;transition:transform .2s,border-color .2s}
+.sx-cc.big{height:270px}
+.sx-cc:hover{transform:translateY(-3px);border-color:#ffffff55}
+.sx-cct{position:relative;z-index:2;padding:0 28px;max-width:55%}
+.sx-cct b{display:block;font-family:Georgia,serif;font-size:30px;letter-spacing:.12em;text-transform:uppercase;text-shadow:0 0 18px #ffffff40}
+.sx-cc.big .sx-cct b{font-size:38px}
+.sx-cct p{color:#ddd;font-size:14px;line-height:1.45;margin:10px 0 16px}
+.sx-go{display:inline-block;background:#fff;color:#000;font-weight:900;font-size:14px;padding:10px 16px;border-radius:999px}
+.sx-ccp{position:absolute;right:30px;top:50%;transform:translateY(-50%) rotate(-4deg);z-index:1}
+.pp-sx-c{width:120px;height:120px}.sx-cc.big .pp-sx-c{width:170px;height:170px}
+.sx-lot{display:inline-flex;vertical-align:middle;margin-left:10px;font-size:12px;font-weight:800;background:#000a;border:1px solid #fff5;border-radius:999px;padding:5px 10px;gap:5px;align-items:center}.sx-lot svg{width:15px;height:15px}.sx-lot s{opacity:.5}
+.sx-chead{position:relative;overflow:hidden;margin-top:24px;min-height:300px;border-radius:22px;border:1px solid #ffffff1c;display:flex;align-items:center;padding:30px 40px}
+.sx-chead>div:first-of-type{position:relative;z-index:2;max-width:560px}
+.sx-chead .sx-hp{top:auto;right:50px}
+.sx .st-how{text-align:center;margin-top:30px}
+
+/* ---- Modifier le profil en grand (PC) : profil à gauche, « Ma collection » à droite ---- */
+.ew{display:flex;gap:24px;min-height:100%;padding:24px max(24px,calc(50% - 760px));box-sizing:border-box;background:#0a0a0a}
+.ew-l{flex:1;min-width:0}
+.ew-card{position:relative;background:#111;border:1px solid #262626;border-radius:24px;overflow:hidden;padding-bottom:30px}
+.ew-ban{position:relative;height:clamp(240px,34vh,380px);background-size:cover;background-position:center;overflow:hidden}
+.ew-ban:after{content:'';position:absolute;inset:0;background:linear-gradient(#0000 55%,#111)}
+.ew-id{display:flex;align-items:flex-end;gap:22px;padding:0 34px;margin-top:-90px;position:relative;z-index:2}
+.pp-ew{width:170px;height:170px;border:7px solid #111}
+.ew-nm{padding-bottom:14px;min-width:0}
+.ew-nm>span,.ew-nm .nfx{font-size:clamp(36px,4vw,60px);font-weight:900;line-height:1.05}
+.ew-nm small{display:block;color:#a3a3a3;font-size:14px;margin:6px 0 8px}
+.ew-tip{color:#7d7d7d;font-size:13px;margin:22px 34px 0}
+.ew-r{width:380px;flex:0 0 380px;position:sticky;top:24px;height:calc(100vh - 48px);background:#111;border:1px solid #262626;border-radius:24px;display:flex;flex-direction:column;padding:18px;box-sizing:border-box}
+.ew-rh{display:flex;align-items:center;gap:8px;margin-bottom:14px}.ew-rh b{flex:1;font-size:22px;font-weight:900}
+.ew-rh .sx-b{height:36px}
+.ew-tabs{display:grid;grid-template-columns:repeat(4,1fr);gap:6px;margin-bottom:12px}
+.ew-tabs button{display:flex;flex-direction:column;align-items:center;gap:5px;padding:10px 4px;border-radius:12px;background:#1a1a1a;color:#a3a3a3;font-size:11px;font-weight:800;cursor:pointer}
+.ew-tabs button svg{width:20px;height:20px;fill:currentColor}
+.ew-tabs button.on{background:#fff;color:#000}
+.ew-q{width:auto;margin-bottom:6px}
+.ew-list{flex:1;overflow-y:auto;margin:0 -6px;padding:0 6px}
+.ec-h{font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8a8a8a;font-weight:900;margin:14px 0 8px}
+.ec-sub{grid-column:1/-1;font-size:11px;letter-spacing:.12em;text-transform:uppercase;color:#8a8a8a;font-weight:900;margin:12px 0 0}
+.ec-g{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.ec{background:none;color:#fff;cursor:pointer;text-align:left;padding:0;min-width:0}
+.ec-v .pp{width:56%!important;height:56%!important;margin:0!important;border:0!important}
+.ec-v{position:relative;display:flex;align-items:center;justify-content:center;aspect-ratio:1;border-radius:14px;background:#1a1a1a;border:1.5px solid #262626;overflow:hidden;transition:border-color .15s}
+.ec:hover .ec-v{border-color:#777}
+.ec.on .ec-v{border-color:#fff;box-shadow:0 0 0 1px #fff inset}
+.ec>b{display:block;font-size:12px;font-weight:800;margin-top:5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ec.lk .ec-v>*:not(.ec-lock){opacity:.55}
+.ec-lock{position:absolute;right:6px;bottom:6px;width:20px;height:20px;border-radius:50%;background:#000c;display:flex;align-items:center;justify-content:center}.ec-lock svg{width:12px;height:12px;fill:#fff}
+.pp-ec{width:58%;height:58%}
+.ec-nm{font-size:30px;font-weight:900}
+.ec-fx{position:absolute;inset:0;background-size:cover;background-position:center}
+.ec-shop{width:44px;height:44px;border-radius:50%;border:1.5px dashed #666;display:flex;align-items:center;justify-content:center}.ec-shop svg{width:20px;height:20px;fill:#ccc}
+.ew-f{display:flex;gap:8px;margin-top:12px}
+.ew-undo{width:64px;height:48px;border-radius:12px;background:#1a1a1a;display:flex;align-items:center;justify-content:center;cursor:pointer}.ew-undo svg{width:20px;height:20px;fill:#fff}
+.ew-done{flex:1;height:48px;border-radius:12px;background:#fff;color:#000;font-weight:900;font-size:16px;display:flex;align-items:center;justify-content:center;gap:8px;cursor:pointer}.ew-done svg{width:20px;height:20px;fill:#000}
 </style>
 </head>
 <body>
@@ -1812,11 +1962,18 @@ function size(b){ if(!b) return ''; var g = b/1073741824; return g >= 1 ? g.toFi
 function hash(s){ var h = 0; for (var i = 0; i < s.length; i++) h = (h*31 + s.charCodeAt(i)) | 0; return Math.abs(h); }
 function phColor(id){ var hues = [0, 350, 10, 270, 220, 200, 330, 20]; var h = hues[hash(id) % hues.length]; return 'background:linear-gradient(160deg,hsl(' + h + ' 70% 32%),hsl(' + h + ' 60% 10%) 70%,#000)'; }
 var IMGOK = {};
+function imgRetry(im){       // affiche ratée (réseau, PC occupé) : on réessaie, puis l'image d'origine sans réduction
+  var n = +(im.dataset.r || 0); if (n >= 3 || im.getAttribute('src').indexOf('?') < 0) return;
+  im.dataset.r = n + 1;
+  var src = im.getAttribute('src').replace(/&r=\d+/, '');
+  if (n === 2) src = src.replace(/&w=\d+/, '');
+  setTimeout(function(){ if (im.isConnected) im.src = src + '&r=' + (n + 1); }, 800 + n * 1500);
+}
 function art(id, title, fallbackId){
   var src = S.imgs[id] || (fallbackId && S.imgs[fallbackId]);
   if (src) {
     if (/\/img\//.test(src) && src.indexOf('?') > 0 && src.indexOf('flixora.local') < 0 && src.indexOf('&w=') < 0) src += '&w=' + (document.documentElement.classList.contains('desktop') ? 420 : 300);
-    return '<img ' + (IMGOK[src] ? '' : 'loading="lazy" ') + 'decoding="async" src="' + esc(src) + '" onload="IMGOK[this.getAttribute(\'src\')]=1" alt="">';
+    return '<img ' + (IMGOK[src] ? '' : 'loading="lazy" ') + 'decoding="async" src="' + esc(src) + '" onload="IMGOK[this.getAttribute(\'src\')]=1" onerror="imgRetry(this)" alt="">';
   }
   return '<div class="ph" style="' + phColor(fallbackId || id) + '">' + esc(title) + '</div>';
 }
@@ -3206,10 +3363,17 @@ if (window.DESKTOP && !DISCORD) {
   // FLIXORA Web : le profil Discord complet (photo, bannière, déco, couleur) arrive du site dans le #
   try {
     var hp = new URLSearchParams(location.hash.slice(1)).get('dc');
-    if (hp) { localStorage.setItem('flx_dprof', hp); history.replaceState(null, '', location.pathname + location.search); }
+    if (hp) { localStorage.setItem('flx_dprof', hp); history.replaceState(null, '', location.pathname + location.search);
+      try { fetch('/api/dprof?c=' + encodeURIComponent(DESKTOP.code), {method: 'POST', headers: {'Content-Type': 'application/json'}, body: hp}); } catch(e) {}   // le .exe l'aura aussi
+    }
     var pr = JSON.parse(localStorage.getItem('flx_dprof') || 'null');
     if (pr && pr.id && String(pr.id) === String(DESKTOP.acc)) DISCORD = {id: pr.id, name: pr.name || DESKTOP.who, user: pr.user || '', avatar: pr.avatar || '', banner: pr.banner || '', deco: pr.deco || '', color: pr.color || '', kind: 'web'};
   } catch(e) {}
+}
+if (window.DESKTOP && DESKTOP.prof && DESKTOP.prof.id && (!DISCORD || !DISCORD.avatar)) {
+  // .exe (et site) : le profil Discord complet gardé par le PC (photo, bannière, déco, couleur)
+  var dp = DESKTOP.prof;
+  DISCORD = {id: dp.id, name: dp.name || DESKTOP.who, user: dp.user || '', avatar: dp.avatar || '', banner: dp.banner || '', deco: dp.deco || '', color: dp.color || '', kind: 'web'};
 }
 if (window.DESKTOP && !DISCORD && DESKTOP.who) DISCORD = {name: DESKTOP.who, kind: 'pc'};
 function ppSrc(){ return FUN.pimg ? FUN.pimg : DISCORD && DISCORD.avatar ? DISCORD.avatar : 'logo.png'; }
@@ -3602,7 +3766,65 @@ function daysLeft(c){ return c.end ? Math.max(1, Math.ceil((c.end() - new Date()
 
 var ST = {f: 'tout', q: '', seed: 0, slide: 0};
 function openStore(){ ST.f = 'tout'; ST.q = ''; pushSheet({type: 'store'}); }
+function wideUi(){ return document.documentElement.classList.contains('desktop') && innerWidth >= 1000; }
+function sxPreview(c){        // petite carte de profil penchée, avec un objet de la collection
+  return '<div class="sx-pc"><div class="sx-pcb" style="' + bannerStyle() + '">' + (c.pfxp ? pfxHtml(c.pfxp) : '') + '</div>' + ppWith('pp-sx', c.prev || FUN.frame) +
+    '<div class="sx-pcn">' + (c.ptxt ? nameHtml(ppName(), c.ptxt.slice(2), 0, '') : esc(ppName())) + '</div><i></i><i></i><i></i></div>';
+}
+function storeWideHtml(){
+  var cols = COLLS.filter(collOn), n = cols.length;
+  var tabs = [['tout', 'À la une'], ['coll', 'Parcourir'], ['f', 'Décorations'], ['n', 'Noms'], ['p', 'Effets'], ['mes', 'À moi']];
+  var SORTS = ['', 'Prix ↑', 'Prix ↓', 'A → Z'];
+  var h = '<div class="st sx"><div class="sx-top"><b>Boutique</b><div class="sx-tabs">' + tabs.map(function(t){ return '<button class="' + (ST.f === t[0] || (t[0] === 'coll' && ST.f.indexOf('c:') === 0) ? 'on' : '') + '" onclick="ST.f=\'' + t[0] + '\';ST.q=\'\';refreshSheet()">' + t[1] + '</button>'; }).join('') + '</div>' +
+    '<label class="sx-q">' + IC.search + '<input id="stQ" placeholder="Rechercher" value="' + esc(ST.q) + '" oninput="ST.q=this.value;if(ST.f===\'tout\'||ST.f===\'coll\'){ST.f=\'all\';refreshSheet();var i=$(\'stQ\');if(i){i.focus();i.setSelectionRange(99,99)}}else stGrid()"></label>' +
+    '<button class="sx-b' + (ST.sort ? ' on' : '') + '" onclick="ST.sort=((ST.sort||0)+1)%4;refreshSheet()">' + SORTIC + (ST.sort ? SORTS[ST.sort] : 'Trier') + '</button>' +
+    '<button class="sx-b sq' + (ST.f === 'favs' ? ' on' : '') + '" onclick="ST.f=ST.f===\'favs\'?\'tout\':\'favs\';refreshSheet()">' + HEART + '</button>' +
+    '<span class="sx-b sx-tk">' + TICKET + '<span class="tk-n">' + fmtN(FUN.tickets) + '</span></span>' +
+    '<button class="sx-b sq" onclick="goBack()">' + IC.close + '</button></div>';
+  var collCard = function(c, big){
+    var lp = lotPrice(c);
+    return '<div class="sx-cc' + (big ? ' big' : '') + '" style="background:' + c.bg + '" onclick="ST.f=\'c:' + c.id + '\';refreshSheet()">' + (c.snow ? '<div class="st-snow">' + bfxHtml('neige') + '</div>' : '') +
+      (c.pfxp ? pfxHtml(c.pfxp) : '') + '<div class="sx-cct"><b>' + esc(c.n) + '</b>' + (big ? '<p>' + esc(c.story || c.sub || '') + '</p><span class="sx-go">Voir la collection ›</span>' + (lotPrice(c).n > 1 ? '<span class="sx-lot">Lot ' + TICKET + fmtN(lotPrice(c).p) + ' <s>' + fmtN(lotPrice(c).full) + '</s></span>' : '') : '') + '</div>' +
+      '<div class="sx-ccp">' + (c.ptxt ? nameHtml('Aa', c.ptxt.slice(2), 0, 'font-size:60px;font-weight:900') : ppWith('pp-sx-c', c.prev)) + '</div>' +
+      '</div>';
+  };
+  if (ST.f === 'tout' && !ST.q && n) {
+    var i0 = ((ST.slide || 0) % n + n) % n, c = cols[i0], lp = lotPrice(c), it = c.items.map(itemInfo).filter(Boolean);
+    h += '<div class="sx-hero" style="background:' + c.bg + '">' + (c.snow ? '<div class="st-snow">' + bfxHtml('neige') + '</div>' : '') +
+      '<div class="sx-ht">' + (c.end ? '<span class="sx-pill">Plus que ' + daysLeft(c) + ' jour' + (daysLeft(c) > 1 ? 's' : '') + '</span>' : '<span class="sx-pill">Collection</span>') +
+      '<h1>' + esc(c.n) + '</h1><p>' + esc(c.story || c.sub || '') + '</p><div class="sx-hb"><button class="sx-white" onclick="ST.f=\'c:' + c.id + '\';refreshSheet()">Voir la collection</button>' +
+      (lp.n > 1 ? '<button class="sx-ghost" onclick="buyLot(\'' + c.id + '\')">Tout le lot ' + TICKET + fmtN(lp.p) + ' <s>' + fmtN(lp.full) + '</s></button>' : '') + '</div>' +
+      (n > 1 ? '<div class="sx-dots">' + cols.map(function(_, k){ return '<i class="' + (k === i0 ? 'on' : '') + '" onclick="ST.slide=' + k + ';refreshSheet()"></i>'; }).join('') + '</div>' : '') + '</div>' +
+      '<div class="sx-hp">' + sxPreview(c) + '</div></div>';
+    h += '<div class="sx-in sx-up"><div class="st-grid sx-row">' + it.slice(0, 4).map(stCard).join('') + '</div>';
+    if (it.length > 4) h += '<div class="st-grid">' + it.slice(4).map(stCard).join('') + '</div>';
+    var others = cols.filter(function(x){ return x !== c; });
+    if (others.length) {
+      h += '<div class="sx-h2"><b>Collections</b></div><div class="sx-cols2">' + others.slice(0, 2).map(function(x){ return collCard(x, true); }).join('') + '</div>';
+      if (others.length > 2) h += '<div class="sx-h2"><b>Plus de collections</b><button class="sx-b" onclick="ST.f=\'coll\';refreshSheet()">Toutes les collections ›</button></div><div class="sx-cols3">' + others.slice(2).map(function(x){ return collCard(x, false); }).join('') + '</div>';
+    }
+    var rest = (function(){ var inC = {}; cols.forEach(function(x){ x.items.forEach(function(i){ inC[i] = 1; }); }); return sortL(allItems().filter(function(i){ return !inC[i.id] && (owns(i.id) || !itemSeasonOff(i.id)); })); })();
+    if (rest.length) h += '<div class="sx-h2"><b>Tout le reste</b></div><div class="st-grid" id="stGrid">' + rest.map(stCard).join('') + '</div>';
+    h += '<p class="st-how">' + TICKET + ' Tu gagnes des tickets en regardant : +5 par film ou épisode fini, +2 chaque jour. Tout est gratuit.</p></div>';
+    clearTimeout(ST.rot); if (n > 1) ST.rot = setTimeout(function(){ var t = sheetStack[sheetStack.length - 1]; if (t && t.type === 'store' && ST.f === 'tout' && !ST.open && !ST.q) { ST.slide = i0 + 1; refreshSheet(); } }, 9000);
+  } else if (ST.f === 'coll' && !ST.q) {
+    h += '<div class="sx-in"><div class="sx-h2 first"><b>Toutes les collections</b></div><div class="sx-cols2">' + cols.map(function(x){ return collCard(x, true); }).join('') + '</div></div>';
+  } else {
+    var title = ST.f === 'favs' ? 'Mes favoris' : ST.f === 'mes' ? 'À moi' : ST.f === 'f' ? 'Décorations' : ST.f === 'n' ? 'Noms' : ST.f === 'p' ? 'Effets de profil' : ST.q ? 'Résultats' : '';
+    var cc = ST.f.indexOf('c:') === 0 ? cols.filter(function(x){ return 'c:' + x.id === ST.f; })[0] : null;
+    h += '<div class="sx-in">';
+    if (cc) { var lp2 = lotPrice(cc); h += '<div class="sx-chead" style="background:' + cc.bg + '">' + (cc.snow ? '<div class="st-snow">' + bfxHtml('neige') + '</div>' : '') + '<div><h1>' + esc(cc.n) + '</h1><p>' + esc(cc.story || cc.sub || '') + '</p>' + (lp2.n > 1 ? '<button class="sx-white" onclick="buyLot(\'' + cc.id + '\')">Prendre tout le lot · ' + TICKET + fmtN(lp2.p) + ' <s>' + fmtN(lp2.full) + '</s> −20 %</button>' : '') + '</div><div class="sx-hp">' + sxPreview(cc) + '</div></div>'; }
+    else h += '<div class="sx-h2 first"><b>' + esc(title) + '</b></div>';
+    if (ST.f === 'all') { var keep = ST.f; ST.f = 'tout'; h += '<div class="st-grid" id="stGrid">' + gridHtml() + '</div>'; ST.f = keep; }
+    else h += '<div class="st-grid" id="stGrid">' + gridHtml() + '</div>';
+    h += '</div>';
+  }
+  if (ST.open) h += storeModal(ST.open);
+  setTimeout(function(){ runDecode && runDecode(); runCode(); }, 50);
+  return h + '</div>';
+}
 function storeHtml(){
+  if (wideUi()) return storeWideHtml();
   var cols = COLLS.filter(collOn);
   var h = '<div class="st"><div class="st-top"><button class="st-back" onclick="goBack()">' + IC.chev + '</button><b>Boutique</b>' +
     '<button class="st-ib" onclick="ST.srch=!ST.srch;refreshSheet();setTimeout(function(){var i=$(\'stQ\');if(i)i.focus()},60)">' + IC.search + '</button>' +
@@ -4142,30 +4364,109 @@ document.addEventListener('click', closeMeMenu);
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape') closeMeMenu(); });
 function updHdrMe(){ var b = $('hdrMe'); if (b) b.innerHTML = ppHtml('pp-hdr'); }
 function openShop(){ pushSheet({type: 'shop'}); }
-function shopHtml(){
-  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="form"><div style="font-size:26px;font-weight:900">Boutique de PP</div>' +
-    '<div class="shop-prev">' + profileCard() + '</div>' +
-    '<div style="text-align:center"><div class="tkbox">' + TICKET + '<span class="tk-n">' + FUN.tickets + '</span> tickets</div></div>' +
-    '<p style="color:var(--dim);font-size:13px;margin:10px 0 6px;line-height:1.4;text-align:center">+5 tickets par film ou épisode regardé jusqu\'au bout, +2 chaque jour.</p>';
-  // photo et bannière : celles de Discord, ou une image à toi (gratuit)
-  var mini = function(src){ return '<span class="shop-ic"><span class="pp pp-mini"><img src="' + esc(src) + '" alt=""></span></span>'; };
-  if (DISCORD && (App.refreshDiscord || DISCORD.kind === 'web')) h += '<div style="text-align:center;margin-top:10px"><button class="btn grey" onclick="' + (App.refreshDiscord ? 'App.refreshDiscord();toast(\'Mise à jour depuis Discord…\')' : 'discordLogout()') + '">' + DISCORD_IC + ' Actualiser depuis Discord</button></div>' +
-    '<p style="color:var(--dim);font-size:12px;margin:6px 0 0;text-align:center">Tu as changé ta photo, ta bannière ou ta déco sur Discord ? Appuie ici.</p>';
-  h += '<h3 style="margin-top:14px">Photo de profil</h3>';
-  h += '<div class="shop-i">' + mini(DISCORD && DISCORD.avatar ? DISCORD.avatar : 'logo.png') + '<span class="shop-n">' + (DISCORD && DISCORD.avatar ? 'Ma photo Discord' : 'Logo FLIXORA') + '</span>' +
-    '<button class="btn ' + (!FUN.pimg ? 'grey' : 'white') + '" onclick="FUN.pimg=\'\';saveFun();applyLook();render();refreshSheet()">' + (!FUN.pimg ? 'Équipé' : 'Équiper') + '</button></div>';
-  h += '<div class="shop-i">' + (FUN.pimg ? mini(FUN.pimg) : '<span class="shop-ic">' + IC.img + '</span>') + '<span class="shop-n">' + (FUN.pimg ? 'Ma photo perso' : 'Une photo à moi') + '</span>' +
-    '<button class="btn white" onclick="pickImg(\'avatar\')">' + (FUN.pimg ? 'Changer' : 'Choisir…') + '</button></div>';
-  h += '<h3 style="margin-top:18px">Bannière (l\'image derrière)</h3>';
-  h += '<div class="shop-i"><span class="shop-ic"><span class="bfx-mini" style="' + (DISCORD && DISCORD.banner ? 'background-image:url(' + DISCORD.banner + ')' : 'background:linear-gradient(135deg,' + (DISCORD && DISCORD.color || '#ffffff') + ',#141414)') + '"></span></span><span class="shop-n">' + (DISCORD && DISCORD.banner ? 'Ma bannière Discord' : 'Ma couleur Discord') + '</span>' +
-    '<button class="btn ' + (!FUN.bcust && !FUN.bimg ? 'grey' : 'white') + '" onclick="FUN.bcust=\'\';FUN.bimg=\'\';saveFun();refreshSheet();render()">' + (!FUN.bcust && !FUN.bimg ? 'Équipé' : 'Équiper') + '</button></div>';
-  h += '<div class="shop-i"><span class="shop-ic">' + (FUN.bcust ? '<span class="bfx-mini" style="background-image:url(' + FUN.bcust + ')"></span>' : IC.img) + '</span><span class="shop-n">' + (FUN.bcust ? 'Ma bannière perso' : 'Une image à moi') + '</span>' +
-    '<button class="btn white" onclick="pickImg(\'banner\')">' + (FUN.bcust ? 'Changer' : 'Choisir…') + '</button></div>';
-  if (DISCORD && DISCORD.deco) h += '<h3 style="margin-top:18px">Décoration Discord</h3><div class="shop-i"><span class="shop-ic"><span class="pp pp-mini"><img src="' + esc(ppSrc()) + '" alt=""><img class="pp-deco" src="' + DISCORD.deco + '" alt=""></span></span><span class="shop-n">Ma décoration Discord</span>' +
-    '<button class="btn ' + (FUN.deco !== false ? 'grey' : 'white') + '" onclick="FUN.deco=' + (FUN.deco !== false ? 'false' : 'true') + ';saveFun();applyLook();refreshSheet()">' + (FUN.deco !== false ? 'Retirer' : 'Mettre') + '</button></div>';
-  h += '<button class="btn grey wide" style="margin-top:22px" onclick="openStore()">' + TICKET + ' Cadres, styles de pseudo et effets : ouvrir la Boutique</button>';
+function edTile(on, inner, label, act, extra){
+  return '<button class="ed-t' + (on ? ' on' : '') + (extra || '') + '" onclick="' + act + '"><span class="ed-tv">' + inner + '</span><span class="ed-tl">' + label + '</span>' + (on ? '<i class="ed-ok"><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg></i>' : '') + '</button>';
+}
+function edPreview(){
+  return '<div class="ed-card"><div class="ed-ban" style="' + bannerStyle() + '"></div>' + ppHtml('pp-ed') +
+    '<div class="ed-who">' + nameHtml(ppName(), FUN.nfx && owns('n:' + FUN.nfx) ? FUN.nfx : '', FUN.ncol, 'font-size:22px;font-weight:900') +
+    (DISCORD && DISCORD.user ? '<small>@' + esc(DISCORD.user) + '</small>' : '') + '<div class="ed-badges">' + (typeof nbHtml === 'function' ? nbHtml() : '') + '</div></div>' +
+    (FUN.pfx && owns('p:' + FUN.pfx) ? pfxHtml(FUN.pfx) : '') + '</div>';
+}
+var ED = {tab: 'd', q: '', snap: null};
+function edSnap(){ return JSON.stringify({pimg: FUN.pimg, bcust: FUN.bcust, bimg: FUN.bimg, frame: FUN.frame, deco: FUN.deco, nfx: FUN.nfx, pfx: FUN.pfx}); }
+function edUndo(){ if (!ED.snap) return; var o = JSON.parse(ED.snap); for (var k in o) FUN[k] = o[k]; saveFun(); applyLook(); render && render(); refreshSheet(); toast('Changements annulés'); }
+function edPick(js){ return js + ';saveFun();applyLook();render&&render();refreshSheet()'; }
+function edCell(on, inner, label, act, lock){
+  return '<button class="ec' + (on ? ' on' : '') + (lock ? ' lk' : '') + '" onclick="' + act + '"><span class="ec-v">' + inner + (lock ? '<i class="ec-lock"><svg viewBox="0 0 24 24"><path d="M7 10V7a5 5 0 0 1 10 0v3h1a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V11a1 1 0 0 1 1-1zm2 0h6V7a3 3 0 0 0-6 0z"/></svg></i>' : '') + '</span><b>' + label + '</b></button>';
+}
+function shopWideHtml(){
+  if (!ED.snap) ED.snap = edSnap();
+  var q = (ED.q || '').toLowerCase(), match = function(n){ return !q || n.toLowerCase().indexOf(q) >= 0; };
+  var tabs = [['d', 'Décoration', '<svg viewBox="0 0 24 24"><path d="M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-4 0-8 2-8 5v1h16v-1c0-3-4-5-8-5z"/></svg>'], ['n', 'Nom', '<svg viewBox="0 0 24 24"><path d="M5 4h14v3h-2V6h-4v12h2v2H9v-2h2V6H7v1H5z"/></svg>'], ['p', 'Effet de profil', '<svg viewBox="0 0 24 24"><path d="M12 2l1.8 5.2L19 9l-5.2 1.8L12 16l-1.8-5.2L5 9l5.2-1.8zM19 14l.9 2.1 2.1.9-2.1.9L19 20l-.9-2.1L16 17l2.1-.9zM5 15l.7 1.6 1.6.7-1.6.7L5 19.6l-.7-1.6-1.6-.7 1.6-.7z"/></svg>'], ['i', 'Photo', IC.img]];
+  var mine = '', buy = '', t = ED.tab;
+  var shopBtn = edCell(false, '<span class="ec-shop">' + TICKET + '</span>', 'Boutique', "openStore();ST.f='" + (t === 'd' ? 'f' : t) + "';refreshSheet()");
+  if (t === 'd') {
+    var hasDeco = DISCORD && DISCORD.deco;
+    mine += edCell(!(FUN.frame && owns('f:' + FUN.frame)) && !(hasDeco && FUN.deco !== false), '<span class="pp pp-ec"><img src="' + esc(ppSrc()) + '" alt=""></span>', 'Aucune', edPick("FUN.frame='';FUN.deco=false")) + shopBtn;
+    if (hasDeco) mine += edCell(FUN.deco !== false, '<span class="pp pp-ec"><img src="' + esc(ppSrc()) + '" alt=""><img class="pp-deco" src="' + DISCORD.deco + '" alt=""></span>', 'Déco Discord', edPick("FUN.deco=true;FUN.frame=''"));
+    Object.keys(PFR).forEach(function(k){ if (!FRAMES[k] || !match(FRAMES[k].n)) return;     // seulement les vrais cadres (images)
+      if (owns('f:' + k)) mine += edCell(FUN.frame === k && !(hasDeco && FUN.deco !== false), ppWith('pp-ec', k), esc(FRAMES[k].n), edPick("FUN.frame='" + k + "';FUN.deco=false"));
+      else if (!itemSeasonOff('f:' + k)) buy += edCell(false, ppWith('pp-ec', k), esc(FRAMES[k].n), "openStore();storeOpen('f:" + k + "')", true); });
+  } else if (t === 'n') {
+    mine += edCell(!FUN.nfx, '<span class="ec-nm">Aa</span>', 'Normal', edPick("FUN.nfx=''")) + shopBtn;
+    Object.keys(NFX).forEach(function(k){ if (!match(NFX[k].n)) return;
+      var cell = '<span class="ec-nm">' + nameHtml('Aa', k, owns('n:' + k) ? FUN.ncol : 0) + '</span>';
+      if (owns('n:' + k)) mine += edCell(FUN.nfx === k, cell, esc(NFX[k].n), edPick("FUN.nfx='" + k + "'"));
+      else if (!itemSeasonOff('n:' + k)) buy += edCell(false, cell, esc(NFX[k].n), "openStore();storeOpen('n:" + k + "')", true); });
+  } else if (t === 'p') {
+    mine += edCell(!FUN.pfx, '<span class="ec-fx"></span>', 'Aucun', edPick("FUN.pfx=''")) + shopBtn;
+    Object.keys(PFX).forEach(function(k){ if (!match(PFX[k].n)) return;
+      var cell = '<span class="ec-fx" style="' + bannerStyle() + '">' + pfxHtml(k) + '</span>';
+      if (owns('p:' + k)) mine += edCell(FUN.pfx === k, cell, esc(PFX[k].n), edPick("FUN.pfx='" + k + "'"));
+      else if (!itemSeasonOff('p:' + k)) buy += edCell(false, cell, esc(PFX[k].n), "openStore();storeOpen('p:" + k + "')", true); });
+  } else {
+    var dc = DISCORD && DISCORD.avatar;
+    mine += '<div class="ec-sub">Photo de profil</div>' + edCell(!FUN.pimg, '<span class="pp pp-ec"><img src="' + esc(dc ? DISCORD.avatar : 'logo.png') + '" alt=""></span>', dc ? 'Discord' : 'FLIXORA', edPick("FUN.pimg=''")) +
+      edCell(!!FUN.pimg, FUN.pimg ? '<span class="pp pp-ec"><img src="' + esc(FUN.pimg) + '" alt=""></span>' : '<span class="ec-shop">' + IC.img + '</span>', FUN.pimg ? 'Ma photo' : 'Importer', "pickImg('avatar')");
+    var dban = DISCORD && DISCORD.banner ? 'background-image:url(' + DISCORD.banner + ')' : 'background:linear-gradient(135deg,' + (DISCORD && DISCORD.color || '#ffffff') + ',#141414)';
+    mine += '<div class="ec-sub">Bannière</div>' + edCell(!FUN.bcust && !FUN.bimg, '<span class="ec-fx" style="' + dban + '"></span>', DISCORD && DISCORD.banner ? 'Discord' : 'Couleur', edPick("FUN.bcust='';FUN.bimg=''")) +
+      edCell(!!FUN.bcust, FUN.bcust ? '<span class="ec-fx" style="background-image:url(' + FUN.bcust + ')"></span>' : '<span class="ec-shop">' + IC.img + '</span>', FUN.bcust ? 'Mon image' : 'Importer', "pickImg('banner')");
+  }
+  var h = '<div class="ew"><div class="ew-l">' +
+    '<div class="ew-card"><div class="ew-ban" style="' + bannerStyle() + '">' + (FUN.pfx && owns('p:' + FUN.pfx) ? pfxHtml(FUN.pfx) : '') + '</div>' +
+    '<div class="ew-id">' + ppHtml('pp-ew') + '<div class="ew-nm">' + nameHtml(ppName(), FUN.nfx && owns('n:' + FUN.nfx) ? FUN.nfx : '', FUN.ncol, '') +
+    '<small>' + (DISCORD && DISCORD.user ? '@' + esc(DISCORD.user) + ' · ' : '') + (typeof sinceTxt === 'function' ? sinceTxt() : '') + '</small>' + (typeof nbHtml === 'function' ? nbHtml() : '') + '</div></div>' +
+    '<p class="ew-tip">Choisis à droite : ton profil change tout de suite ici.</p></div></div>' +
+    '<aside class="ew-r"><div class="ew-rh"><b>Ma collection</b><span class="sx-b sx-tk">' + TICKET + '<span class="tk-n">' + fmtN(FUN.tickets) + '</span></span>' +
+    (DISCORD && (App.refreshDiscord || DISCORD.kind === 'web') ? '<button class="sx-b sq" title="Reprendre depuis Discord" onclick="' + (App.refreshDiscord ? 'App.refreshDiscord();toast(\'Mise à jour depuis Discord…\')' : 'discordLogout()') + '">' + DISCORD_IC.replace('fill:#5865F2', 'fill:#fff') + '</button>' : '') + '</div>' +
+    '<div class="ew-tabs">' + tabs.map(function(x){ return '<button class="' + (t === x[0] ? 'on' : '') + '" onclick="ED.tab=\'' + x[0] + '\';ED.q=\'\';refreshSheet()">' + x[2] + '<span>' + x[1] + '</span></button>'; }).join('') + '</div>' +
+    (t !== 'i' ? '<label class="sx-q ew-q">' + IC.search + '<input id="edQ" placeholder="Chercher" value="' + esc(ED.q) + '" oninput="ED.q=this.value;refreshSheet();var i=$(\'edQ\');if(i){i.focus();i.setSelectionRange(99,99)}"></label>' : '') +
+    '<div class="ew-list">' + (t !== 'i' ? '<div class="ec-h">À moi</div>' : '') + '<div class="ec-g">' + mine + '</div>' +
+    (buy ? '<div class="ec-h">À acheter</div><div class="ec-g">' + buy + '</div>' : '') + '</div>' +
+    '<div class="ew-f"><button class="ew-undo" title="Annuler mes changements" onclick="edUndo()"><svg viewBox="0 0 24 24"><path d="M12.5 8c-2.6 0-5 1-6.9 2.6L2 7v9h9l-3.6-3.6A8 8 0 0 1 20.1 16l2.4-.8A10.5 10.5 0 0 0 12.5 8z"/></svg></button>' +
+    '<button class="ew-done" onclick="ED.snap=null;goBack()"><svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>Terminé</button></div></aside></div>';
   setTimeout(runCode, 50);
-  return h + '</div>';
+  return h;
+}
+function shopHtml(){
+  if (wideUi()) return shopWideHtml();
+  var dc = DISCORD && DISCORD.avatar;
+  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="ed">' +
+    '<div class="ed-head"><h2>Modifier le profil</h2>' +
+    (DISCORD && (App.refreshDiscord || DISCORD.kind === 'web') ? '<button class="ed-sync" onclick="' + (App.refreshDiscord ? 'App.refreshDiscord();toast(\'Mise à jour depuis Discord…\')' : 'discordLogout()') + '">' + DISCORD_IC.replace('fill:#5865F2', 'fill:#fff') + 'Reprendre depuis Discord</button>' : '') + '</div>' +
+    '<div class="ed-grid"><div class="ed-side">' + edPreview() + '<div class="ed-tk">' + TICKET + '<b>' + FUN.tickets + '</b> tickets<small>+5 par film ou épisode fini, +2 chaque jour</small></div></div><div class="ed-main">';
+  // photo
+  h += '<section><h3>Photo de profil</h3><div class="ed-row">' +
+    edTile(!FUN.pimg, '<span class="pp pp-et"><img src="' + esc(dc ? DISCORD.avatar : 'logo.png') + '" alt=""></span>', dc ? 'Discord' : 'FLIXORA', "FUN.pimg='';saveFun();applyLook();render();refreshSheet()") +
+    edTile(!!FUN.pimg, FUN.pimg ? '<span class="pp pp-et"><img src="' + esc(FUN.pimg) + '" alt=""></span>' : '<span class="ed-add">' + IC.img + '</span>', FUN.pimg ? 'Ma photo' : 'Importer', "pickImg('avatar')") +
+    '</div></section>';
+  // bannière
+  var dban = DISCORD && DISCORD.banner ? 'background-image:url(' + DISCORD.banner + ')' : 'background:linear-gradient(135deg,' + (DISCORD && DISCORD.color || '#ffffff') + ',#141414)';
+  h += '<section><h3>Bannière</h3><div class="ed-row">' +
+    edTile(!FUN.bcust && !FUN.bimg, '<span class="ed-ban-t" style="' + dban + '"></span>', DISCORD && DISCORD.banner ? 'Discord' : 'Couleur Discord', "FUN.bcust='';FUN.bimg='';saveFun();refreshSheet();render()", ' wide') +
+    edTile(!!FUN.bcust, FUN.bcust ? '<span class="ed-ban-t" style="background-image:url(' + FUN.bcust + ')"></span>' : '<span class="ed-add">' + IC.img + '</span>', FUN.bcust ? 'Mon image' : 'Importer', "pickImg('banner')", ' wide') +
+    '</div></section>';
+  // décoration Discord + cadres achetés
+  var fr = Object.keys(PFR).filter(function(k){ return FRAMES[k] && owns('f:' + k); });
+  h += '<section><h3>Autour de la photo</h3><div class="ed-row">' +
+    edTile(!(DISCORD && DISCORD.deco && FUN.deco !== false) && !(FUN.frame && owns('f:' + FUN.frame)), '<span class="pp pp-et"><img src="' + esc(ppSrc()) + '" alt=""></span>', 'Rien', "FUN.deco=false;FUN.frame='';saveFun();applyLook();render();refreshSheet()");
+  if (DISCORD && DISCORD.deco) h += edTile(FUN.deco !== false, '<span class="pp pp-et"><img src="' + esc(ppSrc()) + '" alt=""><img class="pp-deco" src="' + DISCORD.deco + '" alt=""></span>', 'Déco Discord', "FUN.deco=true;FUN.frame='';saveFun();applyLook();render();refreshSheet()");
+  fr.forEach(function(k){ h += edTile(FUN.frame === k && !(DISCORD && DISCORD.deco && FUN.deco !== false), ppWith('pp-et', k), esc(FRAMES[k].n), "equip('f:" + k + "')"); });
+  h += '<button class="ed-t more" onclick="openStore();ST.f=\'f\';refreshSheet()"><span class="ed-tv"><span class="ed-add">' + TICKET + '</span></span><span class="ed-tl">Plus de cadres</span></button></div></section>';
+  // style du pseudo
+  var nf = Object.keys(NFX).filter(function(k){ return owns('n:' + k); });
+  h += '<section><h3>Style du pseudo</h3><div class="ed-row">' + edTile(!FUN.nfx, '<span class="ed-nm">Aa</span>', 'Normal', "FUN.nfx='';saveFun();applyLook();render();refreshSheet()");
+  nf.forEach(function(k){ h += edTile(FUN.nfx === k, '<span class="ed-nm">' + nameHtml('Aa', k, FUN.ncol) + '</span>', esc(NFX[k].n), "equip('n:" + k + "')"); });
+  h += '<button class="ed-t more" onclick="openStore();ST.f=\'n\';refreshSheet()"><span class="ed-tv"><span class="ed-add">' + TICKET + '</span></span><span class="ed-tl">Plus de styles</span></button></div></section>';
+  // effet de profil
+  var pf = Object.keys(PFX).filter(function(k){ return owns('p:' + k); });
+  h += '<section><h3>Effet de profil</h3><div class="ed-row">' + edTile(!FUN.pfx, '<span class="ed-fx"></span>', 'Aucun', "FUN.pfx='';saveFun();applyLook();render();refreshSheet()", ' wide');
+  pf.forEach(function(k){ h += edTile(FUN.pfx === k, '<span class="ed-fx" style="' + bannerStyle() + '">' + pfxHtml(k) + '</span>', esc(PFX[k].n), "equip('p:" + k + "')", ' wide'); });
+  h += '<button class="ed-t wide more" onclick="openStore();ST.f=\'p\';refreshSheet()"><span class="ed-tv"><span class="ed-add">' + TICKET + '</span></span><span class="ed-tl">Plus d\'effets</span></button></div></section>';
+  h += '</div></div></div>';
+  setTimeout(runCode, 50);
+  return h;
 }
 function buyBimg(id){
   if (owns('i:' + id)) return;
@@ -4410,7 +4711,7 @@ function drawSheet(){
   if (!sheetStack.length) { box.innerHTML = ''; return; }
   var s = sheetStack[sheetStack.length - 1];
   var scroll = box.firstChild ? box.firstChild.scrollTop : 0;
-  box.innerHTML = '<div class="sheet">' + (s.type === 'detail' ? detailHtml(s.id) : s.type === 'send' ? sendHtml() : s.type === 'advent' ? adventHtml() : s.type === 'shop' ? shopHtml() : s.type === 'store' ? storeHtml() : s.type === 'badges' ? badgesHtml() : s.type === 'look' ? lookHtml() : s.type === 'enh' ? enhHtml() : s.type === 'invites' ? invitesHtml() : settingsHtml()) + '</div>';
+  box.innerHTML = '<div class="sheet' + ((s.type === 'store' || s.type === 'shop') && wideUi() ? ' full' : '') + '">' + (s.type === 'detail' ? detailHtml(s.id) : s.type === 'send' ? sendHtml() : s.type === 'advent' ? adventHtml() : s.type === 'shop' ? shopHtml() : s.type === 'store' ? storeHtml() : s.type === 'badges' ? badgesHtml() : s.type === 'look' ? lookHtml() : s.type === 'enh' ? enhHtml() : s.type === 'invites' ? invitesHtml() : settingsHtml()) + '</div>';
   if (s._drawn) box.firstChild.scrollTop = scroll; else box.firstChild.style.animation = '';
   s._drawn = true;
 }
