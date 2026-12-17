@@ -1445,7 +1445,20 @@ class OnlinePosters:
         url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(
             {"term": title, "media": "movie", "entity": "movie", "limit": 10, "country": country, "lang": lang})
         best, score = None, 0
+        tw = norm(title).split()
+        roman = {"ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8, "ix": 9, "x": 10}
+        seq = int(tw[-1]) if len(tw) > 1 and tw[-1].isdigit() and int(tw[-1]) <= 12 else (roman.get(tw[-1], 0) if len(tw) > 1 else 0)
         for r in self._json(url).get("results", []):
+            nw = norm(r.get("trackName", "")).split()
+            nums = set(int(w) for w in nw if w.isdigit() and int(w) <= 12) | set(roman[w] for i, w in enumerate(nw) if i and w in roman)
+            if seq and seq not in nums:
+                continue                              # « Spider-Man 3 » : pas un autre Spider-Man
+            if not seq and any(2 <= x <= 9 for x in nums):
+                continue
+            extra = [w for w in nw if w not in tw and len(w) > 2 and not w.isdigit() and w not in roman
+                     and w not in ("the", "les", "des", "film", "movie", "version", "edition", "director", "cut")]
+            if len(extra) >= 2:
+                continue                              # « Spider-Man : Across the Spider-Verse » n'est pas « Spider-Man »
             s = max(similar(title, r.get("trackName", "")), similar(title, r.get("trackCensoredName", "")))
             ry = (r.get("releaseDate") or "")[:4]
             if year and ry == year:
@@ -1575,8 +1588,11 @@ class OnlinePosters:
         with self.lock:
             e = self._load().get(k) or {}
         # même avec ta propre image : bande-annonce en français, résumé et noms des épisodes
+        redo = kind == "film" and e.get("tfr") and not e.get("t3")
+        if redo:
+            e = dict(e, tfr=0)                         # ancienne recherche (sans les règles des suites) : on refait
         if self.enabled and norm(title) and (not e.get("tfr") or "trailers" not in e or (kind == "serie" and e.get("epsfr") != 2)) \
-                and time.time() - e.get("tmeta", 0) > (600 if kind == "serie" and e.get("epsfr") != 2 else 6 * 3600):
+                and time.time() - e.get("tmeta", 0) > (600 if redo or (kind == "serie" and e.get("epsfr") != 2) else 6 * 3600):
             self._ask(("meta", kind, title, year))
         yt = self._yt(kind, title, year, e)
         if yt:
@@ -1606,7 +1622,7 @@ class OnlinePosters:
     def trailers(self, kind, title, year):
         with self.lock:
             e = self._load().get(self.key(kind, title, year)) or {}
-        mine = e.get("trailers") or [] if e.get("tfr") else []
+        mine = e.get("trailers") or [] if e.get("tfr") and (kind != "film" or e.get("t3")) else []
         yt = self._yt(kind, title, year, e)
         if not yt:
             return mine
@@ -1656,6 +1672,7 @@ class OnlinePosters:
                 e = db[k] = {"t": 0, "file": ""}               # t = 0 : la recherche d'affiche reste possible
             e["trailer"] = tr or e.get("trailer", "") if tr else ""
             e["tfr"] = 1
+            e["t3"] = 1
             e["tmeta"] = time.time()
             e["trailers"] = trailers
             if inf:
