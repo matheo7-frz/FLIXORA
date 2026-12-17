@@ -612,6 +612,8 @@ public class PlayerActivity extends Activity {
     }
 
     boolean shiftAsked;
+    int shiftRetries;
+    long lastShiftTry;
 
     /** fichier sans index (durée 0:00) : le PC donne la durée, puis envoie le film à partir de la minute voulue */
     void startShift(final int target) {
@@ -630,7 +632,7 @@ public class PlayerActivity extends Activity {
             h.post(new Runnable() { public void run() {
                 if (isFinishing() || !vid.equals(id)) return;
                 if (dur <= 0) {
-                    toastHint("Ce fichier ne permet pas d'avancer : FLIXORA PC le répare, réessaie dans quelques minutes");
+                    if (shiftRetries >= 4) toastHint("Ce fichier ne permet pas d'avancer : FLIXORA PC le répare, réessaie dans quelques minutes");
                     shiftAsked = false;
                     return;
                 }
@@ -719,7 +721,7 @@ public class PlayerActivity extends Activity {
             centerMsg.setVisibility(View.VISIBLE);
             video.clearShift(); shiftAsked = false;
             video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(this))), headers);
-            watchTries = 0; pcWasDown = false;
+            watchTries = 0; pcWasDown = false; shiftRetries = 0;
             h.removeCallbacks(loadWatch);
             boolean away = !Store.onWifi(this) && !base.startsWith("https://");
             h.postDelayed(loadWatch, away ? 2500 : 12000);   // dehors avec l'adresse de la maison : on vérifie vite
@@ -846,6 +848,13 @@ public class PlayerActivity extends Activity {
     // ------------------------------------------------------------------ temps
     final Runnable tick = new Runnable() {
         public void run() {
+            // durée toujours inconnue (0:00) : on la redemande au PC pour pouvoir avancer / reculer
+            if (prepared && !trailerMode && !fromLocal && video.remote() && video.getDuration() <= 0
+                    && !video.shifting() && !shiftAsked && shiftRetries < 4
+                    && System.currentTimeMillis() - lastShiftTry > 4000) {
+                shiftRetries++; lastShiftTry = System.currentTimeMillis();
+                startShift(-1);
+            }
             if (prepared && !dragging) {
                 int pos = video.getCurrentPosition();
                 if (pos > 0) lastPos = pos;

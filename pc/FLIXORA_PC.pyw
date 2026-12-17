@@ -3588,6 +3588,15 @@ class Handler(BaseHTTPRequestHandler):
                     info = up.probe(fp, ff_source(p)) if up else {}
                 except Exception:
                     info = {}
+                if not info.get("dur"):
+                    try:   # durée de secours : sans elle, le téléphone ne peut ni avancer ni reculer
+                        o_ = subprocess.run([fp, "-v", "error", "-show_entries", "format=duration:stream=duration", "-of", "json",
+                                             ff_source(p)], capture_output=True, text=True, timeout=40, creationflags=NO_WINDOW).stdout
+                        j_ = json.loads(o_ or "{}")
+                        ds = [float(x.get("duration") or 0) for x in (j_.get("streams") or [])] + [float((j_.get("format") or {}).get("duration") or 0)]
+                        info["dur"] = max(ds) if ds else 0
+                    except Exception:
+                        pass
                 return self._send_json({"dur": info.get("dur", 0), "h": info.get("h", 0), "ac": info.get("ac", "")})
             if path.startswith("/api/fix/"):
                 if not up:
