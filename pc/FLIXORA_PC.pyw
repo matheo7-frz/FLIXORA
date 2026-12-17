@@ -1863,6 +1863,11 @@ class YouTubeTrailers:
                 f = e.get("f")
                 want_id = forced if forced and sn == wanted[0] else ""
                 game = not want_id and bool(self.GAME.search(e.get("name") or "")) and not self.GAME.search(title)
+                wrong = (not want_id and not game and e.get("f") and e.get("name") and not e.get("ok3")
+                         and self._score(kind, title, year, sn, {"title": e["name"]}) < 1.5)
+                if not want_id and e.get("f") and not wrong and not e.get("ok3"):
+                    e["ok3"] = 1                      # vérifiée avec les nouvelles règles
+                game = game or wrong                  # mauvaise bande-annonce (ex. un autre Spider-Man) : on en cherche une autre
                 stale = (want_id and e.get("src") != want_id) or (not want_id and e.get("v") != 2 and not e.get("none")) or game
                 if game:
                     f = None                          # la mauvaise vidéo (jeu vidéo) n'est plus montrée
@@ -1960,7 +1965,47 @@ class YouTubeTrailers:
             raise RuntimeError("outil yt-dlp impossible à installer (%s)" % err)
 
     # ---- choix de la bonne vidéo
+    ROMAN = {"ii": 2, "iii": 3, "iv": 4, "v": 5, "vi": 6, "vii": 7, "viii": 8, "ix": 9, "x": 10}
+    OK_WORDS = set(("bande annonce annonces trailer trailers teaser officielle officiel official vf vff vost vostfr french francais "
+                    "francaise hd 4k uhd 1080p final finale nouvelle new film movie the le la les de du des en un une version "
+                    "au aux et sortie cinema cinemas sony pictures marvel disney netflix prime video warner universal paramount "
+                    "gaumont pathe studio canal plus hbo max apple tv dvd blu ray bluray extended a l d s vo").split())
+
+    def _seq(self, words):
+        """numéro de suite à la fin du titre : « Spider-Man 2 » → 2, « Rocky III » → 3"""
+        if not words:
+            return 0
+        w = words[-1]
+        if w.isdigit() and 1 <= int(w) <= 12 and len(words) > 1:
+            return int(w)
+        return self.ROMAN.get(w, 0) if len(words) > 1 else 0
+
     def _score(self, kind, title, year, sn, v):
+        sc0 = self._score0(kind, title, year, sn, v)
+        if sc0 < 0:
+            return sc0
+        t = norm(v.get("title") or "").split()
+        tw = norm(title).split()
+        n = self._seq(tw)
+        nums = set()
+        for i, w in enumerate(t):
+            if w.isdigit() and 1 <= int(w) <= 12:
+                nums.add(int(w))
+            elif w in self.ROMAN and i > 0:
+                nums.add(self.ROMAN[w])
+        if kind == "film":
+            if n and n not in nums:
+                return -1                             # « Spider-Man 2 » : la vidéo doit parler du 2
+            if not n and nums - {1}:
+                if any(x in nums for x in range(2, 10)):
+                    sc0 -= 4                          # « Spider-Man » tout court : pas la bande-annonce du 2 ou du 3
+        # mots qui ne sont pas dans le titre : sûrement un autre film de la même saga (No Way Home, Spider-Verse…)
+        base = set(tw) | self.OK_WORDS | {str(year or "")}
+        extra = [w for w in t if w not in base and not w.isdigit() and len(w) > 2 and w not in self.ROMAN]
+        sc0 -= min(4, 0.9 * len(extra))
+        return sc0
+
+    def _score0(self, kind, title, year, sn, v):
         t = (v.get("title") or "")
         tl = norm(t).split()
         dur = v.get("duration") or 0
@@ -2012,7 +2057,8 @@ class YouTubeTrailers:
         if force_id:                                  # le lien YouTube que TU as choisi
             return self._download(yt, k, title, sn, {"id": force_id, "title": "ton choix"})
         if kind == "film":
-            queries = ["%s %s bande annonce VF" % (title, year or ""), "%s bande annonce officielle" % title]
+            queries = ["%s %s bande annonce VF" % (title, year or ""), "%s %s bande annonce officielle" % (title, year or ""),
+                       "%s %s trailer" % (title, year or "")]
         else:
             queries = ["%s saison %d bande annonce VF" % (title, sn or 1), "%s season %d trailer" % (title, sn or 1)]
         best, bs = None, 0.5
@@ -2060,7 +2106,7 @@ class YouTubeTrailers:
         with self.lock:
             db = self._load()
             old = (db.get(k) or {}).get("f")
-            db[k] = {"f": name + ".mp4", "at": time.time(), "src": vid, "name": best.get("title", ""), "v": 2}
+            db[k] = {"f": name + ".mp4", "at": time.time(), "src": vid, "name": best.get("title", ""), "v": 2, "ok3": 1}
             self._save()
         if old and old != name + ".mp4":
             try:
