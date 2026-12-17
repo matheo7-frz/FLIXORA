@@ -423,10 +423,10 @@ def shop_effect(src, dst):
     im = Image.open(src)
     n = getattr(im, "n_frames", 1)
     ext = os.path.splitext(src)[1].lower()
-    if os.path.getsize(src) <= 6 * 1024 * 1024 and max(im.size) <= 900:
+    if os.path.getsize(src) <= 8 * 1024 * 1024 and max(im.size) <= 2000:
         shutil.copyfile(src, dst)
         return {".gif": "image/gif", ".png": "image/png", ".apng": "image/apng", ".webp": "image/webp"}.get(ext, "image/webp")
-    k = min(1.0, 720.0 / max(im.size))
+    k = min(1.0, 1400.0 / max(im.size))
     frames, durs = [], []
     step = max(1, n // 120)
     for i in range(0, n, step):
