@@ -1485,6 +1485,60 @@ html.desktop .hero .mute{z-index:5;bottom:calc(16% + 92px);right:4%}
 .hov-d{color:#bdbdbd;font-size:13px;line-height:1.45;margin:4px 0 8px}
 .hov-g{color:#fff;font-weight:700}
 .hov-p{border-radius:2px;margin:10px 0 2px}.hov-p i{background:#fff}
+
+/* ---- en-tête du profil : bannière encadrée (ta photo ou Discord), photo + pseudo + badges, boutons à droite ---- */
+.pf{position:relative;max-width:1180px;margin:76px auto 10px;padding:0 16px}
+html.desktop .pf{margin-top:88px;padding:0 40px}
+.pf-ban{position:relative;height:180px;border-radius:18px;overflow:hidden;background-size:cover;background-position:center;border:1px solid #ffffff1f}
+html.desktop .pf-ban{height:240px}
+.pf-ban .bfx,.pf-ban .pfx{position:absolute;inset:0}
+.pf-more{position:absolute;right:12px;top:12px;z-index:3;width:38px;height:38px;border-radius:50%;background:#000a;backdrop-filter:blur(6px);display:flex;align-items:center;justify-content:center;cursor:pointer;opacity:.85}
+.pf-more:hover{opacity:1}.pf-more svg{width:18px;height:18px;fill:#fff}
+.pp-pf:has(.frimg){border-color:transparent!important;background:none}
+body.tab-me header:not(.solid) #hdrName{opacity:1}
+.pf-row{display:flex;align-items:flex-start;gap:18px;padding:0 14px;position:relative;z-index:2}
+.pp-pf{width:112px;height:112px;margin-top:-56px;border:6px solid #141414;flex:0 0 auto}
+html.desktop .pp-pf{width:150px;height:150px;margin-top:-62px}
+.pf-nm{flex:1;min-width:0;padding-top:12px}
+.pf-nm>span,.pf-nm>b,.pf-nm .nfx{display:block;font-size:28px;font-weight:900;line-height:1.05;overflow-wrap:anywhere}
+html.desktop .pf-nm>span,html.desktop .pf-nm>b,html.desktop .pf-nm .nfx{font-size:40px}
+.pf-nm small{display:block;color:#a8a8a8;font-size:14px;margin-top:4px}
+.pf-bd{display:flex;align-items:center;gap:10px;margin-top:12px;cursor:pointer;flex-wrap:wrap}
+.pf-bd span{display:flex;filter:drop-shadow(0 2px 5px #000a);transition:transform .2s}.pf-bd span:hover{transform:translateY(-2px) scale(1.08)}
+.pf-plus{width:34px;height:34px;border-radius:50%;background:#232323;align-items:center;justify-content:center;font-weight:900;font-size:13px}
+.pf-bd0{color:#888;font-size:13px}
+.pf-btns{display:flex;gap:10px;padding-top:16px}
+.pf-btns button{display:flex;align-items:center;gap:8px;border-radius:12px;padding:11px 16px;font-weight:800;font-size:14px;cursor:pointer;white-space:nowrap}
+.pf-btns svg{width:18px;height:18px}
+.pf-g{background:#141414;color:#fff;border:1.5px solid #ffffff40}.pf-g svg{fill:#fff}
+.pf-w{background:#fff;color:#000}.pf-w svg{fill:#000}
+@media (max-width:760px){.pf-row{flex-wrap:wrap}.pf-btns{width:100%;padding-top:4px}.pf-btns button{flex:1;justify-content:center}}
+
+/* ---- page profil PC (cartes et panneaux) ---- */
+.mw{max-width:1180px;margin:0 auto;padding:8px 40px 0}
+.mw-h{display:flex;align-items:center;gap:10px;margin:34px 0 14px}.mw-h b{font-size:22px;font-weight:900;flex:1}.mw-h small{color:#888;font-weight:800}
+.mw-h .sx-b{height:34px;font-size:13px;border-radius:999px}
+.mw-cards{display:grid;gap:14px}.mw-cards.c4{grid-template-columns:repeat(4,1fr)}.mw-cards.c2{grid-template-columns:repeat(2,1fr)}
+.mw-c{display:flex;gap:14px;align-items:center;background:#161616;border:1px solid #262626;border-radius:14px;padding:10px;cursor:pointer;transition:border-color .15s,transform .15s;min-width:0}
+.mw-c:hover{border-color:#555;transform:translateY(-2px)}
+.mw-po{position:relative;flex:0 0 56px;height:84px;border-radius:8px;overflow:hidden;background:#222}
+.mw-c.big .mw-po{flex-basis:68px;height:100px}
+.mw-po img,.mw-hp img,.mw-fp img{width:100%;height:100%;object-fit:cover;display:block}
+.mw-po .ph,.mw-hp .ph,.mw-fp .ph{position:absolute;inset:0;font-size:11px}
+.mw-ct{flex:1;min-width:0}.mw-ct b{display:block;font-size:15px;font-weight:800;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.mw-ct small{color:#9a9a9a;font-size:13px}
+.mw-pg{display:block;height:4px;border-radius:2px;background:#2c2c2c;margin-top:10px;overflow:hidden}.mw-pg em{display:block;height:100%;background:#fff}
+.mw-hist{display:flex;gap:14px;overflow-x:auto;padding-bottom:6px;scrollbar-width:thin}
+.mw-hp{position:relative;flex:0 0 168px;height:252px;border-radius:12px;overflow:hidden;background:#222;cursor:pointer;transition:transform .2s}
+.mw-hp:hover{transform:translateY(-4px)}
+.mw-2{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:18px;margin-top:34px}
+.mw-2 .pbx{margin:0!important;background:#161616;border:1px solid #262626;border-radius:16px;padding:18px}
+.mw-fan{position:relative;height:250px;margin-top:6px}
+.mw-fp{position:absolute;left:calc(var(--k) * 98px);top:0;width:150px;height:226px;border-radius:12px;overflow:hidden;background:#222;box-shadow:-12px 10px 26px #000c;transform:rotate(calc((var(--k) - 4) * .6deg));transition:transform .25s;cursor:pointer}
+.mw-fp:hover{transform:translateY(-14px) scale(1.04);z-index:50!important}
+.mw-all{width:100%;box-sizing:border-box;max-width:1180px;margin:0 auto;padding:30px 40px}.mw-all h2{font-size:28px;font-weight:900;margin:0 0 20px}
+.mw-allg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:16px}
+.mw-allg>div{cursor:pointer}.mw-allg .mw-hp{display:block;width:100%;flex:none;height:auto;aspect-ratio:2/3}.mw-allg b{display:block;font-size:13px;margin-top:6px}.mw-allg small{color:#888;font-size:12px}
 </style>
 </head>
 <body>
@@ -2858,6 +2912,7 @@ function mePage(){
   var st = {}; try { st = JSON.parse(App.storage()); } catch(e) {}
   trackDay(); markEvents();
   var h = profHero();
+  if (wideUi()) return h + meWideBody();
   h += contRow().replace('Reprendre avec le profil de ' + esc(DISCORD && DISCORD.name || ''), 'Reprendre');
   if (!window.DESKTOP) {                       // carte « Téléchargements » façon Netflix
     var dls = S.items.filter(function(it){ try { return itemLocalState(it) !== 'none'; } catch(e) { return false; } });
@@ -4148,18 +4203,17 @@ function sinceTxt(){
   return 'Depuis ' + m[d.getMonth()] + ' ' + d.getFullYear();
 }
 function profHero(){
-  var top = topTitle(), own = FUN.bcust || (FUN.bimg && S.imgs[FUN.bimg]);
-  var bg = own ? bannerStyle() : top && S.imgs[top.id] ? 'background-image:url(' + S.imgs[top.id] + ');background-position:center 22%' : bannerStyle();
-  var bl = myBadges(), shown = bl.slice(0, 4), more = bl.length - shown.length;
+  // bannière : ton image, sinon ta bannière Discord, sinon ta couleur Discord (plus jamais un film)
+  var bl = myBadges(), shown = bl.slice(0, 5), more = bl.length - shown.length;
   var nameCol = DISCORD && DISCORD.color && DISCORD.color !== '#000000' ? DISCORD.color : '#fff';
   setTimeout(runDecode, 60);
-  return '<div class="ph2">' + (FUN.pfx && owns('p:' + FUN.pfx) ? pfxHtml(FUN.pfx) : '') + '<div class="ph2-ban" style="' + bg + '">' + (FUN.bfx ? bfxHtml(FUN.bfx) : '') + '<div class="ph2-sh"></div>' +
-      (top && !own ? '<div class="ph2-top"><b>' + esc(top.title) + '</b><small>Ton titre le plus regardé</small></div>' : '') +
-      '<button class="ph2-more" onclick="openShop()" aria-label="Personnaliser">' + IC.dots + '</button></div>' +
-    '<div class="ph2-id">' + ppHtml('pp-ph2') + '<div class="ph2-nm">' + nameHtml(ppName(), FUN.nfx && owns('n:' + FUN.nfx) ? FUN.nfx : '', FUN.ncol, 'color:' + esc(nameCol)) + '<small>' + sinceTxt() + '</small>' + nbHtml() + '</div></div>' +
-    (bl.length ? '<div class="ph2-bd" onclick="openBadges()">' + shown.map(function(b){ return '<span title="' + esc(b.n) + '">' + badgeIc(b, 46) + '</span>'; }).join('') + (more > 0 ? '<span class="ph2-plus">+' + more + '</span>' : '') + '</div>'
-                : '<div class="ph2-bd ph2-bd0" onclick="openBadges()">Regarde un film jusqu\'au bout pour gagner ton premier badge</div>') +
-    '<div class="ph2-btns"><button onclick="openShop()">' + IC.edit + 'Modifier le profil</button><button onclick="openStore()">' + TICKET + 'Boutique</button></div></div>';
+  return '<div class="pf"><div class="pf-ban" style="' + bannerStyle() + '">' + (FUN.bfx ? bfxHtml(FUN.bfx) : '') + (FUN.pfx && owns('p:' + FUN.pfx) ? pfxHtml(FUN.pfx) : '') +
+      '<button class="pf-more" onclick="openShop()" title="Changer la bannière">' + IC.edit + '</button></div>' +
+    '<div class="pf-row">' + ppHtml('pp-pf') +
+      '<div class="pf-nm">' + nameHtml(ppName(), FUN.nfx && owns('n:' + FUN.nfx) ? FUN.nfx : '', FUN.ncol, 'color:' + esc(nameCol)) + '<small>' + sinceTxt() + (DISCORD && DISCORD.user ? ' · @' + esc(DISCORD.user) : '') + '</small>' +
+        (bl.length ? '<div class="pf-bd" onclick="openBadges()">' + shown.map(function(b){ return '<span title="' + esc(b.n) + '">' + badgeIc(b, 34) + '</span>'; }).join('') + (more > 0 ? '<span class="pf-plus">+' + more + '</span>' : '') + '</div>'
+                   : '<div class="pf-bd pf-bd0" onclick="openBadges()">Regarde un film jusqu\'au bout pour gagner ton premier badge</div>') + '</div>' +
+      '<div class="pf-btns"><button class="pf-g" onclick="openShop()">' + IC.edit + 'Modifier le profil</button><button class="pf-w" onclick="openStore()">' + TICKET + 'Boutique</button></div></div></div>';
 }
 
 /* historique, genres et badges en cours (bas de la page profil) */
@@ -4176,6 +4230,34 @@ function epOwner(id){
   return null;
 }
 function agoTxt(t){ if (!t) return ''; var d = Math.floor((Date.now() - t) / 864e5); return d <= 0 ? 'Aujourd\'hui' : d === 1 ? 'Hier' : d < 7 ? 'Il y a ' + d + ' jours' : d < 30 ? 'Il y a ' + Math.floor(d / 7) + ' sem.' : 'Il y a ' + Math.floor(d / 30) + ' mois'; }
+/* page profil sur PC : comme HeiwaStream, en cartes et panneaux */
+function meWideBody(){
+  var h = '<div class="mw">';
+  var cont = [];
+  S.items.forEach(function(it){ var r = resumeOf(it); if (r.started && !r.watched) cont.push({it: it, r: r}); });
+  cont.sort(function(a, b){ return (b.r.t || 0) - (a.r.t || 0); });
+  if (cont.length) h += '<div class="mw-h"><b>Reprendre</b></div><div class="mw-cards c4">' + cont.slice(0, 8).map(function(x){
+    return '<div class="mw-c" onclick="playV(\'' + x.r.vid + '\')"><span class="mw-po">' + art(x.it.id, x.it.title) + '</span><span class="mw-ct"><b>' + esc(x.it.title) + '</b><small>' + (x.it.type === 'serie' ? esc(x.r.label || 'Série') : 'Film') + '</small><i class="mw-pg"><em style="width:' + (x.r.pct || 2) + '%"></em></i></span></div>'; }).join('') + '</div>';
+  var ml = myList.map(findItem).filter(Boolean);
+  if (ml.length) h += '<div class="mw-h"><b>Ma liste</b><small>' + ml.length + '</small></div><div class="mw-cards c2">' + ml.slice(0, 6).map(function(it){
+    return '<div class="mw-c big" onclick="openDetail(\'' + it.id + '\')"><span class="mw-po">' + art(it.id, it.title) + '</span><span class="mw-ct"><b>' + esc(it.title) + '</b><small>' + (it.type === 'serie' ? 'Série' : 'Film') + (it.year ? ' · ' + esc(it.year) : '') + '</small></span></div>'; }).join('') + '</div>';
+  var hl = histList(14);
+  if (hl.length) h += '<div class="mw-h"><b>Mon historique</b><button class="sx-b" onclick="openAllHist()">Tout voir <span style="opacity:.6">' + histList(400).length + '</span> ›</button></div><div class="mw-hist">' + hl.map(function(x){
+    return '<div class="mw-hp" onclick="openDetail(\'' + x.it.id + '\')" title="' + esc(x.it.title) + ' · ' + agoTxt(x.t) + '">' + art(x.it.id, x.it.title) + '</div>'; }).join('') + '</div>';
+  var gb = genreBlock(), go = goalsBlock();
+  if (gb || go) h += '<div class="mw-2">' + (gb || '') + (go || '') + '</div>';
+  var liked = S.items.filter(function(it){ return (REV[it.id] || {}).mine >= 1; });
+  if (liked.length) h += '<div class="mw-h"><b>Mes favoris</b><small>' + liked.length + '</small></div><div class="mw-fan">' + liked.slice(0, 10).map(function(it, k){
+    return '<div class="mw-fp" style="--k:' + k + ';z-index:' + (k + 1) + '" onclick="openDetail(\'' + it.id + '\')">' + art(it.id, it.title) + '</div>'; }).join('') + '</div>';
+  return h + '</div><div style="height:40px"></div>';
+}
+function openAllHist(){
+  var l = histList(400);
+  var c = document.createElement('div'); c.className = 'cats';
+  c.innerHTML = '<button class="close" onclick="this.parentNode.remove()">' + IC.close + '</button><div class="mw-all"><h2>Mon historique</h2><div class="mw-allg">' + l.map(function(x){
+    return '<div onclick="this.closest(\'.cats\').remove();openDetail(\'' + x.it.id + '\')"><span class="mw-hp">' + art(x.it.id, x.it.title) + '</span><b>' + esc(x.it.title) + '</b><small>' + agoTxt(x.t) + '</small></div>'; }).join('') + '</div></div>';
+  document.body.appendChild(c);
+}
 function histBlock(){
   var l = histList(5); if (!l.length) return '';
   return '<div class="pbx"><b class="pbx-t">Mon historique</b><div class="hist">' + l.map(function(x){
