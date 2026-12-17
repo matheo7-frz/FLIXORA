@@ -3046,7 +3046,56 @@ _FAILS = {}          # adresse → [nombre d'essais ratés, depuis quand]
 _FAILS_LOCK = threading.Lock()
 
 
+# ---------------------------------------------------------------- mode jeu
+# Un jeu en ligne est lancé sur le PC : les films regardés par Internet sont envoyés moins vite,
+# pour que la connexion ne soit pas remplie (sinon le ping monte dans Fortnite & co). Le Wi-Fi de la maison n'est pas freiné.
+GAMES = ("fortniteclient-win64-shipping.exe", "valorant-win64-shipping.exe", "cs2.exe", "csgo.exe", "r5apex.exe", "r5apex_dx12.exe",
+         "rocketleague.exe", "cod.exe", "modernwarfare.exe", "blackops6.exe", "gta5.exe", "gta5_enhanced.exe", "league of legends.exe",
+         "overwatch.exe", "rainbowsix.exe", "rainbowsix_vulkan.exe", "fc25.exe", "fc26.exe", "eafc25.exe", "eafc26.exe", "dota2.exe",
+         "pubg-win64-shipping.exe", "tslgame.exe", "thefinals.exe", "destiny2.exe", "rustclient.exe", "minecraft.exe", "javaw.exe",
+         "robloxplayerbeta.exe", "marvelrivals-win64-shipping.exe", "deltaforce-win64-shipping.exe", "warzone.exe")
+GAME = {"on": False, "name": ""}
+GAME_RATE = 6 * 1000 * 1000 // 8          # 6 Mb/s par film quand un jeu tourne : assez pour un film en 1080p sur téléphone
+
+
+def game_watch_loop(log=None):
+    if not IS_WIN:
+        return
+    while True:
+        found = ""
+        try:
+            out = subprocess.run(["tasklist", "/fo", "csv", "/nh"], capture_output=True, text=True, timeout=20,
+                                 creationflags=NO_WINDOW).stdout or ""
+            for line in out.splitlines():
+                n = line.split('","')[0].strip('"').lower()
+                if n in GAMES:
+                    found = n
+                    break
+        except Exception:
+            pass
+        if bool(found) != GAME["on"]:
+            GAME["on"], GAME["name"] = bool(found), found
+            if log:
+                log(("Mode jeu : %s lancé, les films regardés par Internet vont moins vite pour garder ton ping bas." % found.replace(".exe", ""))
+                    if found else "Mode jeu terminé : films à pleine vitesse.")
+        time.sleep(10)
+
+
+class FastServer(ThreadingHTTPServer):
+    """serveur HTTP réglé pour la vidéo : plus de demandes en attente, grosses réserves d'envoi"""
+    request_queue_size = 128
+    daemon_threads = True
+
+
 class Handler(BaseHTTPRequestHandler):
+    def setup(self):
+        BaseHTTPRequestHandler.setup(self)
+        try:
+            self.connection.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+            self.connection.setsockopt(socket.SOL_SOCKET, socket.SO_SNDBUF, 1024 * 1024)
+        except Exception:
+            pass
+
     protocol_version = "HTTP/1.1"
     server_version = "FLIXORA"
     app = None  # FlixoraServer
@@ -4277,9 +4326,51 @@ class Handler(BaseHTTPRequestHandler):
     def _send_file_body(self, path, start, length, label):
         if label and start == 0:
             self.app.event("Envoi au téléphone : " + label)
+        try:
+            self.wfile.flush()
+        except Exception:
+            pass
         with open(path, "rb") as f:
-            f.seek(start)
             left = length
+            pos = start
+            sock = self.connection
+            far = bool(getattr(self, "public", False))      # par Internet (tunnel) : c'est lui qui peut faire monter le ping
+            # mode jeu : envoi par petits morceaux, au rythme voulu
+            while left > 0 and far and GAME["on"]:
+                t0 = time.time()
+                chunk = f.read(min(256 * 1024, left)) if f.seek(pos) is not None else b""
+                if not chunk:
+                    break
+                self.wfile.write(chunk)
+                n = len(chunk)
+                pos += n
+                left -= n
+                self.app.tx_bytes += n
+                st = getattr(self, "_stream", None)
+                if st is not None:
+                    st["bytes"] += n
+                    st["last"] = time.time()
+                wait = n / float(GAME_RATE) - (time.time() - t0)
+                if wait > 0:
+                    time.sleep(wait)
+            # envoi direct par le système (sans recopier le film en mémoire) : plus rapide, moins de processeur
+            while left > 0 and getattr(sock, "sendfile", None):
+                try:
+                    n = sock.sendfile(f, pos, min(8 * 1024 * 1024, left))
+                except (ConnectionError, BrokenPipeError, socket.timeout):
+                    raise
+                except Exception:
+                    break                                  # pas possible ici : on continue à l'ancienne
+                if not n:
+                    break
+                pos += n
+                left -= n
+                self.app.tx_bytes += n
+                st = getattr(self, "_stream", None)
+                if st is not None:
+                    st["bytes"] += n
+                    st["last"] = time.time()
+            f.seek(pos)
             while left > 0:
                 chunk = f.read(min(1024 * 1024, left))
                 if not chunk:
@@ -7352,12 +7443,13 @@ class FlixoraServer:
                     pass
                 self.cfg["autostart_v1"] = True
                 save_config(self.cfg)
-        self.httpd = ThreadingHTTPServer(("0.0.0.0", PORT), Handler)
+        threading.Thread(target=game_watch_loop, args=(self.event,), daemon=True).start()
+        self.httpd = FastServer(("0.0.0.0", PORT), Handler)
         self.httpd.daemon_threads = True
         threading.Thread(target=self.httpd.serve_forever, daemon=True).start()
         try:
             # porte Internet : seulement sur l'ordinateur lui-même (127.0.0.1), Tailscale Funnel la publie en https
-            self.httpd_public = ThreadingHTTPServer(("127.0.0.1", PUBLIC_PORT), PublicHandler)
+            self.httpd_public = FastServer(("127.0.0.1", PUBLIC_PORT), PublicHandler)
             self.httpd_public.daemon_threads = True
             threading.Thread(target=self.httpd_public.serve_forever, daemon=True).start()
         except OSError as e:
