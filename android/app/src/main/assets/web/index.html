@@ -1193,7 +1193,12 @@ html.desktop .pbx{margin:22px 56px 0;max-width:720px}
 .pfx{position:absolute;inset:0;z-index:4;pointer-events:none;overflow:hidden}
 .pfx i{position:absolute;left:var(--x);display:block}
 .pfx-u img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-.pfx-u.bl{mix-blend-mode:screen}               /* fond noir : seul ce qui brille reste (mélangé avec le profil dessous) */
+.pfx-u.bl{mix-blend-mode:screen}
+.pfx-u img.l,.pfx-u img.r{display:none}
+@media(max-width:760px){.pfx-u.bl img{display:none}
+ .pfx-u.bl img.l,.pfx-u.bl img.r{display:block;width:50%}
+ .pfx-u.bl img.l{right:auto;object-position:left center;-webkit-mask-image:linear-gradient(90deg,#000 70%,transparent);mask-image:linear-gradient(90deg,#000 70%,transparent)}
+ .pfx-u.bl img.r{left:auto;object-position:right center;-webkit-mask-image:linear-gradient(270deg,#000 70%,transparent);mask-image:linear-gradient(270deg,#000 70%,transparent)}}               /* fond noir : seul ce qui brille reste (mélangé avec le profil dessous) */
 .pfx-u.still img{animation:pfxdrift 7s ease-in-out infinite alternate}   /* image fixe : un peu de vie */
 .pfx-u.still:after{content:'';position:absolute;inset:-20%;background:linear-gradient(115deg,transparent 40%,#ffffff22 50%,transparent 60%);animation:pfxshine 4.5s linear infinite;mix-blend-mode:screen}
 @keyframes pfxdrift{0%{transform:scale(1.04) translate(-1.5%,0);opacity:.85}50%{opacity:1}100%{transform:scale(1.1) translate(1.5%,-2%);opacity:.9}}
@@ -4091,7 +4096,7 @@ function nameHtml(txt, k, ci, extra){
 }
 function pfxHtml(k){
   if (!PFX[k]) return '';
-  if (PFX[k].img) return '<div class="pfx pfx-u' + (PFX[k].bl ? ' bl' : '') + (PFX[k].an === 0 ? ' still' : '') + '"><img src="' + PFX[k].img + '" alt=""></div>';   // effet fait dans l'Atelier
+  if (PFX[k].img) return '<div class="pfx pfx-u' + (PFX[k].bl ? ' bl' : '') + (PFX[k].an === 0 ? ' still' : '') + '"><img src="' + PFX[k].img + '" alt="">' + (PFX[k].bl ? '<img class="l" src="' + PFX[k].img + '" alt=""><img class="r" src="' + PFX[k].img + '" alt="">' : '') + '</div>';   // effet fait dans l'Atelier (fond noir : sur téléphone, on rapproche les deux bords)
   var n = {lucioles: 14, bulles: 12, pluie: 26, brume: 3, confettis: 22, flocons: 18, etincelles: 16, coeurs: 10}[k], h = '';
   for (var i = 0; i < n; i++) h += '<i style="--x:' + ((i * 37 + 11) % 100) + '%;--y:' + ((i * 53 + 7) % 100) + '%;--d:' + ((i * .73) % 6).toFixed(2) + 's;--s:' + (0.6 + (i * 17 % 10) / 12).toFixed(2) + '"></i>';
   return '<div class="pfx pfx-' + k + '">' + h + '</div>';
