@@ -532,7 +532,7 @@ public class PlayerActivity extends Activity {
                 fromLocal = false;
                 resumeAt = at;
                 video.clearShift(); shiftAsked = false;
-                video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(PlayerActivity.this))), headers);
+                video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(PlayerActivity.this)) + "&l=1"), headers);
             } }, 800);
         } }).start();
         return true;
@@ -608,7 +608,7 @@ public class PlayerActivity extends Activity {
         centerMsg.setText("Son réparé ! Lecture depuis ton PC…");
         centerMsg.setVisibility(View.VISIBLE);
         video.clearShift(); shiftAsked = false;
-        video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(this))), headers);
+        video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(this)) + "&l=1"), headers);
     }
 
     boolean shiftAsked;
@@ -720,7 +720,7 @@ public class PlayerActivity extends Activity {
                     : "Lecture depuis ton PC…");
             centerMsg.setVisibility(View.VISIBLE);
             video.clearShift(); shiftAsked = false;
-            video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(this))), headers);
+            video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(this)) + "&l=1"), headers);
             watchTries = 0; pcWasDown = false; shiftRetries = 0;
             h.removeCallbacks(loadWatch);
             boolean away = !Store.onWifi(this) && !base.startsWith("https://");
@@ -767,7 +767,7 @@ public class PlayerActivity extends Activity {
                                 Map<String, String> hd = new HashMap<>();
                                 hd.put("X-Code", Store.code(PlayerActivity.this));
                                 video.clearShift(); shiftAsked = false;
-                                video.setVideoURI(Uri.parse(nb + "/media/" + myId + "?c=" + Uri.encode(Store.code(PlayerActivity.this))), hd);
+                                video.setVideoURI(Uri.parse(nb + "/media/" + myId + "?c=" + Uri.encode(Store.code(PlayerActivity.this)) + "&l=1"), hd);
                                 h.removeCallbacks(loadWatch);
                                 h.postDelayed(loadWatch, 15000);
                             } else {
@@ -817,7 +817,7 @@ public class PlayerActivity extends Activity {
                 Map<String, String> hd = new HashMap<>();
                 hd.put("X-Code", code);
                 video.clearShift(); shiftAsked = false;
-                video.setVideoURI(Uri.parse(base + "/media/" + myId + "?c=" + Uri.encode(code)), hd);
+                video.setVideoURI(Uri.parse(base + "/media/" + myId + "?c=" + Uri.encode(code) + "&l=1"), hd);
                 if (watchTries < 60) h.postDelayed(loadWatch, 15000);
             } });
         } }).start();

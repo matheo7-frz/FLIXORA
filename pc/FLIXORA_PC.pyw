@@ -3145,6 +3145,290 @@ def game_watch_loop(log=None):
         time.sleep(10)
 
 
+# ----------------------------------------------------------------- ta connexion : jamais toute prise
+# Les films regardés par Internet (4G, 5G, autre Wi-Fi) passent par l'ENVOI de ta box. FLIXORA en prend au plus
+# une part (70 % de ta vitesse d'envoi mesurée, ou ce que tu choisis), partagée à tour de rôle entre tous ceux qui
+# regardent : personne ne prend tout, et il te reste toujours de la place pour toi (jeux, appels, vidéos).
+NET = {"lock": threading.Lock(), "next": 0.0, "cfg": None}
+
+
+def net_far(handler):
+    """vrai si la personne regarde par Internet (tunnel Cloudflare / Funnel, ou Tailscale) : pas sur ton Wi-Fi"""
+    if getattr(handler, "public", False):
+        return True
+    ip = handler.client_address[0] if handler.client_address else ""
+    try:
+        a = [int(x) for x in ip.split(".")]
+        return len(a) == 4 and a[0] == 100 and 64 <= a[1] <= 127       # Tailscale (100.64.0.0/10)
+    except ValueError:
+        return False
+
+
+def net_cap():
+    """octets par seconde que FLIXORA peut envoyer par Internet au total (0 = pas de limite)"""
+    cfg = NET["cfg"] or {}
+    m = cfg.get("net_cap", 0)          # 0 = automatique, -1 = aucune limite, sinon Mb/s choisis
+    try:
+        m = float(m)
+    except (TypeError, ValueError):
+        m = 0
+    if m < 0:
+        return 0
+    if m == 0:
+        up = float(cfg.get("up_mbps") or 0)
+        if up <= 0:
+            return 0                   # pas encore mesuré : pas de limite (la mesure se fait toute seule)
+        m = max(4.0, up * float(cfg.get("net_share", 70)) / 100.0)
+    return int(m * 1000 * 1000 / 8)
+
+
+def net_wait(n):
+    """réserve le passage de n octets dans la part de connexion de FLIXORA (chacun son tour)"""
+    cap = net_cap()
+    if cap <= 0:
+        return
+    with NET["lock"]:
+        now = time.time()
+        start = max(now - 0.25, NET["next"])           # petit élan permis : le film démarre vite
+        NET["next"] = start + n / float(cap)
+    if start > now:
+        time.sleep(min(start - now, 5))
+
+
+def measure_upload(log=None):
+    """mesure la vitesse d'envoi de ta box (serveur de test de Cloudflare), en Mb/s ; 0 si impossible"""
+    import urllib.request
+    import ssl
+    best = 0.0
+    for size in (4 * 1000 * 1000, 16 * 1000 * 1000):
+        data = os.urandom(size)
+        try:
+            req = urllib.request.Request("https://speed.cloudflare.com/__up", data=data, method="POST",
+                                         headers={"Content-Type": "application/octet-stream", "User-Agent": "FLIXORA"})
+            t0 = time.time()
+            urllib.request.urlopen(req, timeout=60, context=ssl.create_default_context()).read()
+            dt = time.time() - t0
+            if dt > 0:
+                best = max(best, size * 8 / dt / 1e6)
+            if dt > 6:
+                break                  # connexion lente : pas besoin du gros test
+        except Exception as e:
+            if log and not best:
+                log("Mesure de ta connexion impossible pour l'instant (%s)" % str(e)[:60])
+            break
+    return round(best, 1)
+
+
+def net_measure_loop(server):
+    """mesure l'envoi de ta box au démarrage puis chaque jour, quand personne ne regarde et sans jeu lancé"""
+    time.sleep(90)
+    while True:
+        cfg = server.cfg
+        old = float(cfg.get("up_mbps") or 0)
+        due = time.time() - float(cfg.get("up_t") or 0) > (20 * 3600 if old else 600)
+        idle = time.time() - getattr(server, "last_stream", 0) > 300 and not GAME["on"]
+        if due and idle and cfg.get("net_cap", 0) == 0:
+            up = measure_upload(server.event)
+            if up > 0:
+                cfg["up_mbps"] = up if not old else round(max(up, old * 0.8), 1)     # une mauvaise mesure ne fait pas tout chuter
+                cfg["up_t"] = time.time()
+                save_config(cfg)
+                server.event("Ta connexion envoie environ %.0f Mb/s : FLIXORA en utilise au plus %.0f Mb/s pour ceux qui regardent de loin."
+                             % (cfg["up_mbps"], net_cap() * 8 / 1e6))
+        time.sleep(600)
+
+
+class LightMaker:
+    """
+    Versions légères pour la 4G / 5G : chaque film ou épisode trop lourd reçoit une copie 1080p à ~2,5 Mb/s
+    (au lieu de 8 à 40 Mb/s). Ceux qui regardent de loin la reçoivent toute seule : ça démarre plus vite,
+    ça coupe moins, et ça prend 3 à 10 fois moins de ta connexion. Sur ton Wi-Fi, c'est toujours l'original.
+    Fabriquées quand personne ne regarde et qu'aucun jeu ne tourne, en tâche de fond (priorité basse).
+    Ton film d'origine n'est jamais touché.
+    """
+    RATE = "2500k"      # 1080p à ~2,5 Mb/s : ~5 personnes de loin avec une box qui envoie 20 Mb/s
+    MIN_FREE = 40 * 1024 ** 3       # on garde toujours 40 Go libres sur le disque
+
+    def __init__(self, server):
+        self.server = server
+        self.proc = None
+        self.status = ""
+        self.lock = threading.Lock()
+        self.data = self._load()
+        threading.Thread(target=self._loop, daemon=True).start()
+
+    @property
+    def on(self):
+        return self.server.cfg.get("leger", True)
+
+    def dir(self):
+        d = os.path.join(self.server.library.cache_dir, "leger")
+        os.makedirs(d, exist_ok=True)
+        return d
+
+    def _load(self):
+        try:
+            with open(os.path.join(self.dir(), "leger.json"), "r", encoding="utf-8") as f:
+                return json.load(f)
+        except Exception:
+            return {}
+
+    def _save(self):
+        try:
+            tmp = os.path.join(self.dir(), "leger.json.tmp")
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self.data, f)
+            os.replace(tmp, os.path.join(self.dir(), "leger.json"))
+        except Exception:
+            pass
+
+    @staticmethod
+    def _key(path):
+        st = os.stat(path)
+        return "%d|%d" % (st.st_size, int(st.st_mtime))
+
+    def file(self, vid, src):
+        """copie légère prête pour cette vidéo (et toujours à jour), sinon None"""
+        d = self.data.get(vid)
+        if not d or d.get("skip") or not os.path.isfile(d.get("path", "")):
+            return None
+        try:
+            if d.get("src") != self._key(src):
+                return None
+        except OSError:
+            return None
+        return d["path"]
+
+    def count(self):
+        return sum(1 for d in self.data.values() if not d.get("skip") and os.path.isfile(d.get("path", "")))
+
+    def _busy(self):
+        return GAME["on"] or time.time() - getattr(self.server, "last_stream", 0) < 120
+
+    def _loop(self):
+        time.sleep(180)
+        while True:
+            try:
+                if self.on and not self._busy():
+                    self._pass()
+            except Exception as e:
+                self.server.event("Versions 4G : erreur (%s)" % str(e)[:80])
+            self.status = ""
+            time.sleep(300)
+
+    def _todo(self):
+        lib = self.server.library
+        up = self.server.upscaler
+        recent = getattr(up, "prio", set()) if up else set()
+        out = []
+        for vid, path in list(lib.media.items()):
+            if not path or path.startswith(("http://", "https://")) or not os.path.isfile(path):
+                continue
+            if os.path.splitext(path)[1].lower() in AUDIO_EXT:
+                continue
+            try:
+                key = self._key(path)
+            except OSError:
+                continue
+            d = self.data.get(vid)
+            if d and d.get("src") == key and (d.get("skip") or os.path.isfile(d.get("path", ""))):
+                continue
+            try:
+                mt = os.path.getmtime(path)
+            except OSError:
+                mt = 0
+            out.append((0 if vid in recent else 1, -mt, vid, path, key))
+        out.sort()
+        return out
+
+    def _pass(self):
+        ffmpeg, ffprobe = find_tool("ffmpeg"), find_tool("ffprobe")
+        up = self.server.upscaler
+        if not ffmpeg or not ffprobe or not up:
+            return
+        for _, _, vid, path, key in self._todo():
+            if not self.on or self._busy():
+                return
+            try:
+                if shutil.disk_usage(self.dir()).free < self.MIN_FREE:
+                    self.status = "Disque presque plein : versions 4G en pause"
+                    return
+            except OSError:
+                return
+            try:
+                info = up.probe(ffprobe, path)
+            except Exception:
+                self.data[vid] = {"src": key, "skip": 1}
+                self._save()
+                continue
+            br, h = info.get("br") or 0, info.get("h") or 0
+            light_enough = info.get("codec") == "h264" and h <= 1100 and 0 < br <= 3500000 and info.get("ac") in ("aac", "mp3")
+            if h == 0 or light_enough:
+                self.data[vid] = {"src": key, "skip": 1}          # déjà léger : l'original suffit
+                self._save()
+                continue
+            self._make(ffmpeg, vid, path, key, info)
+
+    def _make(self, ffmpeg, vid, path, key, info):
+        out = os.path.join(self.dir(), vid + ".mp4")
+        tmp = out + ".tmp"
+        name = os.path.basename(path)
+        self.status = "Version 4G : " + name
+        up = self.server.upscaler
+        try:
+            up._detect(ffmpeg)
+        except Exception:
+            pass
+        rate = ["-maxrate", self.RATE, "-bufsize", "5M"]
+        head = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a:%d?" % audio_pick(path),
+                "-vf", "scale=-2:'min(1080,ih)':flags=bicubic,format=yuv420p", "-g", "48", "-keyint_min", "24"]
+        tail = ["-c:a", "aac", "-b:a", "128k", "-ac", "2", "-movflags", "+faststart", "-f", "mp4", tmp]
+        hw = getattr(up, "hw", "") or ""
+        tries = []
+        if hw == "h264_nvenc":
+            tries.append(["-c:v", "h264_nvenc", "-preset", "p5", "-rc", "vbr", "-cq", "26", "-b:v", "2000k"] + rate)
+        elif hw == "h264_qsv":
+            tries.append(["-c:v", "h264_qsv", "-preset", "medium", "-global_quality", "25", "-look_ahead", "0"] + rate)
+        elif hw == "h264_amf":
+            tries.append(["-c:v", "h264_amf", "-quality", "balanced", "-rc", "vbr_peak", "-b:v", "2000k"] + rate)
+        tries.append(["-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-tune", "film", "-profile:v", "high", "-level", "4.1"] + rate)
+        ok = False
+        for enc in tries:
+            if self._run(head + enc + tail):
+                ok = True
+                break
+            if self._busy():
+                break
+        if ok:
+            os.replace(tmp, out)
+            self.data[vid] = {"src": key, "path": out, "size": os.path.getsize(out), "t": int(time.time())}
+            self._save()
+            self.server.event("✓ Version 4G/5G prête : %s (%s au lieu de %s)" % (name, human_size(os.path.getsize(out)), human_size(os.path.getsize(path))))
+        else:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            if not self._busy():
+                self.data[vid] = {"src": key, "skip": 1}
+                self._save()
+
+    def _run(self, cmd):
+        idle = 0x00000040 if IS_WIN else 0          # priorité « basse » : ton PC reste fluide
+        try:
+            self.proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW | idle)
+        except Exception:
+            return False
+        while self.proc.poll() is None:
+            if self._busy() or not self.on:
+                self.proc.kill()         # quelqu'un regarde ou un jeu démarre : on arrête, on reprendra plus tard
+                self.proc.wait()
+                return False
+            time.sleep(2)
+        rc = self.proc.returncode
+        return rc == 0 and os.path.isfile(cmd[-1]) and os.path.getsize(cmd[-1]) > 1024
+
+
 class FastServer(ThreadingHTTPServer):
     """serveur HTTP réglé pour la vidéo : plus de demandes en attente, grosses réserves d'envoi"""
     request_queue_size = 128
@@ -3806,9 +4090,18 @@ class Handler(BaseHTTPRequestHandler):
                         pass
                 key = (client, vid)
                 st = self.app.streams.get(key)
+                if st and time.time() - st.get("last", 0) > 1800:
+                    st = None                    # vieille séance : on rechoisit la version
                 if not st:
+                    lm = getattr(self.app, "light", None)
+                    lf = lm.file(vid, self.app.library.media.get(vid) or "") if lm else None
+                    # de loin (4G, 5G, autre Wi-Fi) : la version légère, si l'appli la demande (pas pour les téléchargements)
+                    use = bool(lf and net_far(self) and (query.get("l") or [""])[0] == "1")
                     st = self.app.streams[key] = {"vid": vid, "ip": client, "who": self.app.who_is(client),
-                                                  "since": time.time(), "last": time.time(), "bytes": 0}
+                                                  "since": time.time(), "last": time.time(), "bytes": 0,
+                                                  "file": lf if use else None}
+                if st.get("file") and os.path.isfile(st["file"]):
+                    p = st["file"]               # même fichier toute la séance (avancer / reculer restent justes)
                 st["last"] = time.time()
                 self._stream = st
                 return self._send_file(p, "video/" + ("x-matroska" if p.lower().endswith(".mkv") else "mp4"),
@@ -4398,10 +4691,11 @@ class Handler(BaseHTTPRequestHandler):
             left = length
             pos = start
             sock = self.connection
-            far = bool(getattr(self, "public", False))      # par Internet (tunnel) : c'est lui qui peut faire monter le ping
-            # mode jeu : envoi par petits morceaux, au rythme voulu
-            while left > 0 and far and GAME["on"]:
+            far = net_far(self)       # par Internet : passe par l'envoi de ta box
+            # par Internet : envoi par morceaux, dans la part de connexion de FLIXORA (et plus doux pendant un jeu)
+            while left > 0 and far and (GAME["on"] or net_cap() > 0):
                 t0 = time.time()
+                net_wait(min(256 * 1024, left))
                 chunk = f.read(min(256 * 1024, left)) if f.seek(pos) is not None else b""
                 if not chunk:
                     break
@@ -4414,9 +4708,10 @@ class Handler(BaseHTTPRequestHandler):
                 if st is not None:
                     st["bytes"] += n
                     st["last"] = time.time()
-                wait = n / float(GAME_RATE) - (time.time() - t0)
-                if wait > 0:
-                    time.sleep(wait)
+                if GAME["on"]:
+                    wait = n / float(GAME_RATE) - (time.time() - t0)
+                    if wait > 0:
+                        time.sleep(wait)
             # envoi direct par le système (sans recopier le film en mémoire) : plus rapide, moins de processeur
             while left > 0 and getattr(sock, "sendfile", None):
                 try:
@@ -7251,6 +7546,7 @@ class FlixoraServer:
         except Exception:
             pass
         self.upscaler = None
+        self.light = None
         self.on_pair = None      # appelé avec (req, name, ip) pour afficher « Accepter ? »
         self.on_pick_folder = None
         self.last_phone = None
@@ -7553,6 +7849,9 @@ class FlixoraServer:
         self.library.scan()
         self.upscaler = Upscaler(self)
         self.enhancer = Enhancer(self)
+        NET["cfg"] = self.cfg
+        self.light = LightMaker(self)
+        threading.Thread(target=net_measure_loop, args=(self,), daemon=True).start()
         if self.bot.token():
             self.bot.restart()
         self.refresh_stats()
@@ -8615,6 +8914,88 @@ def run_gui():
             pass
         root.after(15000, _remote_loop)
     root.after(8000, _remote_loop)
+
+    # ---------------------------------------------------------- ta connexion
+    b = section(p, "Ta connexion", "Ceux qui regardent de loin (4G, 5G, autre Wi-Fi) passent par l'envoi de ta box. "
+                "FLIXORA n'en prend qu'une partie, partagée entre eux : il t'en reste toujours. Sur ton Wi-Fi, rien n'est freiné.")
+    net_lbl = tk.Label(b, text="", fg=TXT, bg=PANEL, font=(F, 10), justify="left", anchor="w", wraplength=680)
+    net_lbl.pack(fill="x", pady=(0, 10))
+    mode_var = tk.StringVar(value={0: "auto", -1: "off"}.get(server.cfg.get("net_cap", 0), "manu"))
+    manu_var = tk.StringVar(value=str(server.cfg.get("net_cap")) if server.cfg.get("net_cap", 0) > 0 else "20")
+    share_var = tk.IntVar(value=int(server.cfg.get("net_share", 70)))
+
+    def net_apply(*_):
+        m = mode_var.get()
+        if m == "auto":
+            server.cfg["net_cap"] = 0
+        elif m == "off":
+            server.cfg["net_cap"] = -1
+        else:
+            try:
+                server.cfg["net_cap"] = max(2, int(float(manu_var.get().replace(",", "."))))
+            except ValueError:
+                server.cfg["net_cap"] = 20
+        server.cfg["net_share"] = int(share_var.get())
+        save_config(server.cfg)
+        refresh_net()
+    for val, txt in (("auto", "Automatique : une part de ma vitesse d'envoi (mesurée toute seule)"),
+                     ("manu", "Je choisis le maximum en Mb/s"), ("off", "Aucune limite (pas conseillé)")):
+        tk.Radiobutton(b, text=txt, value=val, variable=mode_var, command=net_apply, bg=PANEL, fg=TXT, selectcolor=BG,
+                       activebackground=PANEL, activeforeground=TXT, font=(F, 10), bd=0, highlightthickness=0).pack(anchor="w")
+    nrow = tk.Frame(b, bg=PANEL)
+    nrow.pack(fill="x", pady=(8, 0))
+    tk.Label(nrow, text="Part automatique", fg=DIM, bg=PANEL, font=(F, 10)).pack(side="left")
+    tk.Scale(nrow, from_=30, to=90, resolution=5, orient="horizontal", variable=share_var, command=lambda _v: net_apply(),
+             bg=PANEL, fg=TXT, troughcolor=BG, highlightthickness=0, bd=0, length=180, showvalue=True).pack(side="left", padx=8)
+    tk.Label(nrow, text="%    Maximum choisi", fg=DIM, bg=PANEL, font=(F, 10)).pack(side="left")
+    me = tk.Entry(nrow, textvariable=manu_var, width=6, bg=BG, fg=TXT, insertbackground=TXT, relief="flat", highlightthickness=0, bd=0, font=(F, 10))
+    me.pack(side="left", padx=8, ipady=5, ipadx=5)
+    me.bind("<Return>", net_apply)
+    me.bind("<FocusOut>", net_apply)
+    tk.Label(nrow, text="Mb/s", fg=DIM, bg=PANEL, font=(F, 10)).pack(side="left")
+    nrow2 = tk.Frame(b, bg=PANEL)
+    nrow2.pack(fill="x", pady=(10, 0))
+
+    def measure_now():
+        log_queue.put(time.strftime("%H:%M:%S  ") + "Mesure de ta connexion…")
+
+        def run():
+            up = measure_upload(server.event)
+            if up > 0:
+                server.cfg["up_mbps"], server.cfg["up_t"] = up, time.time()
+                save_config(server.cfg)
+                server.event("Ta connexion envoie environ %.0f Mb/s." % up)
+            root.after(0, refresh_net)
+        threading.Thread(target=run, daemon=True).start()
+    button(nrow2, "Mesurer ma connexion", measure_now)
+    light_var = tk.BooleanVar(value=server.cfg.get("leger", True))
+
+    def light_toggle():
+        server.cfg["leger"] = bool(light_var.get())
+        save_config(server.cfg)
+        refresh_net()
+    tk.Checkbutton(b, text="Préparer des versions légères pour la 4G / 5G (démarrent plus vite, prennent 3 à 10 fois moins de connexion)",
+                   variable=light_var, command=light_toggle, bg=PANEL, fg=TXT, selectcolor=BG, activebackground=PANEL,
+                   activeforeground=TXT, font=(F, 10), bd=0, highlightthickness=0).pack(anchor="w", pady=(10, 0))
+
+    def refresh_net():
+        up = float(server.cfg.get("up_mbps") or 0)
+        cap = net_cap() * 8 / 1e6
+        t1 = ("Envoi de ta box : environ %.0f Mb/s" % up) if up else "Envoi de ta box : pas encore mesuré"
+        t2 = ("FLIXORA en prend au plus %.0f Mb/s (environ %d personnes en même temps de loin, en version légère)" % (cap, max(1, int(cap / 2.8)))) if cap else "Pas de limite"
+        lm = server.light
+        t3 = ""
+        if lm:
+            t3 = "Versions 4G prêtes : %d" % lm.count() + (("   ·   " + lm.status) if lm.status else "")
+        net_lbl.config(text=t1 + "\n" + t2 + ("\n" + t3 if t3 else ""))
+
+    def _net_loop():
+        try:
+            refresh_net()
+        except Exception:
+            pass
+        root.after(10000, _net_loop)
+    root.after(3000, _net_loop)
 
     # ================================================================== Boutique (atelier)
     p = page("shop", "Boutique", "Boutique", "Mets tes propres cadres dans la boutique FLIXORA : une image, un nom, un prix. "

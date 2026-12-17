@@ -1563,7 +1563,7 @@ var WebPlayer = (function(){
     panel();
     var t = T(); qsel = q;
     if (!q && !forced) {
-      live = false; v.src = '/media/' + cur + '?c=' + encodeURIComponent(DESKTOP.code);
+      live = false; v.src = '/media/' + cur + '?c=' + encodeURIComponent(DESKTOP.code) + '&l=1';
       v.onloadedmetadata = function(){ v.currentTime = t; v.play().catch(function(){}); v.onloadedmetadata = null; };
     } else {
       if (!ldur) { var r = probeDur(); ldur = r && r.dur ? r.dur : (v.duration || 0); }
@@ -1719,7 +1719,7 @@ var WebPlayer = (function(){
       // son pas lisible par le navigateur (E-AC3, AC3, DTS…) : FLIXORA PC le convertit pendant la lecture
       msg('Préparation du son…'); showUi(); goLive(); return;
     }
-    v.src = '/media/' + id + '?c=' + encodeURIComponent(window.DESKTOP ? DESKTOP.code : '');
+    v.src = '/media/' + id + '?c=' + encodeURIComponent(window.DESKTOP ? DESKTOP.code : '') + '&l=1';   // de loin : version légère 4G si prête (le PC décide)
     var p = (window.__desktopProgress ? __desktopProgress() : S.progress)[id];
     // filet de sécurité : l'image passe mais aucun son n'est décodé → conversion du son par le PC
     var myId = id;
