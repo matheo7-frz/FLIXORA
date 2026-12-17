@@ -4,6 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <title>FLIXORA</title>
+<link rel="icon" type="image/png" href="logo.png">
+<link rel="apple-touch-icon" href="logo.png">
 <style>
 :root{--red:#ffffff;--red2:#cfcfcf;--bg:#000;--card:#141414;--line:#2a2a2a;--txt:#fff;--dim:#a3a3a3}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;margin:0;padding:0}
@@ -1466,6 +1468,23 @@ html.desktop .hero .btns .btn.grey{background:#0008;border:1.5px solid #ffffff55
 .hero-th img,.hero-th span{width:100%;height:100%;object-fit:cover;object-position:center 25%;display:block}
 .hero-th i{position:absolute;left:0;right:0;bottom:0;height:3px;background:#ffffff40}.hero-th i b{display:block;height:100%;width:0;background:#fff}
 html.desktop .hero .mute{z-index:5;bottom:calc(16% + 92px);right:4%}
+
+/* ---- fiche au survol (PC), plus propre ---- */
+.hov{border-radius:14px;background:#141414;border:1px solid #2a2a2a;box-shadow:0 24px 60px #000e}
+.hov-img{aspect-ratio:16/9;position:relative;overflow:hidden;background:#111}
+.hov-img .hov-bg{position:absolute;inset:-30px;width:calc(100% + 60px);height:calc(100% + 60px);object-fit:cover;filter:blur(22px) brightness(.55) saturate(1.2)}
+.hov-img .hov-po{position:absolute;right:14px;top:12px;bottom:12px;height:calc(100% - 24px);width:auto;aspect-ratio:2/3;object-fit:cover;border-radius:8px;box-shadow:0 8px 24px #000c}
+.hov-img:after{content:'';position:absolute;inset:0;background:linear-gradient(90deg,#000b 0%,#0006 45%,#0000 70%),linear-gradient(#0000 60%,#141414)}
+.hov-t{position:absolute;left:16px;bottom:14px;right:42%;z-index:2}
+.hov-t small{display:flex;align-items:center;gap:6px;font-size:10px;font-weight:900;letter-spacing:.18em;color:#ddd}.hov-t small img{width:16px;height:16px;border-radius:50%}
+.hov-t b{display:block;font-size:22px;font-weight:900;line-height:1.1;margin-top:4px;text-shadow:0 2px 12px #000;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.hov-b{padding:12px 16px 16px}
+.hov .hb.w{width:auto;padding:0 16px 0 12px;border-radius:999px;gap:6px;font-weight:900;font-size:14px;display:flex;align-items:center}
+.hov .hb.w span{color:#000}
+.hov-m{flex-wrap:wrap;margin:12px 0 6px;color:#cfcfcf}.hov-m i{font-style:normal;opacity:.5}
+.hov-d{color:#bdbdbd;font-size:13px;line-height:1.45;margin:4px 0 8px}
+.hov-g{color:#fff;font-weight:700}
+.hov-p{border-radius:2px;margin:10px 0 2px}.hov-p i{background:#fff}
 </style>
 </head>
 <body>
@@ -3365,6 +3384,8 @@ function checkUpd(manual){
   checkUpd.manual = manual; App.checkUpdate();
 }
 /* petit bouton « Mise à jour » en haut : cherche, télécharge et installe tout de suite */
+if (window.DESKTOP) document.addEventListener('DOMContentLoaded', function(){ var b = document.getElementById('updNowBtn'); if (b) b.remove(); });
+(function(){ if (window.DESKTOP) { var b = document.getElementById('updNowBtn'); if (b) b.remove(); } })();
 function updNow(){
   var b = $('updNowBtn');
   if (b.classList.contains('busy')) return;
@@ -4798,14 +4819,19 @@ function toggleFull(){
       if (!it) return;
       var r = t.getBoundingClientRect(), rr = resumeOf(it), g = genresOf(it).slice(0, 3);
       card = document.createElement('div'); card.className = 'hov';
-      var w = Math.max(r.width * 1.5, 300), left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
-      card.style.cssText = 'left:' + left + 'px;top:' + Math.max(70, r.top - 30) + 'px;width:' + w + 'px';
-      card.innerHTML = '<div class="hov-img">' + (S.imgs[it.id] ? '<img src="' + esc(S.imgs[it.id]) + '">' : '<div class="ph" style="' + phColor(it.id) + '">' + esc(it.title) + '</div>') + '</div>' +
-        '<div class="hov-b"><div class="hov-btns"><button class="hb w" title="Lecture">' + IC.play + '</button><button class="hb" title="Ma liste">' + (inList(it.id) ? IC.ok : IC.plus) + '</button>' +
+      var w = Math.max(r.width * 1.9, 360), left = Math.min(Math.max(8, r.left + r.width / 2 - w / 2), innerWidth - w - 8);
+      card.style.cssText = 'left:' + left + 'px;top:' + Math.min(Math.max(70, r.top - 40), innerHeight - 420) + 'px;width:' + w + 'px';
+      var im = S.imgs[it.id], desc = (it.desc || '').length > 150 ? it.desc.slice(0, 145).replace(/\s+\S*$/, '') + '…' : (it.desc || '');
+      var meta = [];
+      if (it.year) meta.push(esc(it.year));
+      if (duration(it)) meta.push(duration(it));
+      card.innerHTML = '<div class="hov-img">' + (im ? '<img class="hov-bg" src="' + esc(im) + '" alt=""><img class="hov-po" src="' + esc(im) + '" alt="">' : '<div class="ph" style="' + phColor(it.id) + '"></div>') +
+        '<div class="hov-t"><small><img src="logo.png" alt="">' + (it.type === 'serie' ? 'SÉRIE' : 'FILM') + '</small><b>' + esc(it.title) + '</b></div></div>' +
+        '<div class="hov-b"><div class="hov-btns"><button class="hb w" title="Lecture">' + IC.play + '<span>' + (rr.started ? 'Reprendre' : 'Regarder') + '</span></button><button class="hb" title="Ma liste">' + (inList(it.id) ? IC.ok : IC.plus) + '</button>' +
         '<span style="flex:1"></span><button class="hb" title="Plus d\'infos">' + IC.chevDown + '</button></div>' +
-        '<div class="hov-m">' + (isNew(it) ? '<span class="match">Nouveau</span>' : '') + (it.rating ? '<span class="age">' + esc(it.rating) + '</span>' : '') +
-        (duration(it) ? '<span>' + duration(it) + '</span>' : '') + qualBadge(it) + '</div>' +
         (rr.started && rr.pct ? '<div class="hov-p"><i style="width:' + rr.pct + '%"></i></div><small class="hov-l">' + (rr.label || '') + '</small>' : '') +
+        '<div class="hov-m">' + (isNew(it) ? '<span class="match">Nouveau</span>' : '') + meta.map(function(x){ return '<span>' + x + '</span>'; }).join('<i>·</i>') + qualBadge(it) + (it.rating ? '<span class="age">' + esc(it.rating) + '</span>' : '') + '</div>' +
+        (desc ? '<p class="hov-d">' + esc(desc) + '</p>' : '') +
         '<div class="hov-g">' + (g.length ? g.map(esc).join('<span class="sep">•</span>') : (it.type === 'serie' ? 'Série' : 'Film')) + '</div></div>';
       document.body.appendChild(card);
       var bs = card.querySelectorAll('.hb');
