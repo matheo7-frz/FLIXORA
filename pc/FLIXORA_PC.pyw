@@ -347,6 +347,7 @@ def shop_cutout(src, dst):
         pass
     alpha_in = im.mode in ("RGBA", "LA") or (im.mode == "P" and "transparency" in im.info)
     im = im.convert("RGBA")
+    w0, h0 = im.size
     if max(im.size) > 1400:
         k = 1400.0 / max(im.size)
         im = im.resize((int(im.width * k), int(im.height * k)), Image.LANCZOS)
@@ -378,13 +379,36 @@ def shop_cutout(src, dst):
         r = ((bb[2] - bb[0]) + (bb[3] - bb[1])) / 4.0
     if not bb or r < w * 0.1 or r > w * 0.46:
         cx, cy, r = w / 2.0, h / 2.0, w * 284.4 / 1024     # rond pas trouvé : on suppose le gabarit FLIXORA
-    im.putalpha(alpha)
     C = 1400
     s = 284.4 / r
-    big = im.resize((max(1, int(w * s)), max(1, int(h * s))), Image.LANCZOS)
-    can = Image.new("RGBA", (C, C), (0, 0, 0, 0))
-    can.paste(big, (int(round(C / 2 - cx * s)), int(round(C / 2 - cy * s))), big)
-    can = can.resize((1024, 1024), Image.LANCZOS)
+
+    def place(fr, size):
+        fr = fr.convert("RGBA")
+        if fr.size != (w, h):
+            fr = fr.resize((w, h), Image.LANCZOS)
+        if not (alpha_in and fr.getextrema()[3][0] < 20):
+            fr.putalpha(alpha)                     # même détourage pour toutes les images de l'animation
+        big = fr.resize((max(1, int(w * s)), max(1, int(h * s))), Image.LANCZOS)
+        can = Image.new("RGBA", (C, C), (0, 0, 0, 0))
+        can.paste(big, (int(round(C / 2 - cx * s)), int(round(C / 2 - cy * s))), big)
+        return can.resize((size, size), Image.LANCZOS)
+    frames, durs = [], []
+    try:
+        src_im = Image.open(src)
+        n = getattr(src_im, "n_frames", 1)
+        if n > 1:                                  # cadre animé (GIF, WebP ou PNG animé)
+            step = max(1, n // 90)
+            for i in range(0, n, step):
+                src_im.seek(i)
+                frames.append(place(src_im.copy(), 512))
+                durs.append(int(src_im.info.get("duration", 80) or 80) * step)
+    except Exception:
+        frames = []
+    if len(frames) > 1:
+        frames[0].save(dst, "WEBP", save_all=True, append_images=frames[1:], duration=durs, loop=0, quality=80, method=4)
+        return "image/webp"
+    im.putalpha(alpha)
+    can = place(im, 1024)
     try:
         can.save(dst, "WEBP", quality=86, method=5)
         return "image/webp"
@@ -393,15 +417,44 @@ def shop_cutout(src, dst):
         return "image/png"
 
 
-def shop_add(src, name, price, coll, desc=""):
+def shop_effect(src, dst):
+    """effet de profil : l'animation est gardée (GIF, WebP, PNG animé), juste allégée si elle est très grande"""
+    from PIL import Image
+    im = Image.open(src)
+    n = getattr(im, "n_frames", 1)
+    ext = os.path.splitext(src)[1].lower()
+    if os.path.getsize(src) <= 6 * 1024 * 1024 and max(im.size) <= 900:
+        shutil.copyfile(src, dst)
+        return {".gif": "image/gif", ".png": "image/png", ".apng": "image/apng", ".webp": "image/webp"}.get(ext, "image/webp")
+    k = min(1.0, 720.0 / max(im.size))
+    frames, durs = [], []
+    step = max(1, n // 120)
+    for i in range(0, n, step):
+        try:
+            im.seek(i)
+        except Exception:
+            break
+        fr = im.convert("RGBA")
+        if k < 1:
+            fr = fr.resize((int(fr.width * k), int(fr.height * k)), Image.LANCZOS)
+        frames.append(fr)
+        durs.append(int(im.info.get("duration", 60) or 60) * step)
+    if len(frames) > 1:
+        frames[0].save(dst, "WEBP", save_all=True, append_images=frames[1:], duration=durs, loop=0, quality=78, method=4)
+    else:
+        frames[0].save(dst, "WEBP", quality=85)
+    return "image/webp"
+
+
+def shop_add(src, name, price, coll, desc="", kind="f"):
     os.makedirs(SHOP_DIR, exist_ok=True)
     iid = "%x" % int(time.time() * 1000)
     dst = os.path.join(SHOP_DIR, iid + ".img")
-    mime = shop_cutout(src, dst)
+    mime = shop_effect(src, dst) if kind == "p" else shop_cutout(src, dst)
     with _shop_lock:
         d = shop_load()
         d["items"].append({"id": iid, "n": name.strip()[:60] or "Cadre", "p": max(0, int(price)), "c": coll.strip()[:40] or "Collection",
-                           "d": desc.strip()[:200], "m": mime, "t": int(time.time())})
+                           "d": desc.strip()[:200], "m": mime, "t": int(time.time()), "k": kind})
         shop_save(d)
     return iid
 
@@ -438,7 +491,7 @@ def shop_public(known=""):
         try:
             with open(os.path.join(SHOP_DIR, it["id"] + ".img"), "rb") as f:
                 b = base64.b64encode(f.read()).decode()
-            items.append({"id": it["id"], "n": it["n"], "p": it["p"], "c": it["c"], "d": it.get("d", ""),
+            items.append({"id": it["id"], "n": it["n"], "p": it["p"], "c": it["c"], "d": it.get("d", ""), "k": it.get("k", "f"),
                           "img": "data:%s;base64,%s" % (it.get("m", "image/webp"), b)})
         except Exception:
             pass
@@ -8555,9 +8608,10 @@ def run_gui():
     # ================================================================== Boutique (atelier)
     p = page("shop", "Boutique", "Boutique", "Mets tes propres cadres dans la boutique FLIXORA : une image, un nom, un prix. "
              "Ils arrivent chez tout le monde (APK, .exe, FLIXORA Web).")
-    b = section(p, "Ajouter un cadre", "Choisis ton image (PNG, JPG ou WebP). Le fond et le rond du milieu deviennent transparents tout seuls, "
-                "et le rond est mis à la taille de la photo. Le mieux : dessiner avec le gabarit FLIXORA (rond vide au centre).")
+    b = section(p, "Ajouter un cadre ou un effet de profil", "Cadre : ton image (PNG, JPG, WebP ou GIF animé) ; le fond et le rond du milieu deviennent "
+                "transparents tout seuls. Effet de profil : une animation (GIF, WebP ou PNG animé, fond transparent) qui passe sur tout le profil.")
     shop_state = {"src": None}
+    s_kind = tk.StringVar(value="f")
     prev_lbl = tk.Label(b, text="Aucune image", fg=MUTED, bg=PANEL2, font=(F, 9), width=26, height=12)
     prev_lbl.pack(side="left", padx=(0, 18), anchor="n")
     sform = tk.Frame(b, bg=PANEL)
@@ -8572,17 +8626,23 @@ def run_gui():
         e.grid(row=r, column=1, sticky="ew", ipady=7, ipadx=8)
         return e
     s_name, s_price, s_coll, s_desc = tk.StringVar(), tk.StringVar(value="1000"), tk.StringVar(value="Noël"), tk.StringVar()
-    slabel(0, "Nom"); sentry(0, s_name)
-    slabel(1, "Prix (tickets)"); sentry(1, s_price)
-    slabel(2, "Case")
+    krow = tk.Frame(sform, bg=PANEL)
+    krow.grid(row=0, column=1, sticky="w", pady=(0, 4))
+    slabel(0, "Type")
+    for val, txt in (("f", "Cadre de photo"), ("p", "Effet de profil")):
+        tk.Radiobutton(krow, text=txt, value=val, variable=s_kind, bg=PANEL, fg=TXT, selectcolor=PANEL2, activebackground=PANEL,
+                       activeforeground=TXT, font=(F, 10), command=lambda: shop_state["src"] and show_prev(shop_state["src"])).pack(side="left", padx=(0, 14))
+    slabel(1, "Nom"); sentry(1, s_name)
+    slabel(2, "Prix (tickets)"); sentry(2, s_price)
+    slabel(3, "Case")
     cbox = ttk.Combobox(sform, textvariable=s_coll, font=(F, 10))
-    cbox.grid(row=2, column=1, sticky="ew", ipady=4)
-    slabel(3, "Petite histoire"); sentry(3, s_desc)
-    tk.Label(sform, text="Case : choisis-en une ou écris un nouveau nom pour créer une nouvelle case.", fg=MUTED, bg=PANEL, font=(F, 8)).grid(row=4, column=1, sticky="w")
+    cbox.grid(row=3, column=1, sticky="ew", ipady=4)
+    slabel(4, "Petite histoire"); sentry(4, s_desc)
+    tk.Label(sform, text="Case : choisis-en une ou écris un nouveau nom pour créer une nouvelle case.", fg=MUTED, bg=PANEL, font=(F, 8)).grid(row=5, column=1, sticky="w")
     sbtns = tk.Frame(sform, bg=PANEL)
-    sbtns.grid(row=5, column=1, sticky="w", pady=(12, 0))
+    sbtns.grid(row=6, column=1, sticky="w", pady=(12, 0))
     s_msg = tk.Label(sform, text="", fg=DIM, bg=PANEL, font=(F, 9))
-    s_msg.grid(row=6, column=1, sticky="w", pady=(8, 0))
+    s_msg.grid(row=7, column=1, sticky="w", pady=(8, 0))
 
     def coll_values():
         vals = list(SHOP_COLLS)
@@ -8596,8 +8656,15 @@ def run_gui():
             from PIL import Image as _I, ImageTk as _IT
             tmp = os.path.join(SHOP_DIR, "_apercu.img")
             os.makedirs(SHOP_DIR, exist_ok=True)
-            shop_cutout(path, tmp)
-            im = _I.open(tmp).convert("RGBA").resize((200, 200), _I.LANCZOS)
+            if s_kind.get() == "p":
+                shop_effect(path, tmp)
+            else:
+                shop_cutout(path, tmp)
+            im = _I.open(tmp).convert("RGBA")
+            im.thumbnail((200, 200), _I.LANCZOS)
+            pad = _I.new("RGBA", (200, 200), (0, 0, 0, 0))
+            pad.paste(im, ((200 - im.width) // 2, (200 - im.height) // 2), im)
+            im = pad
             bgim = _I.new("RGBA", (200, 200), (24, 24, 28, 255))
             from PIL import ImageDraw as _D
             _D.Draw(bgim).ellipse([100 - 56, 100 - 56, 100 + 56, 100 + 56], fill=(90, 90, 110, 255))
@@ -8610,7 +8677,7 @@ def run_gui():
             s_msg.configure(text="Image impossible à lire : %s" % e, fg=ERR)
 
     def pick_img():
-        pth = filedialog.askopenfilename(title="Choisir l'image du cadre", filetypes=[("Images", "*.png *.jpg *.jpeg *.webp *.gif"), ("Tous", "*.*")])
+        pth = filedialog.askopenfilename(title="Choisir l'image", filetypes=[("Images et animations", "*.png *.apng *.jpg *.jpeg *.webp *.gif"), ("Tous", "*.*")])
         if not pth:
             return
         shop_state["src"] = pth
@@ -8628,12 +8695,12 @@ def run_gui():
         except Exception:
             s_msg.configure(text="Le prix doit être un nombre (par exemple 1200).", fg=ERR)
             return
-        src, name, coll, desc = shop_state["src"], s_name.get(), s_coll.get(), s_desc.get()
+        src, name, coll, desc, kind = shop_state["src"], s_name.get(), s_coll.get(), s_desc.get(), s_kind.get()
         s_msg.configure(text="Ajout dans la boutique…", fg=DIM)
 
         def run():
             try:
-                shop_add(src, name, price, coll, desc)
+                shop_add(src, name, price, coll, desc, kind)
                 ok = True
             except Exception as e:
                 ok = e
@@ -8686,7 +8753,8 @@ def run_gui():
             info = tk.Frame(r, bg=PANEL)
             info.pack(side="left", fill="x", expand=True)
             tk.Label(info, text=it["n"], fg=TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w")
-            tk.Label(info, text="Case %s  ·  %s tickets" % (it["c"], it["p"]), fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
+            tk.Label(info, text="%s  ·  Case %s  ·  %s tickets" % ("Effet de profil" if it.get("k") == "p" else "Cadre", it["c"], it["p"]),
+                     fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
 
             def ask_price(it=it):
                 from tkinter import simpledialog
