@@ -158,6 +158,24 @@ public class Store {
         return false;
     }
 
+    /** trouve une adresse du PC qui répond (dehors : l'adresse Internet du bot d'abord) et la garde. À appeler hors de l'écran (réseau). */
+    static String findWorkingBase(Context c) {
+        String code = code(c);
+        java.util.List<String> order = searchHosts(c);
+        String web = Net.cloudPc();
+        if (!web.isEmpty()) { order.remove(web); order.add(onWifi(c) ? Math.min(1, order.size()) : 0, web); }
+        for (String h : order) {
+            try {
+                boolean far = h.startsWith("https") || h.startsWith("100.") || h.contains(".ts.net");
+                if (Net.getJson(url(h) + "/api/ping", code, far ? 7000 : 2500).optBoolean("ok")) {
+                    setServer(c, h, code);
+                    return baseUrl(c);
+                }
+            } catch (Exception ignored) { }
+        }
+        return "";
+    }
+
     static void setHosts(Context c, JSONArray a) {
         if (a == null || a.length() == 0) return;
         prefs(c).edit().putString("hosts", a.toString()).apply();

@@ -250,7 +250,13 @@ public class XVideo extends FrameLayout {
                 .setExtensionRendererMode(mode == 0 ? DefaultRenderersFactory.EXTENSION_RENDERER_MODE_PREFER
                         : DefaultRenderersFactory.EXTENSION_RENDERER_MODE_ON)
                 .setEnableDecoderFallback(true);
-        player = new ExoPlayer.Builder(getContext(), rf).build();
+        // grande réserve : en 4G/5G le débit varie, le film continue sans s'arrêter pendant les creux
+        androidx.media3.exoplayer.DefaultLoadControl lc = new androidx.media3.exoplayer.DefaultLoadControl.Builder()
+                .setBufferDurationsMs(30000, 180000, 2000, 4000)
+                .setPrioritizeTimeOverSizeThresholds(true)
+                .setBackBuffer(30000, true)
+                .build();
+        player = new ExoPlayer.Builder(getContext(), rf).setLoadControl(lc).build();
         // un film avec une piste stéréo d'origine (faite pour les écouteurs) : on la préfère au 5.1
         try {
             player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()

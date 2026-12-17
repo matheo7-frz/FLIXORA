@@ -721,7 +721,8 @@ public class PlayerActivity extends Activity {
             video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(this))), headers);
             watchTries = 0; pcWasDown = false;
             h.removeCallbacks(loadWatch);
-            h.postDelayed(loadWatch, 12000);
+            boolean away = !Store.onWifi(this) && !base.startsWith("https://");
+            h.postDelayed(loadWatch, away ? 2500 : 12000);   // dehors avec l'adresse de la maison : on vérifie vite
         }
         h.removeCallbacks(tick);
         h.post(tick);
@@ -729,7 +730,7 @@ public class PlayerActivity extends Activity {
 
     /** le film ne démarre pas : on regarde si le PC répond, on le dit, et on relance tout seul dès qu'il revient */
     int watchTries;
-    boolean pcWasDown;
+    boolean pcWasDown, searching;
     final Runnable loadWatch = new Runnable() { public void run() {
         if (prepared || isFinishing() || fromLocal || trailerMode || id == null || id.isEmpty()) return;
         final String base = Store.baseUrl(PlayerActivity.this);
@@ -748,6 +749,35 @@ public class PlayerActivity extends Activity {
             final int rc = c;
             h.post(new Runnable() { public void run() {
                 if (prepared || isFinishing() || !myId.equals(id)) return;
+                if (rc != 200 && !searching) {
+                    // l'adresse gardée ne répond pas (souvent : on a quitté le Wi-Fi de la maison) : on cherche celle qui marche
+                    searching = true;
+                    centerMsg.setText("Recherche de ton PC par Internet…");
+                    centerMsg.setVisibility(View.VISIBLE);
+                    new Thread(new Runnable() { public void run() {
+                        final String nb = Store.findWorkingBase(PlayerActivity.this);
+                        h.post(new Runnable() { public void run() {
+                            searching = false;
+                            if (prepared || isFinishing() || !myId.equals(id)) return;
+                            if (!nb.isEmpty()) {
+                                pcWasDown = false;
+                                centerMsg.setText("Lecture depuis ton PC…");
+                                Map<String, String> hd = new HashMap<>();
+                                hd.put("X-Code", Store.code(PlayerActivity.this));
+                                video.clearShift(); shiftAsked = false;
+                                video.setVideoURI(Uri.parse(nb + "/media/" + myId + "?c=" + Uri.encode(Store.code(PlayerActivity.this))), hd);
+                                h.removeCallbacks(loadWatch);
+                                h.postDelayed(loadWatch, 15000);
+                            } else {
+                                pcWasDown = true;
+                                centerMsg.setText("Ton PC ne répond pas : il est peut-être éteint ou en veille.\nLe film se lancera tout seul dès qu'il revient.");
+                                centerMsg.setVisibility(View.VISIBLE);
+                                if (watchTries < 60) h.postDelayed(loadWatch, 5000);
+                            }
+                        } });
+                    } }).start();
+                    return;
+                }
                 if (rc != 200) {
                     pcWasDown = true;
                     centerMsg.setText("Ton PC ne répond pas (il redémarre peut-être pour une mise à jour)…\nLe film se lancera tout seul dès qu'il revient.");
