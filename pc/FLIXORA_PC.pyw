@@ -451,10 +451,21 @@ def shop_add(src, name, price, coll, desc="", kind="f"):
     iid = "%x" % int(time.time() * 1000)
     dst = os.path.join(SHOP_DIR, iid + ".img")
     mime = shop_effect(src, dst) if kind == "p" else shop_cutout(src, dst)
+    extra = {}
+    if kind == "p":
+        try:   # fond noir (pas de transparence, ex. image de Gemini) : le noir sera enlevé à l'affichage ; image fixe : animée par l'appli
+            from PIL import Image
+            im_ = Image.open(dst)
+            has_a = im_.mode in ("RGBA", "LA") or "transparency" in im_.info
+            if has_a:
+                has_a = im_.convert("RGBA").getextrema()[3][0] < 200
+            extra = {"bl": 0 if has_a else 1, "an": 1 if getattr(im_, "n_frames", 1) > 1 else 0}
+        except Exception:
+            extra = {"bl": 1, "an": 0}
     with _shop_lock:
         d = shop_load()
         d["items"].append({"id": iid, "n": name.strip()[:60] or "Cadre", "p": max(0, int(price)), "c": coll.strip()[:40] or "Collection",
-                           "d": desc.strip()[:200], "m": mime, "t": int(time.time()), "k": kind})
+                           "d": desc.strip()[:200], "m": mime, "t": int(time.time()), "k": kind, **extra})
         shop_save(d)
     return iid
 
@@ -491,7 +502,7 @@ def shop_public(known=""):
         try:
             with open(os.path.join(SHOP_DIR, it["id"] + ".img"), "rb") as f:
                 b = base64.b64encode(f.read()).decode()
-            items.append({"id": it["id"], "n": it["n"], "p": it["p"], "c": it["c"], "d": it.get("d", ""), "k": it.get("k", "f"),
+            items.append({"id": it["id"], "n": it["n"], "p": it["p"], "c": it["c"], "d": it.get("d", ""), "k": it.get("k", "f"), "bl": it.get("bl", 0), "an": it.get("an", 1),
                           "img": "data:%s;base64,%s" % (it.get("m", "image/webp"), b)})
         except Exception:
             pass
