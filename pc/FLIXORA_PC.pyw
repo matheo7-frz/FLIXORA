@@ -876,7 +876,7 @@ def cf_start(log=None, on_url=None):
                     m = re.search(r"https://[a-z0-9-]+\.trycloudflare\.com", line)
                     if m:
                         pending = m.group(0)    # pas encore utilisable : on attend que le tunnel soit branché
-                    if log and re.search(r"\b(ERR|WRN)\b", line) and not re.search(r"(?i)cert\.pem|origincert|update|stream closed|context canceled|failed to serve incoming request|connection reset|broken pipe", line):
+                    if log and re.search(r"\b(ERR|WRN)\b", line) and not re.search(r"(?i)cert\.pem|origincert|update|stream closed|context canceled|failed to serve incoming request|connection reset|broken pipe|client disconnected|control stream", line):
                         k = re.sub(r"^\S+\s+", "", line.strip())[:140]
                         if k != CF.get("lasterr"):    # erreurs de Cloudflare dans le journal (sans répéter la même)
                             CF["lasterr"] = k
@@ -3340,7 +3340,28 @@ class LightMaker:
         self.status = ""
         self.lock = threading.Lock()
         self.data = self._load()
+        threading.Thread(target=self._clean_big, daemon=True).start()
         threading.Thread(target=self._loop, daemon=True).start()
+
+    def _clean_big(self):
+        """versions 4G plus grosses que l'original (faites avant la correction) : supprimées"""
+        time.sleep(20)
+        lib = self.server.library
+        changed = False
+        for vid, d in list(self.data.items()):
+            src = lib.media.get(vid) or ""
+            try:
+                if d.get("path") and os.path.isfile(d["path"]) and os.path.isfile(src) and os.path.getsize(d["path"]) > os.path.getsize(src) * 0.8:
+                    try:
+                        os.remove(d["path"])
+                    except OSError:
+                        continue          # en lecture : réessayé au prochain démarrage
+                    self.data[vid] = {"src": d.get("src"), "skip": 1}
+                    changed = True
+            except OSError:
+                pass
+        if changed:
+            self._save()
 
     @property
     def on(self):
@@ -3448,6 +3469,8 @@ class LightMaker:
                 continue
             br, h = info.get("br") or 0, info.get("h") or 0
             light_enough = info.get("codec") == "h264" and h <= 1100 and 0 < br <= 3500000 and info.get("ac") in ("aac", "mp3")
+            if 0 < br <= 3200000 and h <= 1100:
+                light_enough = True
             if h == 0 or light_enough:
                 self.data[vid] = {"src": key, "skip": 1}          # déjà léger : l'original suffit
                 self._save()
@@ -3484,6 +3507,16 @@ class LightMaker:
                 break
             if self._busy():
                 break
+        if ok and os.path.getsize(tmp) > os.path.getsize(path) * 0.8:
+            # l'original est déjà léger (souvent du HEVC bien compressé) : la copie ne servirait à rien
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            self.data[vid] = {"src": key, "skip": 1}
+            self._save()
+            self.server.event("Version 4G inutile pour %s : l'original est déjà léger, il est gardé." % name)
+            return
         if ok:
             os.replace(tmp, out)
             self.data[vid] = {"src": key, "path": out, "size": os.path.getsize(out), "t": int(time.time())}
