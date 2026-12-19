@@ -10,7 +10,8 @@ const COMMANDS = [
   { name: 'acces', description: 'Demander l\'accès à FLIXORA' },
   { name: 'continuer', description: 'Ce que tu étais en train de regarder' },
   { name: 'installer', description: '(Propriétaire) Transformer le serveur en Cinéma FLIXORA (rôles, salons, permissions)' },
-  { name: 'retirer', description: '(Propriétaire) Retirer l\'accès FLIXORA de quelqu\'un', options: [{ type: 6, name: 'membre', description: 'La personne', required: true }] }
+  { name: 'retirer', description: '(Propriétaire) Retirer l\'accès FLIXORA de quelqu\'un', options: [{ type: 6, name: 'membre', description: 'La personne', required: true }] },
+  { name: 'remettre', description: '(Propriétaire) Remettre l\'accès FLIXORA à quelqu\'un', options: [{ type: 6, name: 'membre', description: 'La personne', required: true }] }
 ];
 
 module.exports = async (req, res) => {
@@ -23,7 +24,7 @@ module.exports = async (req, res) => {
     const g = await D.guildInfo();
     const gid = g.guild;
     await D.api('PUT', '/applications/' + app + '/guilds/' + gid + '/commands', COMMANDS);
-    out.push('✅ Commandes /flixora, /panneau, /film, /nouveautes, /acces, /continuer, /retirer, /installer enregistrées');
+    out.push('✅ Commandes /flixora, /panneau, /film, /nouveautes, /acces, /continuer, /retirer, /remettre, /installer enregistrées');
     const roles = await D.api('GET', '/guilds/' + gid + '/roles');
     if (!roles.find(r => r.name === 'FLIXORA' && !r.managed)) {
       await D.api('POST', '/guilds/' + gid + '/roles', { name: 'FLIXORA', color: D.RED, mentionable: false });

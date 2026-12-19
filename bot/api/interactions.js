@@ -366,7 +366,7 @@ async function handle(i, res) {
   try {
     if (i.type === 2) {                                       // commandes /…
       const n = i.data.name, opt = k => ((i.data.options || []).find(o => o.name === k) || {}).value;
-      const cat0 = n === 'acces' || n === 'continuer' || n === 'retirer' ? { items: [] } : await D.catalog();
+      const cat0 = n === 'acces' || n === 'continuer' || n === 'retirer' || n === 'remettre' ? { items: [] } : await D.catalog();
       const items = cat0.items || [];
       if (n === 'flixora') return say(res, null, panel(items, cat0.loading));
       if (n === 'panneau') {
@@ -389,6 +389,12 @@ async function handle(i, res) {
         const g = await D.guildInfo(), uid = opt('membre');
         try { await D.api('DELETE', '/guilds/' + g.guild + '/members/' + uid + '/roles/' + g.role); } catch (e) { return say(res, 'Impossible : ' + e.message); }
         return say(res, '🚫 Accès retiré à <@' + uid + '>. Il ne peut plus rien regarder.');
+      }
+      if (n === 'remettre') {
+        if (String(userOf(i).id) !== D.OWNER) return say(res, 'Seul le propriétaire peut faire ça.');
+        const g = await D.guildInfo(), uid = opt('membre');
+        try { await D.api('PUT', '/guilds/' + g.guild + '/members/' + uid + '/roles/' + g.role); } catch (e) { return say(res, 'Impossible : ' + e.message); }
+        return say(res, '✅ Accès remis à <@' + uid + '>. Sa progression et ses tickets sont toujours là.');
       }
       return say(res, 'Commande inconnue.');
     }

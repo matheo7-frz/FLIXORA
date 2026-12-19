@@ -7655,6 +7655,8 @@ class DiscordBot:
             if str(inter.user.id) != OWNER_DISCORD:
                 return await inter.response.send_message("Seul le propriétaire peut faire ça.", ephemeral=True)
             a = (bot.cfg.get("discord_access") or {}).pop(str(membre.id), None)
+            bot.cfg.setdefault("removed", {})[str(membre.id)] = {"who": membre.display_name, "t": int(time.time())}
+            save_config(bot.cfg)
             if a:
                 (bot.cfg.get("keys") or {}).pop(a.get("key"), None)
                 save_config(bot.cfg)
@@ -7846,14 +7848,147 @@ class FlixoraServer:
                             "t": int(v.get("t") or 0)})
         return sorted(out, key=lambda x: -(x["last"] or x["t"]))
 
+    def _bot_setup_once(self, ver=2):
+        """réenregistre les commandes du bot Discord (ex. /remettre) une fois par nouvelle version"""
+        if int(self.cfg.get("bot_setup_v") or 0) >= ver:
+            return
+        time.sleep(120)                 # le temps que Vercel ait mis le bot à jour
+        sec = (self.cfg.get("discord_bot") or {}).get("secret") or ""
+        if not sec:
+            return
+        for _ in range(6):
+            try:
+                url = "https://flixora-bot-discord.vercel.app/api/setup?key=" + urllib.parse.quote(sec)
+                with urllib.request.urlopen(urllib.request.Request(url, headers={"User-Agent": "FLIXORA"}), timeout=60) as r:
+                    txt = r.read().decode("utf-8", "replace")
+                if "/remettre" in txt or "enregistrées" in txt:
+                    self.cfg["bot_setup_v"] = ver
+                    save_config(self.cfg)
+                    self.event("✓ Bot Discord : commandes mises à jour (nouvelle : /remettre)")
+                    return
+            except Exception:
+                pass
+            time.sleep(300)
+
     def revoke_invite(self, iid):
         keys = self.cfg.get("keys") or {}
         for k, v in list(keys.items()):
             if hashlib.sha256(k.encode()).hexdigest()[:12] == iid:
-                keys.pop(k, None)
-                save_config(self.cfg)
-                return (v or {}).get("who") or "Invité"
+                who = (v or {}).get("who") or "Invité"
+                uid = (v or {}).get("discord") or (k.split(":")[1] if k.startswith("dc:") and k.count(":") >= 2 else "")
+                if uid:
+                    self.revoke_access(uid, who)          # retire aussi le rôle : sinon il revenait tout seul
+                else:
+                    keys.pop(k, None)
+                    save_config(self.cfg)
+                return who
         return None
+
+    # ------------------------------------------------ retirer / remettre l'accès (compte Discord)
+    def _who(self, uid):
+        a = self.accounts.get(uid) or {}
+        if a.get("name"):
+            return a["name"]
+        for v in (self.cfg.get("keys") or {}).values():
+            if isinstance(v, dict) and (v.get("discord") == uid or v.get("acc_id") == uid) and v.get("who"):
+                return v["who"]
+        r = (self.cfg.get("removed") or {}).get(uid) or {}
+        return r.get("who") or "Compte …" + uid[-4:]
+
+    def revoke_access(self, uid, who=""):
+        """retire l'accès pour de bon : rôle FLIXORA enlevé sur Discord, clés supprimées, noté dans « Accès retirés »"""
+        uid = str(uid)
+        if uid == OWNER_DISCORD or uid == str(self.cfg.get("owner_acc") or ""):
+            return False
+        who = who or self._who(uid)
+        g = {}
+        try:
+            g = self.bot.guild()
+            for role in (g.get("role"), g.get("friends")):
+                if role:
+                    try:
+                        self.bot.rest("DELETE", "/guilds/%s/members/%s/roles/%s" % (g["guild"], uid, role))
+                    except Exception:
+                        pass
+        except Exception:
+            pass
+        keys = self.cfg.get("keys") or {}
+        for k, v in list(keys.items()):
+            if k.startswith("dc:%s:" % uid) or (isinstance(v, dict) and (v.get("discord") == uid or v.get("acc_id") == uid)):
+                keys.pop(k, None)
+        (self.cfg.get("discord_access") or {}).pop(uid, None)
+        self.cfg.setdefault("removed", {})[uid] = {"who": who, "t": int(time.time())}
+        save_config(self.cfg)
+        try:
+            self.bot._acc_cache[uid] = (False, time.time())
+        except Exception:
+            pass
+        return True
+
+    def restore_access(self, uid):
+        """remet l'accès : rôle FLIXORA rendu sur Discord, compte débloqué. Sa progression et ses tickets sont toujours là."""
+        uid = str(uid)
+        ok, err = False, ""
+        try:
+            g = self.bot.guild()
+            if not g.get("role"):
+                err = "rôle FLIXORA introuvable sur ton serveur Discord"
+            else:
+                self.bot.rest("PUT", "/guilds/%s/members/%s/roles/%s" % (g["guild"], uid, g["role"]))
+                ok = True
+        except urllib.error.HTTPError as e:
+            err = "cette personne n'est plus sur ton serveur Discord" if e.code == 404 else "Discord a répondu %d" % e.code
+        except Exception as e:
+            err = str(e)[:80]
+        if uid in self.accounts and self.accounts[uid].get("blocked"):
+            self.accounts[uid]["blocked"] = False
+            self.save_accounts()
+            ok = True if not err else ok
+        (self.cfg.get("removed") or {}).pop(uid, None)
+        save_config(self.cfg)
+        try:
+            self.bot._acc_cache.pop(uid, None)
+        except Exception:
+            pass
+        return ok, err
+
+    def removed_scan(self):
+        """tous ceux qui ont déjà utilisé FLIXORA mais n'y ont plus accès (rôle enlevé, compte bloqué, ou retirés)"""
+        out = {}
+        for uid, r in (self.cfg.get("removed") or {}).items():
+            out[uid] = {"who": r.get("who") or self._who(uid), "why": "Retiré le " + time.strftime("%d/%m/%Y", time.localtime(r.get("t") or 0))}
+        g = {}
+        try:
+            g = self.bot.guild()
+        except Exception:
+            pass
+        ids = set(u for u in self.accounts if re.match(r"^\d{15,22}$", str(u)))
+        for v in (self.cfg.get("keys") or {}).values():
+            if isinstance(v, dict) and re.match(r"^\d{15,22}$", str(v.get("discord") or "")):
+                ids.add(v["discord"])
+        for uid in ids:
+            if uid == OWNER_DISCORD or uid == str(self.cfg.get("owner_acc") or ""):
+                continue
+            if (self.accounts.get(uid) or {}).get("blocked"):
+                out[uid] = {"who": self._who(uid), "why": "Compte bloqué"}
+                continue
+            if not g.get("guild") or not g.get("role"):
+                continue
+            try:
+                m = self.bot.rest("GET", "/guilds/%s/members/%s" % (g["guild"], uid), timeout=6) or {}
+                mr = m.get("roles") or []
+                if g["role"] not in mr and not (g.get("friends") and g["friends"] in mr):
+                    out.setdefault(uid, {"who": self._who(uid), "why": "N'a plus le rôle FLIXORA"})
+                else:
+                    out.pop(uid, None)                              # a de nouveau son rôle : plus retiré
+                    (self.cfg.get("removed") or {}).pop(uid, None)
+            except urllib.error.HTTPError as e:
+                if e.code == 404:
+                    out.setdefault(uid, {"who": self._who(uid), "why": "N'est plus sur ton serveur Discord"})
+            except Exception:
+                pass
+            time.sleep(0.15)          # doucement avec Discord
+        return out
 
     def new_key(self, who, kind="pair"):
         """clé permanente pour un téléphone (kind : « pair » relié chez toi, « invite » invité à distance)"""
@@ -7990,6 +8125,7 @@ class FlixoraServer:
         self.enhancer = Enhancer(self)
         NET["cfg"] = self.cfg
         self.light = LightMaker(self)
+        threading.Thread(target=self._bot_setup_once, daemon=True).start()
         threading.Thread(target=net_measure_loop, args=(self,), daemon=True).start()
         if self.bot.token():
             self.bot.restart()
@@ -9446,11 +9582,80 @@ def run_gui():
             def revoke(k=k, who=title):
                 if not messagebox.askyesno("FLIXORA Server", "Retirer l'accès de %s ?\nSon appareil (téléphone ou PC) ne pourra plus regarder tes films." % who, icon="warning"):
                     return
-                (server.cfg.get("keys") or {}).pop(k, None)
-                save_config(server.cfg)
-                server.event("Accès retiré : " + who)
+                v_ = (server.cfg.get("keys") or {}).get(k) or {}
+                uid_ = v_.get("discord") or (k.split(":")[1] if k.startswith("dc:") and k.count(":") >= 2 else "")
+                if uid_:
+                    server.revoke_access(uid_, v_.get("who") or who)
+                else:
+                    (server.cfg.get("keys") or {}).pop(k, None)
+                    save_config(server.cfg)
+                server.event("Accès retiré : " + who + "  (tu peux le remettre dans « Accès retirés »)")
                 refresh_guests()
+                refresh_removed()
             button(r, "Retirer l'accès", revoke, "danger", side="right", padx=(8, 0))
+
+    # ---------------------------------------------------------- accès retirés : les remettre
+    b = section(p, "Accès retirés", "Ceux qui ont déjà utilisé FLIXORA mais n'y ont plus accès. « Remettre l'accès » leur rend le rôle "
+                "FLIXORA sur ton serveur Discord : leur progression et leurs tickets sont toujours là.")
+    rtop = tk.Frame(b, bg=PANEL)
+    rtop.pack(fill="x", pady=(0, 8))
+    r_info = tk.Label(rtop, text="", fg=DIM, bg=PANEL, font=(F, 9))
+    r_info.pack(side="left")
+    removed_box = tk.Frame(b, bg=PANEL)
+    removed_box.pack(fill="x")
+
+    def show_removed(found):
+        for w in removed_box.winfo_children():
+            w.destroy()
+        r_info.config(text=("%d personne%s sans accès" % (len(found), "s" if len(found) > 1 else "")) if found else "Personne n'a perdu son accès.")
+        for i, (uid, r) in enumerate(sorted(found.items(), key=lambda kv_: kv_[1]["who"].lower())):
+            if i:
+                tk.Frame(removed_box, bg=LINE, height=1).pack(fill="x", pady=6)
+            row_ = tk.Frame(removed_box, bg=PANEL)
+            row_.pack(fill="x")
+            inf = tk.Frame(row_, bg=PANEL)
+            inf.pack(side="left")
+            tk.Label(inf, text=r["who"], fg=TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w")
+            tk.Label(inf, text=r["why"] + "  ·  Discord …" + uid[-4:], fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
+
+            def give(uid=uid, who=r["who"]):
+                def run():
+                    ok, err = server.restore_access(uid)
+                    server.event(("✓ Accès remis à " + who) if ok else ("Impossible de remettre l'accès à %s : %s" % (who, err)))
+                    root.after(0, refresh_removed)
+                    root.after(0, refresh_guests)
+                threading.Thread(target=run, daemon=True).start()
+            button(row_, "Remettre l'accès", give, side="right", padx=(8, 0))
+        if len(found) > 1:
+            def give_all():
+                if not messagebox.askyesno("FLIXORA Server", "Remettre l'accès aux %d personnes de la liste ?" % len(found)):
+                    return
+                def run():
+                    n = 0
+                    for uid in list(found):
+                        ok, _ = server.restore_access(uid)
+                        n += 1 if ok else 0
+                        time.sleep(0.3)
+                    server.event("✓ Accès remis à %d personne%s" % (n, "s" if n > 1 else ""))
+                    root.after(0, refresh_removed)
+                    root.after(0, refresh_guests)
+                threading.Thread(target=run, daemon=True).start()
+            tk.Frame(removed_box, bg=LINE, height=1).pack(fill="x", pady=8)
+            button(removed_box, "Remettre l'accès à tout le monde", give_all, "primary")
+
+    def refresh_removed():
+        r_info.config(text="Recherche sur ton serveur Discord…")
+
+        def run():
+            try:
+                found = server.removed_scan()
+            except Exception as e:
+                found = {}
+                server.event("Accès retirés : recherche impossible (%s)" % str(e)[:60])
+            root.after(0, lambda: show_removed(found))
+        threading.Thread(target=run, daemon=True).start()
+    button(rtop, "Actualiser", refresh_removed, side="right")
+    root.after(4000, refresh_removed)
 
     # ================================================================== Comptes
     p = page("acc", "Comptes", "Comptes", "Chaque personne se connecte sur son téléphone (Discord ou e-mail) et a sa propre progression.")
