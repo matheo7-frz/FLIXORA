@@ -28,7 +28,7 @@ namespace Flixora
         static void Main(string[] args)
         {
             try { ServicePointManager.SecurityProtocol |= (SecurityProtocolType)3072; } catch { }   // TLS 1.2 pour l'adresse https
-            if (Array.IndexOf(args, "--update") >= 0) { Updater.Check(); return; }   // tâche Windows : mise à jour sans fenêtre
+            if (Array.IndexOf(args, "--update") >= 0) return;    // ancienne tâche Windows (retirée) : ne fait plus rien
             Updater.Start();
             Engine.Prepare();
             Application.EnableVisualStyles();
@@ -37,79 +37,38 @@ namespace Flixora
         }
     }
 
-    /// <summary>Mise à jour automatique : au démarrage, toutes les 3 h, et par une tâche Windows même quand FLIXORA est fermé.</summary>
+    /// <summary>
+    /// Plus de mise à jour automatique du .exe (Windows Defender la prenait pour un virus : tâche planifiée +
+    /// programme qui se remplace lui-même). Tout ce qu'on voit vient de FLIXORA Server, qui se met à jour seul.
+    /// S'il faut un jour un nouveau .exe, on le dit simplement, avec un bouton vers la page de téléchargement.
+    /// </summary>
     static class Updater
     {
         public const int BUILD = 0;            // remplacé par le numéro de version au moment de la construction
-        const string API = "https://api.github.com/repos/matheo7-frz/FLIXORA/releases/latest";
-        const string TASK = "FLIXORA mise a jour";
-        static readonly object gate = new object();
+        public const int EXE_VER = 3;          // à augmenter seulement quand ce fichier .cs change vraiment
+        const string VER_URL = "https://raw.githubusercontent.com/matheo7-frz/FLIXORA/main/pc/client/version.txt";
+        public const string PAGE = "https://github.com/matheo7-frz/FLIXORA/releases/latest";
 
         static string Me { get { return Assembly.GetExecutingAssembly().Location; } }
 
         public static void Start()
         {
-            try { if (File.Exists(Me + ".old")) File.Delete(Me + ".old"); } catch { }
-            if (BUILD <= 0) return;            // version de test : pas de mise à jour
-            new Thread(delegate ()
-            {
-                Schedule();
-                while (true) { Check(); Thread.Sleep(TimeSpan.FromHours(3)); }
-            }) { IsBackground = true }.Start();
+            try { if (File.Exists(Me + ".old")) File.Delete(Me + ".old"); } catch { }      // restes de l'ancienne méthode
         }
 
-        /// <summary>tâche Windows (sans droits administrateur) qui lance « FLIXORA.exe --update » toutes les 3 h</summary>
-        static void Schedule()
+        /// <summary>vrai si un .exe plus récent existe (lecture d'un petit fichier texte, rien n'est téléchargé ni remplacé)</summary>
+        public static bool NewerExists()
         {
             try
             {
-                var psi = new ProcessStartInfo("schtasks.exe",
-                    "/Create /F /SC HOURLY /MO 3 /TN \"" + TASK + "\" /TR \"\\\"" + Me + "\\\" --update\"")
-                { CreateNoWindow = true, UseShellExecute = false, WindowStyle = ProcessWindowStyle.Hidden };
-                using (var p = Process.Start(psi)) p.WaitForExit(15000);
-            }
-            catch { }
-        }
-
-        public static void Check()
-        {
-            lock (gate)
-            {
-                try
+                using (var wc = new WebClient())
                 {
-                    if (BUILD <= 0) return;
-                    string json;
-                    using (var wc = new WebClient())
-                    {
-                        wc.Headers[HttpRequestHeader.UserAgent] = "FLIXORA";
-                        wc.Encoding = Encoding.UTF8;
-                        json = wc.DownloadString(API);
-                    }
-                    var rel = new JavaScriptSerializer().Deserialize<Dictionary<string, object>>(json);
-                    string tag = Convert.ToString(rel["tag_name"]);            // v1.0.208
+                    wc.Headers[HttpRequestHeader.UserAgent] = "FLIXORA";
                     int n;
-                    if (!int.TryParse(tag.Substring(tag.LastIndexOf('.') + 1), out n) || n <= BUILD) return;
-                    string url = null;
-                    foreach (object o in (ArrayList)rel["assets"])
-                    {
-                        var a = (Dictionary<string, object>)o;
-                        if (Convert.ToString(a["name"]) == "FLIXORA.exe") url = Convert.ToString(a["browser_download_url"]);
-                    }
-                    if (url == null) return;                                   // le .exe de cette version n'est pas encore prêt
-                    string tmp = Me + ".new";
-                    using (var wc = new WebClient())
-                    {
-                        wc.Headers[HttpRequestHeader.UserAgent] = "FLIXORA";
-                        wc.DownloadFile(url, tmp);
-                    }
-                    if (new FileInfo(tmp).Length < 200000) { File.Delete(tmp); return; }
-                    // Windows laisse renommer un programme ouvert : l'ancien devient .old, le nouveau prend sa place
-                    if (File.Exists(Me + ".old")) File.Delete(Me + ".old");
-                    File.Move(Me, Me + ".old");
-                    File.Move(tmp, Me);
+                    return int.TryParse(wc.DownloadString(VER_URL).Trim(), out n) && n > EXE_VER;
                 }
-                catch { }
             }
+            catch { return false; }
         }
     }
 
@@ -262,6 +221,23 @@ namespace Flixora
             if (cfg != null && (cfg.Key == null || !cfg.Key.StartsWith("dc:"))) { Config.Forget(); cfg = null; }
             if (cfg == null) ShowCodeScreen("");
             else Shown += delegate { Connect(); };
+            Shown += delegate
+            {
+                new Thread(delegate ()
+                {
+                    if (!Updater.NewerExists()) return;
+                    try
+                    {
+                        BeginInvoke((Action)delegate
+                        {
+                            if (MessageBox.Show(this, "Une nouvelle version de FLIXORA.exe est disponible.\n\nOuvrir la page pour la télécharger ?",
+                                "FLIXORA", MessageBoxButtons.YesNo, MessageBoxIcon.Information) == DialogResult.Yes)
+                                try { Process.Start(Updater.PAGE); } catch { }
+                        });
+                    }
+                    catch { }
+                }) { IsBackground = true }.Start();
+            };
         }
 
         /// Tailscale : pour regarder quand on n'habite pas chez la personne qui a le serveur
