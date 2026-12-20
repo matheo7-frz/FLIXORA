@@ -4,7 +4,7 @@ const crypto = require('crypto');
 const API = 'https://discord.com/api/v10';
 const TOKEN = process.env.DISCORD_TOKEN || '';
 const OWNER = process.env.OWNER_ID || '1538670851900309545';   // seul toi acceptes et gères
-const RED = 0xE50914;
+const RED = 0xFFFFFF;   // noir et blanc, comme le logo
 const REPO = 'matheo7-frz/FLIXORA';
 
 function appId() {

@@ -22,12 +22,12 @@ async function call(m, p, b) {                       // avec une 2e chance si Di
 }
 
 const ROLES = [
-  { name: '👑 Fondateur', color: 0xE50914, hoist: true, perm: S(P.ADMIN) },
+  { name: '👑 Fondateur', color: 0xFFFFFF, hoist: true, perm: S(P.ADMIN) },
   { name: '🛡️ Administrateur', color: 0xF5C518, hoist: true, perm: S(P.ADMIN) },
   { name: '🎬 Projectionniste', color: 0x5865F2, hoist: true, perm: S(P.MANAGE_MSG, P.KICK, P.TIMEOUT, P.MANAGE_NICK, P.MOVE, P.MUTE) },
   { name: '🤝 Partenaire', color: 0xEB459E, hoist: true },
   { name: 'Amis FLIXORA', color: 0x46D369, hoist: false },
-  { name: 'FLIXORA', color: 0xE50914, hoist: true },
+  { name: 'FLIXORA', color: 0xFFFFFF, hoist: true },
   { name: '🔔 Nouveautés', color: 0x99AAB5, hoist: false, self: true },
   { name: '🎉 Giveaways', color: 0x99AAB5, hoist: false, self: true },
   { name: '🍿 Spectateur', color: 0x99AAB5, hoist: false }

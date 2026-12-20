@@ -17,7 +17,7 @@ const COMMANDS = [
 module.exports = async (req, res) => {
   const out = [];
   const page = (ok) => res.status(ok ? 200 : 400).setHeader('Content-Type', 'text/html; charset=utf-8')
-    .send('<meta name=viewport content="width=device-width"><body style="background:#111;color:#eee;font:16px system-ui;padding:24px"><h2 style="color:#e50914">FLIXORA · installation du bot</h2><ul>' + out.map(x => '<li style="margin:8px 0">' + x + '</li>').join('') + '</ul></body>');
+    .send('<meta name=viewport content="width=device-width"><body style="background:#111;color:#eee;font:16px system-ui;padding:24px"><h2 style="color:#ffffff">FLIXORA · installation du bot</h2><ul>' + out.map(x => '<li style="margin:8px 0">' + x + '</li>').join('') + '</ul></body>');
   if (!process.env.FLIXORA_SECRET || req.query.key !== process.env.FLIXORA_SECRET) { out.push('❌ Mauvaise clé : ajoute ?key=TON_SECRET (le « Secret du bot » de FLIXORA Server).'); return page(false); }
   try {
     const app = D.appId();

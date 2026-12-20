@@ -51,7 +51,7 @@ final class EmailAccount {
         try { old = new JSONObject(Discord.info(c)); } catch (Exception ignored) { }
         JSONObject o = new JSONObject();
         o.put("id", id).put("name", name).put("user", email.substring(0, email.indexOf('@')))
-                .put("email", email).put("kind", "email").put("color", "#e50914");
+                .put("email", email).put("kind", "email").put("color", "#ffffff");
         if (old != null && id.equals(old.optString("id"))) {
             o.put("avatar", old.optString("avatar")).put("banner", old.optString("banner"));
         }

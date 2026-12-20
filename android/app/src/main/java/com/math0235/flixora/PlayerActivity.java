@@ -44,7 +44,7 @@ import java.util.Map;
  */
 public class PlayerActivity extends Activity {
 
-    static final int RED = 0xFFE50914;
+    static final int RED = 0xFFFFFFFF;   // noir et blanc, comme le logo
 
     FrameLayout root, panelBox;
     XVideo video;
@@ -1219,7 +1219,7 @@ public class PlayerActivity extends Activity {
         GradientDrawable buf = new GradientDrawable();
         buf.setColor(0x55FFFFFF); buf.setCornerRadius(r);
         GradientDrawable fill = new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                new int[]{0xFF5C0006, 0xFFB20710, 0xFFE50914, 0xFFFF4B55});
+                new int[]{0xFF8A8A8A, 0xFFBDBDBD, 0xFFE6E6E6, 0xFFFFFFFF});
         fill.setCornerRadius(r);
         android.graphics.drawable.LayerDrawable ld = new android.graphics.drawable.LayerDrawable(new android.graphics.drawable.Drawable[]{
                 bg, new android.graphics.drawable.ClipDrawable(buf, Gravity.START, android.graphics.drawable.ClipDrawable.HORIZONTAL),
@@ -1245,7 +1245,7 @@ public class PlayerActivity extends Activity {
             android.graphics.Canvas c = new android.graphics.Canvas(out);
             float cx = S / 2f, rad = size / 2f;
             android.graphics.Paint glow = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
-            glow.setColor(0x66E50914);
+            glow.setColor(0x66FFFFFF);
             c.drawCircle(cx, cx, rad + pad * 0.9f, glow);
             android.graphics.Paint black = new android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG);
             black.setColor(0xFF000000);
@@ -1723,7 +1723,8 @@ public class PlayerActivity extends Activity {
                     TextView bd = label("SÉRIE", 9, true);
                     bd.setShadowLayer(0, 0, 0, 0);
                     bd.setPadding(dp(5), dp(2), dp(5), dp(2));
-                    bd.setBackgroundColor(0xFFE50914);
+                    bd.setBackgroundColor(0xFFFFFFFF);
+                    bd.setTextColor(0xFF000000);
                     FrameLayout.LayoutParams bl = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.START);
                     bl.setMargins(dp(4), dp(4), 0, 0);
                     cardv.addView(bd, bl);

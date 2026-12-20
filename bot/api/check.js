@@ -23,5 +23,5 @@ module.exports = async (req, res) => {
     out.push('ℹ️ Déploiement : ' + (process.env.VERCEL_GIT_COMMIT_SHA || '?').slice(0, 7) + ' · ' + (process.env.VERCEL_DEPLOYMENT_ID || '').slice(-6));
   }
   res.status(200).setHeader('Content-Type', 'text/html; charset=utf-8')
-    .send('<meta name=viewport content="width=device-width"><body style="background:#111;color:#eee;font:16px system-ui;padding:24px"><h2 style="color:#e50914">FLIXORA · contrôle du bot</h2>' + out.map(x => '<p>' + x + '</p>').join('') + '</body>');
+    .send('<meta name=viewport content="width=device-width"><body style="background:#111;color:#eee;font:16px system-ui;padding:24px"><h2 style="color:#ffffff">FLIXORA · contrôle du bot</h2>' + out.map(x => '<p>' + x + '</p>').join('') + '</body>');
 };

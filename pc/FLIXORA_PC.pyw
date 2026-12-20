@@ -4033,7 +4033,7 @@ class Handler(BaseHTTPRequestHandler):
             if path in ("/", "/app", "/app/"):
                 # l'appli pour regarder sur le PC a été retirée : on regarde sur le téléphone
                 page = ("<html><body style='background:#000;color:#fff;font-family:Segoe UI,sans-serif;text-align:center;padding-top:20vh'>"
-                        "<h1 style='color:#e50914'>FLIXORA</h1><p>Regarde tes films et séries sur ton téléphone.</p></body></html>").encode("utf-8")
+                        "<h1 style='color:#ffffff'>FLIXORA</h1><p>Regarde tes films et séries sur ton téléphone.</p></body></html>").encode("utf-8")
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(page)))
@@ -6872,7 +6872,7 @@ def pip_module(module, package, on_log=None):
 class DiscordBot:
     """Bot Discord FLIXORA : un panneau dans ton salon (demander l'accès, nouveautés, chercher un titre),
     les annonces des nouveaux films et séries, et toi seul qui acceptes ou refuses les demandes en message privé."""
-    RED = 0xE50914
+    RED = 0xFFFFFF
 
     def __init__(self, server):
         self.server = server
@@ -8600,7 +8600,7 @@ def run_gui():
 
     # ------------------------------------------------------------------ thème
     BG, SIDE, PANEL, PANEL2, LINE = "#0e0e10", "#141416", "#1a1a1d", "#222226", "#2c2c31"
-    RED, RED2, TXT, DIM, MUTED, OK, WARN, ERR = "#e50914", "#b20710", "#f2f2f3", "#a1a1aa", "#6b6b74", "#3ecf6e", "#f5a524", "#ff5d5d"
+    RED, RED2, TXT, DIM, MUTED, OK, WARN, ERR = "#ffffff", "#d4d4d8", "#f2f2f3", "#a1a1aa", "#6b6b74", "#3ecf6e", "#f5a524", "#ff5d5d"
     F = "Segoe UI" if IS_WIN else "Inter"
     FS = "Segoe UI Semibold" if IS_WIN else "Inter Semi Bold"
     MONO = "Consolas" if IS_WIN else "DejaVu Sans Mono"
@@ -8646,7 +8646,7 @@ def run_gui():
 
     # ------------------------------------------------------------------ composants
     def button(parent, text, cmd, kind="secondary", side="left", padx=(0, 8)):
-        colors = {"primary": (RED, RED2, "white"), "secondary": (PANEL2, "#2f2f35", TXT),
+        colors = {"primary": (RED, RED2, "black"), "secondary": (PANEL2, "#2f2f35", TXT),
                   "danger": (PANEL2, "#3a1517", ERR), "ghost": (PANEL, PANEL2, DIM)}[kind]
         b = tk.Label(parent, text=text, bg=colors[0], fg=colors[2], font=(FS, 10), padx=16, pady=7, cursor="hand2")
         b.bind("<Enter>", lambda e: b.config(bg=colors[1]))
@@ -9093,7 +9093,7 @@ def run_gui():
                                 "Téléphone : FLIXORA → « J'ai un code d'invitation » → coller.  Autre appareil : FLIXORA Web → Se connecter avec Discord.",)):
             r = tk.Frame(steps, bg=PANEL)
             r.pack(fill="x", pady=3)
-            tk.Label(r, text=str(i + 1), fg="white", bg=RED, font=(FS, 9), width=2).pack(side="left", anchor="n")
+            tk.Label(r, text=str(i + 1), fg="black", bg=RED, font=(FS, 9), width=2).pack(side="left", anchor="n")
             tk.Label(r, text=s_, fg=TXT, bg=PANEL, font=(F, 10), wraplength=500, justify="left").pack(side="left", padx=10)
         tk.Label(w, text="L'accès est permanent. Tu peux le retirer à tout moment dans « Téléphones invités ».",
                  fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w", padx=24)
@@ -9462,7 +9462,7 @@ def run_gui():
     def pick_kind(k):
         kind_var.set(k)
         for k2, w in kbtns.items():
-            w.config(bg=RED if k2 == k else PANEL2, fg="white" if k2 == k else DIM)
+            w.config(bg=RED if k2 == k else PANEL2, fg="black" if k2 == k else DIM)
     for k in KINDS:
         w = tk.Label(kbox, text=k, bg=PANEL2, fg=DIM, font=(FS, 9), padx=12, pady=6, cursor="hand2")
         w.pack(side="left", padx=(0, 6))
@@ -9521,7 +9521,7 @@ def run_gui():
                 tk.Frame(ann_box, bg=LINE, height=1).pack(fill="x", pady=8)
             r = tk.Frame(ann_box, bg=PANEL)
             r.pack(fill="x")
-            tk.Label(r, text=a.get("kind", "").upper(), fg="white", bg=RED, font=(FS, 7), padx=6, pady=2).pack(side="left", anchor="n", pady=2)
+            tk.Label(r, text=a.get("kind", "").upper(), fg="black", bg=RED, font=(FS, 7), padx=6, pady=2).pack(side="left", anchor="n", pady=2)
             info = tk.Frame(r, bg=PANEL)
             info.pack(side="left", padx=12)
             tk.Label(info, text=a.get("title", ""), fg=TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w")
@@ -9673,7 +9673,7 @@ def run_gui():
     who_menu = tk.OptionMenu(trow, who_var, "")
     who_menu.config(bg=PANEL2, fg=TXT, activebackground=LINE, activeforeground=TXT, relief="flat",
                     highlightthickness=0, font=(F, 10), bd=0, padx=10, pady=5)
-    who_menu["menu"].config(bg=PANEL2, fg=TXT, activebackground=RED, bd=0)
+    who_menu["menu"].config(bg=PANEL2, fg=TXT, activebackground=RED, activeforeground="black", bd=0)
     who_menu.pack(side="left")
     tick_var = tk.StringVar(value=str((server.cfg.get("tickets_cmd") or {}).get("value", "")))
     tk.Entry(trow, textvariable=tick_var, width=9, bg=PANEL2, fg=TXT, insertbackground=TXT, relief="flat", highlightthickness=0, bd=0,
@@ -10005,7 +10005,7 @@ def run_gui():
     tk.Label(left, text="Rechercher un titre", fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
     tk.Entry(left, textvariable=q_var, bg=BG, fg=TXT, insertbackground=TXT, relief="flat", highlightthickness=0, bd=0,
              font=(F, 10), width=30).pack(fill="x", ipady=6, ipadx=6)
-    lb = tk.Listbox(left, height=18, bg=BG, fg=TXT, selectbackground=RED, selectforeground="white", relief="flat",
+    lb = tk.Listbox(left, height=18, bg=BG, fg=TXT, selectbackground=RED, selectforeground="black", relief="flat",
                     highlightthickness=0, bd=0, font=(F, 10), activestyle="none", exportselection=False, width=28)
     lb.pack(fill="both", expand=True, pady=(8, 0))
     right = tk.Frame(wrap, bg=PANEL)
