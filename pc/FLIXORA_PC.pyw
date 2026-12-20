@@ -823,7 +823,11 @@ def cloudflared_exe(log=None):
     p = shutil.which("cloudflared") or os.path.join(BASE, "cloudflared.exe" if IS_WIN else "cloudflared")
     if os.path.isfile(p):
         return p
-    name = "cloudflared-windows-amd64.exe" if IS_WIN else "cloudflared-linux-amd64"
+    if IS_WIN:
+        name = "cloudflared-windows-amd64.exe"
+    else:   # serveur en ligne (Oracle Cloud = processeur ARM) ou Linux classique
+        import platform
+        name = "cloudflared-linux-arm64" if platform.machine().lower() in ("aarch64", "arm64") else "cloudflared-linux-amd64"
     try:
         if log:
             log("Accès par Internet : téléchargement de Cloudflare (une seule fois)…")
@@ -10432,11 +10436,37 @@ if __name__ == "__main__":
     if "--app" in sys.argv and server_running():
         sys.exit(0)                # FLIXORA PC tourne déjà
     if "--sans-fenetre" in sys.argv:
+        # mode serveur en ligne (Oracle Cloud…) : pas de fenêtre, tourne 24 h/24, se met à jour tout seul
         srv = FlixoraServer()
         srv.start()
-        srv.event("FLIXORA PC prêt — dossier %s — code %s" % (srv.cfg["folder"], srv.cfg["code"]))
+        srv.event("FLIXORA Server prêt (sans fenêtre) — version %d — dossier %s" % (BUILD, srv.cfg["folder"]))
+        since = 0.0
         while True:
-            time.sleep(3600)
+            time.sleep(5 * 60)                       # vérifie toutes les 5 minutes
+            try:
+                up = check_update()
+            except Exception:
+                up = None
+            if not up:
+                since = 0.0
+                continue
+            since = since or time.time()
+            waited = time.time() - since
+            watching = time.time() - getattr(srv, "last_stream", 0) < 180
+            # on attend que personne ne regarde (au plus 4 h), pour ne couper le film de personne
+            if (srv.sending or watching) and waited < 4 * 3600:
+                continue
+            try:
+                apply_update(up[1], up[2])
+                srv.event("Mise à jour %d installée : redémarrage…" % up[0])
+            except Exception as e:
+                srv.event("Mise à jour refusée : %s" % str(e)[:100])
+                continue
+            try:
+                cf_stop()
+            except Exception:
+                pass
+            os.execv(sys.executable, [sys.executable, os.path.abspath(__file__), "--sans-fenetre"])
     else:
         try:
             run_gui()
