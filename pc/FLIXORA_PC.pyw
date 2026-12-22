@@ -3364,6 +3364,35 @@ def net_measure_loop(server):
         time.sleep(600)
 
 
+def video_needs_fix(info):
+    """vidéo que beaucoup de téléphones lisent mal (image figée, son qui continue) : vieux enregistrements télé
+    entrelacés, MPEG-2, vieux DivX/Xvid, WMV, vidéos 10 bits…"""
+    if not info or not info.get("codec"):
+        return False
+    if info.get("codec") not in ("h264", "hevc", "vp9", "av1"):
+        return True
+    if (info.get("pix") or "yuv420p") not in ("yuv420p", "yuvj420p"):
+        return True
+    return info.get("fo") in ("tt", "bb", "tb", "bt")
+
+
+_PROBE_CACHE = {}
+
+
+def probe_cached(up, ffprobe, path):
+    try:
+        st = os.stat(path)
+        k = (path, st.st_size, int(st.st_mtime))
+    except OSError:
+        return {}
+    if k not in _PROBE_CACHE:
+        try:
+            _PROBE_CACHE[k] = up.probe(ffprobe, path)
+        except Exception:
+            _PROBE_CACHE[k] = {}
+    return _PROBE_CACHE[k]
+
+
 class LightMaker:
     """
     Versions légères pour la 4G / 5G : chaque film ou épisode trop lourd reçoit une copie 1080p à ~2,5 Mb/s
@@ -3392,7 +3421,7 @@ class LightMaker:
         for vid, d in list(self.data.items()):
             src = lib.media.get(vid) or ""
             try:
-                if d.get("path") and os.path.isfile(d["path"]) and os.path.isfile(src) and os.path.getsize(d["path"]) > os.path.getsize(src) * 0.8:
+                if not d.get("fix") and d.get("path") and os.path.isfile(d["path"]) and os.path.isfile(src) and os.path.getsize(d["path"]) > os.path.getsize(src) * 0.8:
                     try:
                         os.remove(d["path"])
                     except OSError:
@@ -3446,22 +3475,67 @@ class LightMaker:
             return None
         return d["path"]
 
+    def is_fix(self, vid):
+        return bool((self.data.get(vid) or {}).get("fix"))
+
     def count(self):
         return sum(1 for d in self.data.values() if not d.get("skip") and os.path.isfile(d.get("path", "")))
 
     def _busy(self):
-        return GAME["on"] or time.time() - getattr(self.server, "last_stream", 0) < 120
+        if GAME["on"]:
+            return True
+        if getattr(self, "_fixing", False):
+            return False                 # copie réparée d'une vidéo qu'on essaie de regarder : on continue
+        return time.time() - getattr(self.server, "last_stream", 0) < 120
 
     def _loop(self):
-        time.sleep(180)
+        for _ in range(18):              # 3 min au démarrage, sauf si quelqu'un bute sur une vidéo illisible
+            if getattr(self, "_wake", False):
+                break
+            time.sleep(10)
+        self._wake = False
         while True:
             try:
+                if self.on and not GAME["on"]:
+                    self._pass_fix()          # d'abord les vidéos illisibles qu'on vient d'essayer de regarder
                 if self.on and not self._busy():
                     self._pass()
             except Exception as e:
                 self.server.event("Versions 4G : erreur (%s)" % str(e)[:80])
             self.status = ""
-            time.sleep(300)
+            for _ in range(30):              # toutes les 5 min, ou tout de suite si quelqu'un bute sur une vidéo illisible
+                if getattr(self, "_wake", False):
+                    break
+                time.sleep(10)
+            self._wake = False
+
+    def want_fix(self, vid):
+        """appelé quand quelqu'un lance une vidéo illisible sur téléphone : la réparer en priorité"""
+        self._want = getattr(self, "_want", set())
+        if vid not in self._want:
+            self._want.add(vid)
+            self._wake = True
+
+    def _pass_fix(self):
+        want = list(getattr(self, "_want", set()))
+        if not want:
+            return
+        ffmpeg, ffprobe = find_tool("ffmpeg"), find_tool("ffprobe")
+        if not ffmpeg or not ffprobe or not self.server.upscaler:
+            return
+        for vid in want:
+            path = self.server.library.media.get(vid) or ""
+            self._want.discard(vid)
+            if not os.path.isfile(path) or self.file(vid, path):
+                continue
+            info = probe_cached(self.server.upscaler, ffprobe, path)
+            if not video_needs_fix(info):
+                continue
+            self._fixing = True
+            try:
+                self._make(ffmpeg, vid, path, self._key(path), info, fix=True)
+            finally:
+                self._fixing = False
 
     def _todo(self):
         lib = self.server.library
@@ -3509,6 +3583,9 @@ class LightMaker:
                 self._save()
                 continue
             br, h = info.get("br") or 0, info.get("h") or 0
+            if video_needs_fix(info):
+                self._make(ffmpeg, vid, path, key, info, fix=True)     # illisible sur beaucoup de téléphones : copie réparée
+                continue
             light_enough = info.get("codec") == "h264" and h <= 1100 and 0 < br <= 3500000 and info.get("ac") in ("aac", "mp3")
             if 0 < br <= 3200000 and h <= 1100:
                 light_enough = True
@@ -3518,11 +3595,11 @@ class LightMaker:
                 continue
             self._make(ffmpeg, vid, path, key, info)
 
-    def _make(self, ffmpeg, vid, path, key, info):
+    def _make(self, ffmpeg, vid, path, key, info, fix=False):
         out = os.path.join(self.dir(), vid + ".mp4")
         tmp = out + ".tmp"
         name = os.path.basename(path)
-        self.status = "Version 4G : " + name
+        self.status = ("Réparation de l'image : " if fix else "Version 4G : ") + name
         up = self.server.upscaler
         try:
             up._detect(ffmpeg)
@@ -3530,7 +3607,8 @@ class LightMaker:
             pass
         rate = ["-maxrate", self.RATE, "-bufsize", "5M"]
         head = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a:%d?" % audio_pick(path),
-                "-vf", "scale=-2:'min(1080,ih)':flags=bicubic,format=yuv420p", "-g", "48", "-keyint_min", "24"]
+                "-vf", ("yadif=0:-1:1," if info.get("fo") in ("tt", "bb", "tb", "bt") else "") + "scale=-2:'min(1080,ih)':flags=bicubic,format=yuv420p",
+                "-g", "48", "-keyint_min", "24"]
         tail = ["-c:a", "aac", "-b:a", "128k", "-ac", "2", "-movflags", "+faststart", "-f", "mp4", tmp]
         hw = getattr(up, "hw", "") or ""
         tries = []
@@ -3548,7 +3626,7 @@ class LightMaker:
                 break
             if self._busy():
                 break
-        if ok and os.path.getsize(tmp) > os.path.getsize(path) * 0.8:
+        if ok and not fix and os.path.getsize(tmp) > os.path.getsize(path) * 0.8:
             # l'original est déjà léger (souvent du HEVC bien compressé) : la copie ne servirait à rien
             try:
                 os.remove(tmp)
@@ -3560,9 +3638,12 @@ class LightMaker:
             return
         if ok:
             os.replace(tmp, out)
-            self.data[vid] = {"src": key, "path": out, "size": os.path.getsize(out), "t": int(time.time())}
+            self.data[vid] = {"src": key, "path": out, "size": os.path.getsize(out), "t": int(time.time()), "fix": 1 if fix else 0}
             self._save()
-            self.server.event("✓ Version 4G/5G prête : %s (%s au lieu de %s)" % (name, human_size(os.path.getsize(out)), human_size(os.path.getsize(path))))
+            if fix:
+                self.server.event("✓ Image réparée pour les téléphones : " + name)
+            else:
+                self.server.event("✓ Version 4G/5G prête : %s (%s au lieu de %s)" % (name, human_size(os.path.getsize(out)), human_size(os.path.getsize(path))))
         else:
             try:
                 os.remove(tmp)
@@ -4261,11 +4342,24 @@ class Handler(BaseHTTPRequestHandler):
                     lm = getattr(self.app, "light", None)
                     lf = lm.file(vid, self.app.library.media.get(vid) or "") if lm else None
                     # de loin (4G, 5G, autre Wi-Fi) : la version légère, si l'appli la demande (pas pour les téléchargements)
-                    use = bool(lf and net_far(self) and (query.get("l") or [""])[0] == "1")
+                    wantl = (query.get("l") or [""])[0] == "1"
+                    use = bool(lf and wantl and (net_far(self) or lm.is_fix(vid)))       # copie réparée : aussi sur ton Wi-Fi
+                    if wantl and not lf and lm and self.app.upscaler and not str(self.app.library.media.get(vid) or "").startswith(("http://", "https://")):
+                        ffprobe_ = find_tool("ffprobe")
+                        inf_ = probe_cached(self.app.upscaler, ffprobe_, self.app.library.media.get(vid)) if ffprobe_ else {}
+                        if video_needs_fix(inf_):
+                            # illisible sur beaucoup de téléphones (image figée) : conversion pendant qu'on regarde,
+                            # et copie réparée préparée tout de suite pour les prochaines fois
+                            lm.want_fix(vid)
+                            self.send_response(302)
+                            self.send_header("Location", "/live/%s?c=%s&t=0" % (vid, urllib.parse.quote((query.get("c") or [""])[0])))
+                            self.send_header("Content-Length", "0")
+                            self.end_headers()
+                            return
                     st = self.app.streams[key] = {"vid": vid, "ip": client, "who": self.app.who_is(client),
                                                   "since": time.time(), "last": time.time(), "bytes": 0,
                                                   "file": lf if use else None}
-                if st.get("file") and os.path.isfile(st["file"]):
+                if st.get("file") and os.path.isfile(st["file"]) and (query.get("l") or [""])[0] == "1":
                     p = st["file"]               # même fichier toute la séance (avancer / reculer restent justes)
                 st["last"] = time.time()
                 self._stream = st
@@ -4761,11 +4855,20 @@ class Handler(BaseHTTPRequestHandler):
             t = max(0.0, float((query.get("t") or ["0"])[0]))
         except ValueError:
             t = 0.0
-        codec = ""
+        codec, inf = "", {}
         try:
-            codec = self.app.upscaler.probe(ffprobe, ff_source(p)).get("codec", "") if self.app.upscaler else ""
+            inf = probe_cached(self.app.upscaler, ffprobe, ff_source(p)) if self.app.upscaler and not str(p).startswith(("http://", "https://")) else \
+                (self.app.upscaler.probe(ffprobe, ff_source(p)) if self.app.upscaler else {})
+            codec = inf.get("codec", "")
         except Exception:
             pass
+        lm = getattr(self.app, "light", None)
+        lf = lm.file(vid, p) if lm else None
+        if lf and lm.is_fix(vid):
+            p, inf, codec = lf, {}, "h264"          # copie réparée prête : on part d'elle (rapide, image propre)
+        inter = inf.get("fo") in ("tt", "bb", "tb", "bt")
+        if inter or (inf.get("pix") or "yuv420p") not in ("yuv420p", "yuvj420p"):
+            codec = "x"                               # pas de copie directe : il faut réencoder
         up = self.app.upscaler
         try:
             q = int((query.get("q") or ["0"])[0])
@@ -4773,7 +4876,9 @@ class Handler(BaseHTTPRequestHandler):
             q = 0
         vf = []
         if q in (2160, 1440, 1080, 720, 480, 360):
-            vf = ["-vf", "scale=-2:%d:flags=lanczos,format=yuv420p" % q]
+            vf = ["-vf", ("yadif=0:-1:1," if inter else "") + "scale=-2:%d:flags=lanczos,format=yuv420p" % q]
+        elif inter:
+            vf = ["-vf", "yadif=0:-1:1,format=yuv420p"]   # vieil enregistrement télé : image désentrelacée
         # qualité « comme l'original » : avant, la carte graphique était bridée à ~2 Mb/s (image pleine de pâtés)
         copy = (query.get("copy") or ["0"])[0] == "1"
         if codec == "h264" and not vf:
@@ -5021,7 +5126,7 @@ class Upscaler:
     # ---------------------------------------------------------- outils
     def probe(self, ffprobe, path):
         out = subprocess.run([ffprobe, "-v", "error", "-select_streams", "v:0", "-show_entries",
-                              "stream=width,height,codec_name,pix_fmt,profile,avg_frame_rate,r_frame_rate,bit_rate:format=duration,bit_rate", "-of", "json", path],
+                              "stream=width,height,codec_name,pix_fmt,profile,field_order,avg_frame_rate,r_frame_rate,bit_rate:format=duration,bit_rate", "-of", "json", path],
                              capture_output=True, text=True, timeout=60, creationflags=NO_WINDOW).stdout
         d = json.loads(out or "{}")
         st = (d.get("streams") or [{}])[0]
@@ -5056,7 +5161,7 @@ class Upscaler:
                 pass
         return {"h": int(st.get("height") or 0), "w": int(st.get("width") or 0), "fps": round(fps, 2),
                 "dur": float(fmt.get("duration") or 0), "codec": st.get("codec_name") or "", "br": br, "ac": ac,
-                "pix": st.get("pix_fmt") or "", "frag": frag}
+                "pix": st.get("pix_fmt") or "", "frag": frag, "fo": st.get("field_order") or ""}
 
     def _auto_install(self):
         """installe ffmpeg tout seul (winget, sans fenêtre)"""
