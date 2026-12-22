@@ -895,6 +895,7 @@ def cf_start(log=None, on_url=None):
                                 on_url(PUBLIC_URL)
                             except Exception:
                                 pass
+                        threading.Thread(target=_cf_health, args=(pr, pending, log), daemon=True).start()
                 pr.wait()
                 if log and CF["on"]:
                     log("Accès par Internet : le tunnel Cloudflare s'est arrêté (code %s), il redémarre…" % pr.returncode)
@@ -908,6 +909,42 @@ def cf_start(log=None, on_url=None):
                 time.sleep(wait)
                 wait = min(wait * 2, 120)
     threading.Thread(target=run, daemon=True).start()
+
+
+def _cf_health(proc, url, log=None):
+    """vérifie toutes les minutes que l'adresse Cloudflare marche vraiment depuis Internet.
+    Cloudflare peut couper une adresse « trycloudflare » sans arrêter le programme : on la remplace alors tout seul."""
+    def get(u):
+        try:
+            req = urllib.request.Request(u, headers={"User-Agent": "FLIXORA"})
+            with urllib.request.urlopen(req, timeout=12) as r:
+                return r.read(400).decode("utf-8", "replace")
+        except Exception:
+            return None
+    time.sleep(75)                     # le temps que l'adresse soit connue partout
+    fails = 0
+    while CF["on"] and CF["proc"] is proc and proc.poll() is None and CF["url"] == url:
+        body = get(url + "/api/ping")
+        if body and APP_NAME in body:
+            fails = 0
+        elif get("https://www.cloudflare.com/cdn-cgi/trace"):     # Internet marche, mais pas notre adresse
+            fails += 1
+            if fails >= 3:
+                hist = [t for t in CF.get("hrest", []) if time.time() - t < 3600]
+                if len(hist) >= 5:             # trop de remplacements en 1 h : sûrement autre chose (DNS du PC…)
+                    if log and not CF.get("hwarn"):
+                        CF["hwarn"] = True
+                        log("Accès par Internet : l'adresse Cloudflare ne répond pas depuis ce PC, mais je n'insiste plus (vérifie ta box ou ton antivirus).")
+                    return
+                CF["hrest"] = hist + [time.time()]
+                if log:
+                    log("Accès par Internet : l'adresse Cloudflare ne répond plus, je la remplace par une nouvelle…")
+                try:
+                    proc.terminate()       # la boucle de cf_start relance le tunnel et prévient le site et le bot
+                except Exception:
+                    pass
+                return
+        time.sleep(60)
 
 
 def cf_stop():
