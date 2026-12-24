@@ -448,7 +448,8 @@ public class PlayerActivity extends Activity {
                 if (resumeAt > 0) { pos = resumeAt; resumeAt = -1; }
                 int dur = video.getDuration();
                 if (video.shifting()) pos = 0;               // déjà au bon moment (envoyé par le PC)
-                if (pos > 5000 && (dur <= 0 || pos < dur - 20000)) video.seekTo((int) pos);
+                if (pos > 5000 && dur <= 0 && video.remote() && !video.shifting()) startShift((int) pos);   // flux converti : le PC repart au bon moment
+                else if (pos > 5000 && (dur <= 0 || pos < dur - 20000)) video.seekTo((int) pos);
                 else if (dur <= 0 && video.remote() && !video.shifting()) startShift(-1);   // durée inconnue : on la demande au PC
                 video.start();
                 playBtn.setType(IconView.PAUSE);
@@ -486,11 +487,14 @@ public class PlayerActivity extends Activity {
 
     // ------------------------------------------------------------------ reprise après une coupure
     int lastPos = 0, retries = 0;
+    long lastRecover = 0;
     boolean fromLocal = false, forceRemote = false;
 
     /** la lecture a planté (coupure réseau, fichier remplacé sur le PC, copie abîmée…) :
      *  on recharge et on reprend au même endroit, au besoin depuis le PC */
     boolean recover() {
+        if (System.currentTimeMillis() - lastRecover > 120000) retries = 0;   // une coupure de temps en temps : on reprend toujours
+        lastRecover = System.currentTimeMillis();
         if (id == null || id.isEmpty() || retries >= 3) return false;
         final String base = Store.baseUrl(this);
         if (fromLocal) {
@@ -498,11 +502,12 @@ public class PlayerActivity extends Activity {
             forceRemote = true;                 // la copie du téléphone ne passe pas : on lit depuis le PC
         } else if (base.isEmpty()) return false;
         retries++;
-        final int at = Math.max(lastPos, prepared ? video.getCurrentPosition() : 0);
+        final int at = wantPos();
         centerMsg.setText("Reprise de la lecture…");
         centerMsg.setVisibility(View.VISIBLE);
         new Thread(new Runnable() { public void run() {
             int code = 0;
+            String b0 = base;
             try {
                 java.net.HttpURLConnection con = (java.net.HttpURLConnection) new java.net.URL(base + "/api/catalog?fast=1&c="
                         + Uri.encode(Store.code(PlayerActivity.this))).openConnection();
@@ -511,7 +516,13 @@ public class PlayerActivity extends Activity {
                 code = con.getResponseCode();
                 con.disconnect();
             } catch (Exception ignored) { }
+            if (code == 0) {
+                // changement de réseau (Wi-Fi ↔ 4G) : l'adresse d'avant ne répond plus, on cherche celle qui marche
+                String nb = Store.findWorkingBase(PlayerActivity.this);
+                if (!nb.isEmpty()) { b0 = nb; code = 200; }
+            }
             final int c = code;
+            final String useBase = b0;
             h.postDelayed(new Runnable() { public void run() {
                 if (isFinishing()) return;
                 if (c == 403) {
@@ -532,12 +543,20 @@ public class PlayerActivity extends Activity {
                 fromLocal = false;
                 resumeAt = at;
                 video.clearShift(); shiftAsked = false;
-                video.setVideoURI(Uri.parse(base + "/media/" + id + "?c=" + Uri.encode(Store.code(PlayerActivity.this)) + "&l=1"), headers);
+                video.setVideoURI(Uri.parse(useBase + "/media/" + id + "?c=" + Uri.encode(Store.code(PlayerActivity.this)) + "&l=1"), headers);
             } }, 800);
         } }).start();
         return true;
     }
     int resumeAt = -1;
+
+    /** où reprendre après une coupure ou un changement de réseau : jamais au début si on avait avancé */
+    int wantPos() {
+        int p = Math.max(resumeAt, lastPos);
+        if (prepared) p = Math.max(p, video.getCurrentPosition());
+        if (!trailerMode && id != null) p = Math.max(p, (int) Store.savedPosition(this, id));
+        return Math.max(0, p);
+    }
 
     boolean fixTried = false;
 
@@ -768,6 +787,7 @@ public class PlayerActivity extends Activity {
                                 centerMsg.setText("Lecture depuis ton PC…");
                                 Map<String, String> hd = new HashMap<>();
                                 hd.put("X-Code", Store.code(PlayerActivity.this));
+                                resumeAt = wantPos();
                                 video.clearShift(); shiftAsked = false;
                                 video.setVideoURI(Uri.parse(nb + "/media/" + myId + "?c=" + Uri.encode(Store.code(PlayerActivity.this)) + "&l=1"), hd);
                                 h.removeCallbacks(loadWatch);
@@ -795,8 +815,9 @@ public class PlayerActivity extends Activity {
                         // le fichier tel quel ne démarre pas (format pas pris en charge) : le PC le convertit pendant la lecture
                         centerMsg.setText("Ton PC convertit le film pour ce téléphone…");
                         centerMsg.setVisibility(View.VISIBLE);
+                        int at_ = wantPos();
                         video.clearShift(); shiftAsked = false;
-                        startShift(Math.max(0, resumeAt));
+                        startShift(at_);
                     } else if (watchTries >= 9) {
                         centerMsg.setText("Ce titre ne veut pas démarrer.\nTouche ici pour réessayer.");
                         centerMsg.setVisibility(View.VISIBLE);
@@ -804,8 +825,9 @@ public class PlayerActivity extends Activity {
                             centerMsg.setOnClickListener(null);
                             watchTries = 0; pcWasDown = false;
                             centerMsg.setText("Ton PC convertit le film pour ce téléphone…");
+                            int at2 = wantPos();
                             video.clearShift(); shiftAsked = false;
-                            startShift(Math.max(0, resumeAt));
+                            startShift(at2);
                             h.removeCallbacks(loadWatch); h.postDelayed(loadWatch, 15000);
                         } });
                         showControls(true);
@@ -818,6 +840,7 @@ public class PlayerActivity extends Activity {
                 centerMsg.setText("Lecture depuis ton PC…");
                 Map<String, String> hd = new HashMap<>();
                 hd.put("X-Code", code);
+                resumeAt = wantPos();
                 video.clearShift(); shiftAsked = false;
                 video.setVideoURI(Uri.parse(base + "/media/" + myId + "?c=" + Uri.encode(code) + "&l=1"), hd);
                 if (watchTries < 60) h.postDelayed(loadWatch, 15000);
