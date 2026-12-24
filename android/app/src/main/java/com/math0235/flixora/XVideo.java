@@ -453,6 +453,17 @@ public class XVideo extends FrameLayout {
 
     public void clearShift() { shiftBase = null; shiftOffset = 0; shiftDur = -1; }
 
+    /** nombre d'images vraiment affichées (-1 si inconnu) : sert à voir une image figée pendant que le son continue */
+    public long renderedFrames() {
+        try {
+            if (player == null) return -1;
+            androidx.media3.exoplayer.DecoderCounters dc = player.getVideoDecoderCounters();
+            if (dc == null) return -1;
+            dc.ensureUpdated();
+            return dc.renderedOutputBufferCount;
+        } catch (Throwable t) { return -1; }
+    }
+
     public int getCurrentPosition() {
         int p;
         if (legacy != null) p = legacy.getCurrentPosition();

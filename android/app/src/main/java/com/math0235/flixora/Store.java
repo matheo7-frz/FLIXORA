@@ -254,7 +254,7 @@ public class Store {
 
     static File imageFile(Context c, String id, String version) {
         String v = version.replaceAll("[^A-Za-z0-9]", "");
-        return new File(imgDir(c), id + "_" + v + ".jpg");
+        return new File(imgDir(c), id + "_" + v + "t720.jpg");     // affiche réduite (720 px) : l'appli défile plus vite
     }
 
     // ---------------------------------------------------------------- catalogue

@@ -407,7 +407,7 @@ public class SyncService extends Service {
             File f = Store.imageFile(this, im[0], im[1]);
             if (f.exists()) continue;
             try {
-                Net.downloadSmall(base + "/img/" + im[0], code, f);
+                Net.downloadSmall(base + "/img/" + im[0] + "?w=720", code, f);   // réduite par le PC : plus léger, plus rapide
                 // supprime les anciennes versions de cette image
                 File[] old = Store.imgDir(this).listFiles();
                 if (old != null) for (File o : old) {

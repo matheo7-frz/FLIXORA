@@ -3509,9 +3509,11 @@ class LightMaker:
                 time.sleep(10)
             self._wake = False
 
-    def want_fix(self, vid):
+    def want_fix(self, vid, force=False):
         """appelé quand quelqu'un lance une vidéo illisible sur téléphone : la réparer en priorité"""
         self._want = getattr(self, "_want", set())
+        if force:
+            self._force = getattr(self, "_force", set()) | {vid}
         if vid not in self._want:
             self._want.add(vid)
             self._wake = True
@@ -3529,8 +3531,9 @@ class LightMaker:
             if not os.path.isfile(path) or self.file(vid, path):
                 continue
             info = probe_cached(self.server.upscaler, ffprobe, path)
-            if not video_needs_fix(info):
+            if not video_needs_fix(info) and vid not in getattr(self, "_force", set()):
                 continue
+            getattr(self, "_force", set()).discard(vid)
             self._fixing = True
             try:
                 self._make(ffmpeg, vid, path, self._key(path), info, fix=True)
@@ -4325,7 +4328,11 @@ class Handler(BaseHTTPRequestHandler):
                     return self._proxy_url(p, vid, client)          # film rangé sur un site de stockage
                 if not p or not os.path.isfile(p):
                     return self._send_json({"error": "introuvable"}, 404)
-                if not local and up and up.phone_file(vid) and not audio_pick(p):
+                lm_ = getattr(self.app, "light", None)
+                fxp = lm_.file(vid, p) if lm_ and lm_.is_fix(vid) else None
+                if not local and fxp:
+                    p = fxp                     # copie réparée (image qui ne se fige plus), aussi pour les téléchargements
+                elif not local and up and up.phone_file(vid) and not audio_pick(p):
                     p = up.phone_file(vid)      # version 1080p plus légère pour le téléphone
                 else:
                     try:
@@ -4867,6 +4874,10 @@ class Handler(BaseHTTPRequestHandler):
         if lf and lm.is_fix(vid):
             p, inf, codec = lf, {}, "h264"          # copie réparée prête : on part d'elle (rapide, image propre)
         inter = inf.get("fo") in ("tt", "bb", "tb", "bt")
+        if (query.get("fix") or [""])[0] == "1" and not (lf and lm.is_fix(vid)):
+            codec = "x"                               # le téléphone a vu l'image se figer : on réencode quoi qu'il arrive
+            if lm and not str(p).startswith(("http://", "https://")):
+                lm.want_fix(vid, force=True)
         if inter or (inf.get("pix") or "yuv420p") not in ("yuv420p", "yuvj420p"):
             codec = "x"                               # pas de copie directe : il faut réencoder
         up = self.app.upscaler
@@ -5271,12 +5282,19 @@ class Upscaler:
         return None
 
     def phone_catalog(self, cat):
-        """le téléphone reçoit la version 1080p (plus légère) des vidéos passées en 4K"""
-        if not self.phone:
+        """le téléphone reçoit la version 1080p (plus légère) des vidéos passées en 4K,
+        et la copie réparée des vidéos qu'il lit mal (vieille télé entrelacée…) : téléchargements compris"""
+        lm = getattr(self.server, "light", None)
+        fixes = {v: d for v, d in (lm.data.items() if lm else []) if d.get("fix") and d.get("path") and os.path.isfile(d["path"])}
+        if not self.phone and not fixes:
             return cat
         cat = json.loads(json.dumps(cat))
 
         def fix(e):
+            fx = fixes.get(e.get("id"))
+            if fx and lm.file(e["id"], self.server.library.media.get(e["id"]) or ""):
+                e["size"], e["ext"] = os.path.getsize(fx["path"]), "mp4"
+                return
             ph = self.phone.get(e.get("id"))
             if ph and os.path.isfile(ph["path"]):
                 e["size"], e["ext"], e["q"] = ph["size"], "mp4", 1080

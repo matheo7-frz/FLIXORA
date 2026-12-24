@@ -614,6 +614,8 @@ public class PlayerActivity extends Activity {
     boolean shiftAsked;
     int shiftRetries;
     long lastShiftTry;
+    // image figée (le son continue mais plus aucune image ne s'affiche) : on demande au PC de convertir
+    long frozenFrames = -1; int frozenPos = -1; boolean frozenFixed = false;
 
     /** fichier sans index (durée 0:00) : le PC donne la durée, puis envoie le film à partir de la minute voulue */
     void startShift(final int target) {
@@ -638,7 +640,7 @@ public class PlayerActivity extends Activity {
                 }
                 Map<String, String> hd = new HashMap<>();
                 hd.put("X-Code", code);
-                video.enableShift(base + "/live/" + vid + "?c=" + Uri.encode(code), (int) (dur * 1000), hd);
+                video.enableShift(base + "/live/" + vid + "?c=" + Uri.encode(code) + (frozenFixed ? "&fix=1" : ""), (int) (dur * 1000), hd);
                 if (target >= 0) video.seekTo(target);
             } });
         } }).start();
@@ -837,7 +839,7 @@ public class PlayerActivity extends Activity {
         epBtn.setVisibility(View.GONE);
         centerMsg.setText("Chargement de la bande-annonce…");
         centerMsg.setVisibility(View.VISIBLE);
-        video.clearShift(); shiftAsked = false;
+        video.clearShift(); shiftAsked = false; frozenFixed = false; frozenFrames = -1; frozenPos = -1;
         if (url.startsWith("/trailer/"))      // bande-annonce gardée sur le PC
             url = Store.baseUrl(this) + url + "?c=" + Uri.encode(Store.code(this));
         video.setVideoURI(Uri.parse(url));
@@ -854,6 +856,18 @@ public class PlayerActivity extends Activity {
                     && System.currentTimeMillis() - lastShiftTry > 4000) {
                 shiftRetries++; lastShiftTry = System.currentTimeMillis();
                 startShift(-1);
+            }
+            if (prepared && !trailerMode && !fromLocal && video.remote() && !video.shifting() && !frozenFixed && video.isPlaying()) {
+                long fr = video.renderedFrames();
+                int p0 = video.getCurrentPosition();
+                if (fr >= 0) {
+                    if (fr != frozenFrames || frozenPos < 0 || p0 < frozenPos) { frozenFrames = fr; frozenPos = p0; }
+                    else if (p0 - frozenPos > 5000) {          // 5 s de son sans nouvelle image
+                        frozenFixed = true;
+                        toastHint("Image figée : FLIXORA PC convertit cette vidéo…");
+                        startShift(Math.max(0, p0));
+                    }
+                }
             }
             if (prepared && !dragging) {
                 int pos = video.getCurrentPosition();
