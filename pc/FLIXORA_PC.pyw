@@ -3421,7 +3421,7 @@ class LightMaker:
         for vid, d in list(self.data.items()):
             src = lib.media.get(vid) or ""
             try:
-                if not d.get("fix") and d.get("path") and os.path.isfile(d["path"]) and os.path.isfile(src) and os.path.getsize(d["path"]) > os.path.getsize(src) * 0.8:
+                if not d.get("fix") and not d.get("remux") and d.get("path") and os.path.isfile(d["path"]) and os.path.isfile(src) and os.path.getsize(d["path"]) > os.path.getsize(src) * 0.8:
                     try:
                         os.remove(d["path"])
                     except OSError:
@@ -3555,13 +3555,14 @@ class LightMaker:
             except OSError:
                 continue
             d = self.data.get(vid)
-            if d and d.get("src") == key and (d.get("skip") or os.path.isfile(d.get("path", ""))):
+            if d and d.get("src") == key and ((d.get("skip") and d.get("sv") == 2) or os.path.isfile(d.get("path", ""))):
                 continue
             try:
                 mt = os.path.getmtime(path)
             except OSError:
                 mt = 0
-            out.append((0 if vid in recent else 1, -mt, vid, path, key))
+            recheck = bool(d and d.get("src") == key and d.get("skip"))     # déjà vu avant : seulement le rangement rapide
+            out.append((0 if vid in recent else 1, -mt, vid, path, key, recheck))
         out.sort()
         return out
 
@@ -3570,7 +3571,7 @@ class LightMaker:
         up = self.server.upscaler
         if not ffmpeg or not ffprobe or not up:
             return
-        for _, _, vid, path, key in self._todo():
+        for _, _, vid, path, key, recheck in self._todo():
             if not self.on or self._busy():
                 return
             try:
@@ -3586,6 +3587,11 @@ class LightMaker:
                 self._save()
                 continue
             br, h = info.get("br") or 0, info.get("h") or 0
+            if recheck:
+                if not (h and not video_needs_fix(info) and self._remux_fast(ffmpeg, vid, path, key, info)):
+                    self.data[vid] = {"src": key, "skip": 1, "sv": 2}
+                    self._save()
+                continue
             if video_needs_fix(info):
                 self._make(ffmpeg, vid, path, key, info, fix=True)     # illisible sur beaucoup de téléphones : copie réparée
                 continue
@@ -3593,10 +3599,44 @@ class LightMaker:
             if 0 < br <= 3200000 and h <= 1100:
                 light_enough = True
             if h == 0 or light_enough:
-                self.data[vid] = {"src": key, "skip": 1}          # déjà léger : l'original suffit
+                if h and self._remux_fast(ffmpeg, vid, path, key, info):
+                    continue                                       # déjà léger, mais rangé pour démarrer vite de loin
+                self.data[vid] = {"src": key, "skip": 1, "sv": 2}  # déjà léger et bien rangé : l'original suffit
                 self._save()
                 continue
             self._make(ffmpeg, vid, path, key, info)
+
+    def _remux_fast(self, ffmpeg, vid, path, key, info):
+        """MP4 avec son sommaire à la fin (ou MKV) : le téléphone fait plusieurs allers-retours avant de démarrer.
+        Copie rangée « démarrage rapide », sans réencoder (quelques secondes, même qualité)."""
+        ext = os.path.splitext(path)[1].lower()
+        need = False
+        if ext in (".mp4", ".m4v", ".mov"):
+            try:
+                with open(path, "rb") as f:
+                    need = DavSites.mp4_layout(f.read(1024 * 1024)) == "index_fin"
+            except Exception:
+                need = False
+        elif ext == ".mkv" and info.get("codec") in ("h264", "hevc") and info.get("ac") in ("aac", "mp3", "ac3", "eac3"):
+            need = True
+        if not need:
+            return False
+        out = os.path.join(self.dir(), vid + ".mp4")
+        tmp = out + ".tmp"
+        cmd = [ffmpeg, "-y", "-hide_banner", "-loglevel", "error", "-i", path, "-map", "0:v:0", "-map", "0:a:%d?" % audio_pick(path),
+               "-c", "copy"] + (["-tag:v", "hvc1"] if info.get("codec") == "hevc" else []) + ["-movflags", "+faststart", "-f", "mp4", tmp]
+        self.status = "Démarrage rapide : " + os.path.basename(path)
+        if not self._run(cmd):
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
+            return False
+        os.replace(tmp, out)
+        self.data[vid] = {"src": key, "path": out, "size": os.path.getsize(out), "t": int(time.time()), "fix": 0, "remux": 1}
+        self._save()
+        self.server.event("✓ Démarrage rapide préparé : " + os.path.basename(path))
+        return True
 
     def _make(self, ffmpeg, vid, path, key, info, fix=False):
         out = os.path.join(self.dir(), vid + ".mp4")
@@ -4989,9 +5029,13 @@ class Handler(BaseHTTPRequestHandler):
             # par Internet : passe par l'envoi de ta box (seulement les films : les affiches ne sont jamais freinées)
             far = net_far(self) and getattr(self, "_stream", None) is not None
             # par Internet : envoi par morceaux, dans la part de connexion de FLIXORA (et plus doux pendant un jeu)
+            first = 6 * 1024 * 1024 if pos < 8 * 1024 * 1024 else 2 * 1024 * 1024   # début du film ou saut : passe devant
             while left > 0 and far and (GAME["on"] or net_cap() > 0):
                 t0 = time.time()
-                net_wait(min(256 * 1024, left))
+                if first > 0:
+                    first -= min(256 * 1024, left)
+                else:
+                    net_wait(min(256 * 1024, left))
                 chunk = f.read(min(256 * 1024, left)) if f.seek(pos) is not None else b""
                 if not chunk:
                     break

@@ -252,7 +252,7 @@ public class XVideo extends FrameLayout {
                 .setEnableDecoderFallback(true);
         // grande réserve : en 4G/5G le débit varie, le film continue sans s'arrêter pendant les creux
         androidx.media3.exoplayer.DefaultLoadControl lc = new androidx.media3.exoplayer.DefaultLoadControl.Builder()
-                .setBufferDurationsMs(30000, 180000, 2000, 4000)
+                .setBufferDurationsMs(30000, 180000, 1000, 3000)   // démarre dès 1 s de vidéo
                 .setPrioritizeTimeOverSizeThresholds(true)
                 .setBackBuffer(30000, true)
                 .build();
