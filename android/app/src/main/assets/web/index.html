@@ -1558,6 +1558,28 @@ html.desktop .pf-nm>span,html.desktop .pf-nm>b,html.desktop .pf-nm .nfx{font-siz
   .mw-fp:nth-child(n+7){display:none}
   .mw-all{padding:24px 14px}.mw-allg{grid-template-columns:repeat(3,1fr);gap:10px}
 }
+
+/* ===== téléphone : plus propre et plus beau ===== */
+html:not(.desktop) .chips button{background:#0009!important;border:1px solid #ffffff30!important;padding:8px 17px!important;font-size:14px!important;font-weight:700!important;border-radius:999px!important;color:#fff}
+html:not(.desktop) .chips button.on{background:#fff!important;color:#000!important;border-color:#fff!important}
+html:not(.desktop) .chips .ch-grid{padding:8px 11px!important}
+html:not(.desktop) .chips .ch-grid svg{width:18px;height:18px}
+html:not(.desktop) .hero{border:1px solid #ffffff1f;box-shadow:0 24px 60px #000c,0 0 0 1px #0006}
+html:not(.desktop) .hero .btns{flex-direction:row!important;gap:10px}
+html:not(.desktop) .hero .btns .btn{flex:1;height:50px;padding:0!important;border-radius:14px!important;font-size:16px!important;display:flex;align-items:center;justify-content:center;gap:8px}
+html:not(.desktop) .hero .btns .btn.grey{background:#ffffff22!important;border:1px solid #ffffff33!important;backdrop-filter:blur(10px)}
+html:not(.desktop) .hero h1{letter-spacing:-.5px;text-shadow:0 4px 24px #000c}
+html:not(.desktop) .fx-f{display:none}
+html:not(.desktop) .fx-new{left:8px!important;top:8px;bottom:auto!important;transform:none!important;border-radius:6px;padding:3px 7px!important;font-size:9px!important}
+html:not(.desktop) .tile{border-radius:10px;overflow:hidden;transition:transform .15s}
+html:not(.desktop) .tile:active{transform:scale(.96)}
+html:not(.desktop) .row-title{font-size:19px;letter-spacing:-.2px;margin-bottom:10px}
+html:not(.desktop) .ct-img{border-radius:12px 12px 0 0;overflow:hidden}
+html:not(.desktop) .ct-bar{border-radius:0 0 12px 12px}
+.d-hero .ph{font-size:0!important;color:transparent!important}
+html:not(.desktop) .d-body .btn{border-radius:14px}
+html:not(.desktop) .ep-img,html:not(.desktop) .ep .thumb{border-radius:10px;overflow:hidden}
+html:not(.desktop) .d-body select{border-radius:12px}
 </style>
 </head>
 <body>
@@ -2262,7 +2284,7 @@ function contTile(c){
 function contRow(){
   var cont = contList();
   if (!cont.length) return '';
-  return '<div class="row-title">' + (DISCORD && DISCORD.name ? 'Reprendre avec le profil de ' + esc(DISCORD.name) : 'Reprendre la lecture') + '</div><div class="slider">' + cont.map(contTile).join('') + '</div>';
+  return '<div class="row-title">' + 'Reprendre' + '</div><div class="slider">' + cont.map(contTile).join('') + '</div>';
 }
 function contMenu(id){
   var it = findItem(id); if (!it) return;
