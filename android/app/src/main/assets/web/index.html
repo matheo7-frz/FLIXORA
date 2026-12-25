@@ -1594,27 +1594,6 @@ html:not(.desktop) .d-blur{filter:brightness(.55)!important;width:10%!important;
 .searchbar:has(.smic) input{padding-right:96px!important}.smic.on svg{fill:#000}
 @keyframes micp{0%,100%{box-shadow:0 0 0 0 #ffffff66}50%{box-shadow:0 0 0 10px #ffffff00}}
 
-/* ===== Univers Ombre ===== */
-html.uni2 body{background:#05070f}
-html.uni2 #hdr.solid,html.uni2 .chips.solid{background:#070b18ee!important}
-html.uni2 .sheet,html.uni2 .spx,html.uni2 .sx,html.uni2 .ew{background:#060912!important}
-html.uni2 .mw-c,html.uni2 .sp-card,html.uni2 .sp-box,html.uni2 .sp-k,html.uni2 .ew-card,html.uni2 .ew-r{background:#0b1222!important;border-color:#1d2a4a!important}
-html.uni2 .tile img,html.uni2 .hero .bgblur{filter:saturate(.55) contrast(1.08) brightness(.92) hue-rotate(-8deg)}
-html.uni2 .hdr-logo img,html.uni2 header img[src="logo.png"]{filter:invert(1) drop-shadow(0 0 6px #7fd0ff);animation:uniflick 6s infinite}
-html.uni2 h1,html.uni2 .row-title{text-shadow:0 0 18px #4fb4ff55}
-@keyframes uniflick{0%,92%,100%{opacity:1}93%{opacity:.4}94%{opacity:1}96%{opacity:.6}}
-#uniLayer{position:fixed;inset:0;z-index:45;pointer-events:none}
-#uniLayer canvas{position:absolute;inset:0;width:100%;height:100%}
-.uni-tint{position:absolute;inset:0;background:#0b2f7a;mix-blend-mode:color;opacity:.55}
-.uni-tint:after{content:'';position:absolute;inset:0;background:linear-gradient(#061030aa,transparent 30%,transparent 70%,#02040ccc)}
-.uni-fog{position:absolute;inset:-20%;background:radial-gradient(40% 30% at 30% 70%,#3a6cff22,transparent 70%),radial-gradient(35% 25% at 75% 30%,#29c4ff1a,transparent 70%);animation:unifog 28s ease-in-out infinite alternate}
-.uni-fog.b{animation-duration:41s;animation-direction:alternate-reverse;opacity:.7}
-@keyframes unifog{from{transform:translate(-4%,2%) scale(1)}to{transform:translate(5%,-3%) scale(1.12)}}
-.uni-vig{position:absolute;inset:0;background:radial-gradient(120% 90% at 50% 40%,transparent 55%,#02040acc 100%);mix-blend-mode:multiply}
-.uni-wave{position:fixed;inset:0;z-index:200;pointer-events:none;background:radial-gradient(circle at var(--x) var(--y),#bfe6ff 0,#4fa8ff 8%,#0a1430 22%,#000 45%);clip-path:circle(0 at var(--x) var(--y));animation:uniwave 1s cubic-bezier(.7,0,.3,1) forwards}
-.uni-wave.back{background:radial-gradient(circle at var(--x) var(--y),#fff 0,#ddd 10%,#141414 30%,#000 50%)}
-@keyframes uniwave{0%{clip-path:circle(0 at var(--x) var(--y));opacity:1}45%{clip-path:circle(150% at var(--x) var(--y));opacity:1}100%{clip-path:circle(150% at var(--x) var(--y));opacity:0}}
-.uni-btn.on{background:#cfeaff!important}.uni-btn.on svg{fill:#05070f!important}
 </style>
 </head>
 <body>
@@ -1627,7 +1606,6 @@ html.uni2 h1,html.uni2 .row-title{text-shadow:0 0 18px #4fb4ff55}
   <span class="name" id="hdrName">FLIXORA</span>
   <span class="sp"></span>
   <button class="icon-btn upd-btn" id="updNowBtn" onclick="updNow()" aria-label="Mise à jour"><svg viewBox="0 0 24 24"><path d="M12 3a1 1 0 0 1 1 1v8.6l2.8-2.8 1.4 1.4L12 16.4l-5.2-5.2 1.4-1.4 2.8 2.8V4a1 1 0 0 1 1-1zM5 18h14v2H5z"/></svg><i class="upd-dot hidden" id="updDot"></i></button>
-  <button class="icon-btn uni-btn" id="uniBtn" onclick="toggleUni()" aria-label="Changer d'univers" title="Changer d'univers"><svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 2v16a8 8 0 0 1 0-16z"/></svg></button>
   <button class="icon-btn" id="syncBtn" onclick="doSync()" aria-label="Synchroniser"><svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 0 1 5.65 8.03l1.46 1.46A7.95 7.95 0 0 0 20 12a8 8 0 0 0-8-8zm0 14a6 6 0 0 1-5.65-8.03L4.89 8.51A7.95 7.95 0 0 0 4 12a8 8 0 0 0 8 8v3l4-4-4-4v3z"/></svg></button>
   <button class="icon-btn" onclick="setTab('search')" aria-label="Rechercher"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
   <button class="icon-btn fs-btn" id="fsBtn" onclick="toggleFull()" aria-label="Plein écran" title="Plein écran (F)"></button>
@@ -3399,7 +3377,6 @@ function settingsWideHtml(){
   } else if (SETP === 'aff') {
     h += '<div class="sp-box">' + setRow(FUN.noTrail !== true, 'Bandes-annonces à l\'accueil', 'Une bande-annonce se lance toute seule en haut de l\'accueil (sans le son).', "FUN.noTrail=!this.classList.toggle('on');saveFun()") +
       setRow(FUN.deco !== false, 'Décoration Discord', 'Montrer ta décoration d\'avatar Discord autour de ta photo.', "FUN.deco=this.classList.toggle('on');saveFun();applyLook()") +
-      setRow(uniOn(), 'Univers Ombre', 'L\'autre côté de FLIXORA : bleu nuit, cendres lumineuses et brume. Aussi avec le bouton en haut.', "toggleUni();setTimeout(refreshSheet,450)") +
       setRow(!FUN.noFx, 'Effets animés', 'Effets de profil et styles de pseudo animés. Désactive si ton PC rame.', "FUN.noFx=!this.classList.toggle('on');saveFun();document.documentElement.classList.toggle('nofx',!!FUN.noFx)") + '</div>';
   } else if (SETP === 'badges') {
     h += bl.length ? '<div class="sp-bd">' + bl.map(function(b){ return '<div class="sp-k">' + badgeIc(b, 40) + '<b>' + esc(b.n) + '</b><small>' + esc(b.d) + '</small></div>'; }).join('') + '</div>' : '<p class="sp-p">Regarde un film jusqu\'au bout pour gagner ton premier badge.</p>';
@@ -3664,57 +3641,8 @@ function earnTickets(){
 }
 
 
-/* ===== UNIVERS OMBRE : l'autre côté de FLIXORA (bleu nuit, cendres lumineuses, brume) ===== */
-var UNI = {cv: null, raf: 0, parts: [], last: 0};
-function uniOn(){ return FUN.uni === 'ombre'; }
-function applyUni(){
-  var on = uniOn();
-  document.documentElement.classList.toggle('uni2', on);
-  var lay = document.getElementById('uniLayer');
-  if (on && !lay) {
-    lay = document.createElement('div'); lay.id = 'uniLayer';
-    lay.innerHTML = '<div class="uni-tint"></div><div class="uni-fog"></div><div class="uni-fog b"></div><canvas id="uniCv"></canvas><div class="uni-vig"></div>';
-    document.body.appendChild(lay);
-    UNI.cv = document.getElementById('uniCv'); uniSize(); uniLoop();
-  } else if (!on && lay) { cancelAnimationFrame(UNI.raf); lay.remove(); UNI.cv = null; }
-  var b = document.getElementById('uniBtn'); if (b) b.classList.toggle('on', on);
-}
-function uniSize(){
-  if (!UNI.cv) return;
-  var d = Math.min(2, window.devicePixelRatio || 1);
-  UNI.cv.width = innerWidth * d; UNI.cv.height = innerHeight * d; UNI.d = d;
-  var n = innerWidth < 700 ? 34 : 70; UNI.parts = [];
-  for (var i = 0; i < n; i++) UNI.parts.push({x: Math.random() * innerWidth, y: Math.random() * innerHeight, r: .6 + Math.random() * 2.2, vy: -(.08 + Math.random() * .35), vx: (Math.random() - .5) * .25, a: .15 + Math.random() * .6, ph: Math.random() * 6.3});
-}
-window.addEventListener('resize', function(){ if (UNI.cv) uniSize(); });
-function uniLoop(t){
-  UNI.raf = requestAnimationFrame(uniLoop);
-  if (!UNI.cv || document.hidden || (window.WebPlayer && WebPlayer.isOpen && WebPlayer.isOpen())) return;
-  if (t - UNI.last < 33) return;            // 30 images/s suffisent : léger pour le téléphone
-  UNI.last = t;
-  var c = UNI.cv.getContext('2d'), d = UNI.d;
-  c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, innerWidth, innerHeight);
-  UNI.parts.forEach(function(p){
-    p.x += p.vx + Math.sin(t / 2400 + p.ph) * .15; p.y += p.vy;
-    if (p.y < -10) { p.y = innerHeight + 10; p.x = Math.random() * innerWidth; }
-    if (p.x < -10) p.x = innerWidth + 10; if (p.x > innerWidth + 10) p.x = -10;
-    var a = p.a * (.6 + .4 * Math.sin(t / 700 + p.ph));
-    c.beginPath(); c.fillStyle = 'rgba(170,220,255,' + a.toFixed(3) + ')'; c.shadowColor = 'rgba(120,200,255,.9)'; c.shadowBlur = p.r * 4;
-    c.arc(p.x, p.y, p.r, 0, 6.283); c.fill();
-  });
-}
-function toggleUni(){
-  // passage entre les deux univers : une onde qui part du bouton
-  var b = document.getElementById('uniBtn'), r = b ? b.getBoundingClientRect() : {left: innerWidth / 2, top: 30, width: 0, height: 0};
-  var w = document.createElement('div'); w.className = 'uni-wave' + (uniOn() ? ' back' : '');
-  w.style.setProperty('--x', (r.left + r.width / 2) + 'px'); w.style.setProperty('--y', (r.top + r.height / 2) + 'px');
-  document.body.appendChild(w);
-  setTimeout(function(){ FUN.uni = uniOn() ? '' : 'ombre'; saveFun(); applyUni(); toast(uniOn() ? 'Bienvenue dans l\'Univers Ombre' : 'Retour à l\'univers normal'); }, 380);
-  setTimeout(function(){ w.remove(); }, 1100);
-}
-
 function applyLook(){
-  try { applyUni(); } catch(e) {}
+  FUN.uni = ''; var ul_ = document.getElementById('uniLayer'); if (ul_) ul_.remove(); document.documentElement.classList.remove('uni2');
   var hn = $('hdrName');
   if (hn && !document.documentElement.classList.contains('desktop')) hn.textContent = TAB_TITLE[tab] || 'FLIXORA';
   FUN.theme = 'rouge'; FUN.fx = {}; FUN.avatar = 'logo';
