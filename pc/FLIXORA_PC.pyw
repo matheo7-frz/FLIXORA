@@ -2587,7 +2587,7 @@ class Library:
             n = se["n"]
             pid = "%sz%d" % (sid, n)
             path = None
-            pat = re.compile(r"^(?:saison|season|s)\s*0*%d$" % n, re.I)
+            pat = re.compile(r"^(?:saison|season|s)?\s*[-_ ]?\s*0*%d$" % n, re.I)      # « 1.jpg », « Saison 1.jpg », « S01.png »…
             for d in dirs:
                 try:
                     names = os.listdir(d)
