@@ -526,7 +526,7 @@ public class PlayerActivity extends Activity {
             h.postDelayed(new Runnable() { public void run() {
                 if (isFinishing()) return;
                 if (c == 403) {
-                    centerMsg.setText("Ton téléphone n'est plus relié au PC (le code a changé).\nVa dans Ma FLIXORA → Réglages → Relier.");
+                    centerMsg.setText("Ton téléphone n'est plus relié au PC (le code a changé).\nVa dans Mon profil → Réglages → Relier.");
                     centerMsg.setVisibility(View.VISIBLE);
                     showControls(true);
                     return;

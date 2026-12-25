@@ -450,7 +450,7 @@ def shop_add(src, name, price, coll, desc="", kind="f"):
     os.makedirs(SHOP_DIR, exist_ok=True)
     iid = "%x" % int(time.time() * 1000)
     dst = os.path.join(SHOP_DIR, iid + ".img")
-    mime = shop_effect(src, dst) if kind == "p" else shop_cutout(src, dst)
+    mime = shop_effect(src, dst) if kind in ("p", "b") else shop_cutout(src, dst)     # bannière : image gardée telle quelle
     extra = {}
     if kind == "p":
         try:   # fond noir (pas de transparence, ex. image de Gemini) : le noir sera enlevé à l'affichage ; image fixe : animée par l'appli
@@ -9504,7 +9504,7 @@ def run_gui():
     krow = tk.Frame(sform, bg=PANEL)
     krow.grid(row=0, column=1, sticky="w", pady=(0, 4))
     slabel(0, "Type")
-    for val, txt in (("f", "Cadre de photo"), ("p", "Effet de profil")):
+    for val, txt in (("f", "Cadre de photo"), ("p", "Effet de profil"), ("b", "Bannière")):
         tk.Radiobutton(krow, text=txt, value=val, variable=s_kind, bg=PANEL, fg=TXT, selectcolor=PANEL2, activebackground=PANEL,
                        activeforeground=TXT, font=(F, 10), command=lambda: shop_state["src"] and show_prev(shop_state["src"])).pack(side="left", padx=(0, 14))
     slabel(1, "Nom"); sentry(1, s_name)
@@ -9531,6 +9531,23 @@ def run_gui():
             from PIL import Image as _I, ImageTk as _IT
             tmp = os.path.join(SHOP_DIR, "_apercu.img")
             os.makedirs(SHOP_DIR, exist_ok=True)
+            if s_kind.get() == "b":
+                # bannière : aperçu large avec la photo de profil par-dessus, comme dans l'appli
+                shop_effect(path, tmp)
+                im = _I.open(tmp).convert("RGBA")
+                bw, bh = 320, 125
+                r_ = max(bw / im.width, bh / im.height)
+                im = im.resize((max(1, int(im.width * r_)), max(1, int(im.height * r_))), _I.LANCZOS)
+                im = im.crop(((im.width - bw) // 2, (im.height - bh) // 2, (im.width - bw) // 2 + bw, (im.height - bh) // 2 + bh))
+                bgim = _I.new("RGBA", (bw, 200), (24, 24, 28, 255))
+                bgim.paste(im, (0, 0))
+                from PIL import ImageDraw as _D
+                _D.Draw(bgim).ellipse([18, 90, 18 + 80, 170], fill=(90, 90, 110, 255), outline=(24, 24, 28, 255), width=5)
+                ph = _IT.PhotoImage(bgim)
+                prev_lbl.configure(image=ph, text="", width=bw, height=200)
+                prev_lbl._ph = ph
+                s_msg.configure(text="Aperçu : la bannière en haut du profil (le rond gris = la photo).", fg=DIM)
+                return
             if s_kind.get() == "p":
                 shop_effect(path, tmp)
             else:
@@ -9628,7 +9645,7 @@ def run_gui():
             info = tk.Frame(r, bg=PANEL)
             info.pack(side="left", fill="x", expand=True)
             tk.Label(info, text=it["n"], fg=TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w")
-            tk.Label(info, text="%s  ·  Case %s  ·  %s tickets" % ("Effet de profil" if it.get("k") == "p" else "Cadre", it["c"], it["p"]),
+            tk.Label(info, text="%s  ·  Case %s  ·  %s tickets" % ({"p": "Effet de profil", "b": "Bannière"}.get(it.get("k"), "Cadre"), it["c"], it["p"]),
                      fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
 
             def ask_price(it=it):

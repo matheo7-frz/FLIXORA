@@ -107,7 +107,7 @@ public class MainActivity extends Activity {
         }
     }
 
-    static final int PICK_VIDEOS = 7, PICK_AVATAR = 8, PICK_BANNER = 9, PICK_POSTER = 10;
+    static final int PICK_VIDEOS = 7, PICK_AVATAR = 8, PICK_BANNER = 9, PICK_POSTER = 10, PICK_VOICE = 11;
 
     void say(final String msg) {
         runOnUiThread(new Runnable() { public void run() { Toast.makeText(MainActivity.this, msg, Toast.LENGTH_SHORT).show(); } });
@@ -122,6 +122,12 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int requestCode, int resultCode, Intent data) {
         super.onActivityResult(requestCode, resultCode, data);
+        if (requestCode == PICK_VOICE) {        // recherche à la voix : on met ce qui a été dit dans la recherche
+            if (resultCode != RESULT_OK || data == null) return;
+            java.util.ArrayList<String> r = data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+            if (r != null && !r.isEmpty()) js("window.onVoice && onVoice(" + JSONObject.quote(r.get(0)) + ")");
+            return;
+        }
         if (requestCode == PICK_AVATAR || requestCode == PICK_BANNER) {
             if (resultCode != RESULT_OK || data == null || data.getData() == null) return;
             final boolean banner = requestCode == PICK_BANNER;
@@ -301,6 +307,24 @@ public class MainActivity extends Activity {
 
     /** Fonctions appelées par l'interface (index.html) */
     class Bridge {
+        @JavascriptInterface
+        public boolean canVoice() {
+            try {
+                return !getPackageManager().queryIntentActivities(new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH), 0).isEmpty();
+            } catch (Exception e) { return false; }
+        }
+        @JavascriptInterface
+        public void voiceSearch() {
+            ui.post(new Runnable() { public void run() {
+                Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+                i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+                i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "fr-FR");
+                i.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, "Dis le titre d'un film ou d'une série");
+                i.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+                try { startActivityForResult(i, PICK_VOICE); }
+                catch (Exception e) { js("window.toast && toast('La recherche à la voix n\\'est pas disponible sur ce téléphone')"); }
+            } });
+        }
         @JavascriptInterface
         public String startOpen() { String o = pendingOpen; pendingOpen = ""; return o; }
 
