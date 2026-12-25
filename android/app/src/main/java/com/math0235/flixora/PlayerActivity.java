@@ -1435,7 +1435,7 @@ public class PlayerActivity extends Activity {
     void showSpeed() {
         LinearLayout list = openPanel("Vitesse de lecture");
         if (Build.VERSION.SDK_INT < 23) { list.addView(label("Pas disponible sur ce téléphone.", 14, false)); return; }
-        float[] speeds = {0.5f, 0.75f, 1f, 1.25f, 1.5f};
+        float[] speeds = {0.5f, 0.75f, 1f, 1.25f, 1.5f, 2f};
         for (final float s : speeds) {
             choice(list, fmtSpeed(s) + "×" + (s == 1f ? " (normale)" : ""), s == speed, new View.OnClickListener() {
                 public void onClick(View v) { speed = s; applySpeed(); closePanel(); }

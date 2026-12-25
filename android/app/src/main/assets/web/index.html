@@ -1721,6 +1721,18 @@ html.desktop .mood-card{padding:20px;gap:22px;max-width:900px}
 .yr-r span img{width:100%;height:100%;object-fit:cover}.yr-r span .ph{position:absolute;inset:0;font-size:11px}
 .yr-r small{margin-top:8px;font-size:9.5px;letter-spacing:.8px;text-transform:uppercase;opacity:.7}.yr-r b{font-size:13px;font-weight:900;line-height:1.2}
 html.desktop .yr{padding:28px 32px;margin-top:34px}html.desktop .yr h3{font-size:64px}html.desktop .yr-n{grid-template-columns:repeat(4,1fr)}html.desktop .yr-r{flex-basis:150px}
+
+/* ===== passe 4 ===== */
+.plan{display:flex;align-items:center;gap:12px;margin:12px 0 4px;padding:12px 14px;border-radius:14px;background:#141414;border:1px solid #ffffff1c}
+.plan>span{flex:0 0 42px;height:42px;border-radius:50%;display:flex;align-items:center;justify-content:center;border:1.5px solid #ffffff40}
+.plan>span svg{width:20px;height:20px;fill:#fff}
+.plan b{display:block;font-size:15px;font-weight:900}.plan small{color:#a5a5a5;font-size:12.5px}
+.plan.done>span{background:#fff}.plan.done>span svg{fill:#000}
+.plan-r{border:0!important;background:conic-gradient(#fff calc(var(--p)*1%),#ffffff22 0)}
+.plan-r em{width:34px;height:34px;border-radius:50%;background:#141414;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:10.5px;font-weight:900}
+.skind .ssort{margin-left:auto;display:flex;align-items:center;gap:6px}
+.skind .ssort svg{width:16px;height:16px}
+.skind .ssort.on{background:#fff;color:#000}
 </style>
 </head>
 <body>
@@ -1974,6 +1986,8 @@ var WebPlayer = (function(){
     eps: SVG('<rect x="3" y="9" width="14" height="11" rx="1.5" ' + S2 + '/><path d="M6 6h14v10.5M9 3h12.5" ' + S2 + '/>'),
     subs: SVG('<path d="M3 4.5h18V17H10l-3.5 3.5V17H3zM6.5 9h5M14 9h3.5M6.5 12.8h3M12 12.8h5.5" ' + S2 + '/>'),
     speed: SVG('<path d="M4.6 17.7A9.5 9.5 0 1 1 19.4 17.7" ' + S2 + '/><path d="M12 13.5 16.5 8.5" ' + S2 + '/><circle cx="12" cy="13.5" r="1.6" fill="#fff"/>'),
+    pip: SVG('<rect x="2.5" y="4.5" width="19" height="15" rx="2" ' + S2 + '/><rect x="12" y="12" width="7" height="5" rx="1" fill="#fff"/>'),
+    moon: SVG('<path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z" ' + S2 + '/>'),
     full: SVG('<path d="M3.5 9V3.5H9M15 3.5h5.5V9M3.5 15v5.5H9M15 20.5h5.5V15" ' + S2 + '/>'),
     back: SVG('<path d="M4 12h16.5M4 12l6.5-6.5M4 12l6.5 6.5" ' + S2 + '/>')
   };
@@ -1988,14 +2002,14 @@ var WebPlayer = (function(){
       '<span class="wp-vol"><button id="wpVol">' + I.vol + '</button><input type="range" id="wpVr" min="0" max="1" step="0.05" value="1"></span>' +
       '<div class="wp-title" id="wpTitle"></div>' +
       '<button id="wpNext">' + I.next + '</button><button id="wpEps">' + I.eps + '</button><button id="wpSubs">' + I.subs + '</button>' +
-      '<button id="wpQ" class="wp-qb">HD</button><button id="wpSpeed">' + I.speed + '</button><button id="wpFull">' + I.full + '</button></div></div></div>' +
+      '<button id="wpQ" class="wp-qb">HD</button><button id="wpSpeed" title="Vitesse et minuterie">' + I.speed + '</button>' + (document.pictureInPictureEnabled ? '<button id="wpPip" title="Mini-fenêtre">' + I.pip + '</button>' : '') + '<button id="wpFull">' + I.full + '</button></div></div></div>' +
       '<div class="wp-next" id="wpNx"><button class="wp-cred" id="wpCred">Regarder le générique</button><button class="wp-nbtn" id="wpNb"><i id="wpNfill"></i><span>' + I.play.replace('#fff', '#000') + 'Épisode suivant</span></button></div>' +
       '<div class="wp-panel" id="wpP"></div>';
     document.body.appendChild(el);
     v = $('wpv');
     $('wpBack').onclick = close; $('wpPlay').onclick = toggle; $('wpB').onclick = function(){ seek(-10); }; $('wpF').onclick = function(){ seek(10); };
     $('wpVol').onclick = function(){ v.muted = !v.muted; volIcon(); }; $('wpVr').oninput = function(){ v.volume = this.value; v.muted = false; volIcon(); };
-    $('wpNext').onclick = playNext; $('wpEps').onclick = episodes; $('wpSubs').onclick = subs; $('wpSpeed').onclick = speed; $('wpQ').onclick = quality; applyBright(); $('wpFull').onclick = full;
+    $('wpNext').onclick = playNext; $('wpEps').onclick = episodes; $('wpSubs').onclick = subs; $('wpSpeed').onclick = speed; if ($('wpPip')) $('wpPip').onclick = pip; $('wpQ').onclick = quality; applyBright(); $('wpFull').onclick = full;
     $('wpCred').onclick = function(){ credits = true; hideNext(); }; $('wpNb').onclick = playNext;
     (function(){
       var bar = $('wps'), dragging = false;
@@ -2163,6 +2177,7 @@ var WebPlayer = (function(){
   function hideNext(){ nextShown = false; clearTimeout(showNext.t); $('wpNx').classList.remove('on'); }
   function ended(){ if (trailerMode) { close(); return; }
     if (cur) App.saveProgress(cur, item.id, D() * 1000, D() * 1000);
+    if (sleepEnd) { sleepEnd = false; close(); toast('Bonne nuit 🌙'); return; }
     if (isFilm()) { endNo = false; if (!endOn) showEnd(); if (endOn) return; }
     if (nextEp) playNext(); else close(); }
   function findVideo(id){
@@ -2238,9 +2253,28 @@ var WebPlayer = (function(){
     if (!tt.length) h += '<p>Cette vidéo n\'a pas de sous-titres lisibles ici.</p>';
     panel('Audio et sous-titres', h);
   }
+  var sleepAt = 0, sleepEnd = false;
+  function pip(){
+    try { if (document.pictureInPictureElement) document.exitPictureInPicture(); else v.requestPictureInPicture().then(function(){ hint('Mini-fenêtre'); }).catch(function(){ hint('Mini-fenêtre impossible ici'); }); } catch(e) {}
+  }
+  function setSleep(m){
+    sleepEnd = m === -1; sleepAt = m > 0 ? Date.now() + m * 60000 : 0; panel();
+    hint(m === 0 ? 'Minuterie arrêtée' : m === -1 ? 'Arrêt à la fin' : 'Arrêt dans ' + m + ' min');
+  }
+  function sleepNow(){
+    sleepAt = 0; sleepEnd = false; v.pause(); save();
+    msg('Bonne nuit 🌙\nLa minuterie a mis en pause. Clique pour reprendre.');
+    $('wpm').style.cursor = 'pointer'; $('wpm').onclick = function(){ $('wpm').onclick = null; $('wpm').style.cursor = ''; msg(''); v.play(); };
+  }
+  setInterval(function(){ if (sleepAt && Date.now() >= sleepAt && v && !v.paused) sleepNow(); }, 5000);
   function speed(){
-    var h = ''; [0.5, 0.75, 1, 1.25, 1.5].forEach(function(s){ h += '<button class="' + (v.playbackRate === s ? 'on' : '') + '" onclick="WebPlayer.rate(' + s + ')">' + String(s).replace('.', ',') + '×' + (s === 1 ? ' (normale)' : '') + '</button>'; });
-    panel('Vitesse de lecture', h);
+    var h = ''; [0.5, 0.75, 1, 1.25, 1.5, 2].forEach(function(s){ h += '<button class="' + (v.playbackRate === s ? 'on' : '') + '" onclick="WebPlayer.rate(' + s + ')">' + String(s).replace('.', ',') + '×' + (s === 1 ? ' (normale)' : '') + '</button>'; });
+    var left = sleepAt ? Math.max(1, Math.round((sleepAt - Date.now()) / 60000)) : 0;
+    h += '<div class="wp-ps">🌙 Minuterie' + (left ? ' · encore ' + left + ' min' : sleepEnd ? ' · à la fin' : '') + '</div>';
+    [[0, 'Désactivée'], [-1, isFilm() ? 'À la fin du film' : 'À la fin de l\'épisode'], [15, '15 minutes'], [30, '30 minutes'], [45, '45 minutes'], [60, '1 heure']].forEach(function(x){
+      var on = x[0] === 0 ? !sleepAt && !sleepEnd : x[0] === -1 ? sleepEnd : false;
+      h += '<button class="' + (on ? 'on' : '') + '" onclick="WebPlayer.sleep(' + x[0] + ')">' + x[1] + '</button>'; });
+    panel('Vitesse et minuterie', h);
   }
   function key(e){
     if (!el || !el.classList.contains('on')) return;
@@ -2256,6 +2290,7 @@ var WebPlayer = (function(){
   }
   return {open: open, trailer: trailer, close: close, isOpen: function(){ return el && el.classList.contains('on'); },
     go: function(id){ panel(); open(id); }, q: setQ, bright: function(){ try { localStorage.flxBright = localStorage.flxBright === '1' ? '0' : '1'; } catch(e) {} applyBright(); quality(); }, rate: function(s){ v.playbackRate = s; panel(); hint('Vitesse ' + String(s).replace('.', ',') + '×'); },
+    sleep: setSleep,
     sub: function(i){ var tt = v.textTracks || []; for (var j = 0; j < tt.length; j++) tt[j].mode = j === i ? 'showing' : 'hidden'; panel(); }};
 })();
 
@@ -2471,6 +2506,28 @@ function allGenres(){
   var g = {};
   S.items.forEach(function(it){ genresOf(it).forEach(function(x){ g[x] = (g[x] || 0) + 1; }); });
   return Object.keys(g).sort(function(a, b){ return g[b] - g[a]; });
+}
+/* « Fini à 22:41 » et « Il te reste 6 h pour finir la série » (mieux que Netflix et Prime) */
+function hm(m){ m = Math.max(1, Math.round(m)); return m >= 60 ? Math.floor(m / 60) + ' h' + (m % 60 ? ' ' + (m % 60 < 10 ? '0' : '') + (m % 60) : '') : m + ' min'; }
+function clockIn(m){ var d = new Date(Date.now() + m * 60000); return d.getHours() + ':' + (d.getMinutes() < 10 ? '0' : '') + d.getMinutes(); }
+function planBox(it, r){
+  if (!r) return '';
+  if (it.type !== 'serie') {
+    var p = prog(it.id), tot = p && p.d ? p.d / 60000 : (it.minutes || 0); if (!tot) return '';
+    var left = p && p.p && !p.w ? tot - p.p / 60000 : tot; if (left < 1) return '';
+    return '<div class="plan"><span>' + IC.play + '</span><div><b>Fini à ' + clockIn(left) + '</b><small>si tu lances maintenant · ' + (left < tot - 1 ? 'reste ' : '') + hm(left) + '</small></div></div>';
+  }
+  var eps = it.videos || [], seen = 0, known = [], leftM = 0, leftN = 0;
+  eps.forEach(function(v){ var p = prog(v.id); if (p && p.d) known.push(p.d / 60000); if (p && p.w) seen++; });
+  if (!eps.length) return '';
+  var avg = known.length ? known.reduce(function(a, b){ return a + b; }, 0) / known.length : 0;
+  eps.forEach(function(v){ var p = prog(v.id); if (p && p.w) return; leftN++; leftM += p && p.d ? (p.d - (p.p || 0)) / 60000 : avg; });
+  var pc = Math.round(seen * 100 / eps.length);
+  if (!seen && !known.length) return '<div class="plan"><span>' + IC.play + '</span><div><b>' + eps.length + ' épisode' + (eps.length > 1 ? 's' : '') + ' à découvrir</b><small>Lance le premier pour commencer</small></div></div>';
+  if (!leftN) return '<div class="plan done"><span>' + IC.ok + '</span><div><b>Série terminée !</b><small>Tu as vu les ' + eps.length + ' épisodes</small></div></div>';
+  var days = avg && leftM ? Math.max(1, Math.ceil(leftM / 60)) : 0;
+  return '<div class="plan"><span class="plan-r" style="--p:' + pc + '"><em>' + pc + '%</em></span><div><b>' + seen + ' / ' + eps.length + ' épisodes vus</b>' +
+    '<small>' + (avg ? 'Il te reste environ ' + hm(leftM) + ' pour finir' + (days > 1 ? ' · ' + days + ' jours à 1 h par jour' : ' · fini à ' + clockIn(leftM)) : leftN + ' épisode' + (leftN > 1 ? 's' : '') + ' restant' + (leftN > 1 ? 's' : '')) + '</small></div></div>';
 }
 function duration(it){
   if (it.type === 'serie') { var n = (it.seasons || []).length; return n + ' saison' + (n > 1 ? 's' : ''); }
@@ -3020,11 +3077,21 @@ function addRecent(q){
 function clearRecents(){ try { localStorage.removeItem('flx_recent'); } catch(e) {} doSearch(); }
 function setQuery(q){ query = q; var i = $('q'); if (i) i.value = q; doSearch(); addRecent(q); }
 function setKind(k){ sKind = sKind === k ? '' : k; doSearch(); }
+var sSort = 0, SSORT = ['Pertinence', 'Récents', 'A → Z', 'Année', 'Mieux notés'];
+function setSort(){ sSort = (sSort + 1) % SSORT.length; doSearch(); }
+function applySort(l){
+  if (!sSort) return l; l = l.slice();
+  if (sSort === 1) l.sort(function(a, b){ return (b.added || 0) - (a.added || 0); });
+  else if (sSort === 2) l.sort(function(a, b){ return natCmp(a, b); });
+  else if (sSort === 3) l.sort(function(a, b){ return (b.year || 0) - (a.year || 0) || natCmp(a, b); });
+  else l.sort(function(a, b){ var x = REV[a.id] || {}, y = REV[b.id] || {}; return (y.n ? y.s : -1) - (x.n ? x.s : -1) || natCmp(a, b); });
+  return l;
+}
 function searchPage(){
   return '<div class="page-top"></div><div class="searchbar">' + IC.search + '<input id="q" placeholder="Rechercher des séries, films…" value="' + esc(query) + '" oninput="query=this.value;doSearch();clearTimeout(recentT);recentT=setTimeout(function(){addRecent(query)},1800)">' +
     '<button class="sclear" onclick="setQuery(\'\');$(\'q\').focus()" aria-label="Effacer">' + IC.close + '</button>' +
     (voiceOk() ? '<button class="smic" onclick="voiceSearch()" aria-label="Chercher en parlant">' + MIC + '</button>' : '') + '</div>' +
-    '<div class="skind"><button data-k="film" onclick="setKind(\'film\')">Films</button><button data-k="serie" onclick="setKind(\'serie\')">Séries</button></div><div id="sres"></div>';
+    '<div class="skind"><button data-k="film" onclick="setKind(\'film\')">Films</button><button data-k="serie" onclick="setKind(\'serie\')">Séries</button><button class="ssort" onclick="setSort()">' + SORTIC + '<span id="ssortL">' + SSORT[sSort] + '</span></button></div><div id="sres"></div>';
 }
 function allGenres(){
   var c = {};
@@ -3089,7 +3156,8 @@ function doSearch(){
   var box = $('sres'); if (!box) return;
   var qc = String(query || '').trim();
   if (SECRET[qc]) { box.innerHTML = secretPage(qc); var sc0 = document.querySelector('.sclear'); if (sc0) sc0.style.visibility = 'visible'; return; }
-  document.querySelectorAll('.skind button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-k') === sKind); });
+  document.querySelectorAll('.skind button[data-k]').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-k') === sKind); });
+  var ssl = $('ssortL'); if (ssl) { ssl.textContent = SSORT[sSort]; ssl.parentNode.classList.toggle('on', !!sSort); }
   var sc = document.querySelector('.sclear'); if (sc) sc.style.visibility = query ? 'visible' : 'hidden';
   var pool = S.items.filter(function(it){ return !sKind || (sKind === 'serie' ? it.type === 'serie' : it.type !== 'serie'); });
   var q = norm(query);
@@ -3107,7 +3175,7 @@ function doSearch(){
     if (fresh.length > 3) h += '<div class="srow-t">Ajoutés récemment</div><div class="s-rail">' + fresh.map(function(it, k){
       return '<button class="s-rk" onclick="openDetail(\'' + it.id + '\')"><em>' + (k + 1) + '</em><span>' + art(it.id, it.title) + '</span></button>'; }).join('') + '</div>';
     h += '<div class="srow-t">' + (sKind === 'serie' ? 'Toutes les séries' : sKind === 'film' ? 'Tous les films' : 'Tout le catalogue') + ' <small>(' + pool.length + ')</small></div>' +
-      '<div class="grid s-grid">' + sorted(pool).map(function(it){ return tile(it); }).join('') + '</div>';
+      '<div class="grid s-grid">' + (sSort ? applySort(pool) : sorted(pool)).map(function(it){ return tile(it); }).join('') + '</div>';
     box.innerHTML = h;
     return;
   }
@@ -3133,8 +3201,9 @@ function doSearch(){
     box.innerHTML = emptyBox(IC.search || '', 'Aucun résultat pour « ' + esc(query) + ' »', 'Essaie un autre titre, un genre (Action, Comédie…), une année, ou dis-le au micro.');
     return;
   }
+  if (sSort) res = applySort(res);
   var best = res[0], h2 = '';
-  if (!year && searchScore(best, words, q) >= 200) {
+  if (!year && !sSort && searchScore(best, words, q) >= 200) {
     var g = genresOf(best).slice(0, 3);
     h2 += '<div class="sbest" onclick="openDetail(\'' + best.id + '\')"><div class="sb-img">' + art(best.id, best.title) + '</div><div class="sb-t"><small>Meilleur résultat</small><b>' + esc(best.title) + '</b>' +
       '<span>' + (best.type === 'serie' ? 'Série' : 'Film') + (best.year ? ' · ' + best.year : '') + (g.length ? ' · ' + g.map(esc).join(', ') : '') + scoreBadge(best.id) + '</span>' +
@@ -3316,7 +3385,7 @@ function detailHtml(id){
     var downloading = sync.running && it.videos.some(function(v){ return v.id === sync.id; });
     h += '<button class="btn grey wide" onclick="dlItem(\'' + it.id + '\')">' + IC.dl + (downloading ? 'Téléchargement…' : (it.type === 'serie' ? 'Télécharger la série' : 'Télécharger')) + '</button>';
   }
-  h += '</div>';
+  h += '</div>' + planBox(it, r);
   if (it.desc) h += '<p class="d-desc">' + esc(it.desc) + '</p>';
   if (genresOf(it).length) h += '<p class="d-genre">Genres : ' + genresOf(it).map(esc).join(', ') + '</p>';
   h += '<div class="acts">';
