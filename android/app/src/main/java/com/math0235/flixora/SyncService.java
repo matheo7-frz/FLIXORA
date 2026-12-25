@@ -394,7 +394,10 @@ public class SyncService extends Service {
             JSONArray seasons = it.optJSONArray("seasons");
             if (seasons == null) continue;
             for (int s = 0; s < seasons.length(); s++) {
-                JSONArray eps = seasons.optJSONObject(s).optJSONArray("episodes");
+                JSONObject so = seasons.optJSONObject(s);
+                if (so.optString("iid").length() > 0 && so.optString("img").length() > 0)
+                    imgs.add(new String[]{so.optString("iid"), so.optString("img")});      // affiche de la saison
+                JSONArray eps = so.optJSONArray("episodes");
                 if (eps == null) continue;
                 for (int e = 0; e < eps.length(); e++) {
                     JSONObject ep = eps.optJSONObject(e);

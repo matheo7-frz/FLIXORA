@@ -1708,7 +1708,7 @@ if (window.DESKTOP && !window.App) (function(){
       var imgs = {};
       (cat.items || []).forEach(function(it){
         if (it.img) imgs[it.id] = imgUrl(it.id, it.img);
-        (it.seasons || []).forEach(function(s){ (s.episodes || []).forEach(function(e){ if (e.img) imgs[e.id] = imgUrl(e.id, e.img); }); });
+        (it.seasons || []).forEach(function(s){ if (s.iid && s.img) imgs[s.iid] = imgUrl(s.iid, s.img); (s.episodes || []).forEach(function(e){ if (e.img) imgs[e.id] = imgUrl(e.id, e.img); }); });
       });
       return JSON.stringify({items: cat.items || [], pcName: DESKTOP.name, local: {}, imgs: imgs, progress: progress,
         ignored: [], host: '127.0.0.1:8787', code: CODE, auto: false, remote: true, metered: false});
@@ -2160,8 +2160,23 @@ function imgRetry(im){       // affiche ratée (réseau, PC occupé) : on réess
   if (n === 2) src = src.replace(/&w=\d+/, '');
   setTimeout(function(){ if (im.isConnected) im.src = src + '&r=' + (n + 1); }, 800 + n * 1500);
 }
+/* affiche de la saison : la saison choisie dans la fiche, sinon celle où on en est (comme Netflix) */
+function seasonNow(it){
+  if (!it || it.type !== 'serie' || !(it.seasons || []).length) return null;
+  if (curSeason[it.id] != null) return curSeason[it.id];
+  var r = resumeOf(it); if (!r || !r.started) return null;
+  var v = it.videos.filter(function(x){ return x.id === r.vid; })[0];
+  return v ? v._season : null;
+}
+function posterSrc(id){
+  var it = SERIES_BY_ID[id];
+  if (it) { var n = seasonNow(it); if (n != null) { var se = it.seasons.filter(function(s){ return s.n === n; })[0]; if (se && se.iid && S.imgs[se.iid]) return S.imgs[se.iid]; } }
+  return S.imgs[id];
+}
+var SERIES_BY_ID = {};
+function indexSeries(){ SERIES_BY_ID = {}; (S.items || []).forEach(function(it){ if (it.type === 'serie' && (it.seasons || []).some(function(s){ return s.iid; })) SERIES_BY_ID[it.id] = it; }); }
 function art(id, title, fallbackId){
-  var src = S.imgs[id] || (fallbackId && S.imgs[fallbackId]);
+  var src = posterSrc(id) || (fallbackId && S.imgs[fallbackId]);
   if (src) {
     if (/\/img\//.test(src) && src.indexOf('?') > 0 && src.indexOf('flixora.local') < 0 && src.indexOf('&w=') < 0) src += '&w=' + (document.documentElement.classList.contains('desktop') ? 420 : 300);
     return '<img ' + (IMGOK[src] ? '' : 'loading="lazy" ') + 'decoding="async" src="' + esc(src) + '" onload="IMGOK[this.getAttribute(\'src\')]=1" onerror="imgRetry(this)" alt="">';
@@ -2180,6 +2195,7 @@ function load(){
     (it.trailers || []).forEach(function(t){ t.u = trUrl(t.u); });
   });
   S.items = dedupeItems(S.items);
+  indexSeries();
 }
 /* même titre deux fois (deux dossiers, une copie…) : on n'en montre qu'un, celui qui a le plus d'épisodes et les plus récents */
 function dedupeItems(list){
@@ -3124,7 +3140,7 @@ function openDetail(id){
 function detailHtml(id){
   var it = findItem(id); if (!it) return '';
   var r = resumeOf(it), st = itemLocalState(it);
-  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="d-hero" data-id="' + esc(it.id) + '">' + (S.imgs[it.id] ? '<img class="d-blur" src="' + esc(S.imgs[it.id]) + '" alt="">' : '') + art(it.id, it.title) + trailerBg(it) + '</div><div class="d-body">';
+  var h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="d-hero" data-id="' + esc(it.id) + '" data-p="' + esc(posterSrc(it.id) || '') + '">' + (posterSrc(it.id) ? '<img class="d-blur" src="' + esc(posterSrc(it.id)) + '" alt="">' : '') + art(it.id, it.title) + trailerBg(it) + '</div><div class="d-body">';
   h += '<div class="d-kind"><img src="logo.png">' + (it.type === 'serie' ? 'SÉRIE' : 'FILM') + '</div>';
   h += '<h2>' + esc(it.title) + '</h2><div class="d-meta">' + (isNew(it) ? '<span class="match">Nouveau</span>' : '') +
     (it.year ? '<span>' + it.year + '</span>' : '') + (it.rating ? '<span class="age">' + esc(it.rating) + '</span>' : '') +
@@ -5069,7 +5085,7 @@ function refreshSheet(){
   if (top_.type === 'detail' && top_._drawn && sh) {
     // fiche d'un film : on garde l'image et la bande-annonce telles quelles (plus de saut quand on touche un bouton)
     var oldHero = sh.querySelector('.d-hero');
-    if (oldHero && oldHero.getAttribute('data-id') === top_.id) {
+    if (oldHero && oldHero.getAttribute('data-id') === top_.id && oldHero.getAttribute('data-p') === (posterSrc(top_.id) || '')) {
       var tmp = document.createElement('div'); tmp.innerHTML = detailHtml(top_.id);
       var nh = tmp.querySelector('.d-hero');
       if (nh) {

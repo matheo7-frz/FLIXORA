@@ -2570,6 +2570,68 @@ class Library:
         item["auto"] = True
         return item
 
+    def _season_images(self, sid, seasons, first_video, trailers):
+        """une affiche par saison (comme Netflix) : ton image d'abord (« Saison 2.jpg », ou une image dans le
+        dossier « Saison 2 »), sinon l'affiche officielle de la saison (iTunes), gardée sur le PC"""
+        exts = (".jpg", ".jpeg", ".png", ".webp")
+        dirs = []
+        if first_video and os.path.isfile(str(first_video)):
+            d1 = os.path.dirname(first_video)
+            dirs = [d1, os.path.dirname(d1)]
+        web = {}
+        for t in trailers:
+            m = re.match(r"Saison (\d+)", t.get("t") or "")
+            if m and t.get("img"):
+                web[int(m.group(1))] = t["img"]
+        for se in seasons:
+            n = se["n"]
+            pid = "%sz%d" % (sid, n)
+            path = None
+            pat = re.compile(r"^(?:saison|season|s)\s*0*%d$" % n, re.I)
+            for d in dirs:
+                try:
+                    names = os.listdir(d)
+                except OSError:
+                    continue
+                for nm in names:
+                    full = os.path.join(d, nm)
+                    stem, ext = os.path.splitext(nm)
+                    if ext.lower() in exts and pat.match(stem.strip()):
+                        path = full
+                        break
+                    if os.path.isdir(full) and pat.match(nm.strip()):
+                        try:
+                            imgs = sorted(x for x in os.listdir(full) if os.path.splitext(x)[1].lower() in exts)
+                        except OSError:
+                            imgs = []
+                        pick = [x for x in imgs if os.path.splitext(x)[0].lower() in POSTER_NAMES] or imgs
+                        if pick:
+                            path = os.path.join(full, pick[0])
+                            break
+                if path:
+                    break
+            if not path and n in web:
+                cached = os.path.join(self.cache_dir, "saison_%s.jpg" % pid)
+                if os.path.isfile(cached) and os.path.getsize(cached) > 1000:
+                    path = cached
+                else:
+                    threading.Thread(target=self._fetch_season_img, args=(web[n], cached), daemon=True).start()
+            if path:
+                se["img"] = self._img(pid, path)
+                se["iid"] = pid
+
+    def _fetch_season_img(self, url, dst):
+        try:
+            req = urllib.request.Request(url, headers={"User-Agent": "FLIXORA"})
+            with urllib.request.urlopen(req, timeout=15) as r:
+                data = r.read(6 * 1024 * 1024)
+            if len(data) > 1000:
+                with open(dst + ".tmp", "wb") as f:
+                    f.write(data)
+                os.replace(dst + ".tmp", dst)
+        except Exception:
+            pass
+
     def _episodes_from_files(self, files, default_season):
         """files: liste de chemins -> {saison: [épisodes]}"""
         seasons = {}
@@ -2602,6 +2664,7 @@ class Library:
         item["img"] = self._img(sid, img_path, first_video, ("serie", title, year))
         item["trailer"] = self.online.trailer("serie", title, year)
         item["trailers"] = self.online.trailers("serie", title, year)
+        self._season_images(sid, out_seasons, first_video, item.get("trailers") or [])
         self._add_info(item, "serie", title, year)
         item["auto"] = not item["img"] or item["img"].startswith("auto")
         # image et vrai nom de chaque épisode (si la série est connue sur internet)
