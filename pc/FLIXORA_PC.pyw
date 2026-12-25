@@ -1241,8 +1241,9 @@ def find_image_in_folder(folder):
         for f in imgs:
             if os.path.splitext(f)[0].lower() == name:
                 return os.path.join(folder, f)
-    if len(imgs) == 1:
-        return os.path.join(folder, imgs[0])
+    if imgs:
+        # n'importe quel nom (« 1.jpg »…) : la plus récente posée dans le dossier = l'affiche
+        return max((os.path.join(folder, f) for f in imgs), key=lambda x: os.path.getmtime(x) if os.path.exists(x) else 0)
     return None
 
 
@@ -2664,7 +2665,6 @@ class Library:
         item["img"] = self._img(sid, img_path, first_video, ("serie", title, year))
         item["trailer"] = self.online.trailer("serie", title, year)
         item["trailers"] = self.online.trailers("serie", title, year)
-        self._season_images(sid, out_seasons, first_video, item.get("trailers") or [])
         self._add_info(item, "serie", title, year)
         item["auto"] = not item["img"] or item["img"].startswith("auto")
         # image et vrai nom de chaque épisode (si la série est connue sur internet)
