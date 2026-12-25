@@ -2294,35 +2294,31 @@ class IntroFinder:
     SUB = 5                         # chaque « note » est découpée en 5 petits bouts (0,05 s)
 
     def signature(self, path):
-        """énergie des graves et des aigus toutes les 0,05 s (on en tire ensuite des « notes »)"""
+        """énergie des graves et des aigus toutes les 0,05 s. Tout le calcul est fait par ffmpeg (rapide, priorité basse,
+        un seul cœur) : avant, Python faisait ce calcul lui-même et ça faisait ramer tout le PC"""
         ff = find_tool("ffmpeg")
         if not ff:
             return None
         import array
-        rate = 4000
+        def env(lp):
+            return "aeval=exprs='abs(val(0))':c=same,lowpass=f=%d,aresample=20,aformat=sample_fmts=flt:sample_rates=20:channel_layouts=mono" % lp
+        # deux façons d'écouter (lissage 12 et 18) : si l'une rate le générique, l'autre le trouve
+        graph = ("[0:a:0]aformat=channel_layouts=mono,aresample=8000,asplit=2[a][b];[a]lowpass=f=400,asplit=2[a1][a2];"
+                 "[b]highpass=f=1500,asplit=2[b1][b2];[a1]" + env(12) + "[l1];[b1]" + env(12) + "[h1];[a2]" + env(18) + "[l2];[b2]" + env(18) + "[h2];"
+                 "[l1][h1][l2][h2]amerge=inputs=4[o]")
+        idle = 0x00000040 if IS_WIN else 0
         try:
-            out = subprocess.run([ff, "-v", "error", "-t", str(self.LOOK), "-i", path, "-vn", "-ac", "1",
-                                  "-ar", str(rate), "-f", "s16le", "-"], capture_output=True, timeout=300,
-                                 creationflags=NO_WINDOW).stdout
+            out = subprocess.run([ff, "-v", "error", "-threads", "1", "-t", str(self.LOOK), "-i", path, "-vn", "-sn",
+                                  "-filter_complex", graph, "-map", "[o]", "-f", "f32le", "-"],
+                                 capture_output=True, timeout=600, creationflags=NO_WINDOW | idle).stdout
         except Exception:
             return None
-        a = array.array("h")
-        a.frombytes(out[: len(out) // 2 * 2])
-        n = int(rate * self.WIN / self.SUB)
-        sub = []
-        for i in range(0, len(a) - n, n):
-            w = a[i:i + n]
-            low = high = 0
-            last = 0
-            for j in range(0, n, 2):                       # graves ≈ moyenne, aigus ≈ différences
-                x = w[j]
-                low += abs(x + last)
-                high += abs(x - last)
-                last = x
-            sub.append((low, high))
+        a = array.array("f")
+        a.frombytes(out[: len(out) // 16 * 16])
+        sub = [(a[i] * 1e6, a[i + 1] * 1e6, a[i + 2] * 1e6, a[i + 3] * 1e6) for i in range(0, len(a) - 3, 4)]
         return sub if len(sub) > 100 else None
 
-    def notes(self, sub, phase=0):
+    def notes(self, sub, phase=0, var=0):
         """« notes » de 0,25 s qui commencent au petit bout n° phase : le son monte ou descend"""
         if not sub:
             return []
@@ -2330,8 +2326,8 @@ class IntroFinder:
         for i in range(phase, len(sub) - k + 1, k):
             lo = hi = 0
             for x in sub[i:i + k]:
-                lo += x[0]
-                hi += x[1]
+                lo += x[var * 2]
+                hi += x[var * 2 + 1]
             win.append((lo, hi))
         if not win:
             return []
@@ -2346,12 +2342,14 @@ class IntroFinder:
 
     def match_sub(self, sa, sb):
         """compare deux épisodes en essayant les 5 décalages fins (le générique ne tombe jamais pile au même quart de seconde)"""
-        a = self.notes(sa, 0)
         best = None
-        for ph in range(self.SUB):
-            m = self.match(a, self.notes(sb, ph))
-            if m and (best is None or m[1] - m[0] > best[1] - best[0]):
-                best = m
+        for var in (0, 1):
+            a = self.notes(sa, 0, var)
+            for ph in range(self.SUB):
+                m = self.match(a, self.notes(sb, ph, var))
+                time.sleep(0.05)                           # laisse respirer le reste du programme
+                if m and (best is None or m[1] - m[0] > best[1] - best[0]):
+                    best = m
         return best
 
     def match(self, a, b):
@@ -2446,18 +2444,39 @@ class IntroFinder:
                 self.save()
                 if found:
                     self.server.event("« Passer le générique » prêt pour %s (%s)" % (it.get("title"), se.get("name") or "saison"))
-                    lib.scan()
+                    self._dirty = True              # le catalogue est remis à jour une seule fois à la fin (pas après chaque saison)
                 return True                                 # une saison à la fois, pour ne pas charger le PC
         return False
 
+    def _pc_busy(self):
+        """quelqu'un regarde, un jeu est lancé, ou la copie 4G tourne : on attend"""
+        try:
+            if GAME["on"] or time.time() - getattr(self.server, "last_stream", 0) < 300:
+                return True
+            lm = getattr(self.server, "light", None)
+            return bool(lm and getattr(lm, "proc", None) and lm.proc.poll() is None)
+        except Exception:
+            return False
+
     def loop(self):
-        time.sleep(60)
+        time.sleep(240)                                   # rien au démarrage : le PC doit rester fluide
+        last_scan = time.time()
         while True:
+            if self._pc_busy():
+                time.sleep(60)
+                continue
             try:
                 busy = self.work()
             except Exception:
                 busy = False
-            time.sleep(5 if busy else 600)
+            if getattr(self, "_dirty", False) and (not busy or time.time() - last_scan > 900):
+                self._dirty = False
+                last_scan = time.time()
+                try:
+                    self.server.library.scan()
+                except Exception:
+                    pass
+            time.sleep(30 if busy else 600)
 
 
 class Library:
@@ -3790,7 +3809,7 @@ class LightMaker:
             tries.append(["-c:v", "h264_qsv", "-preset", "medium", "-global_quality", "25", "-look_ahead", "0"] + rate)
         elif hw == "h264_amf":
             tries.append(["-c:v", "h264_amf", "-quality", "balanced", "-rc", "vbr_peak", "-b:v", "2000k"] + rate)
-        tries.append(["-c:v", "libx264", "-preset", "veryfast", "-crf", "24", "-tune", "film", "-profile:v", "high", "-level", "4.1"] + rate)
+        tries.append(["-c:v", "libx264", "-threads", str(max(2, (os.cpu_count() or 4) // 2)), "-preset", "veryfast", "-crf", "24", "-tune", "film", "-profile:v", "high", "-level", "4.1"] + rate)
         ok = False
         for enc in tries:
             if self._run(head + enc + tail):
