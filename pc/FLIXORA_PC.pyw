@@ -2248,7 +2248,7 @@ class IntroFinder:
     """« Passer l'intro » comme sur Netflix : on écoute le début des épisodes d'une saison
     et on repère le passage qui revient à l'identique (le générique de début)."""
     WIN = 0.25                      # une « note » toutes les 0,25 s
-    LOOK = 360                      # on écoute les 6 premières minutes
+    LOOK = 600                      # on écoute les 10 premières minutes
 
     def __init__(self, server):
         self.server = server
@@ -2265,6 +2265,9 @@ class IntroFinder:
                     self.db = json.load(f)
             except Exception:
                 self.db = {}
+            if self.db.get("_v") != 2:               # nouvelle écoute plus fine : on réessaie les épisodes pas trouvés
+                self.db = {k: v for k, v in self.db.items() if isinstance(v, list)}
+                self.db["_v"] = 2
         return self.db
 
     def save(self):
@@ -2288,8 +2291,10 @@ class IntroFinder:
         v = self.load().get(k) if k else None
         return v if isinstance(v, list) and len(v) == 2 else None
 
+    SUB = 5                         # chaque « note » est découpée en 5 petits bouts (0,05 s)
+
     def signature(self, path):
-        """suite de « notes » : le son monte ou descend, dans les graves et dans les aigus"""
+        """énergie des graves et des aigus toutes les 0,05 s (on en tire ensuite des « notes »)"""
         ff = find_tool("ffmpeg")
         if not ff:
             return None
@@ -2297,14 +2302,14 @@ class IntroFinder:
         rate = 4000
         try:
             out = subprocess.run([ff, "-v", "error", "-t", str(self.LOOK), "-i", path, "-vn", "-ac", "1",
-                                  "-ar", str(rate), "-f", "s16le", "-"], capture_output=True, timeout=180,
+                                  "-ar", str(rate), "-f", "s16le", "-"], capture_output=True, timeout=300,
                                  creationflags=NO_WINDOW).stdout
         except Exception:
             return None
         a = array.array("h")
         a.frombytes(out[: len(out) // 2 * 2])
-        n = int(rate * self.WIN)
-        sig, prev = [], None
+        n = int(rate * self.WIN / self.SUB)
+        sub = []
         for i in range(0, len(a) - n, n):
             w = a[i:i + n]
             low = high = 0
@@ -2314,12 +2319,40 @@ class IntroFinder:
                 low += abs(x + last)
                 high += abs(x - last)
                 last = x
-            cur = (low, high)
-            if prev is not None:
-                sig.append((1 if cur[0] > prev[0] else 0) | (2 if cur[1] > prev[1] else 0) |
-                           (4 if cur[0] + cur[1] < 2000 * n else 0))
-            prev = cur
+            sub.append((low, high))
+        return sub if len(sub) > 100 else None
+
+    def notes(self, sub, phase=0):
+        """« notes » de 0,25 s qui commencent au petit bout n° phase : le son monte ou descend"""
+        if not sub:
+            return []
+        k, win = self.SUB, []
+        for i in range(phase, len(sub) - k + 1, k):
+            lo = hi = 0
+            for x in sub[i:i + k]:
+                lo += x[0]
+                hi += x[1]
+            win.append((lo, hi))
+        if not win:
+            return []
+        tot = sorted(w[0] + w[1] for w in win)
+        quiet = tot[len(tot) // 2] * 0.08           # « silence » par rapport au volume de l'épisode (pas un seuil fixe)
+        sig = []
+        for i in range(1, len(win)):
+            lo, hi = win[i]
+            p0, p1 = win[i - 1]
+            sig.append((1 if lo > p0 else 0) | (2 if hi > p1 else 0) | (4 if lo + hi < quiet else 0))
         return sig
+
+    def match_sub(self, sa, sb):
+        """compare deux épisodes en essayant les 5 décalages fins (le générique ne tombe jamais pile au même quart de seconde)"""
+        a = self.notes(sa, 0)
+        best = None
+        for ph in range(self.SUB):
+            m = self.match(a, self.notes(sb, ph))
+            if m and (best is None or m[1] - m[0] > best[1] - best[0]):
+                best = m
+        return best
 
     def match(self, a, b):
         """le plus long passage commun (≥ 15 s) : (début dans a, fin dans a, début dans b, fin dans b) en secondes"""
@@ -2369,10 +2402,21 @@ class IntroFinder:
         for it in list(lib.catalog.get("items") or []):
             if it.get("type") != "serie":
                 continue
-            for se in it.get("seasons") or []:
+            allse = it.get("seasons") or []
+            for se in allse:
                 eps = [(e["id"], lib.media.get(e["id"])) for e in se.get("episodes") or []]
                 eps = [(v, p) for v, p in eps if p and os.path.isfile(p)]     # seulement PC et clés USB
-                if len(eps) < 2:
+                # quelques épisodes des autres saisons : le générique est souvent le même d'une saison à l'autre
+                far = []
+                for se2 in allse:
+                    if se2 is se:
+                        continue
+                    for e2 in (se2.get("episodes") or [])[:2]:
+                        p2 = lib.media.get(e2["id"])
+                        if p2 and os.path.isfile(p2):
+                            far.append((e2["id"], p2))
+                far = far[:4]
+                if len(eps) < 2 and not (eps and far):
                     continue
                 todo = [(v, p) for v, p in eps if self.key(p) not in db]
                 if not todo:
@@ -2386,18 +2430,22 @@ class IntroFinder:
                         continue
                     res = None
                     others = [x for x in eps[:8] if x[0] != v][:3]
+                    if len(others) < 2:
+                        others += far[:3 - len(others)]
                     mine = sigs.get(v) or self.signature(p)
                     for ov, op in others:
-                        other = sigs.get(ov) or self.signature(op)
+                        if ov not in sigs:
+                            sigs[ov] = self.signature(op)
+                        other = sigs.get(ov)
                         if mine and other:
-                            m = self.match(mine, other)
+                            m = self.match_sub(mine, other)
                             if m and (res is None or m[1] - m[0] > res[1] - res[0]):
                                 res = [m[0], m[1]]
                     db[self.key(p)] = res or "aucune"
                     found += 1 if res else 0
                 self.save()
                 if found:
-                    self.server.event("« Passer l'intro » prêt pour %s (%s)" % (it.get("title"), se.get("name") or "saison"))
+                    self.server.event("« Passer le générique » prêt pour %s (%s)" % (it.get("title"), se.get("name") or "saison"))
                     lib.scan()
                 return True                                 # une saison à la fois, pour ne pas charger le PC
         return False

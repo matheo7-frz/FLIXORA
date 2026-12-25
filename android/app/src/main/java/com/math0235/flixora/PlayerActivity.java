@@ -1836,7 +1836,7 @@ public class PlayerActivity extends Activity {
     void showSkip(double to) {
         skipTo = to;
         if (skipBtn == null) {
-            skipBtn = label("Passer l'intro", 16, true);
+            skipBtn = label("Passer le générique", 16, true);
             skipBtn.setShadowLayer(0, 0, 0, 0);
             skipBtn.setGravity(Gravity.CENTER);
             skipBtn.setPadding(dp(22), dp(12), dp(22), dp(12));

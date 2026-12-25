@@ -2092,7 +2092,7 @@ var WebPlayer = (function(){
     else if (left > 33 && nextShown) hideNext();
     var iv = (curE && !trailerMode) ? curE.intro : null, sk = $('wpSkip');
     if (iv && T() >= iv[0] && T() < iv[1] - 1.5 && !endOn) {
-      if (!sk) { sk = document.createElement('button'); sk.id = 'wpSkip'; sk.className = 'wp-skip'; sk.textContent = "Passer l'intro"; el.appendChild(sk);
+      if (!sk) { sk = document.createElement('button'); sk.id = 'wpSkip'; sk.className = 'wp-skip'; sk.textContent = 'Passer le générique'; el.appendChild(sk);
         sk.onclick = function(e){ e.stopPropagation(); var x = (curE && curE.intro) ? curE.intro[1] : 0; if (x) setT(x); sk.classList.remove('on'); }; }
       sk.classList.add('on');
     } else if (sk) sk.classList.remove('on');
