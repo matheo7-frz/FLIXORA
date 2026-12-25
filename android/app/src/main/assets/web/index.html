@@ -1683,6 +1683,44 @@ html.desktop .sg2{transition:transform .2s}html.desktop .sg2:hover{transform:tra
   .pf-nm{padding-top:2px;width:100%}.pf-bd{justify-content:center}
   .pf-ban{height:150px}
 }
+
+/* ===== passe 3 : mieux que Netflix et Prime ===== */
+.ct-left{display:block;font-style:normal;font-size:11px;color:#aaa;font-weight:600;margin-top:1px}
+.mood{margin:18px 14px 6px;padding:16px;border-radius:20px;background:linear-gradient(135deg,#ffffff12,#ffffff05);border:1px solid #ffffff1c}
+.mood-h b{display:block;font-size:19px;font-weight:900;letter-spacing:-.3px}.mood-h small{color:#9a9a9a;font-size:12.5px}
+.mood-c{display:flex;gap:8px;overflow-x:auto;padding:12px 0 2px;scrollbar-width:none}.mood-c::-webkit-scrollbar{display:none}
+.mood-c button{flex:0 0 auto;display:flex;align-items:center;gap:7px;height:40px;padding:0 14px;border-radius:999px;background:#000;border:1.5px solid #ffffff3a;color:#fff;font-weight:800;font-size:13.5px;transition:all .15s}
+.mood-c button i{font-style:normal;font-size:17px}
+.mood-c button.on{background:#fff;color:#000;border-color:#fff}
+.mood-card{position:relative;overflow:hidden;display:flex;gap:14px;margin-top:14px;padding:14px;border-radius:16px;background:#0b0b0b;border:1px solid #ffffff1a;animation:moodIn .35s ease}
+@keyframes moodIn{from{opacity:0;transform:translateY(10px) scale(.98)}to{opacity:1;transform:none}}
+.mood-card .nw-bg{opacity:.55}
+.mood-po{position:relative;z-index:1;flex:0 0 104px;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:#222;box-shadow:0 10px 26px #000c;cursor:pointer}
+.mood-po img{width:100%;height:100%;object-fit:cover}.mood-po .ph{position:absolute;inset:0;font-size:11px}
+.mood-t{position:relative;z-index:1;flex:1;min-width:0;display:flex;flex-direction:column}
+.mood-t small{font-size:10.5px;font-weight:900;letter-spacing:1.3px;text-transform:uppercase;color:#ddd}
+.mood-t b{font-size:20px;font-weight:900;margin:3px 0 2px;line-height:1.15}
+.mood-t p{color:#c8c8c8;font-size:12.5px;line-height:1.45;margin-top:6px;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+.mood-t .nw-acts{margin-top:auto;padding-top:10px;flex-wrap:wrap}.mood-t .nw-btn{height:38px;padding:0 12px;font-size:13px}
+.mood-none{color:#999;font-size:13px;padding:14px 4px 2px}
+html.desktop .mood{margin:26px 4% 10px;padding:24px 28px}
+html.desktop .mood-h b{font-size:24px}
+html.desktop .mood-c button:hover{border-color:#fff}
+html.desktop .mood-po{flex-basis:150px}html.desktop .mood-t b{font-size:28px}html.desktop .mood-t p{font-size:14px}
+html.desktop .mood-card{padding:20px;gap:22px;max-width:900px}
+.yr{display:flex;gap:16px;margin:22px 0 4px;padding:18px;border-radius:20px;background:linear-gradient(135deg,#fff 0%,#9a9a9a 100%);color:#000;overflow:hidden;position:relative}
+.yr::before{content:"";position:absolute;right:-60px;top:-60px;width:220px;height:220px;border-radius:50%;background:#0000000f}
+.yr-l{flex:1;min-width:0;position:relative}
+.yr small{font-size:10.5px;font-weight:900;letter-spacing:1.5px}
+.yr h3{font-size:44px;font-weight:900;letter-spacing:-2px;line-height:1;margin:4px 0 10px}
+.yr-n{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.yr-n div{background:#0000000f;border-radius:12px;padding:8px 10px}.yr-n b{display:block;font-size:22px;font-weight:900;line-height:1.1}.yr-n span{font-size:11px;font-weight:700;opacity:.7}
+.yr-l p{font-size:13px;margin-top:10px}
+.yr-r{position:relative;flex:0 0 104px;display:flex;flex-direction:column;cursor:pointer}
+.yr-r span{display:block;position:relative;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:#222;box-shadow:0 10px 24px #0006}
+.yr-r span img{width:100%;height:100%;object-fit:cover}.yr-r span .ph{position:absolute;inset:0;font-size:11px}
+.yr-r small{margin-top:8px;font-size:9.5px;letter-spacing:.8px;text-transform:uppercase;opacity:.7}.yr-r b{font-size:13px;font-weight:900;line-height:1.2}
+html.desktop .yr{padding:28px 32px;margin-top:34px}html.desktop .yr h3{font-size:64px}html.desktop .yr-n{grid-template-columns:repeat(4,1fr)}html.desktop .yr-r{flex-basis:150px}
 </style>
 </head>
 <body>
@@ -2397,8 +2435,13 @@ function contTile(c){
   return '<div class="ct"><button class="ct-img" onclick="playV(\'' + r.vid + '\')">' + art(it.id, it.title) +
     '<span class="ct-play">' + IC.play + '</span><span class="pbar"><i style="width:' + Math.max(3, r.pct) + '%"></i></span></button>' +
     '<div class="ct-bar"><button onclick="openDetail(\'' + it.id + '\')">' + IC.info + '</button>' +
-    '<span>' + (r.label || (it.kind === 'music' ? 'Musique' : it.kind === 'video' ? 'Vidéo' : it.type === 'film' ? 'Film' : '')) + '</span>' +
+    '<span>' + (r.label || (it.kind === 'music' ? 'Musique' : it.kind === 'video' ? 'Vidéo' : it.type === 'film' ? 'Film' : '')) + leftTxt(r.vid) + '</span>' +
     '<button onclick="contMenu(\'' + it.id + '\')">' + IC.dots + '</button></div></div>';
+}
+function leftTxt(vid){
+  var p = prog(vid); if (!p || !p.d || p.w || !p.p) return '';
+  var m = Math.max(1, Math.round((p.d - p.p) / 60000));
+  return '<em class="ct-left">' + (m >= 60 ? 'Reste ' + Math.floor(m / 60) + ' h ' + (m % 60 ? (m % 60 < 10 ? '0' : '') + (m % 60) : '') : 'Reste ' + m + ' min') + '</em>';
 }
 function contRow(){
   var cont = contList();
@@ -2635,6 +2678,7 @@ function homeRows(){
     return h + '<div style="height:20px"></div>';
   }
   h += contRow();
+  h += moodBlock();
   h += row('Ma liste', myList.map(findItem).filter(Boolean));
   h += annRow();
   // Top 10 : ce qui est le plus regardé, puis les derniers ajouts
@@ -4495,6 +4539,7 @@ function meWideBody(){
   var hl = histList(14);
   if (hl.length) h += '<div class="mw-h"><b>Mon historique</b><button class="sx-b" onclick="openAllHist()">Tout voir <span style="opacity:.6">' + histList(400).length + '</span> ›</button></div><div class="mw-hist">' + hl.map(function(x){
     return '<div class="mw-hp" onclick="openDetail(\'' + x.it.id + '\')" title="' + esc(x.it.title) + ' · ' + agoTxt(x.t) + '">' + art(x.it.id, x.it.title) + '</div>'; }).join('') + '</div>';
+  h += yearBlock();
   var gb = genreBlock(), go = goalsBlock();
   if (gb || go) h += '<div class="mw-2">' + (gb || '') + (go || '') + '</div>';
   var liked = S.items.filter(function(it){ return (REV[it.id] || {}).mine >= 1; });
@@ -5050,6 +5095,71 @@ function enhFiles(files){
     enhFiles(e.dataTransfer.files);
   });
 })();
+
+/* ---------- Ce soir : choisir selon l'humeur (ni Netflix ni Prime ne le font) ---------- */
+var MOODS = [
+  ['rire', '😂', 'Rigoler', /com[eé]d|humour|famil|animation/i],
+  ['peur', '😱', 'Avoir peur', /horreur|[eé]pouvante|thriller|suspense|myst/i],
+  ['action', '💥', 'De l\'action', /action|aventure|guerre|western|crime|polici/i],
+  ['emo', '🥹', 'Être ému', /drame|romance|biograph|histoire/i],
+  ['reve', '🚀', 'S\'évader', /science|fantas|anim|aventure/i],
+  ['court', '⏱️', 'Un truc court', null],
+  ['hasard', '🎲', 'Au hasard', null]
+];
+var MOOD = {k: '', seen: {}};
+function moodPool(k){
+  var m = MOODS.filter(function(x){ return x[0] === k; })[0]; if (!m) return [];
+  var pool = avail(S.items).filter(function(it){ return !isClip(it) && it.kind !== 'music'; });
+  if (m[3]) pool = pool.filter(function(it){ return m[3].test(genresOf(it).join(' ')); });
+  if (k === 'court') pool = pool.filter(function(it){ return it.type === 'serie' || (prog(it.id) && prog(it.id).d && prog(it.id).d < 100 * 60000) || genresOf(it).some(function(g){ return /anim|com[eé]d/i.test(g); }); });
+  var fresh = pool.filter(function(it){ var r = resumeOf(it); return !(r && r.watched); });
+  return fresh.length ? fresh : pool;
+}
+function moodBlock(){
+  if (S.items.length < 3) return '';
+  return '<div class="mood" id="moodBox"><div class="mood-h"><b>Ce soir, t\'as envie de quoi ?</b><small>Choisis, FLIXORA trouve pour toi</small></div>' +
+    '<div class="mood-c">' + MOODS.map(function(m){ return '<button data-k="' + m[0] + '" class="' + (MOOD.k === m[0] ? 'on' : '') + '" onclick="moodPick(\'' + m[0] + '\')"><i>' + m[1] + '</i>' + m[2] + '</button>'; }).join('') + '</div>' +
+    '<div id="moodRes">' + (MOOD.k ? moodCard() : '') + '</div></div>';
+}
+function moodPick(k){
+  MOOD.k = k;
+  document.querySelectorAll('#moodBox .mood-c button').forEach(function(b){ b.classList.toggle('on', b.getAttribute('data-k') === k); });
+  var r = $('moodRes'); if (r) { r.innerHTML = moodCard(true); var c = r.firstChild; if (c && c.scrollIntoView && !window.DESKTOP) setTimeout(function(){ c.scrollIntoView({behavior: 'smooth', block: 'nearest'}); }, 50); }
+}
+function moodCard(next){
+  var pool = moodPool(MOOD.k);
+  if (!pool.length) return '<div class="mood-none">Rien pour cette envie pour l\'instant. Essaie une autre !</div>';
+  var left = pool.filter(function(it){ return !MOOD.seen[it.id]; });
+  if (!left.length) { MOOD.seen = {}; left = pool; }
+  var it = next || !MOOD.cur || !findItem(MOOD.cur) ? left[Math.floor(Math.random() * left.length)] : findItem(MOOD.cur);
+  MOOD.cur = it.id; MOOD.seen[it.id] = 1;
+  var r = resumeOf(it), g = genresOf(it).slice(0, 3), im = S.imgs[it.id];
+  return '<div class="mood-card">' + (im ? '<i class="nw-bg" style="background-image:url(\'' + esc(im).replace(/'/g, '%27') + '\')"></i>' : '') +
+    '<span class="mood-po" onclick="openDetail(\'' + it.id + '\')">' + art(it.id, it.title) + '</span>' +
+    '<div class="mood-t"><small>' + (MOOD.k === 'hasard' ? 'Le hasard a choisi' : 'Parfait pour ce soir') + '</small><b>' + esc(it.title) + '</b>' +
+    '<div class="nw-meta">' + [it.type === 'serie' ? 'Série' : 'Film'].concat(it.year ? [it.year] : []).concat(g).map(esc).join('<span>•</span>') + scoreBadge(it.id) + '</div>' +
+    (it.desc ? '<p>' + esc(it.desc) + '</p>' : '') +
+    '<div class="nw-acts"><button class="nw-btn wh" onclick="playV(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : 'Lecture') + '</button>' +
+    '<button class="nw-btn" onclick="moodPick(MOOD.k)">' + DICE + 'Une autre idée</button></div></div></div>';
+}
+
+/* ---------- Ton année sur FLIXORA (bilan, dans Mon profil) ---------- */
+function yearBlock(){
+  var y = new Date().getFullYear(), t0 = new Date(y, 0, 1).getTime();
+  var hl = histList(400).filter(function(x){ var t = x.t > 1e12 ? x.t : x.t * 1000; return t >= t0; });
+  if (hl.length < 2) return '';
+  var ms = 0, films = 0, eps = 0, gc = {};
+  Object.keys(S.progress).forEach(function(id){ var p = S.progress[id] || {}; var t = (p.t || 0) > 1e12 ? p.t : (p.t || 0) * 1000; if (t < t0) return;
+    ms += p.w ? (p.d || 0) : (p.p || 0); var f = findItem(id); if (f && f.type === 'film') films++; else eps++; });
+  hl.forEach(function(x){ genresOf(x.it).slice(0, 2).forEach(function(g){ gc[g] = (gc[g] || 0) + 1; }); });
+  var topG = Object.keys(gc).sort(function(a, b){ return gc[b] - gc[a]; })[0];
+  var h = Math.round(ms / 3600000), top = hl[0].it;
+  var sum = {}; hl.forEach(function(x){ sum[x.it.id] = (sum[x.it.id] || 0) + 1; });
+  return '<div class="yr"><div class="yr-l"><small>TON ANNÉE SUR FLIXORA</small><h3>' + y + '</h3>' +
+    '<div class="yr-n"><div><b>' + (h >= 1 ? h : Math.max(1, Math.round(ms / 60000))) + '</b><span>' + (h >= 1 ? 'heure' + (h > 1 ? 's' : '') : 'minutes') + '</span></div><div><b>' + hl.length + '</b><span>titres</span></div><div><b>' + eps + '</b><span>épisodes</span></div><div><b>' + films + '</b><span>films</span></div></div>' +
+    (topG ? '<p>Ton genre préféré : <b>' + esc(topG) + '</b></p>' : '') + '</div>' +
+    '<div class="yr-r" onclick="openDetail(\'' + top.id + '\')"><span>' + art(top.id, top.title) + '</span><small>Regardé en dernier</small><b>' + esc(top.title) + '</b></div></div>';
+}
 
 /* ---------- Surprends-moi ---------- */
 var DICE = '<svg viewBox="0 0 24 24"><path d="M19 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zM7.5 18a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm0-9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm4.5 4.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm4.5 4.5a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3zm0-9a1.5 1.5 0 1 1 0-3 1.5 1.5 0 0 1 0 3z"/></svg>';
