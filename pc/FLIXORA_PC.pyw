@@ -46,7 +46,10 @@ PUB_N = ("BA33E7DDC7F639A5E81AF01CE1B339B36B3FB9673C85248DA69FB25A1AC8EE6DE8FDED
 PUB_E = 65537
 PORT = 8787
 DISCOVERY_PORT = 8788
-VIDEO_EXT = {".mp4", ".mkv", ".m4v", ".webm", ".mov", ".avi", ".ts", ".3gp"}
+VIDEO_EXT = {".mp4", ".mkv", ".m4v", ".webm", ".mov", ".avi", ".ts", ".3gp", ".3g2", ".wmv", ".asf", ".flv", ".f4v",
+             ".mpg", ".mpeg", ".mpe", ".m2v", ".vob", ".m2ts", ".mts", ".tp", ".trp", ".ogv", ".divx", ".xvid",
+             ".rm", ".rmvb", ".dv", ".mxf", ".qt", ".wtv", ".dvr-ms", ".mjpeg", ".h264", ".hevc", ".y4m"}
+WEB_EXT = {".mp4", ".m4v", ".mov", ".webm", ".mkv"}      # boîtes que les téléphones et navigateurs savent ouvrir
 AUDIO_EXT = {".mp3", ".m4a", ".aac", ".flac", ".wav", ".ogg", ".opus"}
 # dossiers spéciaux : tes vidéos perso et ta musique (lue comme des vidéos dans l'appli)
 VIDEO_DIRS = ("vidéos", "videos", "vidéo", "video", "mes vidéos", "mes videos", "clips")
@@ -3427,9 +3430,16 @@ def net_measure_loop(server):
         time.sleep(600)
 
 
-def video_needs_fix(info):
+def container_bad(path):
+    """AVI, WMV, FLV, MPG, VOB, M2TS… : ni les navigateurs ni beaucoup de téléphones ne les ouvrent"""
+    return bool(path) and not str(path).startswith(("http://", "https://")) and os.path.splitext(str(path))[1].lower() not in WEB_EXT
+
+
+def video_needs_fix(info, path=None):
     """vidéo que beaucoup de téléphones lisent mal (image figée, son qui continue) : vieux enregistrements télé
-    entrelacés, MPEG-2, vieux DivX/Xvid, WMV, vidéos 10 bits…"""
+    entrelacés, MPEG-2, vieux DivX/Xvid, WMV, vidéos 10 bits… ou une boîte (AVI, WMV…) que le site ne sait pas ouvrir"""
+    if path and container_bad(path):
+        return True
     if not info or not info.get("codec"):
         return False
     if info.get("codec") not in ("h264", "hevc", "vp9", "av1"):
@@ -3594,12 +3604,13 @@ class LightMaker:
             if not os.path.isfile(path) or self.file(vid, path):
                 continue
             info = probe_cached(self.server.upscaler, ffprobe, path)
-            if not video_needs_fix(info) and vid not in getattr(self, "_force", set()):
+            if not video_needs_fix(info, path) and vid not in getattr(self, "_force", set()):
                 continue
             getattr(self, "_force", set()).discard(vid)
             self._fixing = True
             try:
-                self._make(ffmpeg, vid, path, self._key(path), info, fix=True)
+                if not (not video_needs_fix(info) and container_bad(path) and self._remux_fast(ffmpeg, vid, path, self._key(path), info, fix=True)):
+                    self._make(ffmpeg, vid, path, self._key(path), info, fix=True)
             finally:
                 self._fixing = False
 
@@ -3651,11 +3662,16 @@ class LightMaker:
                 continue
             br, h = info.get("br") or 0, info.get("h") or 0
             if recheck:
-                if not (h and not video_needs_fix(info) and self._remux_fast(ffmpeg, vid, path, key, info)):
+                if container_bad(path) and h and not video_needs_fix(info):
+                    if self._remux_fast(ffmpeg, vid, path, key, info, fix=True):
+                        continue
+                if not (h and not video_needs_fix(info, path) and self._remux_fast(ffmpeg, vid, path, key, info)):
                     self.data[vid] = {"src": key, "skip": 1, "sv": 2}
                     self._save()
                 continue
-            if video_needs_fix(info):
+            if container_bad(path) and h and not video_needs_fix(info) and self._remux_fast(ffmpeg, vid, path, key, info, fix=True):
+                continue                                               # AVI/WMV… avec une bonne image : juste rangée en MP4
+            if video_needs_fix(info, path):
                 self._make(ffmpeg, vid, path, key, info, fix=True)     # illisible sur beaucoup de téléphones : copie réparée
                 continue
             light_enough = info.get("codec") == "h264" and h <= 1100 and 0 < br <= 3500000 and info.get("ac") in ("aac", "mp3")
@@ -3669,12 +3685,14 @@ class LightMaker:
                 continue
             self._make(ffmpeg, vid, path, key, info)
 
-    def _remux_fast(self, ffmpeg, vid, path, key, info):
+    def _remux_fast(self, ffmpeg, vid, path, key, info, fix=False):
         """MP4 avec son sommaire à la fin (ou MKV) : le téléphone fait plusieurs allers-retours avant de démarrer.
         Copie rangée « démarrage rapide », sans réencoder (quelques secondes, même qualité)."""
         ext = os.path.splitext(path)[1].lower()
         need = False
-        if ext in (".mp4", ".m4v", ".mov"):
+        if fix:
+            need = info.get("codec") in ("h264", "hevc") and info.get("ac") in ("aac", "mp3", "ac3", "eac3", "")
+        elif ext in (".mp4", ".m4v", ".mov"):
             try:
                 with open(path, "rb") as f:
                     need = DavSites.mp4_layout(f.read(1024 * 1024)) == "index_fin"
@@ -3696,7 +3714,7 @@ class LightMaker:
                 pass
             return False
         os.replace(tmp, out)
-        self.data[vid] = {"src": key, "path": out, "size": os.path.getsize(out), "t": int(time.time()), "fix": 0, "remux": 1}
+        self.data[vid] = {"src": key, "path": out, "size": os.path.getsize(out), "t": int(time.time()), "fix": 1 if fix else 0, "remux": 1}
         self._save()
         self.server.event("✓ Démarrage rapide préparé : " + os.path.basename(path))
         return True
@@ -4457,7 +4475,7 @@ class Handler(BaseHTTPRequestHandler):
                     if wantl and not lf and lm and self.app.upscaler and not str(self.app.library.media.get(vid) or "").startswith(("http://", "https://")):
                         ffprobe_ = find_tool("ffprobe")
                         inf_ = probe_cached(self.app.upscaler, ffprobe_, self.app.library.media.get(vid)) if ffprobe_ else {}
-                        if video_needs_fix(inf_):
+                        if video_needs_fix(inf_, self.app.library.media.get(vid)):
                             # illisible sur beaucoup de téléphones (image figée) : conversion pendant qu'on regarde,
                             # et copie réparée préparée tout de suite pour les prochaines fois
                             lm.want_fix(vid)
