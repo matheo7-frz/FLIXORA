@@ -8364,8 +8364,25 @@ class FlixoraServer:
         salt = secrets.token_hex(16)
         accs[em] = {"id": mail_id(em), "name": name, "salt": salt, "hash": self._pw_hash(pw, salt), "state": "wait", "t": int(time.time())}
         save_config(self.cfg)
-        self.event("📧 Nouvelle demande de compte : %s (%s) — accepte-la dans « Invités »" % (name, em))
-        def _dm():
+        self.event("📧 Nouvelle demande de compte : %s (%s) — accepte-la dans « Invités » ou sur Discord" % (name, em))
+        threading.Thread(target=self.mail_dm, args=(em,), daemon=True).start()
+        return {"ok": True, "wait": True}
+
+    def mail_dm_pending(self):
+        """au démarrage : les demandes encore en attente qui n'ont pas reçu de boutons sur Discord les reçoivent"""
+        time.sleep(40)
+        for em, a in list(self.mail_accounts().items()):
+            if a.get("state") == "wait" and not a.get("dm2"):
+                self.mail_dm(em)
+                time.sleep(2)
+
+    def mail_dm(self, em):
+        """message privé au propriétaire avec « Accepter / Refuser »"""
+        accs = self.mail_accounts()
+        if em not in accs:
+            return
+        name = accs[em].get("name") or em
+        if True:
             try:
                 ch = self.bot.rest("POST", "/users/@me/channels", {"recipient_id": OWNER_DISCORD})
                 aid = accs[em]["id"]
@@ -8376,10 +8393,10 @@ class FlixoraServer:
                     "components": [{"type": 1, "components": [
                         {"type": 2, "style": 3, "label": "Accepter", "emoji": {"name": "✅"}, "custom_id": "flx:mok:" + aid},
                         {"type": 2, "style": 2, "label": "Refuser", "emoji": {"name": "✖️"}, "custom_id": "flx:mno:" + aid}]}]})
+                accs[em]["dm2"] = 1
+                save_config(self.cfg)
             except Exception:
                 pass
-        threading.Thread(target=_dm, daemon=True).start()
-        return {"ok": True, "wait": True}
 
     def mail_login(self, email, pw):
         em = (email or "").strip().lower()
@@ -8747,6 +8764,7 @@ class FlixoraServer:
         threading.Thread(target=self.links.loop, daemon=True).start()
         threading.Thread(target=self.usb.loop, daemon=True).start()
         threading.Thread(target=self.intros.loop, daemon=True).start()
+        threading.Thread(target=self.mail_dm_pending, daemon=True).start()
         threading.Thread(target=ensure_remote_firewall, args=(self.cfg, self.event), daemon=True).start()
         # à chaque démarrage, on réessaie les affiches qui n'avaient pas été trouvées
         self.library.online.forget_misses()
