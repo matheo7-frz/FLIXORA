@@ -1734,9 +1734,10 @@ html.desktop .yr{padding:28px 32px;margin-top:34px}html.desktop .yr h3{font-size
 .skind .ssort svg{width:16px;height:16px}
 .skind .ssort.on{background:#fff;color:#000}
 
+#mailBox{z-index:120}
 .ml-connect{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:14px;border-radius:12px;background:#000;border:1.5px solid #fff;color:#fff;text-align:left;font-weight:800;font-size:15px}
 .ml-connect svg{width:24px;height:24px;fill:#fff;flex:0 0 24px}.ml-connect small{display:block;font-weight:500;font-size:12px;color:#aaa;margin-top:2px}
-.dg-btn.dg-ml{background:#000;border:1.5px solid #fff;color:#fff;margin-bottom:10px}.dg-btn.dg-ml svg{fill:#fff}
+#dgate .dg-btn.dg-ml{background:#000;border:1.5px solid #fff;color:#fff;margin-bottom:10px}#dgate .dg-btn.dg-ml svg{fill:#fff}
 .mailf .mtabs{display:flex;gap:6px;margin:10px 0 12px}.mailf .mtabs button{flex:1;padding:9px;border-radius:9px;background:#000;border:1.5px solid #333;color:#bbb;font-weight:700;font-size:13px}
 .mailf .mtabs button.on{background:#fff;color:#000;border-color:#fff}
 .mailf .mrules{list-style:none;padding:0;margin:-2px 0 10px;font-size:12px;color:#888;text-align:left}
@@ -3370,6 +3371,7 @@ function doInvite(){
 }
 function setMsg(t, ok){ var m = $('connMsg'); if (!m) return; m.textContent = t; m.className = 'msg' + (ok === true ? ' ok' : ok === false ? ' err' : ''); }
 window.onConnect = function(ok, text){
+  if (ok) { var dg = $('dgate'); if (dg) dg.remove(); }
   if (!$('connMsg') && text) toast(text);
   setMsg(text, ok);
   if (ok) setTimeout(function(){ load(); closeAllSheets(); render(); }, 700);
@@ -3994,7 +3996,7 @@ function discordGate(){
   if (DISCORD || !App.discordLogin || $('dgate')) return;     // Discord ou e-mail obligatoire
   var g = document.createElement('div'); g.id = 'dgate';
   g.innerHTML = '<div class="dg-in"><img src="logo.png" alt=""><h2>Qui regarde ?</h2>' +
-    '<p>Connecte-toi avec Discord pour regarder. Ton compte relie ton téléphone et ton PC : tu reprends ton film là où tu l\'as arrêté, partout.</p>' +
+    '<p>Connecte-toi avec Discord ou avec ton e-mail pour regarder. Ton compte relie ton téléphone et ton PC : tu reprends ton film là où tu l\'as arrêté, partout.</p>' +
     (App.mailConnect ? '<button class="dg-btn dg-ml" onclick="mailForm()">' + IC.mail + 'Se connecter avec un e-mail</button>' : '') +
     '<button class="dg-btn" onclick="App.discordLogin()"><svg viewBox="0 0 24 24"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.4C.6 9 0 13.6.3 18.1a19.9 19.9 0 0 0 6 3l1.3-2a12.8 12.8 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12 0l.5.4-2 1 1.3 2a19.8 19.8 0 0 0 6-3c.4-5.2-.7-9.8-3.6-13.7zM8.7 15.4c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm6.6 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>Se connecter avec Discord</button>' +
     '</div>';
