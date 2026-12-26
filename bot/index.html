@@ -179,6 +179,8 @@ function enter(){
   msg('Connexion à FLIXORA…');
   var tries = 0;
   function ping(u){
+    // télé (et vieux navigateurs) : pas de test, on ouvre directement la première adresse du PC
+    if (window.FLX_TV || typeof AbortController === 'undefined') return Promise.resolve(u);
     var ctl = new AbortController(); setTimeout(function(){ ctl.abort(); }, 8000);
     return fetch(u + '/api/ping', { signal: ctl.signal, mode: 'no-cors', cache: 'no-store' }).then(function(){ return u; });
   }
