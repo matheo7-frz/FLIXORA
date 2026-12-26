@@ -3,9 +3,9 @@
 <meta name="viewport" content="width=1280">
 <style>
 /* FLIXORA TV — façon Netflix sur télé, pensée pour les vieilles télés (webOS 2014) : CSS simple, aucun effet lourd */
-html,body{margin:0;padding:0;background:#000;color:#fff;font-family:"LG Display",Arial,Helvetica,sans-serif;overflow:hidden;width:1280px;height:720px}
+html,body{margin:0;padding:0;background:#000;color:#fff;font-family:"LG Display",Arial,Helvetica,sans-serif;overflow:hidden;width:100%;height:100%}
 *{-webkit-box-sizing:border-box;box-sizing:border-box}
-#app{position:absolute;left:0;top:0;width:1280px;height:720px;overflow:hidden;background:#000}
+#app{position:absolute;left:0;top:0;width:1280px;height:720px;overflow:hidden;background:#000;-webkit-transform-origin:0 0;transform-origin:0 0}
 /* aperçu du titre choisi (en haut, comme Netflix) */
 #hero{position:absolute;left:0;top:0;width:1280px;height:400px;overflow:hidden}
 #heroImg{position:absolute;right:0;top:0;width:760px;height:400px;background-size:cover;background-position:center 25%;background-color:#111}
@@ -72,6 +72,14 @@ html,body{margin:0;padding:0;background:#000;color:#fff;font-family:"LG Display"
 <script>
 (function(){
 var D = window.DESKTOP || {}, CODE = D.code || '', ACC = D.acc || '';
+/* la page est dessinée en 1280×720 puis agrandie pour remplir tout l'écran de la télé (720p, 1080p…) */
+function fit(){
+  var w = window.innerWidth || document.documentElement.clientWidth || 1280, h = window.innerHeight || document.documentElement.clientHeight || 720;
+  var sc = Math.min(w / 1280, h / 720), a = document.getElementById('app');
+  a.style.webkitTransform = a.style.transform = 'scale(' + sc + ')';
+  a.style.left = Math.round((w - 1280 * sc) / 2) + 'px'; a.style.top = Math.round((h - 720 * sc) / 2) + 'px';
+}
+fit(); window.addEventListener('resize', fit, false); setTimeout(fit, 500);
 var items = [], prog = {}, rows = [], R = 0, C = [], mode = 'home', topF = -1, cur = null, epF = 0, btnF = 0, season = 0, quitF = 0, prevMode = 'home';
 var vidNow = null, itemNow = null, saveT = 0, src = null;
 function $(i){ return document.getElementById(i); }

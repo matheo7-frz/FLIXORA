@@ -205,11 +205,15 @@ class TvHls:
             info = probe_cached(self.app.upscaler, fp, src) if fp and self.app.upscaler else {}
         except Exception:
             info = {}
-        copy = (info or {}).get("codec") == "h264" and not video_needs_fix(info) and int((info or {}).get("h") or 0) <= 1088
-        vcodec = ["-c:v", "copy"] if copy else ["-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-level", "4.0",
-                                                "-pix_fmt", "yuv420p", "-vf", "yadif=deint=interlaced,scale=-2:'min(720,ih)'",
-                                                "-b:v", "3000k", "-maxrate", "3500k", "-bufsize", "6000k", "-g", "48", "-sc_threshold", "0",
-                                                "-threads", str(max(2, (os.cpu_count() or 4) // 2))]
+        # vieilles télés : même un MP4 H.264 en 1080p peut figer l'image (son qui continue) → toujours une image
+        # 720p « main » très facile à décoder, sauf si le fichier est déjà comme ça
+        copy = ((info or {}).get("codec") == "h264" and not video_needs_fix(info) and 0 < int((info or {}).get("h") or 0) <= 720
+                and float((info or {}).get("fps") or 0) <= 30.5)
+        vcodec = ["-c:v", "copy"] if copy else ["-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main", "-level", "3.1",
+                                                "-pix_fmt", "yuv420p", "-vf", "yadif=deint=interlaced,scale=-2:'min(720,ih)'"] + (
+                                                ["-r", "30"] if float((info or {}).get("fps") or 0) > 30.5 else []) + [
+                                                "-b:v", "2500k", "-maxrate", "3000k", "-bufsize", "5000k", "-g", "60", "-keyint_min", "60",
+                                                "-sc_threshold", "0", "-threads", str(max(2, (os.cpu_count() or 4) // 2))]
         cmd = [ff, "-v", "error", "-ss", str(max(0, t)), "-i", ff_source(src), "-map", "0:v:0", "-map", "0:a:0?"] + vcodec + [
             "-c:a", "aac", "-ac", "2", "-b:a", "160k", "-f", "hls", "-hls_time", "4", "-hls_list_size", "0",
             "-hls_playlist_type", "event", "-hls_segment_filename", os.path.join(d, "s%05d.ts"), os.path.join(d, "index.m3u8")]
@@ -4689,8 +4693,11 @@ class Handler(BaseHTTPRequestHandler):
                 fp = find_tool("ffprobe")
                 inf_ = probe_cached(self.app.upscaler, fp, lf or src) if fp and self.app.upscaler and src and not src.startswith(("http://", "https://")) else {}
                 dur = float((inf_ or {}).get("dur") or 0)
-                direct = bool(lf) or (os.path.splitext(src)[1].lower() in (".mp4", ".m4v", ".mov") and (inf_ or {}).get("codec") == "h264"
-                                      and not video_needs_fix(inf_, src) and int((inf_ or {}).get("h") or 0) <= 1088)
+                # lecture directe seulement pour un MP4 H.264 en 720p au plus (les vieilles télés figent l'image au-delà)
+                okf = lf or src
+                direct = (os.path.splitext(okf)[1].lower() in (".mp4", ".m4v", ".mov") and (inf_ or {}).get("codec") == "h264"
+                          and not video_needs_fix(inf_, okf) and 0 < int((inf_ or {}).get("h") or 0) <= 720
+                          and float((inf_ or {}).get("fps") or 0) <= 30.5)
                 if direct or src.startswith(("http://", "https://")):
                     return self._send_json({"url": "/media/%s?c=%s&l=1&tv=1" % (vid, urllib.parse.quote(code)), "hls": False, "dur": dur})
                 key = self.app.tvhls.start(vid, t, client)
