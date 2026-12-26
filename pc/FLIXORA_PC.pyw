@@ -4778,6 +4778,9 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_POST(self):
+        # une réponse donnée sans lire tout le message laisserait des restes qui abîment la demande suivante :
+        # après un envoi, on ferme la connexion (le navigateur en rouvre une autre tout seul)
+        self.close_connection = True
         url = urllib.parse.urlparse(self.path)
         path = urllib.parse.unquote(url.path)
         if path in ("/api/mail/register", "/api/mail/login"):
@@ -4855,11 +4858,12 @@ class Handler(BaseHTTPRequestHandler):
             if not self._authorized(q_):
                 return self._send_json({"error": "code"}, 403)
             k_ = self.headers.get("X-Code") or (q_.get("c") or [""])[0]
+            n = int(self.headers.get("Content-Length") or 0)
+            raw_ = self.rfile.read(n) if n else b""          # toujours lire le message, sinon la demande suivante est abîmée
             if not k_.startswith("dc:"):
                 return self._send_json({"ok": False})
-            n = int(self.headers.get("Content-Length") or 0)
             try:
-                pr = json.loads(self.rfile.read(min(n, 20000)).decode("utf-8") or "{}")
+                pr = json.loads(raw_[:20000].decode("utf-8") or "{}")
             except ValueError:
                 pr = {}
             return self._send_json({"ok": dprof_set(k_.split(":")[1], pr)})
