@@ -65,6 +65,7 @@ NO_WINDOW = 0x08000000 if IS_WIN else 0
 
 # ----------------------------------------------------------------- appli PC (même écran que le téléphone)
 WEB_HTML_B64 = ""   # rempli par GitHub à chaque version (ne pas toucher)
+WEB_TV_B64 = ""     # version télé légère (rempli par GitHub)
 WEB_LOGO_B64 = ""   # idem
 WEB_ICO_B64 = ""    # idem (icône de l'appli PC)
 
@@ -149,6 +150,18 @@ def web_files():
         return html, logo
     except OSError:
         return b"<h1>FLIXORA</h1><p>Interface introuvable.</p>", b""
+
+
+def web_tv():
+    """FLIXORA TV : page légère pour les télés (même les vieilles télés LG de 2014)"""
+    import base64
+    if WEB_TV_B64:
+        return base64.b64decode(WEB_TV_B64)
+    try:
+        with open(os.path.join(BASE, "tv.html"), "rb") as f:
+            return f.read()
+    except OSError:
+        return None
 
 
 # ----------------------------------------------------------------- config
@@ -4431,6 +4444,8 @@ class Handler(BaseHTTPRequestHandler):
                     keys[k]["last"] = time.time()
                     keys[k]["ip"] = client
                 html, _ = web_files()
+                if (query.get("tv") or [""])[0] == "1" and web_tv():
+                    html = web_tv()              # télé : la version légère, rapide même sur une vieille télé
                 acc = "9" + str(int(hashlib.sha256(k.encode()).hexdigest()[:14], 16))[:17]
                 dc = k.startswith("dc:")
                 if dc or k.startswith("ml:"):
@@ -4670,7 +4685,22 @@ class Handler(BaseHTTPRequestHandler):
                     lf = lm.file(vid, self.app.library.media.get(vid) or "") if lm else None
                     # de loin (4G, 5G, autre Wi-Fi) : la version légère, si l'appli la demande (pas pour les téléchargements)
                     wantl = (query.get("l") or [""])[0] == "1"
-                    use = bool(lf and wantl and (net_far(self) or lm.is_fix(vid)))       # copie réparée : aussi sur ton Wi-Fi
+                    tvq = (query.get("tv") or [""])[0] == "1"
+                    use = bool(lf and wantl and (net_far(self) or lm.is_fix(vid) or tvq))       # copie réparée : aussi sur ton Wi-Fi ; télé : toujours la version légère
+                    if tvq and not lf and lm and self.app.upscaler and not str(self.app.library.media.get(vid) or "").startswith(("http://", "https://")):
+                        # télé : seulement du MP4 H.264 jusqu'à 1080p ; sinon conversion pendant qu'on regarde (+ copie pour la prochaine fois)
+                        src_ = self.app.library.media.get(vid) or ""
+                        ffprobe_ = find_tool("ffprobe")
+                        inf_ = probe_cached(self.app.upscaler, ffprobe_, src_) if ffprobe_ else {}
+                        okv = (os.path.splitext(src_)[1].lower() in (".mp4", ".m4v", ".mov") and (inf_ or {}).get("codec") == "h264"
+                               and not video_needs_fix(inf_, src_) and int((inf_ or {}).get("h") or 0) <= 1088)
+                        if not okv:
+                            lm.want_fix(vid, force=True)
+                            self.send_response(302)
+                            self.send_header("Location", "/live/%s?c=%s&t=0" % (vid, urllib.parse.quote((query.get("c") or [""])[0])))
+                            self.send_header("Content-Length", "0")
+                            self.end_headers()
+                            return
                     if wantl and not lf and lm and self.app.upscaler and not str(self.app.library.media.get(vid) or "").startswith(("http://", "https://")):
                         ffprobe_ = find_tool("ffprobe")
                         inf_ = probe_cached(self.app.upscaler, ffprobe_, self.app.library.media.get(vid)) if ffprobe_ else {}

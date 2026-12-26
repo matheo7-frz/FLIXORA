@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>FLIXORA</title>
+<meta name="viewport" content="width=1280">
+<style>
+/* FLIXORA TV — version légère pour les télés (même anciennes, webOS 2014) : pas d'effets lourds, rien de moderne */
+html,body{margin:0;padding:0;background:#000;color:#fff;font-family:"LG Display",Arial,Helvetica,sans-serif;overflow:hidden;width:100%;height:100%}
+*{box-sizing:border-box}
+#app{position:absolute;left:0;top:0;width:100%;height:100%;overflow:hidden}
+.hd{position:absolute;left:0;top:0;right:0;height:84px;padding:22px 60px;z-index:5;background:#000}
+.hd img{width:40px;height:40px;border-radius:20px;vertical-align:middle}
+.hd b{font-size:28px;letter-spacing:3px;margin-left:12px;vertical-align:middle}
+.hd span{float:right;font-size:20px;color:#888;margin-top:8px}
+#rows{position:absolute;left:0;top:84px;right:0;-webkit-transition:-webkit-transform .2s;transition:transform .2s}
+.row{height:330px;padding-left:60px}
+.row h3{font-size:26px;margin:14px 0 12px;font-weight:bold}
+.strip{white-space:nowrap;-webkit-transition:-webkit-transform .2s;transition:transform .2s}
+.t{display:inline-block;vertical-align:top;width:176px;height:264px;margin-right:18px;background:#222;border-radius:8px;overflow:hidden;position:relative;border:4px solid transparent}
+.t img{width:100%;height:100%;display:block}
+.t .n{position:absolute;left:0;right:0;bottom:0;padding:8px;font-size:16px;background:rgba(0,0,0,.75);white-space:normal}
+.t .bar{position:absolute;left:0;bottom:0;height:5px;background:#e50914}
+.t.f{border-color:#fff;-webkit-transform:scale(1.08);transform:scale(1.08)}
+.ph{width:100%;height:100%;padding:16px;font-size:20px;white-space:normal;background:#333}
+/* fiche */
+#det{position:absolute;left:0;top:0;width:100%;height:100%;background:#000;z-index:10;display:none}
+#det .po{position:absolute;left:60px;top:60px;width:300px;height:450px;border-radius:10px;background:#222}
+#det .in{position:absolute;left:400px;top:60px;right:60px}
+#det h1{font-size:46px;margin:0 0 10px}
+#det .meta{font-size:20px;color:#aaa;margin-bottom:16px}
+#det p{font-size:20px;line-height:1.45;color:#ccc;max-height:118px;overflow:hidden;margin:0 0 20px}
+.b{display:inline-block;padding:14px 30px;margin:0 14px 12px 0;font-size:22px;font-weight:bold;border-radius:10px;border:3px solid #fff;background:#000;color:#fff}
+.b.f{background:#fff;color:#000}
+#eps{position:absolute;left:400px;right:60px;top:380px;bottom:20px;overflow:hidden}
+.ep{height:62px;line-height:54px;padding:0 18px;font-size:21px;border:3px solid transparent;border-radius:8px;white-space:nowrap;overflow:hidden}
+.ep small{color:#888;margin-left:12px}
+.ep.f{border-color:#fff;background:#222}
+.ep .pb{display:inline-block;width:80px;height:6px;background:#444;margin-left:14px;vertical-align:middle}
+.ep .pb i{display:block;height:6px;background:#e50914}
+/* lecteur */
+#pl{position:absolute;left:0;top:0;width:100%;height:100%;background:#000;z-index:20;display:none}
+#pl video{width:100%;height:100%;background:#000}
+#osd{position:absolute;left:0;right:0;bottom:0;padding:30px 60px 40px;background:rgba(0,0,0,.7);display:none}
+#osd b{font-size:26px}#osd .tm{float:right;font-size:22px;color:#ccc}
+#osd .tr{height:8px;background:#444;margin-top:18px;border-radius:4px}#osd .tr i{display:block;height:8px;background:#e50914;border-radius:4px}
+#msg{position:absolute;left:0;right:0;top:45%;text-align:center;font-size:26px;color:#ccc;z-index:30}
+#skip{position:absolute;right:60px;bottom:140px;padding:14px 26px;font-size:22px;font-weight:bold;background:#fff;color:#000;border-radius:8px;display:none;z-index:25}
+</style></head>
+<body><div id="app">
+<div class="hd"><img src="logo.png" alt=""><b>FLIXORA</b><span id="who"></span></div>
+<div id="rows"></div>
+<div id="det"></div>
+<div id="pl"><video id="v" autoplay></video><div id="skip">OK : Passer le générique</div><div id="osd"><span class="tm" id="tm"></span><b id="pt"></b><div class="tr"><i id="pr"></i></div></div></div>
+<div id="msg">Chargement de tes films…</div>
+</div>
+<script>
+(function(){
+var D = window.DESKTOP || {}, CODE = D.code || '', ACC = D.acc || '';
+var items = [], byId = {}, prog = {}, rows = [], R = 0, C = [], mode = 'home', cur = null, epF = 0, btnF = 0, season = 0, vidNow = null, itemNow = null, saveT = 0, lastOk = 0;
+function $(i){ return document.getElementById(i); }
+function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
+function req(m, url, body, cb){
+  var x = new XMLHttpRequest();
+  x.open(m, url, true);
+  x.setRequestHeader('X-Code', CODE);
+  if (ACC) { x.setRequestHeader('X-Account', ACC); x.setRequestHeader('X-Account-Name', encodeURIComponent(D.who || 'Télé')); }
+  x.setRequestHeader('X-Phone', 'Télé'); x.setRequestHeader('X-Device', 'TV');
+  if (body) x.setRequestHeader('Content-Type', 'application/json');
+  x.onreadystatechange = function(){ if (x.readyState === 4 && cb) { var d = null; try { d = JSON.parse(x.responseText); } catch(e) {} cb(d, x.status); } };
+  x.send(body ? JSON.stringify(body) : null);
+}
+function img(id, v){ return '/img/' + id + '?c=' + encodeURIComponent(CODE) + '&v=' + encodeURIComponent(v) + '&w=300'; }
+function tile(it, p){
+  var bar = p && p.d && !p.w && p.p ? '<i class="bar" style="width:' + Math.min(100, Math.round(p.p * 100 / p.d)) + '%"></i>' : '';
+  return '<div class="t">' + (it.img ? '<img src="' + img(it.id, it.img) + '" alt="">' : '<div class="ph">' + esc(it.title) + '</div>') + bar + '</div>';
+}
+function lastOf(it){
+  var best = null;
+  (it.videos || []).forEach(function(v){ var p = prog[v.id]; if (p && (!best || (p.t || 0) > (best.p.t || 0))) best = {v: v, p: p}; });
+  return best;
+}
+function build(){
+  items.forEach(function(it){
+    byId[it.id] = it;
+    if (it.type === 'serie') { it.videos = []; (it.seasons || []).forEach(function(s){ (s.episodes || []).forEach(function(e){ e._s = s; it.videos.push(e); }); }); }
+    else if (!it.videos) it.videos = [{id: it.id, title: it.title}];
+  });
+  var cont = items.filter(function(it){ var l = lastOf(it); return l && !l.p.w && l.p.p > 30000; })
+    .sort(function(a, b){ return (lastOf(b).p.t || 0) - (lastOf(a).p.t || 0); });
+  var news = items.slice().sort(function(a, b){ return (b.added || 0) - (a.added || 0); });
+  rows = [];
+  if (cont.length) rows.push(['Reprendre', cont.slice(0, 20), true]);
+  rows.push(['Nouveautés', news.slice(0, 20)]);
+  var series = items.filter(function(it){ return it.type === 'serie'; }), films = items.filter(function(it){ return it.type !== 'serie' && !it.kind; });
+  if (series.length) rows.push(['Séries', series.slice(0, 40)]);
+  if (films.length) rows.push(['Films', films.slice(0, 40)]);
+  var g = {};
+  items.forEach(function(it){ (it.genres || []).slice(0, 2).forEach(function(x){ (g[x] = g[x] || []).push(it); }); });
+  Object.keys(g).sort(function(a, b){ return g[b].length - g[a].length; }).slice(0, 5).forEach(function(k){ if (g[k].length >= 4) rows.push([k, g[k].slice(0, 30)]); });
+  var h = '';
+  rows.forEach(function(r, i){
+    h += '<div class="row"><h3>' + esc(r[0]) + '</h3><div class="strip" id="s' + i + '">' + r[1].map(function(it){ var l = r[2] ? lastOf(it) : null; return tile(it, l && l.p); }).join('') + '</div></div>';
+    C[i] = C[i] || 0;
+  });
+  $('rows').innerHTML = h;
+  R = Math.min(R, rows.length - 1);
+  focusHome();
+}
+function focusHome(){
+  var old = document.querySelectorAll('#rows .t.f'); for (var i = 0; i < old.length; i++) old[i].className = 't';
+  if (!rows.length) return;
+  C[R] = Math.max(0, Math.min(C[R], rows[R][1].length - 1));
+  var s = $('s' + R), t = s && s.children[C[R]]; if (t) t.className = 't f';
+  var shift = Math.max(0, C[R] - 2) * 194;
+  s.style.webkitTransform = s.style.transform = 'translate3d(' + (-shift) + 'px,0,0)';
+  var y = Math.max(0, R - 0) * 330;
+  $('rows').style.webkitTransform = $('rows').style.transform = 'translate3d(0,' + (-y) + 'px,0)';
+}
+function load(){
+  req('GET', '/api/store/progress', null, function(p){
+    prog = p || {};
+    req('GET', '/api/catalog?fast=1', null, function(d, st){
+      if (!d || !d.items) { $('msg').innerHTML = st === 403 ? 'Accès refusé. Reconnecte-toi sur FLIXORA.' : 'Le PC FLIXORA ne répond pas.<br><br>Appuie sur OK pour réessayer.'; mode = 'err'; return; }
+      $('msg').style.display = 'none'; mode = mode === 'err' ? 'home' : mode;
+      items = (d.items || []).filter(function(it){ return it.kind !== 'music' && it.kind !== 'clip'; });
+      if (!items.length) { $('msg').style.display = 'block'; $('msg').innerHTML = 'En attente des films…'; return; }
+      build();
+    });
+  });
+}
+/* ---- fiche */
+function openDet(it){
+  cur = it; mode = 'det'; btnF = 0; epF = 0; season = 0;
+  var l = lastOf(it);
+  if (it.type === 'serie' && l) { (it.seasons || []).forEach(function(s, i){ if (s === l.v._s) season = i; }); epF = Math.max(0, (it.seasons[season].episodes || []).indexOf(l.v)); }
+  drawDet(); $('det').style.display = 'block';
+}
+function drawDet(){
+  var it = cur, l = lastOf(it), resume = l && !l.p.w && l.p.p > 30000;
+  var h = (it.img ? '<img class="po" src="' + img(it.id, it.img) + '" alt="">' : '<div class="po"></div>') +
+    '<div class="in"><h1>' + esc(it.title) + '</h1><div class="meta">' + [it.type === 'serie' ? 'Série' : 'Film', it.year || ''].concat((it.genres || []).slice(0, 3)).filter(Boolean).map(esc).join('  ·  ') + '</div>' +
+    (it.desc ? '<p>' + esc(it.desc) + '</p>' : '') +
+    '<span class="b' + (mode === 'det' && btnF === 0 ? ' f' : '') + '">▶ ' + (resume ? 'Reprendre' + (it.type === 'serie' ? ' ' + esc(epName(l.v)) : '') : 'Lecture') + '</span>' +
+    (it.type === 'serie' && (it.seasons || []).length > 1 ? '<span class="b' + (mode === 'det' && btnF === 1 ? ' f' : '') + '">◀ ' + esc(it.seasons[season].name || ('Saison ' + (season + 1))) + ' ▶</span>' : '') + '</div>';
+  if (it.type === 'serie') {
+    var eps = it.seasons[season].episodes || [], top = Math.max(0, epF - 3);
+    h += '<div id="eps">' + eps.slice(top, top + 6).map(function(e, k){
+      var i = top + k, p = prog[e.id], pc = p && p.d ? (p.w ? 100 : Math.round(p.p * 100 / p.d)) : 0;
+      return '<div class="ep' + (mode === 'eps' && epF === i ? ' f' : '') + '">' + (i + 1) + '. ' + esc(e.title || ('Épisode ' + (i + 1))) + (pc ? '<span class="pb"><i style="width:' + pc + '%"></i></span>' : '') + '</div>';
+    }).join('') + '</div>';
+  }
+  $('det').innerHTML = h;
+}
+function epName(e){ return e.title || ''; }
+/* ---- lecteur */
+var v = $('v'), osdT = 0, live = false, triedLive = false;
+function play(vid, item){
+  vidNow = vid; itemNow = item; live = false; triedLive = false;
+  var p = prog[vid], start = p && !p.w && p.p > 30000 ? p.p / 1000 : 0;
+  mode = 'play'; $('pl').style.display = 'block'; $('msg').style.display = 'block'; $('msg').innerHTML = 'Chargement…';
+  v.src = '/media/' + vid + '?c=' + encodeURIComponent(CODE) + '&l=1&tv=1';
+  v.onloadedmetadata = function(){ if (start && !live) { try { v.currentTime = start; } catch(e) {} } };
+  v.onplaying = function(){ $('msg').style.display = 'none'; lastOk = Date.now(); };
+  v.onwaiting = function(){ $('msg').style.display = 'block'; $('msg').innerHTML = 'Chargement…'; };
+  v.onerror = function(){
+    if (!triedLive) { triedLive = true; live = true; v.src = '/live/' + vid + '?c=' + encodeURIComponent(CODE) + '&t=' + Math.floor(start); v.play(); return; }
+    $('msg').style.display = 'block'; $('msg').innerHTML = 'Cette vidéo ne passe pas sur cette télé.<br><br>Retour pour revenir.';
+  };
+  v.onended = function(){ save(true); next(); };
+  v.play(); osd();
+  clearInterval(saveT); saveT = setInterval(function(){ save(false); skipBtn(); }, 2000);
+}
+function pos(){ return (v.currentTime || 0) + (live ? liveOff() : 0); }
+function liveOff(){ var m = /[?&]t=(\d+)/.exec(v.src); return m ? +m[1] : 0; }
+function dur(){ var e = vidEntry(); return (v.duration && isFinite(v.duration) && !live ? v.duration : (e && e.dur) || 0); }
+function vidEntry(){ var it = itemNow; if (!it) return null; for (var i = 0; i < it.videos.length; i++) if (it.videos[i].id === vidNow) return it.videos[i]; return null; }
+var saveN = 0;
+function save(end){
+  if (!vidNow) return;
+  var d = dur() * 1000, p = pos() * 1000;
+  if (!d || p < 5000) return;
+  if (!end && (++saveN % 5)) return;
+  var w = end || p >= d * 0.93;
+  prog[vidNow] = {p: w ? 0 : Math.round(p), d: Math.round(d), t: Date.now(), w: w, s: itemNow && itemNow.id};
+  var o = {}; o[vidNow] = prog[vidNow];
+  req('POST', '/api/store/progress', o);
+}
+function skipBtn(){
+  var e = vidEntry(), t = pos(), s = $('skip');
+  var ok = e && e.intro && t >= e.intro[0] && t < e.intro[1] - 1;
+  s.style.display = ok ? 'block' : 'none';
+  return ok ? e.intro[1] : 0;
+}
+function seek(d){
+  if (live) { var t = Math.max(0, pos() + d); live = true; v.src = '/live/' + vidNow + '?c=' + encodeURIComponent(CODE) + '&t=' + Math.floor(t); v.play(); osd(); return; }
+  try { v.currentTime = Math.max(0, Math.min((v.duration || 1e9) - 2, v.currentTime + d)); } catch(e) {}
+  osd();
+}
+function fmt(s){ s = Math.max(0, Math.floor(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
+function osd(){
+  var e = vidEntry(); $('pt').innerHTML = esc(itemNow ? itemNow.title + (itemNow.type === 'serie' && e ? ' · ' + (e.title || '') : '') : '');
+  var d = dur(); $('tm').innerHTML = fmt(pos()) + (d ? ' / ' + fmt(d) : ''); $('pr').style.width = d ? Math.min(100, pos() * 100 / d) + '%' : '0';
+  $('osd').style.display = 'block'; clearTimeout(osdT); osdT = setTimeout(function(){ if (!v.paused) $('osd').style.display = 'none'; }, 3500);
+}
+function next(){
+  var it = itemNow; if (!it || it.type !== 'serie') { stop(); return; }
+  var i = -1; for (var k = 0; k < it.videos.length; k++) if (it.videos[k].id === vidNow) i = k;
+  if (i >= 0 && i + 1 < it.videos.length) play(it.videos[i + 1].id, it); else stop();
+}
+function stop(){
+  save(false); clearInterval(saveT); try { v.pause(); } catch(e) {} v.removeAttribute('src'); try { v.load(); } catch(e) {}
+  $('pl').style.display = 'none'; $('skip').style.display = 'none'; $('msg').style.display = 'none'; vidNow = null;
+  if (cur) { mode = 'det'; drawDet(); } else { mode = 'home'; build(); }
+}
+/* ---- télécommande */
+var lastKey = 0;
+document.addEventListener('keydown', function(e){
+  var k = e.keyCode, now = Date.now();
+  if (k === 13 && now - lastKey < 250) { e.preventDefault(); return; }       // un seul appui = une seule action
+  lastKey = now;
+  var back = k === 461 || k === 8 || k === 27 || k === 10009;
+  if ([37, 38, 39, 40, 13, 461, 8, 415, 19, 412, 417, 413, 10009].indexOf(k) >= 0) e.preventDefault();
+  if (mode === 'err') { if (k === 13) { mode = 'home'; $('msg').innerHTML = 'Chargement…'; load(); } return; }
+  if (mode === 'play') {
+    if (back || k === 413) { stop(); return; }
+    if (k === 13) { var sk = skipBtn(); if (sk) { if (live) { v.src = '/live/' + vidNow + '?c=' + encodeURIComponent(CODE) + '&t=' + Math.floor(sk); v.play(); } else v.currentTime = sk; return; } if (v.paused) v.play(); else v.pause(); osd(); return; }
+    if (k === 415) { v.play(); osd(); return; } if (k === 19) { v.pause(); osd(); return; }
+    if (k === 37 || k === 412) { seek(-10); return; } if (k === 39 || k === 417) { seek(30); return; }
+    if (k === 38 || k === 40) { osd(); return; }
+    return;
+  }
+  if (mode === 'det' || mode === 'eps') {
+    var it = cur, eps = it.type === 'serie' ? it.seasons[season].episodes || [] : [];
+    if (back) { $('det').style.display = 'none'; cur = null; mode = 'home'; focusHome(); return; }
+    if (mode === 'det') {
+      var nb = it.type === 'serie' && it.seasons.length > 1 ? 2 : 1;
+      if (k === 39 && btnF === 1) { season = (season + 1) % it.seasons.length; epF = 0; }
+      else if (k === 37 && btnF === 1) { season = (season - 1 + it.seasons.length) % it.seasons.length; epF = 0; }
+      else if (k === 39 || k === 37) btnF = Math.max(0, Math.min(nb - 1, btnF + (k === 39 ? 1 : -1)));
+      else if (k === 40 && eps.length) { mode = 'eps'; }
+      else if (k === 13 && btnF === 0) { var l = lastOf(it); play(l && !l.p.w ? l.v.id : (it.type === 'serie' ? eps[0].id : it.videos[0].id), it); return; }
+      drawDet(); return;
+    }
+    if (k === 38) { if (epF === 0) mode = 'det'; else epF--; }
+    else if (k === 40) epF = Math.min(eps.length - 1, epF + 1);
+    else if (k === 13) { play(eps[epF].id, it); return; }
+    drawDet(); return;
+  }
+  // accueil
+  if (!rows.length) return;
+  if (k === 38) R = Math.max(0, R - 1); else if (k === 40) R = Math.min(rows.length - 1, R + 1);
+  else if (k === 37) C[R] = Math.max(0, C[R] - 1); else if (k === 39) C[R] = Math.min(rows[R][1].length - 1, C[R] + 1);
+  else if (k === 13) { openDet(rows[R][1][C[R]]); return; }
+  else if (back) { try { webOS.platformBack(); } catch(x) { history.back(); } return; }
+  focusHome();
+}, true);
+/* télécommande à pointeur (Magic Remote) : cliquer marche aussi */
+document.addEventListener('click', function(e){
+  var t = e.target; while (t && t !== document.body && !(t.className && /(^| )t( |$)/.test(t.className))) t = t.parentNode;
+  if (mode === 'home' && t && t.className && /(^| )t( |$)/.test(t.className)) {
+    var s = t.parentNode, r = +s.id.slice(1), c = 0; for (var i = 0; i < s.children.length; i++) if (s.children[i] === t) c = i;
+    R = r; C[R] = c; openDet(rows[R][1][c]);
+  }
+});
+$('who').innerHTML = esc(D.who || '');
+load();
+setInterval(function(){ if (mode === 'home') req('GET', '/api/store/progress', null, function(p){ if (p) prog = p; }); }, 120000);
+})();
+</script></body></html>
