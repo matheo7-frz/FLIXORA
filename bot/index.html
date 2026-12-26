@@ -137,9 +137,15 @@ function mailGo(){
   findPc().then(function(list){
     function tryAt(i){
       if (i >= list.length) return Promise.reject(new Error('off'));
-      return fetch(list[i] + '/api/mail/' + (MODE === 'reg' ? 'register' : 'login'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
+      // text/plain : pas de « pré-vérification » du navigateur, ça passe partout
+      return fetch(list[i] + '/api/mail/' + (MODE === 'reg' ? 'register' : 'login'), { method: 'POST', headers: { 'Content-Type': 'text/plain' }, body: body })
         .then(function(r){ return r.json().then(function(d){ d._pc = list[i]; return d; }); })
-        .catch(function(){ return tryAt(i + 1); });
+        .catch(function(){
+          // le PC répond-il quand même ? alors c'est FLIXORA Server qui n'est pas encore à jour
+          return fetch(list[i] + '/api/ping', { mode: 'no-cors', cache: 'no-store' })
+            .then(function(){ return { error: 'Le PC FLIXORA est allumé, mais FLIXORA Server n\'est pas encore à jour.\nSur le PC : ferme FLIXORA Server et rouvre-le, puis réessaie.' }; })
+            .catch(function(){ return tryAt(i + 1); });
+        });
     }
     return tryAt(0);
   }).then(function(d){
