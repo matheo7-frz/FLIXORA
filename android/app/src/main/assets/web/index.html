@@ -1747,6 +1747,26 @@ html.desktop .yr{padding:28px 32px;margin-top:34px}html.desktop .yr h3{font-size
 .mailf .mrules li:before{content:"○ "}.mailf .mrules li.ok{color:#9be29b}.mailf .mrules li.ok:before{content:"✓ "}
 .mailf .mhint{font-size:12px;color:#999;margin:0 0 8px;text-align:left}.mailf .mhint b{color:#ddd}
 .mailf .merr{color:#ff6b6b;font-size:13px;min-height:4px;margin-bottom:8px;text-align:left}
+
+/* ===== Compte (téléphone) ===== */
+.acc-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 14px 0}
+.acc-t{position:relative;display:flex;flex-direction:column;align-items:flex-start;text-align:left;gap:3px;min-height:118px;padding:14px;border-radius:18px;background:linear-gradient(160deg,#1f1f1f,#141414);border:1px solid #ffffff14;overflow:hidden;transition:transform .12s}
+.acc-t:active{transform:scale(.97)}
+.acc-t::after{content:"";position:absolute;right:-30px;top:-30px;width:90px;height:90px;border-radius:50%;background:radial-gradient(#ffffff10,transparent 70%)}
+.acc-i{width:40px;height:40px;border-radius:12px;background:#ffffff14;display:flex;align-items:center;justify-content:center;margin-bottom:8px}
+.acc-i svg{width:22px;height:22px;fill:#fff}.acc-i.gold{background:#f5c51822}.acc-i.gold svg{fill:#f5c518}
+.acc-t b{font-size:15.5px;font-weight:800}.acc-t small{font-size:12px;color:#9a9a9a;line-height:1.35;display:flex;align-items:center;gap:5px}
+.acc-dot{width:7px;height:7px;border-radius:50%;background:#46d369;flex:0 0 7px;box-shadow:0 0 8px #46d369}
+.acc-bar{display:block;width:100%;height:5px;border-radius:5px;background:#ffffff1a;margin-top:8px;overflow:hidden}.acc-bar i{display:block;height:100%;background:#fff;border-radius:5px}
+.acc-free{font-size:10.5px!important;margin-top:2px}
+.acc-list{margin:12px 14px 0;background:#161616;border:1px solid #ffffff12;border-radius:16px;overflow:hidden}
+.acc-list button{display:flex;align-items:center;gap:14px;width:100%;padding:13px 14px;text-align:left;border-bottom:1px solid #ffffff0d;font-size:15px}
+.acc-list button:last-child{border-bottom:0}
+.acc-list .mi{width:36px;height:36px;border-radius:11px;background:#ffffff12;display:flex;align-items:center;justify-content:center;flex:0 0 auto}
+.acc-list .mi svg{width:20px;height:20px;fill:#fff}
+.acc-list button>span:nth-child(2){flex:1}.acc-list small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
+.acc-list .chev{width:22px;height:22px;fill:#666}
+.acc-out{color:#ff6b6b}.acc-out .mi{background:#ff6b6b1a!important}.acc-out .mi svg{fill:#ff6b6b!important}
 </style>
 </head>
 <body>
@@ -3290,18 +3310,28 @@ function mePage(){
       '<div class="me-dl-go"><span>' + IC.dl + '</span>Voir ce que tu peux télécharger</div></div></div>';
   }
   h += meWideBody().replace('<div style="height:40px"></div>', '');     // même page que sur PC, rangée pour le téléphone
-  h += '<div class="mw-h mw-pad"><b>Compte</b></div><div class="menu">' +
-    ((DISCORD && DISCORD.kind !== 'pc') && !(App.needsDiscordAccess && App.needsDiscordAccess()) ? '' : '<button class="dc-btn" onclick="App.discordLogin()"><span class="mi">' + DISCORD_IC + '</span><span>Se connecter avec Discord<small>Ton pseudo et ta photo Discord dans FLIXORA</small></span>' + IC.chev + '</button>') +
-    (false ? '<button onclick="openSend()"><span class="mi">' + IC.dl.replace('M19 9h-4V3H9v6H5l7 7zM5 18v2h14v-2z','M5 20h14v-2H5zm0-10h4v6h6v-6h4l-7-7z') + '</span><span>Gérer mes films et séries<small>Envoie des vidéos sur ton PC ou ta clé USB, crée une série</small></span>' + IC.chev + '</button>' : '') +
-    (App.isOwner && App.isOwner() && App.listInvites ? '<button onclick="openInvites()"><span class="mi">' + IC.user + '</span><span>Inviter et gérer les accès<small>Invite quelqu\'un, vois tes invités, retire un accès</small></span>' + IC.chev + '</button>' : '') +
+  // ---- Compte : grandes cases (accès rapide), puis la liste, puis la déconnexion à part
+  var owner = App.isOwner && App.isOwner() && App.listInvites, dlN = 0;
+  try { dlN = S.items.filter(function(it){ try { return itemLocalState(it) !== 'none'; } catch(e) { return false; } }).length; } catch(e) {}
+  var used = st.used || 0, free = st.free || 0, pct = used + free ? Math.max(2, Math.round(used * 100 / (used + free))) : 0;
+  h += '<div class="mw-h mw-pad"><b>Compte</b></div>';
+  if (DISCORD && DISCORD.kind !== 'pc' && !(App.needsDiscordAccess && App.needsDiscordAccess())) {} else
+    h += '<div class="acc-list"><button class="dc-btn" onclick="App.discordLogin()"><span class="mi">' + DISCORD_IC + '</span><span>Se connecter avec Discord<small>Ton pseudo et ta photo Discord dans FLIXORA</small></span>' + IC.chev + '</button></div>';
+  h += '<div class="acc-grid">' +
+    '<button class="acc-t" onclick="openStore()"><span class="acc-i gold">' + TICKET + '</span><b>Boutique</b><small><span class="tk-n">' + FUN.tickets + '</span> tickets</small></button>' +
+    (window.DESKTOP ? '' : '<button class="acc-t" onclick="prevTab=\'me\';setTab(\'dl\')"><span class="acc-i">' + IC.dl + '</span><b>Téléchargements</b><small>' + (dlN ? dlN + ' titre' + (dlN > 1 ? 's' : '') + ' · ' : '') + (used ? size(used) : 'Rien encore') + '</small>' +
+      (pct ? '<i class="acc-bar"><i style="width:' + pct + '%"></i></i><small class="acc-free">' + size(free) + ' libres</small>' : '') + '</button>') +
+    (owner ? '<button class="acc-t" onclick="openInvites()"><span class="acc-i">' + IC.user + '</span><b>Invités</b><small>Inviter, accepter, retirer un accès</small></button>' : '') +
+    (window.DESKTOP ? '' : '<button class="acc-t" onclick="openSettings()"><span class="acc-i">' + IC.gear + '</span><b>Réglages</b><small>' + (S.pcName ? '<em class="acc-dot"></em>' + esc(S.pcName) : 'Relier mon PC') + '</small></button>') +
+    '</div>';
+  var extra =
     (DISCORD && DISCORD.kind === 'email' && App.pickProfile ? '<button onclick="App.pickProfile(\'avatar\')"><span class="mi">' + IC.user + '</span><span>Changer ma photo de profil<small>Choisis une image dans ta galerie</small></span>' + IC.chev + '</button>' +
       '<button onclick="App.pickProfile(\'banner\')"><span class="mi">' + IC.img + '</span><span>Changer ma bannière<small>L\'image derrière ta photo</small></span>' + IC.chev + '</button>' : '') +
-    '<button onclick="openStore()"><span class="mi">' + TICKET + '</span><span>Boutique<small>Cadres animés et effets, avec tes tickets</small></span>' + IC.chev + '</button>' +
-    (window.DESKTOP ? '' : '<button onclick="prevTab=\'me\';setTab(\'dl\')"><span class="mi">' + IC.dl + '</span><span>Téléchargements<small>' + (st.used != null ? size(st.used) + ' sur le téléphone' : '') + '</small></span>' + IC.chev + '</button>') +
-    (window.DESKTOP ? '' : '<button onclick="openSettings()"><span class="mi">' + IC.gear + '</span><span>Réglages<small>' + esc(S.pcName || 'Relier mon PC') + '</small></span>' + IC.chev + '</button>') +
-    (!S.remote && !(App.hasTailscale && App.hasTailscale()) ? '<button onclick="App.openTailscale()"><span class="mi">' + IC.pc + '</span><span>Regarder hors de chez moi<small>Installer Tailscale</small></span>' + IC.chev + '</button>' : '') +
-    '<button onclick="checkUpd(true)"><span class="mi">' + IC.restart + '</span><span>Rechercher une mise à jour</span>' + IC.chev + '</button>' +
-    (DISCORD && DISCORD.kind !== 'pc' ? '<button onclick="discordLogout()"><span class="mi">' + (DISCORD.kind === 'email' ? IC.mail : DISCORD_IC) + '</span><span>Se déconnecter<small>' + esc(DISCORD.name) + (DISCORD.kind === 'email' ? ' · ' + esc(DISCORD.email || '') : '') + '</small></span>' + IC.chev + '</button>' : '') + '</div>';
+    '<button onclick="checkUpd(true)"><span class="mi">' + IC.restart + '</span><span>Mise à jour<small>FLIXORA ' + esc(App.appVersion ? App.appVersion() : '') + ' · appuie pour vérifier</small></span>' + IC.chev + '</button>';
+  h += '<div class="acc-list">' + extra + '</div>';
+  if (DISCORD && DISCORD.kind !== 'pc')
+    h += '<div class="acc-list"><button class="acc-out" onclick="discordLogout()"><span class="mi">' + (DISCORD.kind === 'email' || DISCORD.mail ? IC.mail : DISCORD_IC) + '</span><span>Se déconnecter<small>' + esc(DISCORD.name || '') +
+      (DISCORD.kind === 'email' || DISCORD.mail ? ' · ' + esc(DISCORD.email || '') : ' · Discord') + '</small></span></button></div>';
   return h + '<div style="height:20px"></div>';
 }
 
