@@ -587,6 +587,28 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** télécharger plusieurs épisodes d'un coup (une saison entière) */
+        @JavascriptInterface
+        public void downloadMany(String json) {
+            try {
+                org.json.JSONArray a = new org.json.JSONArray(json);
+                for (int i = 0; i < a.length(); i++) {
+                    Store.setIgnored(MainActivity.this, a.optString(i), false);
+                    synchronized (SyncService.wanted) { SyncService.wanted.add(a.optString(i)); }
+                }
+            } catch (Exception ignored) { }
+            download("");
+        }
+
+        /** retirer plusieurs épisodes du téléphone d'un coup (une saison entière) */
+        @JavascriptInterface
+        public void deleteMany(String json) {
+            try {
+                org.json.JSONArray a = new org.json.JSONArray(json);
+                for (int i = 0; i < a.length(); i++) deleteLocal(a.optString(i));
+            } catch (Exception ignored) { }
+        }
+
         /** supprime du téléphone (film, épisode ou série entière) */
         @JavascriptInterface
         public void deleteLocal(String id) {

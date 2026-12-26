@@ -1767,6 +1767,12 @@ html.desktop .yr{padding:28px 32px;margin-top:34px}html.desktop .yr h3{font-size
 .acc-list button>span:nth-child(2){flex:1}.acc-list small{display:block;color:var(--dim);font-size:12px;margin-top:2px}
 .acc-list .chev{width:22px;height:22px;fill:#666}
 .acc-out{color:#ff6b6b}.acc-out .mi{background:#ff6b6b1a!important}.acc-out .mi svg{fill:#ff6b6b!important}
+
+.bulk{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:2px 0 12px}.bulk::-webkit-scrollbar{display:none}
+.bulk button{min-width:0;display:flex;align-items:center;gap:9px;padding:9px 14px 9px 10px;border-radius:12px;background:#000;border:1.5px solid #fff;color:#fff;text-align:left;font-weight:800;font-size:13.5px}
+.bulk button svg{width:20px;height:20px;fill:#fff;flex:0 0 20px}.bulk small{display:block;font-weight:500;font-size:11px;color:#aaa;margin-top:1px}
+.bulk button.rm{border-color:#ff6b6b66}.bulk button.rm svg{fill:#ff6b6b}
+.dl-bin svg{fill:#ff8a8a!important}
 </style>
 </head>
 <body>
@@ -3562,6 +3568,7 @@ function episodesHtml(it){
   var h = '<div class="season-sel"><select onchange="curSeason[\'' + it.id + '\']=+this.value;refreshSheet()">' +
     seasons.map(function(s){ return '<option value="' + s.n + '"' + (s.n === season.n ? ' selected' : '') + '>' + esc(s.name) + '</option>'; }).join('') +
     '</select><span>' + season.episodes.length + ' épisode' + (season.episodes.length > 1 ? 's' : '') + '</span></div>';
+  if (!window.DESKTOP) h += bulkBar(it, season, seasons.length);
   season.episodes.forEach(function(e){
     var p = prog(e.id), pc = pct(e.id);
     h += '<div class="ep"><button class="th" onclick="playV(\'' + e.id + '\')">' + art(e.id, e.title, it.id) +
@@ -3597,6 +3604,62 @@ function dlItem(id, force){
   }
   App.download(id); toast('Copie demandée'); setTimeout(refreshAll, 800);
 }
+/* ---------- tout télécharger / tout retirer d'un coup (saison ou série entière) */
+function bulkBar(it, season, nSeasons){
+  var eps = season.episodes, loc = eps.filter(function(e){ return isLocal(e.id); }).length;
+  var allLoc = it.videos.filter(function(v){ return isLocal(v.id); }).length, all = it.videos.length;
+  var h = '<div class="bulk">';
+  if (loc < eps.length) h += '<button onclick="bulkDl(\'' + it.id + '\',' + season.n + ')">' + IC.dl + '<span>Télécharger ' + (nSeasons > 1 ? 'la saison' : 'tout') + '<small>' + (eps.length - loc) + ' épisode' + (eps.length - loc > 1 ? 's' : '') + ' · ' + size(sumSize(eps.filter(function(e){ return !isLocal(e.id); }))) + '</small></span></button>';
+  if (nSeasons > 1 && allLoc < all) h += '<button onclick="bulkDl(\'' + it.id + '\',0)">' + IC.dl + '<span>Toute la série<small>' + (all - allLoc) + ' épisodes · ' + size(sumSize(it.videos.filter(function(v){ return !isLocal(v.id); }))) + '</small></span></button>';
+  if (loc) h += '<button class="rm" onclick="bulkRm(\'' + it.id + '\',' + season.n + ')">' + IC.trash + '<span>Retirer ' + (nSeasons > 1 ? 'la saison' : 'tout') + '<small>' + loc + ' épisode' + (loc > 1 ? 's' : '') + ' du téléphone</small></span></button>';
+  if (nSeasons > 1 && allLoc > loc) h += '<button class="rm" onclick="bulkRm(\'' + it.id + '\',0)">' + IC.trash + '<span>Retirer la série<small>' + allLoc + ' épisodes du téléphone</small></span></button>';
+  return h + '</div>';
+}
+function sumSize(l){ var t = 0; l.forEach(function(v){ t += v.size || 0; }); return t; }
+function bulkEps(id, sn){
+  var it = findItem(id); if (!it) return [];
+  return it.videos.filter(function(v){ return !sn || v._season === sn; });
+}
+function bulkDl(id, sn, force){
+  if (!S.host) { toast('Relie d\'abord ton PC dans les réglages'); return; }
+  var it = findItem(id), eps = bulkEps(id, sn).filter(function(v){ return !isLocal(v.id); }), sz = sumSize(eps);
+  if (!eps.length) return;
+  var name = esc(it.title) + (sn ? ' · ' + esc(((it.seasons || []).filter(function(s){ return s.n === sn; })[0] || {}).name || 'saison ' + sn) : '');
+  if (!force) {
+    var c = document.createElement('div'); c.className = 'confirm';
+    c.innerHTML = '<div class="in"><p>Télécharger <b>' + name + '</b> ?<br><small style="color:var(--dim)">' + eps.length + ' épisode' + (eps.length > 1 ? 's' : '') + ' · environ ' + size(sz) +
+      (App.isMetered && App.isMetered() ? '<br>⚠️ Tu es sur les données mobiles : ça va utiliser ton forfait.' : '') + '</small></p>' +
+      '<div class="btns"><button class="btn white wide" id="cYes">' + IC.dl + 'Tout télécharger</button><button class="btn grey wide" id="cNo">Annuler</button></div></div>';
+    document.body.appendChild(c);
+    c.onclick = function(e){ if (e.target === c) c.remove(); };
+    $('cNo').onclick = function(){ c.remove(); };
+    $('cYes').onclick = function(){ c.remove(); bulkDl(id, sn, true); };
+    return;
+  }
+  var ids = eps.map(function(v){ return v.id; });
+  if (!sn && App.download) App.download(id);
+  else if (App.downloadMany) App.downloadMany(JSON.stringify(ids));
+  else ids.forEach(function(x){ App.download(x); });
+  toast(eps.length + ' épisode' + (eps.length > 1 ? 's' : '') + ' en téléchargement'); setTimeout(refreshAll, 800);
+}
+function bulkRm(id, sn){
+  var it = findItem(id), eps = bulkEps(id, sn).filter(function(v){ return isLocal(v.id); });
+  if (!eps.length) return;
+  var name = esc(it.title) + (sn ? ' · ' + esc(((it.seasons || []).filter(function(s){ return s.n === sn; })[0] || {}).name || 'saison ' + sn) : '');
+  var c = document.createElement('div'); c.className = 'confirm';
+  c.innerHTML = '<div class="in"><p>Retirer <b>' + name + '</b> du téléphone ?<br><small style="color:var(--dim)">' + eps.length + ' épisode' + (eps.length > 1 ? 's' : '') + ' · ' + size(sumSize(eps)) + ' libérés. Ça reste sur ton PC.</small></p>' +
+    '<div class="btns"><button class="btn red wide" id="cYes">' + IC.trash + 'Tout retirer</button><button class="btn grey wide" id="cNo">Annuler</button></div></div>';
+  document.body.appendChild(c);
+  c.onclick = function(e){ if (e.target === c) c.remove(); };
+  $('cNo').onclick = function(){ c.remove(); };
+  $('cYes').onclick = function(){
+    c.remove();
+    if (!sn) App.deleteLocal(id);
+    else if (App.deleteMany) App.deleteMany(JSON.stringify(eps.map(function(v){ return v.id; })));
+    else eps.forEach(function(v){ App.deleteLocal(v.id); });
+    toast('Retiré du téléphone'); refreshAll();
+  };
+}
 /* ---------- page Téléchargements (comme Netflix) */
 function dlPage(){
   var st = {}; try { st = JSON.parse(App.storage ? App.storage() : '{}'); } catch(e) {}
@@ -3618,7 +3681,7 @@ function dlPage(){
     var go = it.type === 'serie' ? 'openDetail(\'' + it.id + '\')' : 'playV(\'' + loc[0].id + '\')';
     h += '<div class="dl-row2"><button class="dl-th" onclick="' + go + '">' + art(it.id, it.title) + (it.type === 'serie' ? '' : '<span class="dl-play">' + IC.play + '</span>') + '</button>' +
       '<div class="dl-txt" onclick="' + go + '"><b>' + esc(it.title) + '</b><small>' + esc(sub) + '</small></div>' +
-      (it.type === 'serie' ? '<button class="dl-act" onclick="openDetail(\'' + it.id + '\')">' + IC.chev + '</button>'
+      (it.type === 'serie' ? '<button class="dl-act dl-bin" onclick="bulkRm(\'' + it.id + '\',0)" aria-label="Retirer la série">' + IC.trash + '</button><button class="dl-act" onclick="openDetail(\'' + it.id + '\')">' + IC.chev + '</button>'
         : '<button class="dl-act" onclick="askDelete(\'' + loc[0].id + '\')">' + IC.trash + '</button>') + '</div>';
   });
   return h + '<div style="height:30px"></div>';
