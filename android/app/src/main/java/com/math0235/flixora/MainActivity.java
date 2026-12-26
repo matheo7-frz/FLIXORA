@@ -444,6 +444,7 @@ public class MainActivity extends Activity {
                     if (list.isEmpty()) throw new Exception("Le PC FLIXORA est éteint pour le moment. Réessaie plus tard.");
                     String body = new JSONObject().put("email", email).put("pass", pass).put("name", name).toString();
                     JSONObject r = null;
+                    String okUrl = "";
                     for (String u : list) {
                         try {
                             java.net.HttpURLConnection con = (java.net.HttpURLConnection) new java.net.URL(u.replaceAll("/+$", "") + "/api/mail/" + ("reg".equals(mode) ? "register" : "login")).openConnection();
@@ -457,6 +458,7 @@ public class MainActivity extends Activity {
                             byte[] buf = new byte[8192]; int k;
                             while (in != null && (k = in.read(buf)) > 0) bo.write(buf, 0, k);
                             r = new JSONObject(bo.toString("UTF-8"));
+                            okUrl = u.replaceAll("/+$", "");
                             break;
                         } catch (Exception ignored) { }
                     }
@@ -465,7 +467,13 @@ public class MainActivity extends Activity {
                     if (r.optBoolean("wait")) { js("onMailDone(true," + q("Compte créé ! Le propriétaire de FLIXORA doit maintenant l'accepter. Reviens te connecter un peu plus tard.") + ")"); return; }
                     JSONObject prof = EmailAccount.login(MainActivity.this, email, r.optString("name", name), pass);
                     js("window.onDiscordSilent && onDiscordSilent(" + JSONObject.quote(prof.toString()) + ")");
-                    JSONObject inv = new JSONObject().put("c", r.optString("code")).put("h", r.optJSONArray("hosts")).put("n", r.optString("srv"));
+                    // l'adresse qui vient de répondre d'abord, puis les autres adresses du PC
+                    org.json.JSONArray hs = new org.json.JSONArray();
+                    if (!okUrl.isEmpty()) hs.put(okUrl);
+                    org.json.JSONArray rh = r.optJSONArray("hosts");
+                    for (int k2 = 0; rh != null && k2 < rh.length(); k2++) if (!rh.optString(k2).equals(okUrl)) hs.put(rh.optString(k2));
+                    js("onMailDone(null," + q("Connecté ! Chargement des films…") + ")");
+                    JSONObject inv = new JSONObject().put("c", r.optString("code")).put("h", hs).put("n", r.optString("srv"));
                     String b64 = android.util.Base64.encodeToString(inv.toString().getBytes("UTF-8"),
                             android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
                     joinInvite("FLIXORA-" + b64);
@@ -807,9 +815,7 @@ public class MainActivity extends Activity {
                         return;
                     } catch (Exception ignored) { }
                 }
-                js("onConnect(false," + q(Store.vpnOn(MainActivity.this)
-                        ? "Le PC ne répond pas : vérifie que tu as accepté le partage Tailscale, et que le PC est allumé avec FLIXORA PC ouvert."
-                        : "Allume Tailscale sur ce téléphone (et accepte le partage du PC), puis réessaie.") + ")");
+                js("onConnect(false," + q("Le PC FLIXORA ne répond pas pour le moment. Vérifie qu'il est allumé avec FLIXORA Server ouvert, puis réessaie.") + ")");
             } }).start();
         }
 

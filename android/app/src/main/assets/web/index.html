@@ -233,7 +233,7 @@ nav button.on{color:#fff}nav button.on svg{fill:#fff}
 .steps{text-align:left;margin:22px 0 4px;counter-reset:s}
 .steps li{list-style:none;position:relative;padding:0 0 12px 34px;font-size:14px;line-height:1.4;color:#ddd}
 .steps li:before{counter-increment:s;content:counter(s);position:absolute;left:0;top:-1px;width:23px;height:23px;border-radius:50%;background:var(--red);color:#fff;font-weight:800;font-size:13px;display:flex;align-items:center;justify-content:center}
-.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 16px;border-radius:6px;font-size:14px;z-index:90;font-weight:600}
+.toast{position:fixed;left:50%;bottom:90px;transform:translateX(-50%);background:#fff;color:#000;padding:10px 16px;border-radius:6px;font-size:14px;z-index:140;font-weight:600;max-width:86vw;text-align:center}
 .confirm{position:fixed;inset:0;z-index:80;background:#000b;display:flex;align-items:flex-end}
 .confirm .in{background:#1f1f1f;width:100%;border-radius:14px 14px 0 0;padding:20px 18px 26px}
 .confirm p{font-size:16px;margin-bottom:16px;line-height:1.4}
@@ -1735,6 +1735,9 @@ html.desktop .yr{padding:28px 32px;margin-top:34px}html.desktop .yr h3{font-size
 .skind .ssort.on{background:#fff;color:#000}
 
 #mailBox{z-index:120}
+#dgate .dg-msg{min-height:0;font-size:14px;line-height:1.45;margin:0 0 14px;color:#ddd;white-space:pre-line}
+#dgate .dg-msg:empty{display:none}
+#dgate .dg-msg.err{color:#ff7a7a}#dgate .dg-msg.ok{color:#9be29b}
 .ml-connect{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:14px;border-radius:12px;background:#000;border:1.5px solid #fff;color:#fff;text-align:left;font-weight:800;font-size:15px}
 .ml-connect svg{width:24px;height:24px;fill:#fff;flex:0 0 24px}.ml-connect small{display:block;font-weight:500;font-size:12px;color:#aaa;margin-top:2px}
 #dgate .dg-btn.dg-ml{background:#000;border:1.5px solid #fff;color:#fff;margin-bottom:10px}#dgate .dg-btn.dg-ml svg{fill:#fff}
@@ -2356,7 +2359,7 @@ function art(id, title, fallbackId){
   }
   return '<div class="ph" style="' + phColor(fallbackId || id) + '">' + esc(title) + '</div>';
 }
-function toast(m){ var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, 2200); }
+function toast(m){ var t = document.createElement('div'); t.className = 'toast'; t.textContent = m; document.body.appendChild(t); setTimeout(function(){ t.remove(); }, Math.max(2200, String(m || '').length * 55)); }
 
 /* ---------- données */
 function load(){
@@ -3369,10 +3372,13 @@ function doInvite(){
   if (!/FLIXORA-/.test(v)) { setMsg('Le code commence par FLIXORA-', false); return; }
   setMsg('Connexion au PC de loin…', null); App.joinInvite(v);
 }
-function setMsg(t, ok){ var m = $('connMsg'); if (!m) return; m.textContent = t; m.className = 'msg' + (ok === true ? ' ok' : ok === false ? ' err' : ''); }
+function setMsg(t, ok){
+  var d = $('dgMsg'); if (d) { d.textContent = t || ''; d.className = 'dg-msg' + (ok === true ? ' ok' : ok === false ? ' err' : ''); }
+  var m = $('connMsg'); if (!m) return; m.textContent = t; m.className = 'msg' + (ok === true ? ' ok' : ok === false ? ' err' : '');
+}
 window.onConnect = function(ok, text){
   if (ok) { var dg = $('dgate'); if (dg) dg.remove(); }
-  if (!$('connMsg') && text) toast(text);
+  if (!$('connMsg') && !$('dgMsg') && text) toast(text);
   setMsg(text, ok);
   if (ok) setTimeout(function(){ load(); closeAllSheets(); render(); }, 700);
 };
@@ -3998,6 +4004,7 @@ function discordGate(){
   g.innerHTML = '<div class="dg-in"><img src="logo.png" alt=""><h2>Qui regarde ?</h2>' +
     '<p>Connecte-toi avec Discord ou avec ton e-mail pour regarder. Ton compte relie ton téléphone et ton PC : tu reprends ton film là où tu l\'as arrêté, partout.</p>' +
     (App.mailConnect ? '<button class="dg-btn dg-ml" onclick="mailForm()">' + IC.mail + 'Se connecter avec un e-mail</button>' : '') +
+    '<div id="dgMsg" class="dg-msg"></div>' +
     '<button class="dg-btn" onclick="App.discordLogin()"><svg viewBox="0 0 24 24"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.4C.6 9 0 13.6.3 18.1a19.9 19.9 0 0 0 6 3l1.3-2a12.8 12.8 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12 0l.5.4-2 1 1.3 2a19.8 19.8 0 0 0 6-3c.4-5.2-.7-9.8-3.6-13.7zM8.7 15.4c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm6.6 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>Se connecter avec Discord</button>' +
     '</div>';
   document.body.appendChild(g);
@@ -4038,10 +4045,10 @@ function mailLogin(){
   } else if (!p) { mailErr('Mets ton mot de passe.'); return; }
   if (!App.mailConnect) { mailErr('Mets à jour FLIXORA pour te connecter avec un e-mail.'); return; }
   var b = $('mailBox'); if (b) b.remove();
-  setMsg(reg ? 'Création du compte…' : 'Connexion…', null); toast(reg ? 'Création du compte…' : 'Connexion…');
+  setMsg(reg ? 'Création du compte…' : 'Connexion à FLIXORA…', null);
   App.mailConnect(reg ? 'reg' : 'login', e, p, n);
 }
-window.onMailDone = function(ok, text){ setMsg(text, ok); toast(text); };
+window.onMailDone = function(ok, text){ setMsg(text, ok); if (!$('dgMsg') && !$('connMsg')) toast(text); };
 window.onProfile = function(json){
   try { DISCORD = JSON.parse(json); } catch(e) {}
   toast('Profil mis à jour');

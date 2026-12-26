@@ -8412,6 +8412,11 @@ class FlixoraServer:
         if a.get("state") != "ok" or self.account_blocked(a["id"]):
             return {"error": "Ce compte n'a pas accès à FLIXORA."}
         a["last"] = int(time.time())
+        # le mot de passe vient d'être vérifié ici : l'ancienne empreinte du téléphone (vieille connexion e-mail) ne bloque plus
+        if a["id"] in self.accounts:
+            self.accounts[a["id"]].pop("key", None)
+            self.accounts[a["id"]]["blocked"] = False
+            self.save_accounts()
         save_config(self.cfg)
         hosts = all_hosts()
         return {"code": self.mail_code(a["id"]), "id": a["id"], "name": a.get("name") or em.split("@")[0], "email": em,
