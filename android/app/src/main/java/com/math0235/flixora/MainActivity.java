@@ -587,6 +587,21 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** profils façon Netflix : le compte actuel (numéro) */
+        @JavascriptInterface
+        public String currentAccount() { return Store.account(); }
+
+        /** profils façon Netflix : passe sur un autre profil (sa progression, sa liste et sa boutique viennent du PC) */
+        @JavascriptInterface
+        public void switchProfile(final String id, final String name) {
+            if (id == null || !id.matches("[0-9]{5,24}")) return;
+            Store.switchAccount(MainActivity.this, id, name == null ? "" : name);
+            new Thread(new Runnable() { public void run() {
+                try { Store.syncWithPc(MainActivity.this, Store.baseUrl(MainActivity.this), Store.code(MainActivity.this)); } catch (Exception ignored) { }
+                js("window.onProfileReady && onProfileReady()");
+            } }).start();
+        }
+
         /** télécharger plusieurs épisodes d'un coup (une saison entière) */
         @JavascriptInterface
         public void downloadMany(String json) {

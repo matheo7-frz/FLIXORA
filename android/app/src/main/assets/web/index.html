@@ -1773,6 +1773,48 @@ html.desktop .yr{padding:28px 32px;margin-top:34px}html.desktop .yr h3{font-size
 .bulk button svg{width:20px;height:20px;fill:#fff;flex:0 0 20px}.bulk small{display:block;font-weight:500;font-size:11px;color:#aaa;margin-top:1px}
 .bulk button.rm{border-color:#ff6b6b66}.bulk button.rm svg{fill:#ff6b6b}
 .dl-bin svg{fill:#ff8a8a!important}
+
+/* ===== Profils façon Netflix ===== */
+.prof{position:fixed;inset:0;z-index:150;background:#0d0d10;display:flex;flex-direction:column;animation:profIn .3s ease}
+@keyframes profIn{from{opacity:0}to{opacity:1}}
+.prof.going{animation:profOut .35s ease forwards}@keyframes profOut{to{opacity:0;transform:scale(1.04)}}
+.prof-bg{position:absolute;left:0;right:0;top:0;height:62%;background-size:cover;background-position:center 20%}
+.prof-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,#0d0d10 96%)}
+.prof-bg0{background:radial-gradient(90% 70% at 50% 20%,#5a0c12,#0d0d10 70%)}
+.prof-in{position:relative;margin-top:auto;padding:22px 20px calc(30px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#0d0d10 18%);text-align:center}
+.prof-in::before{content:"";position:absolute;left:-10%;right:-10%;top:40px;bottom:0;background:linear-gradient(#20212b,#3a3c4a);border-radius:50% 50% 0 0/40px 40px 0 0;z-index:-1}
+.prof-in h2{font-size:20px;font-weight:600;color:#ddd;margin:0 0 18px;letter-spacing:.2px}
+.prof-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 14px;max-width:420px;margin:0 auto}
+.prof-t{display:flex;flex-direction:column;align-items:center;gap:9px;background:none;color:#fff}
+.prof-a{position:relative;width:100%;max-width:96px;aspect-ratio:1;border-radius:14px;overflow:hidden;box-shadow:0 10px 24px #0008;transition:transform .15s}
+.prof-a img{width:100%;height:100%;object-fit:cover;display:block}
+.prof-t:active .prof-a{transform:scale(.94)}
+.prof-t.on .prof-a{outline:3px solid #fff;outline-offset:3px}
+.prof-t b{font-size:15px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.prof-add{background:#ffffff26;display:flex;align-items:center;justify-content:center;box-shadow:none}.prof-add svg{width:40px;height:40px;fill:#fff}
+.prof.edit .prof-a img{filter:brightness(.45)}
+.prof-pen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}.prof-pen svg{width:34px;height:34px;fill:#fff}
+.prof-kid{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);font-style:normal;font-size:10px;font-weight:900;background:#fff;color:#000;border-radius:6px;padding:2px 6px;letter-spacing:.3px}
+.prof-tip{color:#aaa;font-size:13px;margin:18px auto 0;max-width:330px;line-height:1.45}
+.prof-x{margin-top:18px;background:none;color:#bbb;font-weight:700;font-size:14px;padding:8px 16px}
+html.desktop .prof-grid{grid-template-columns:repeat(auto-fit,minmax(130px,150px));justify-content:center;max-width:900px;gap:28px}
+html.desktop .prof-a{max-width:150px}html.desktop .prof-in h2{font-size:34px;color:#fff}html.desktop .prof-t b{font-size:17px;color:#bbb}
+html.desktop .prof-t:hover b{color:#fff}html.desktop .prof-t:hover .prof-a{outline:3px solid #fff;outline-offset:3px}
+html.desktop .prof-bg{height:70%}
+.prof-ed .pe-t{display:block;font-size:19px;margin-bottom:14px}
+.pe-top{display:flex;align-items:center;gap:14px;margin-bottom:14px}.pe-top img{width:72px;height:72px;border-radius:14px}
+.pe-top input{flex:1;min-width:0;padding:13px;border-radius:10px;border:1.5px solid #444;background:#0b0b0d;color:#fff;font-size:16px}
+.pe-top input:focus{border-color:#fff;outline:none}
+.pe-l{font-size:12px;color:#999;font-weight:700;letter-spacing:.6px;text-transform:uppercase;margin:6px 0 8px;text-align:left}
+.pe-emo{display:grid;grid-template-columns:repeat(8,1fr);gap:6px;margin-bottom:10px}
+.pe-emo button{aspect-ratio:1;border-radius:10px;background:#2a2a2a;font-size:20px;border:2px solid transparent}
+.pe-emo button.on{border-color:#fff;background:#3a3a3a}
+.pe-col{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}.pe-col button{width:32px;height:32px;border-radius:50%;border:3px solid transparent}
+.pe-col button.on{border-color:#fff;box-shadow:0 0 0 2px #000 inset}
+.pe-kid{display:flex;align-items:center;gap:12px;padding:12px;border-radius:12px;background:#ffffff0d;margin-bottom:14px;text-align:left}
+.pe-kid span{flex:1}.pe-kid b{display:block;font-size:15px}.pe-kid small{color:#999;font-size:12px}.pe-kid input{width:22px;height:22px;accent-color:#fff}
+.prof-ed .row{display:flex;gap:8px}.prof-ed .row .btn{flex:1}
+.acc-pa{display:flex;margin-bottom:8px}.acc-pa img{width:30px;height:30px;border-radius:8px;border:2px solid #161616;margin-right:-8px;object-fit:cover;background:#333}
 </style>
 </head>
 <body>
@@ -1869,6 +1911,8 @@ if (window.DESKTOP && !window.App) (function(){
     try { localStorage.setItem('flx_discord', JSON.stringify(DC)); } catch(e) {}
   }
   if (DC && DC.id) { DESKTOP.acc = DC.id; DESKTOP.who = DC.name || DESKTOP.who; }
+  DESKTOP.base = DESKTOP.acc;                                   // profils façon Netflix : le compte principal
+  try { var pa_ = localStorage.getItem('flxProfAcc_' + DESKTOP.acc); if (pa_ && pa_.indexOf(DESKTOP.acc) === 0) DESKTOP.acc = pa_; } catch(e) {}
   var SUPA = 'https://ckhvjcbizhrkhoauqxwp.supabase.co', BACK = 'https://flixora-sigma.vercel.app/';
   function req(method, url, body){
     var x = new XMLHttpRequest();
@@ -2391,6 +2435,7 @@ function toast(m){ var t = document.createElement('div'); t.className = 'toast';
 function load(){
   try { S = JSON.parse(App.getState()); } catch(e) {}
   S.items = S.items || []; S.announces = S.announces || []; S.local = S.local || {}; S.imgs = S.imgs || {}; S.progress = S.progress || {}; S.ignored = S.ignored || [];
+  if (profKid()) S.items = S.items.filter(kidOk);              // profil enfant : seulement les films et séries pour enfants
   S.items.forEach(function(it){
     it.videos = videosOf(it);
     if (it.trailer) it.trailer = trUrl(it.trailer);
@@ -2606,6 +2651,7 @@ function render(){
   [].forEach.call(document.querySelectorAll('#chips button'), function(b){ b.classList.toggle('on', b.dataset.t === tab); });
   document.body.classList.toggle('tab-me', tab === 'me');
   if (tab === 'home') {
+  if (!S.items.length && profKid()) { stopHero(); m.innerHTML = '<div class="page-top"></div>' + emptyBox('<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-3.5 7a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zm7 0a1.5 1.5 0 1 1 0 3 1.5 1.5 0 0 1 0-3zM12 18a5.5 5.5 0 0 1-5-3.2h10A5.5 5.5 0 0 1 12 18z"/></svg>', 'Pas encore de films pour enfants', 'Les dessins animés et les films pour toute la famille apparaîtront ici.') + '<div style="text-align:center"><button class="btn grey" onclick="openProfiles()">Changer de profil</button></div>'; return; }
   if (!S.items.length) { stopHero(); m.innerHTML = '<div class="page-top"></div>' + emptyBox('<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16zm.5-13H11v6l5.2 3.2.8-1.3-4.5-2.7z"/></svg>', 'En attente des films…', 'Les films et séries arrivent. Appuie sur ⟳ en haut dans un instant.'); if (!window._emptyT) window._emptyT = setTimeout(function(){ window._emptyT = 0; if (!S.items.length) try { load(); } catch(e) {} }, 15000); return; }
     if (!$('heroBox')) { m.innerHTML = '<section class="hero" id="heroBox"></section><div class="rows" id="homeRows"></div>'; heroShow(hero.i); }
     else if (hero.off !== isOffline()) heroShow(0);
@@ -3323,7 +3369,10 @@ function mePage(){
   h += '<div class="mw-h mw-pad"><b>Compte</b></div>';
   if (DISCORD && DISCORD.kind !== 'pc' && !(App.needsDiscordAccess && App.needsDiscordAccess())) {} else
     h += '<div class="acc-list"><button class="dc-btn" onclick="App.discordLogin()"><span class="mi">' + DISCORD_IC + '</span><span>Se connecter avec Discord<small>Ton pseudo et ta photo Discord dans FLIXORA</small></span>' + IC.chev + '</button></div>';
+  var pl = profList(), pcur = profCur();
   h += '<div class="acc-grid">' +
+    '<button class="acc-t acc-prof" onclick="openProfiles()"><span class="acc-pa">' + [{img: profMainAv()}].concat(pl.map(function(p){ return {img: profAv(p)}; })).slice(0, 4).map(function(x){ return '<img src="' + esc(x.img) + '" alt="">'; }).join('') + '</span><b>Profils</b><small>' +
+      (pl.length ? (pl.length + 1) + ' profils · ' + esc(ppName()) + (pcur && pcur.kid ? ' (enfant)' : '') : 'Ajoute un profil pour chaque personne') + '</small></button>' +
     '<button class="acc-t" onclick="openStore()"><span class="acc-i gold">' + TICKET + '</span><b>Boutique</b><small><span class="tk-n">' + FUN.tickets + '</span> tickets</small></button>' +
     (window.DESKTOP ? '' : '<button class="acc-t" onclick="prevTab=\'me\';setTab(\'dl\')"><span class="acc-i">' + IC.dl + '</span><b>Téléchargements</b><small>' + (dlN ? dlN + ' titre' + (dlN > 1 ? 's' : '') + ' · ' : '') + (used ? size(used) : 'Rien encore') + '</small>' +
       (pct ? '<i class="acc-bar"><i style="width:' + pct + '%"></i></i><small class="acc-free">' + size(free) + ' libres</small>' : '') + '</button>') +
@@ -4037,7 +4086,107 @@ if (window.DESKTOP && DESKTOP.prof && DESKTOP.prof.id && (!DISCORD || !DISCORD.a
   DISCORD = {id: dp.id, name: dp.name || DESKTOP.who, user: dp.user || '', avatar: dp.avatar || '', banner: dp.banner || '', deco: dp.deco || '', color: dp.color || '', kind: 'web'};
 }
 if (window.DESKTOP && !DISCORD && DESKTOP.who) DISCORD = {name: DESKTOP.who, kind: 'pc'};
-function ppSrc(){ return FUN.pimg ? FUN.pimg : DISCORD && DISCORD.avatar ? DISCORD.avatar : 'logo.png'; }
+function ppSrc(){ var pc = profCur(); return FUN.pimg ? FUN.pimg : pc ? profAv(pc) : DISCORD && DISCORD.avatar ? DISCORD.avatar : 'logo.png'; }
+
+/* ================= Profils façon Netflix : un compte, plusieurs profils (dont des profils enfants) =================
+   Chaque profil a sa progression, sa liste et sa boutique (rangées sur le PC sous un numéro à lui). */
+var PROF_EMO = ['😎', '🦊', '🐼', '🐯', '🦁', '🐸', '🐙', '👾', '🎮', '⚽', '🎧', '🌙', '🔥', '⭐', '🍕', '🚀'];
+var PROF_COL = ['#e50914', '#f5a623', '#2ecc71', '#3498db', '#9b59b6', '#e84393', '#1abc9c', '#555555'];
+function profAccNow(){ try { return App.currentAccount ? App.currentAccount() : (window.DESKTOP && DESKTOP.acc) || ''; } catch(e) { return ''; } }
+function profIsSub(id){ return /^\d{21,24}$/.test(id || '') && /009\d$/.test(id); }
+function profBase(){
+  if (window.DESKTOP && DESKTOP.base) return DESKTOP.base;
+  var a = profAccNow(); return profIsSub(a) ? a.slice(0, -4) : a;
+}
+function profList(){ try { return JSON.parse(localStorage.getItem('flxProfiles_' + profBase()) || '[]'); } catch(e) { return []; } }
+function profSave(l){ try { localStorage.setItem('flxProfiles_' + profBase(), JSON.stringify(l)); } catch(e) {} }
+function profCur(){ var a = profAccNow(); if (!profIsSub(a)) return null; var n = +a.slice(-1); return profList().filter(function(p){ return p.n === n; })[0] || {n: n, name: 'Profil', emo: '😎', col: '#555'}; }
+function profKid(){ var p = profCur(); return !!(p && p.kid); }
+function kidOk(it){ return /anim|famil|enfant|jeunesse|kids|dessin|com[eé]die musicale/i.test((it.genres || []).join(' ')) || it.kid; }
+function profAv(p){
+  var svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="' + p.col + '"/><stop offset="1" stop-color="#000" stop-opacity=".55"/></linearGradient></defs>' +
+    '<rect width="100" height="100" fill="' + p.col + '"/><rect width="100" height="100" fill="url(#g)"/><text x="50" y="66" font-size="52" text-anchor="middle">' + p.emo + '</text></svg>';
+  return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);
+}
+function profMainAv(){ return DISCORD && DISCORD.avatar ? DISCORD.avatar : 'logo.png'; }
+function profAuto(){
+  if (!profList().length) return;                                  // un seul profil : on n'embête personne
+  try { if (sessionStorage.getItem('flxProfOk')) return; } catch(e) {}
+  openProfiles();
+}
+function openProfiles(edit){
+  var old = $('profBox'); if (old) old.remove();
+  var l = profList(), cur = profAccNow(), base = profBase();
+  var withImg = S.items.filter(function(it){ return S.imgs[it.id]; }), bg = withImg.length ? S.imgs[withImg[Math.floor(Math.random() * withImg.length)].id] : '';
+  var tiles = [{n: 0, name: DISCORD && DISCORD.name ? DISCORD.name : 'Moi', img: profMainAv()}].concat(l.map(function(p){ return {n: p.n, name: p.name, img: profAv(p), kid: p.kid}; }));
+  var c = document.createElement('div'); c.id = 'profBox'; c.className = 'prof' + (edit ? ' edit' : '');
+  c.innerHTML = (bg ? '<div class="prof-bg" style="background-image:url(\'' + esc(bg).replace(/'/g, '%27') + '\')"></div>' : '<div class="prof-bg prof-bg0"></div>') +
+    '<div class="prof-in"><h2>' + (edit ? 'Modifier les profils' : 'Qui regarde ?') + '</h2><div class="prof-grid">' +
+    tiles.map(function(t){
+      var id = t.n ? base + '009' + t.n : base, on = id === cur || (!t.n && !profIsSub(cur));
+      return '<button class="prof-t' + (on ? ' on' : '') + '" onclick="' + (edit ? (t.n ? 'profEdit(' + t.n + ')' : 'toast(\'Le profil principal se change dans Mon profil\')') : 'profGo(' + t.n + ')') + '">' +
+        '<span class="prof-a"><img src="' + esc(t.img) + '" alt="">' + (edit && t.n ? '<i class="prof-pen">' + IC.edit + '</i>' : '') + (t.kid ? '<em class="prof-kid">Enfants</em>' : '') + '</span><b>' + esc(t.name) + '</b></button>';
+    }).join('') +
+    (!edit && l.length < 4 ? '<button class="prof-t" onclick="profEdit(-1)"><span class="prof-a prof-add">' + IC.plus + '</span><b>Ajouter</b></button>' : '') +
+    (l.length ? '<button class="prof-t" onclick="openProfiles(' + (edit ? 'false' : 'true') + ')"><span class="prof-a prof-add">' + (edit ? IC.ok : IC.edit) + '</span><b>' + (edit ? 'Terminé' : 'Modifier') + '</b></button>' : '') +
+    '</div>' + (profIsSub(cur) || l.length ? '' : '<p class="prof-tip">Crée un profil pour chaque personne de la maison : chacun garde ses films en cours et sa liste.</p>') +
+    (document.getElementById('main') && !edit && sessionStorageOk() ? '<button class="prof-x" onclick="profClose()">Fermer</button>' : '') + '</div>';
+  document.body.appendChild(c);
+}
+function sessionStorageOk(){ try { return !!sessionStorage.getItem('flxProfOk'); } catch(e) { return true; } }
+function profClose(){ var b = $('profBox'); if (b) b.remove(); try { sessionStorage.setItem('flxProfOk', '1'); } catch(e) {} }
+function profGo(n){
+  var base = profBase(), id = n ? base + '009' + n : base, p = profList().filter(function(x){ return x.n === n; })[0];
+  try { sessionStorage.setItem('flxProfOk', '1'); } catch(e) {}
+  if (id === profAccNow()) { profClose(); return; }
+  var b = $('profBox'); if (b) b.classList.add('going');
+  if (window.DESKTOP) {
+    try { if (n) localStorage.setItem('flxProfAcc_' + base, id); else localStorage.removeItem('flxProfAcc_' + base); } catch(e) {}
+    setTimeout(function(){ location.reload(); }, 350);
+  } else if (App.switchProfile) {
+    App.switchProfile(id, n ? (p ? p.name : 'Profil') : (DISCORD && DISCORD.name) || '');
+    setTimeout(function(){ location.reload(); }, 6000);            // au cas où le PC ne répond pas
+  } else toast('Mets à jour FLIXORA pour changer de profil');
+}
+window.onProfileReady = function(){ location.reload(); };
+function profEdit(n){
+  var l = profList(), p = n > 0 ? l.filter(function(x){ return x.n === n; })[0] : null, isNew = !p;
+  if (isNew) { var used = l.map(function(x){ return x.n; }), k = 1; while (used.indexOf(k) >= 0) k++; p = {n: k, name: '', emo: PROF_EMO[(k * 5) % PROF_EMO.length], col: PROF_COL[(k * 3) % PROF_COL.length], kid: false}; }
+  var c = document.createElement('div'); c.className = 'confirm'; c.id = 'profEd'; c.style.zIndex = 160;
+  c.innerHTML = '<div class="in prof-ed"><b class="pe-t">' + (isNew ? 'Ajouter un profil' : 'Modifier le profil') + '</b>' +
+    '<div class="pe-top"><img id="peAv" src="' + esc(profAv(p)) + '" alt=""><input id="peName" maxlength="20" placeholder="Nom du profil" value="' + esc(p.name) + '"></div>' +
+    '<div class="pe-l">Image</div><div class="pe-emo">' + PROF_EMO.map(function(e){ return '<button class="' + (e === p.emo ? 'on' : '') + '" onclick="peSet(\'emo\',\'' + e + '\',this)">' + e + '</button>'; }).join('') + '</div>' +
+    '<div class="pe-l">Couleur</div><div class="pe-col">' + PROF_COL.map(function(x){ return '<button class="' + (x === p.col ? 'on' : '') + '" style="background:' + x + '" onclick="peSet(\'col\',\'' + x + '\',this)"></button>'; }).join('') + '</div>' +
+    '<label class="pe-kid"><span><b>Profil enfant</b><small>Seulement les dessins animés et les films pour toute la famille</small></span><input type="checkbox" id="peKid"' + (p.kid ? ' checked' : '') + '></label>' +
+    '<div class="row">' + (isNew ? '' : '<button class="btn grey" onclick="profDel(' + p.n + ')">Supprimer</button>') +
+    '<button class="btn grey" onclick="this.closest(\'.confirm\').remove()">Annuler</button><button class="btn red" onclick="profSaveEd(' + p.n + ',' + isNew + ')">Enregistrer</button></div></div>';
+  document.body.appendChild(c);
+  window._pe = {emo: p.emo, col: p.col, n: p.n};
+  setTimeout(function(){ var e = $('peName'); if (e) e.focus(); }, 80);
+}
+function peSet(k, v, b){
+  window._pe[k] = v;
+  [].forEach.call(b.parentNode.children, function(x){ x.classList.toggle('on', x === b); });
+  $('peAv').src = profAv({emo: _pe.emo, col: _pe.col});
+}
+function profSaveEd(n, isNew){
+  var name = $('peName').value.trim().slice(0, 20);
+  if (!name) { toast('Donne un nom au profil'); $('peName').focus(); return; }
+  var l = profList().filter(function(x){ return x.n !== n; });
+  l.push({n: n, name: name, emo: _pe.emo, col: _pe.col, kid: $('peKid').checked});
+  l.sort(function(a, b){ return a.n - b.n; });
+  profSave(l);
+  $('profEd').remove();
+  var cur = profCur(); if (cur && cur.n === n) { refreshAll && refreshAll(); }
+  openProfiles(!isNew);
+}
+function profDel(n){
+  if (!confirm('Supprimer ce profil ?')) return;
+  profSave(profList().filter(function(x){ return x.n !== n; }));
+  $('profEd').remove();
+  var cur = profCur(); if (cur && cur.n === n) { profGo(0); return; }
+  openProfiles(true);
+}
 /* photo de profil ou bannière perso : galerie du téléphone (APK) ou fichier (FLIXORA Web / PC) */
 function pickImg(which){
   if (App.pickImage) { App.pickImage(which); return; }
@@ -4068,7 +4217,7 @@ window.onPickedImage = function(which, data){
   saveFun(); applyLook(); render(); refreshSheet();
   toast(which === 'banner' ? 'Nouvelle bannière !' : 'Nouvelle photo de profil !');
 };
-function ppName(){ return DISCORD && DISCORD.name ? DISCORD.name : 'Moi'; }
+function ppName(){ var pc = profCur(); return pc ? pc.name : DISCORD && DISCORD.name ? DISCORD.name : 'Moi'; }
 /* photo de profil (Discord ou logo) avec son cadre */
 function ppHtml(cls){
   var deco = DISCORD && DISCORD.deco && FUN.deco !== false ? '<img class="pp-deco" src="' + DISCORD.deco + '" alt="">' : '';
@@ -5664,7 +5813,7 @@ function pollSync(){
 }
 
 document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute"><filter id="wavy"><feTurbulence type="fractalNoise" baseFrequency="0.015 0.09" numOctaves="1" seed="3"><animate attributeName="baseFrequency" dur="5s" values="0.015 0.09;0.02 0.13;0.015 0.09" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" scale="5"/></filter></svg>');
-load(); earnTickets(); applyLook(); setTimeout(loadReviews, 400); setTimeout(loadShop, 600);
+load(); earnTickets(); applyLook(); setTimeout(loadReviews, 400); setTimeout(loadShop, 600); setTimeout(profAuto, 500);
 if (FUN.fx.intro && owns('e:intro')) { $('splashX').textContent = 'Joyeux Noël'; $('splash').classList.add('xmas'); snow(true); setTimeout(function(){ applyLook(); }, 2300); }
 render(); lastSig = stateSig(); pollSync(); discordGate();
 try { var st0 = App.startTab ? App.startTab() : ''; if (st0) setTab(st0); } catch(e) {}
