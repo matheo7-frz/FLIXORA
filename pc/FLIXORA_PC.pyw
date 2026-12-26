@@ -2917,6 +2917,11 @@ class Library:
                 best[k] = it if score(it) > score(cur) else cur
             keep = set(id(v) for v in best.values())
             items = [it for it in items if it["type"] != "film" or it.get("kind") or id(it) in keep]
+            # même titre, mais un exemplaire sans année (« Jumanji » et « Jumanji (2017) ») : on garde celui avec l'année
+            with_year = {re.sub(r"\s+(?:1|i|one|partie 1|part 1)$", "", norm(it["title"])) for it in items
+                         if it["type"] == "film" and not it.get("kind") and it.get("year")}
+            items = [it for it in items if it["type"] != "film" or it.get("kind") or it.get("year")
+                     or re.sub(r"\s+(?:1|i|one|partie 1|part 1)$", "", norm(it["title"])) not in with_year]
 
             items.sort(key=lambda it: it.get("added", 0), reverse=True)
             if not getattr(self, "_wake", None):
@@ -2933,12 +2938,46 @@ class Library:
             except Exception:
                 pass
             self._apply_perso(items)
+            self.all_items = items
+            items = [it for it in items if it.get("id") not in self.hidden()]
             self.local_items = items
             self.catalog = {"app": APP_NAME, "name": socket.gethostname(), "hosts": all_hosts(),
                             "wake": self._wake, "relay": self.server.cfg.get("relay", ""),
                             "tickets": self.server.cfg.get("tickets_cmd"),
-                            "time": int(time.time()), "items": items + self.server.peers.items()}
+                            "time": int(time.time()), "items": items + self.peer_items()}
             return self.catalog
+
+    def hidden(self):
+        """titres que le propriétaire a retirés de FLIXORA (les fichiers ne sont jamais touchés)"""
+        return self.server.cfg.get("hidden_ids") or {}
+
+    def peer_items(self):
+        """films des autres serveurs, sans ceux qu'on a déjà ici ni ceux retirés"""
+        mine = {perso_key(it) for it in getattr(self, "local_items", None) or []}
+        hid = self.hidden()
+        return [it for it in self.server.peers.items() if it.get("id") not in hid and perso_key(it) not in mine]
+
+    def source_of(self, it):
+        """où se trouve un titre : (étiquette, chemin) — pour le retrouver"""
+        vid = it.get("id")
+        if it.get("type") == "serie":
+            for se in it.get("seasons") or []:
+                for e in se.get("episodes") or []:
+                    vid = e.get("id")
+                    break
+                break
+        p = self.media.get(vid) or ""
+        if not p:
+            return ("Autre serveur FLIXORA" if it.get("peer") or it.get("srv") else "Introuvable"), ""
+        if p.startswith(("http://", "https://")):
+            return "Lien ou site en ligne (Stockage)", p
+        for tag, root in self.extra_roots():
+            r = os.path.abspath(root)
+            if os.path.abspath(p).startswith(r.rstrip("\\/") + os.sep):
+                return "Clé USB / disque en plus", p
+        if os.path.abspath(p).startswith(os.path.abspath(self.cache_dir)):
+            return "Copie faite par FLIXORA", p
+        return "Dossier FLIXORA du PC", p
 
     def _scan_links(self, items):
         """films et épisodes ajoutés par un lien"""
@@ -3128,7 +3167,7 @@ class Library:
         """les films des autres serveurs ont changé : on refait le catalogue sans relire le disque"""
         with self.lock:
             if self.catalog.get("items") is not None and hasattr(self, "local_items"):
-                self.catalog = dict(self.catalog, items=self.local_items + self.server.peers.items(), time=int(time.time()))
+                self.catalog = dict(self.catalog, items=self.local_items + self.peer_items(), time=int(time.time()))
 
     def _trash_dups(self, paths):
         """désactivé : FLIXORA ne met plus jamais de fichier à la Corbeille"""
@@ -10346,7 +10385,7 @@ def run_gui():
     root.after(4000, tick_store)
 
     # ================================================================== Mes titres (genres et affiches)
-    p = page("mine", "Mes titres", "Mes titres", "Choisis toi-même l'affiche de chaque film et série. Les genres et le reste restent trouvés automatiquement.")
+    p = page("mine", "Mes titres", "Mes titres", "Choisis l'affiche de chaque film et série, vois où il se trouve, ou retire-le de FLIXORA (sans supprimer le fichier).")
 
     def rescan_bg(msg):
         log_queue.put(time.strftime("%H:%M:%S  ") + msg)
@@ -10364,8 +10403,8 @@ def run_gui():
     tk.Checkbutton(b, text="Chercher les affiches sur Internet", variable=auto_var, command=auto_toggle, bg=PANEL, fg=TXT,
                    selectcolor=BG, activebackground=PANEL, activeforeground=TXT, font=(F, 10), bd=0, highlightthickness=0).pack(anchor="w")
 
-    b = section(p, "Modifier un titre", "Clique sur un film ou une série, puis « Choisir l'affiche… ». "
-                "Les téléphones et le site voient le changement tout de suite.")
+    b = section(p, "Modifier ou retirer un titre", "Clique sur un film, une série ou une vidéo : tu vois où il se trouve. "
+                "« Retirer de FLIXORA » le cache partout sans toucher au fichier (doublons, vidéos en trop…).")
     wrap = tk.Frame(b, bg=PANEL)
     wrap.pack(fill="x")
     left = tk.Frame(wrap, bg=PANEL)
@@ -10382,7 +10421,12 @@ def run_gui():
     shown = {"items": [], "it": None, "img": None}
 
     def titles():
-        its = [i for i in (getattr(server.library, "local_items", None) or []) if i.get("type") in ("film", "serie")]
+        lib_ = server.library
+        its = [i for i in (getattr(lib_, "all_items", None) or getattr(lib_, "local_items", None) or []) if i.get("type") in ("film", "serie")]
+        try:
+            its = its + [dict(i, peer=1) for i in server.peers.items() if i.get("type") in ("film", "serie")]
+        except Exception:
+            pass
         qn = norm(q_var.get())
         if qn:
             its = [i for i in its if qn in norm(i.get("title", ""))]
@@ -10394,7 +10438,11 @@ def run_gui():
         for i in shown["items"]:
             mine = perso()["titles"].get(perso_key(i)) or {}
             mark = "  ★" if mine.get("img") or mine.get("yt") else ""
-            lb.insert("end", ("Série  ·  " if i.get("type") == "serie" else "Film  ·  ") + i.get("title", "?") + mark)
+            gone = i.get("id") in server.library.hidden()
+            lb.insert("end", ("✕ retiré  ·  " if gone else "") + ("Série  ·  " if i.get("type") == "serie" else "Vidéo  ·  " if i.get("kind") == "video" else "Film  ·  ") +
+                      i.get("title", "?") + (" (%s)" % i["year"] if i.get("year") else "") + mark)
+            if gone:
+                lb.itemconfig("end", fg=DIM)
     q_var.trace_add("write", fill_list)
 
     t_lbl = tk.Label(right, text="Choisis un titre dans la liste", fg=TXT, bg=PANEL, font=(FS, 13), anchor="w", justify="left")
@@ -10477,6 +10525,9 @@ def run_gui():
         cur = server.library.images.get(it.get("id"))
         img_lbl.config(text=("Ton affiche à toi" if mine.get("img") else "Affiche automatique" if cur else "Pas encore d'affiche") +
                        ("\n" + os.path.basename(cur) if cur else ""))
+        src_l, src_p = server.library.source_of(it)
+        where_lbl.config(text="Où il est : " + src_l + ("\n" + src_p if src_p else ""))
+        hide_btn.config(text="Remettre dans FLIXORA" if it.get("id") in server.library.hidden() else "Retirer de FLIXORA")
         show_poster(cur)
     lb.bind("<<ListboxSelect>>", select)
 
@@ -10508,6 +10559,29 @@ def run_gui():
 
     button(prow, "Choisir l'affiche…", pick_img, "primary", side=None).pack(anchor="w")
     button(prow, "Affiche automatique", reset_img, "ghost", side=None).pack(anchor="w", pady=(6, 0))
+    where_lbl = tk.Label(pinfo, text="", fg=DIM, bg=PANEL, font=(F, 9), justify="left", wraplength=380, anchor="w")
+    where_lbl.pack(anchor="w", pady=(12, 0))
+
+    def hide_toggle():
+        it = shown["it"]
+        if not it:
+            return
+        hid = server.cfg.setdefault("hidden_ids", {})
+        if it.get("id") in hid:
+            hid.pop(it["id"], None)
+            msg = "Remis dans FLIXORA : %s" % it.get("title", "")
+        else:
+            if not messagebox.askyesno("FLIXORA Server", "Retirer « %s » de FLIXORA ?\n\nIl disparaît des téléphones, du site et du .exe.\n"
+                                       "Le fichier n'est PAS supprimé : tu peux le remettre quand tu veux ici." % it.get("title", "")):
+                return
+            hid[it["id"]] = it.get("title", "")
+            msg = "Retiré de FLIXORA : %s (fichier gardé)" % it.get("title", "")
+        save_config(server.cfg)
+        rescan_bg(msg)
+        root.after(2500, fill_list)
+        root.after(2700, select)
+    hide_btn = button(prow, "Retirer de FLIXORA", hide_toggle, "danger", side=None)
+    hide_btn.pack(anchor="w", pady=(6, 0))
     root.after(1500, fill_list)
     button(left, "Actualiser la liste", fill_list, "ghost", side=None).pack(fill="x", pady=(8, 0))
 
