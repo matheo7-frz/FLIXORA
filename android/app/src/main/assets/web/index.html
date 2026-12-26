@@ -1775,32 +1775,41 @@ html.desktop .yr{padding:28px 32px;margin-top:34px}html.desktop .yr h3{font-size
 .dl-bin svg{fill:#ff8a8a!important}
 
 /* ===== Profils façon Netflix ===== */
-.prof{position:fixed;inset:0;z-index:150;background:#0d0d10;display:flex;flex-direction:column;animation:profIn .3s ease}
+.prof{position:fixed;inset:0;z-index:150;background:#08080a;display:flex;flex-direction:column;overflow:hidden;animation:profIn .35s ease}
 @keyframes profIn{from{opacity:0}to{opacity:1}}
-.prof.going{animation:profOut .35s ease forwards}@keyframes profOut{to{opacity:0;transform:scale(1.04)}}
-.prof-bg{position:absolute;left:0;right:0;top:0;height:62%;background-size:cover;background-position:center 20%}
-.prof-bg::after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 35%,#0d0d10 96%)}
-.prof-bg0{background:radial-gradient(90% 70% at 50% 20%,#5a0c12,#0d0d10 70%)}
-.prof-in{position:relative;margin-top:auto;padding:22px 20px calc(30px + env(safe-area-inset-bottom));background:linear-gradient(transparent,#0d0d10 18%);text-align:center}
-.prof-in::before{content:"";position:absolute;left:-10%;right:-10%;top:40px;bottom:0;background:linear-gradient(#20212b,#3a3c4a);border-radius:50% 50% 0 0/40px 40px 0 0;z-index:-1}
-.prof-in h2{font-size:20px;font-weight:600;color:#ddd;margin:0 0 18px;letter-spacing:.2px}
-.prof-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px 14px;max-width:420px;margin:0 auto}
-.prof-t{display:flex;flex-direction:column;align-items:center;gap:9px;background:none;color:#fff}
-.prof-a{position:relative;width:100%;max-width:96px;aspect-ratio:1;border-radius:14px;overflow:hidden;box-shadow:0 10px 24px #0008;transition:transform .15s}
+.prof.going{animation:profOut .4s ease forwards}@keyframes profOut{to{opacity:0;transform:scale(1.06);filter:blur(6px)}}
+.prof-bg{position:absolute;left:-4%;right:-4%;top:0;height:72%;background-size:cover;background-position:center 18%;opacity:0;transition:opacity 1.4s ease;animation:kb 18s ease-in-out infinite alternate}
+.prof-bg.on{opacity:1}
+@keyframes kb{from{transform:scale(1.02) translateY(0)}to{transform:scale(1.14) translateY(-2%)}}
+.prof::before{content:"";position:absolute;inset:0;z-index:1;pointer-events:none;background:linear-gradient(#000a,transparent 18%,transparent 38%,#08080a 74%),radial-gradient(120% 60% at 50% 100%,#e5091433,transparent 60%)}
+.prof-bg0{background:radial-gradient(90% 70% at 50% 20%,#5a0c12,#08080a 70%)}
+.prof-top{position:relative;z-index:3;display:flex;align-items:center;gap:10px;padding:calc(14px + env(safe-area-inset-top)) 18px 0}
+.prof-top img{width:34px;height:34px;border-radius:50%;box-shadow:0 0 18px #fff5}.prof-top b{font-size:18px;font-weight:900;letter-spacing:2px;text-shadow:0 2px 12px #000}
+.prof-close{margin-left:auto;width:40px;height:40px;border-radius:50%;background:#0008;border:1px solid #ffffff30;display:flex;align-items:center;justify-content:center;backdrop-filter:blur(8px)}
+.prof-close svg{width:22px;height:22px;fill:#fff}
+.prof-in{position:relative;z-index:2;margin-top:auto;padding:30px 18px calc(34px + env(safe-area-inset-bottom));text-align:center}
+.prof-in h2{font-size:28px;font-weight:900;color:#fff;margin:0 0 6px;letter-spacing:-.5px;text-shadow:0 4px 24px #000}
+.prof-in h2::after{content:"Choisis ton profil";display:block;font-size:13px;font-weight:600;color:#aaa;letter-spacing:.3px;margin-top:4px}
+.prof.edit .prof-in h2::after{content:"Appuie sur un profil pour le changer"}
+.prof-grid{display:flex;flex-wrap:wrap;justify-content:center;gap:18px 16px;max-width:440px;margin:22px auto 0}
+.prof-t{width:calc((100% - 32px) / 3);max-width:110px;display:flex;flex-direction:column;align-items:center;gap:10px;background:none;color:#fff;opacity:0;animation:profPop .45s cubic-bezier(.2,.9,.3,1.3) forwards}
+@keyframes profPop{from{opacity:0;transform:translateY(18px) scale(.85)}to{opacity:1;transform:none}}
+.prof-a{position:relative;width:100%;aspect-ratio:1;border-radius:18px;overflow:hidden;box-shadow:0 14px 30px #000c,0 0 0 1px #ffffff1a;transition:transform .18s,box-shadow .18s}
 .prof-a img{width:100%;height:100%;object-fit:cover;display:block}
-.prof-t:active .prof-a{transform:scale(.94)}
-.prof-t.on .prof-a{outline:3px solid #fff;outline-offset:3px}
-.prof-t b{font-size:15px;font-weight:700;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.prof-add{background:#ffffff26;display:flex;align-items:center;justify-content:center;box-shadow:none}.prof-add svg{width:40px;height:40px;fill:#fff}
-.prof.edit .prof-a img{filter:brightness(.45)}
+.prof-t:active .prof-a{transform:scale(.92)}
+.prof-t.on .prof-a{box-shadow:0 0 0 3px #08080a,0 0 0 6px #fff,0 0 34px #ffffff66}
+.prof-t b{font-size:14.5px;font-weight:800;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#ddd}
+.prof-t.on b{color:#fff}
+.prof-add{background:linear-gradient(145deg,#ffffff1f,#ffffff0a);display:flex;align-items:center;justify-content:center;border:2px dashed #ffffff40;box-shadow:none}
+.prof-add svg{width:38px;height:38px;fill:#fff}
+.prof.edit .prof-a img{filter:brightness(.4)}
 .prof-pen{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}.prof-pen svg{width:34px;height:34px;fill:#fff}
-.prof-kid{position:absolute;left:50%;bottom:6px;transform:translateX(-50%);font-style:normal;font-size:10px;font-weight:900;background:#fff;color:#000;border-radius:6px;padding:2px 6px;letter-spacing:.3px}
-.prof-tip{color:#aaa;font-size:13px;margin:18px auto 0;max-width:330px;line-height:1.45}
-.prof-x{margin-top:18px;background:none;color:#bbb;font-weight:700;font-size:14px;padding:8px 16px}
-html.desktop .prof-grid{grid-template-columns:repeat(auto-fit,minmax(130px,150px));justify-content:center;max-width:900px;gap:28px}
-html.desktop .prof-a{max-width:150px}html.desktop .prof-in h2{font-size:34px;color:#fff}html.desktop .prof-t b{font-size:17px;color:#bbb}
-html.desktop .prof-t:hover b{color:#fff}html.desktop .prof-t:hover .prof-a{outline:3px solid #fff;outline-offset:3px}
-html.desktop .prof-bg{height:70%}
+.prof-kid{position:absolute;left:50%;bottom:7px;transform:translateX(-50%);font-style:normal;font-size:10px;font-weight:900;background:#fff;color:#000;border-radius:6px;padding:2px 7px;letter-spacing:.3px}
+.prof-tip{color:#999;font-size:13px;margin:22px auto 0;max-width:320px;line-height:1.5}
+html.desktop .prof-grid{max-width:900px;gap:30px}
+html.desktop .prof-t{width:150px;max-width:150px}html.desktop .prof-in h2{font-size:44px}html.desktop .prof-t b{font-size:17px;color:#999}
+html.desktop .prof-t:hover b{color:#fff}html.desktop .prof-t:hover .prof-a{transform:translateY(-6px);box-shadow:0 0 0 3px #08080a,0 0 0 6px #fff,0 20px 40px #000}
+html.desktop .prof-bg{height:78%}
 .prof-ed .pe-t{display:block;font-size:19px;margin-bottom:14px}
 .pe-top{display:flex;align-items:center;gap:14px;margin-bottom:14px}.pe-top img{width:72px;height:72px;border-radius:14px}
 .pe-top input{flex:1;min-width:0;padding:13px;border-radius:10px;border:1.5px solid #444;background:#0b0b0d;color:#fff;font-size:16px}
@@ -4117,10 +4126,12 @@ function profAuto(){
 function openProfiles(edit){
   var old = $('profBox'); if (old) old.remove();
   var l = profList(), cur = profAccNow(), base = profBase();
-  var withImg = S.items.filter(function(it){ return S.imgs[it.id]; }), bg = withImg.length ? S.imgs[withImg[Math.floor(Math.random() * withImg.length)].id] : '';
+  var withImg = S.items.filter(function(it){ return S.imgs[it.id]; }).sort(function(){ return Math.random() - .5; }).slice(0, 6), bg = withImg.length ? S.imgs[withImg[0].id] : '';
+  var auto = !document.querySelector('#profBox') && !sessionStorageOk();
   var tiles = [{n: 0, name: DISCORD && DISCORD.name ? DISCORD.name : 'Moi', img: profMainAv()}].concat(l.map(function(p){ return {n: p.n, name: p.name, img: profAv(p), kid: p.kid}; }));
   var c = document.createElement('div'); c.id = 'profBox'; c.className = 'prof' + (edit ? ' edit' : '');
-  c.innerHTML = (bg ? '<div class="prof-bg" style="background-image:url(\'' + esc(bg).replace(/'/g, '%27') + '\')"></div>' : '<div class="prof-bg prof-bg0"></div>') +
+  c.innerHTML = (bg ? withImg.map(function(it, k){ return '<div class="prof-bg' + (k ? '' : ' on') + '" style="background-image:url(\'' + esc(S.imgs[it.id]).replace(/'/g, '%27') + '\')"></div>'; }).join('') : '<div class="prof-bg prof-bg0 on"></div>') +
+    '<div class="prof-top"><img src="logo.png" alt=""><b>FLIXORA</b>' + (auto && !edit ? '' : '<button class="prof-close" onclick="profClose()" aria-label="Fermer">' + IC.close + '</button>') + '</div>' +
     '<div class="prof-in"><h2>' + (edit ? 'Modifier les profils' : 'Qui regarde ?') + '</h2><div class="prof-grid">' +
     tiles.map(function(t){
       var id = t.n ? base + '009' + t.n : base, on = id === cur || (!t.n && !profIsSub(cur));
@@ -4130,8 +4141,16 @@ function openProfiles(edit){
     (!edit && l.length < 4 ? '<button class="prof-t" onclick="profEdit(-1)"><span class="prof-a prof-add">' + IC.plus + '</span><b>Ajouter</b></button>' : '') +
     (l.length ? '<button class="prof-t" onclick="openProfiles(' + (edit ? 'false' : 'true') + ')"><span class="prof-a prof-add">' + (edit ? IC.ok : IC.edit) + '</span><b>' + (edit ? 'Terminé' : 'Modifier') + '</b></button>' : '') +
     '</div>' + (profIsSub(cur) || l.length ? '' : '<p class="prof-tip">Crée un profil pour chaque personne de la maison : chacun garde ses films en cours et sa liste.</p>') +
-    (document.getElementById('main') && !edit && sessionStorageOk() ? '<button class="prof-x" onclick="profClose()">Fermer</button>' : '') + '</div>';
+    '</div>';
   document.body.appendChild(c);
+  // les affiches défilent doucement derrière, comme une bande-annonce
+  clearInterval(window._profT);
+  var bgs = c.querySelectorAll('.prof-bg'), bi = 0;
+  if (bgs.length > 1) window._profT = setInterval(function(){
+    if (!document.body.contains(c)) { clearInterval(window._profT); return; }
+    bgs[bi].classList.remove('on'); bi = (bi + 1) % bgs.length; bgs[bi].classList.add('on');
+  }, 5000);
+  [].forEach.call(c.querySelectorAll('.prof-t'), function(t, k){ t.style.animationDelay = (80 + k * 60) + 'ms'; });
 }
 function sessionStorageOk(){ try { return !!sessionStorage.getItem('flxProfOk'); } catch(e) { return true; } }
 function profClose(){ var b = $('profBox'); if (b) b.remove(); try { sessionStorage.setItem('flxProfOk', '1'); } catch(e) {} }
