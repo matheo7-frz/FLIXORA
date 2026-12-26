@@ -34,6 +34,23 @@
   .foot{margin-top:26px;color:#666;font-size:12px}
   .foot a{color:#999}
   .hide{display:none}
+  .or{display:flex;align-items:center;gap:10px;color:#666;font-size:12px;margin:16px 0 12px;letter-spacing:1px}
+  .or:before,.or:after{content:"";flex:1;height:1px;background:#2a2a2e}
+  .ml{background:#000;color:#fff;border:1.5px solid #fff}
+  .ml:hover{background:#fff;color:#000}
+  .ml svg{fill:currentColor}
+  .mf input{width:100%;margin:0 0 10px;padding:13px 14px;border-radius:10px;border:1.5px solid #333;background:#0b0b0d;color:#fff;font:15px system-ui,sans-serif;outline:none}
+  .mf input:focus{border-color:#fff}
+  .mf input.bad{border-color:#ff6b6b}
+  .mf .tabs{display:flex;gap:6px;margin-bottom:14px}
+  .mf .tabs button{padding:10px;font-size:14px;background:#000;color:#bbb;border:1.5px solid #333}
+  .mf .tabs button.on{background:#fff;color:#000;border-color:#fff}
+  .mf .hint{font-size:12px;color:#888;text-align:left;margin:-4px 0 10px;line-height:1.4}
+  .mf .hint b{color:#ddd}
+  .rules{list-style:none;padding:0;margin:-2px 0 12px;font-size:12px;text-align:left;color:#888}
+  .rules li:before{content:"○ ";}
+  .rules li.ok{color:#9be29b}.rules li.ok:before{content:"✓ "}
+  .back{background:none;color:#999;font-weight:600;font-size:14px;padding:8px;margin-top:6px}
 </style>
 </head>
 <body>
@@ -47,10 +64,23 @@
     <button id="go" class="dc" onclick="login()">
       <svg width="24" height="24" viewBox="0 0 24 24" fill="#fff"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.5C.6 9.1-.3 13.6.1 18.1a19.9 19.9 0 0 0 6 3l1.3-2.1a12.9 12.9 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12.2 0l.5.4c-.6.4-1.3.7-2 1l1.3 2.1a19.8 19.8 0 0 0 6-3c.5-5.2-.9-9.7-3.6-13.7zM8 15.4c-1.2 0-2.2-1.1-2.2-2.4S6.8 10.6 8 10.6s2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm8 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>
       Se connecter avec Discord</button>
+    <div id="orMail"><div class="or">OU</div>
+    <button class="ml" onclick="mailShow('login')"><svg width="22" height="22" viewBox="0 0 24 24"><path d="M3 5h18a1 1 0 0 1 1 1v12a1 1 0 0 1-1 1H3a1 1 0 0 1-1-1V6a1 1 0 0 1 1-1zm9 7.2L4.2 7H4v.4l8 5.3 8-5.3V7h-.2L12 12.2z"/></svg>Se connecter avec un e-mail</button></div>
+    <div id="mf" class="mf hide">
+      <div class="tabs"><button id="tLog" onclick="mailShow('login')">Se connecter</button><button id="tReg" onclick="mailShow('reg')">Créer un compte</button></div>
+      <input id="mName" class="hide" placeholder="Ton pseudo" maxlength="32" autocomplete="nickname">
+      <input id="mEmail" type="email" placeholder="Adresse e-mail" autocomplete="email" oninput="rules()">
+      <input id="mPass" type="password" placeholder="Mot de passe" autocomplete="current-password" oninput="rules()" onkeydown="if(event.key==='Enter')mailGo()">
+      <ul id="mRules" class="rules hide"><li id="r1">8 caractères ou plus</li><li id="r2">au moins une lettre</li><li id="r3">au moins un chiffre</li></ul>
+      <input id="mPass2" class="hide" type="password" placeholder="Retape le mot de passe" autocomplete="new-password" onkeydown="if(event.key==='Enter')mailGo()">
+      <div id="mHint" class="hint hide">Le propriétaire de FLIXORA doit <b>accepter ton compte</b> avant que tu puisses regarder.</div>
+      <button id="mGo" class="ml" onclick="mailGo()">Se connecter</button>
+      <button class="back" onclick="mailHide()">← Retour</button>
+    </div>
     <button id="force" class="hide" onclick="openPc(LAST)">Ouvrir FLIXORA quand même</button>
     <button id="retry" class="grey hide" onclick="enter()">Réessayer</button>
     <button id="out" class="grey hide" onclick="logout()">Changer de compte</button>
-    <div id="msg" class="msg">Il faut avoir été accepté sur le serveur Discord FLIXORA.</div>
+    <div id="msg" class="msg">Avec Discord (accepté sur le serveur FLIXORA) ou avec un e-mail accepté par le propriétaire.</div>
   </div>
   <div class="foot">Aussi en appli : <a href="https://github.com/matheo7-frz/FLIXORA/releases/latest/download/FLIXORA.apk">Android</a> · <a href="https://github.com/matheo7-frz/FLIXORA/releases/latest/download/FLIXORA.exe">PC Windows</a><br>FLIXORA · fait par math_0235</div>
 </div>
@@ -70,11 +100,62 @@ function login(){
   location.href = 'https://discord.com/oauth2/authorize?client_id=' + CLIENT + '&response_type=token&scope=identify' +
     '&redirect_uri=' + encodeURIComponent(SITE) + '&state=' + state;
 }
-function logout(){ st('flx_code', null); st('flx_user', null); st('flx_av', null); st('flx_prof', null); location.replace(SITE); }
+var MODE = 'login';
+function mailShow(m){
+  MODE = m; $('mf').classList.remove('hide'); $('go').classList.add('hide'); $('orMail').classList.add('hide');
+  $('tLog').classList.toggle('on', m === 'login'); $('tReg').classList.toggle('on', m === 'reg');
+  ['mName', 'mPass2', 'mRules', 'mHint'].forEach(function(i){ $(i).classList.toggle('hide', m !== 'reg'); });
+  $('mPass').setAttribute('autocomplete', m === 'reg' ? 'new-password' : 'current-password');
+  $('mGo').textContent = m === 'reg' ? 'Créer mon compte' : 'Se connecter';
+  msg(''); rules(); setTimeout(function(){ (m === 'reg' ? $('mName') : $('mEmail')).focus(); }, 50);
+}
+function mailHide(){ $('mf').classList.add('hide'); $('go').classList.remove('hide'); $('orMail').classList.remove('hide'); msg(''); }
+var MAIL_RE = /^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9])?@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/;
+function rules(){
+  var p = $('mPass').value, e = $('mEmail').value.trim().toLowerCase();
+  $('r1').classList.toggle('ok', p.length >= 8); $('r2').classList.toggle('ok', /[A-Za-z]/.test(p)); $('r3').classList.toggle('ok', /[0-9]/.test(p));
+  $('mEmail').classList.toggle('bad', !!e && e.indexOf('@') > 0 && e.split('@')[1].indexOf('.') > 0 && (!MAIL_RE.test(e) || e.indexOf('..') >= 0));
+}
+// trouve le PC FLIXORA allumé (Cloudflare, puis Tailscale)
+function findPc(){
+  return fetch('/api/where?t=' + Date.now()).then(function(r){ return r.json(); }).then(function(d){
+    var list = (d.all && d.all.length ? d.all : [d.pc]).filter(Boolean);
+    if (d.pc) list = [d.pc].concat(list.filter(function(u){ return u !== d.pc; }));
+    if (!list.length) throw new Error('off');
+    return list;
+  });
+}
+function mailGo(){
+  var e = $('mEmail').value.trim().toLowerCase(), p = $('mPass').value, n = $('mName').value.trim();
+  if (!MAIL_RE.test(e) || e.indexOf('..') >= 0) { msg('Cette adresse e-mail n\'est pas valable (exemple : prenom@gmail.com).', true); $('mEmail').focus(); return; }
+  if (MODE === 'reg') {
+    if (p.length < 8 || !/[A-Za-z]/.test(p) || !/[0-9]/.test(p)) { msg('Mot de passe : 8 caractères ou plus, avec au moins une lettre et un chiffre.', true); $('mPass').focus(); return; }
+    if (p !== $('mPass2').value) { msg('Les deux mots de passe ne sont pas pareils.', true); $('mPass2').focus(); return; }
+  } else if (!p) { msg('Mets ton mot de passe.', true); return; }
+  busy(true); $('go').classList.add('hide'); $('mf').classList.add('hide'); msg('Connexion au PC FLIXORA…');
+  var body = JSON.stringify({ email: e, pass: p, name: n });
+  findPc().then(function(list){
+    function tryAt(i){
+      if (i >= list.length) return Promise.reject(new Error('off'));
+      return fetch(list[i] + '/api/mail/' + (MODE === 'reg' ? 'register' : 'login'), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body })
+        .then(function(r){ return r.json().then(function(d){ d._pc = list[i]; return d; }); })
+        .catch(function(){ return tryAt(i + 1); });
+    }
+    return tryAt(0);
+  }).then(function(d){
+    busy(false);
+    if (d.error) { $('go').classList.add('hide'); $('mf').classList.remove('hide'); msg(d.error, true); return; }
+    if (d.wait) { mailShow('login'); $('mPass').value = ''; msg('✓ Compte créé !\nLe propriétaire de FLIXORA doit maintenant l\'accepter. Reviens te connecter un peu plus tard.'); return; }
+    st('flx_code', d.code); st('flx_user', d.name || ''); st('flx_av', ''); st('flx_mail', e);
+    st('flx_prof', JSON.stringify({ id: d.id, name: d.name, email: e, kind: 'web', mail: 1 }));
+    LAST = d._pc; openPc(d._pc);
+  }).catch(function(){ busy(false); $('mf').classList.remove('hide'); $('go').classList.add('hide'); msg('Le PC FLIXORA est éteint pour le moment. Réessaie plus tard.', true); });
+}
+function logout(){ st('flx_mail', null); st('flx_code', null); st('flx_user', null); st('flx_av', null); st('flx_prof', null); location.replace(SITE); }
 
 function showWho(){
   var u = st('flx_user'); if (!u) return;
-  $('who').innerHTML = (st('flx_av') ? '<img src="' + st('flx_av') + '" alt="">' : '') + '<div style="text-align:left"><b></b><br><small style="color:#888">connecté avec Discord</small></div>';
+  $('who').innerHTML = (st('flx_av') ? '<img src="' + st('flx_av') + '" alt="">' : '') + '<div style="text-align:left"><b></b><br><small style="color:#888">' + (st('flx_mail') ? 'connecté avec ' + st('flx_mail').replace(/[<>&"]/g, '') : 'connecté avec Discord') + '</small></div>';
   $('who').querySelector('b').textContent = u;
   $('who').classList.remove('hide'); $('out').classList.remove('hide');
 }
@@ -88,7 +169,7 @@ function openPc(pc){
 }
 function enter(){
   var code = st('flx_code'); if (!code) return;
-  busy(true); $('retry').classList.add('hide'); $('force').classList.add('hide'); $('go').classList.add('hide'); showWho();
+  busy(true); $('retry').classList.add('hide'); $('force').classList.add('hide'); $('go').classList.add('hide'); $('orMail').classList.add('hide'); $('mf').classList.add('hide'); showWho();
   msg('Connexion à FLIXORA…');
   var tries = 0;
   function ping(u){

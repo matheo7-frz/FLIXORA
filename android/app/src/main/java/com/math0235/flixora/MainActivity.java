@@ -425,6 +425,57 @@ public class MainActivity extends Activity {
             } });
         }
 
+        /** connexion avec un e-mail et un mot de passe (sans Discord) : le PC vérifie, le propriétaire accepte les nouveaux comptes */
+        @JavascriptInterface
+        public void mailConnect(final String mode, final String email, final String pass, final String name) {
+            new Thread(new Runnable() { public void run() {
+                try {
+                    JSONObject cl = new JSONObject(new String(Discord.get("https://raw.githubusercontent.com/matheo7-frz/FLIXORA/main/cloud.json?t=" + System.currentTimeMillis(), null), "UTF-8"));
+                    String bot = cl.optString("bot").replaceAll("/+$", "");
+                    java.util.ArrayList<String> list = new java.util.ArrayList<>();
+                    try {
+                        JSONObject w = new JSONObject(new String(Discord.get(bot + "/api/where?t=" + System.currentTimeMillis(), null), "UTF-8"));
+                        if (!w.optString("pc").isEmpty()) list.add(w.optString("pc"));
+                        org.json.JSONArray all = w.optJSONArray("all");
+                        for (int i = 0; all != null && i < all.length(); i++) if (!list.contains(all.optString(i))) list.add(all.optString(i));
+                    } catch (Exception ignored) { }
+                    String b0 = Store.baseUrl(MainActivity.this);
+                    if (b0 != null && !b0.isEmpty() && !list.contains(b0)) list.add(b0);
+                    if (list.isEmpty()) throw new Exception("Le PC FLIXORA est éteint pour le moment. Réessaie plus tard.");
+                    String body = new JSONObject().put("email", email).put("pass", pass).put("name", name).toString();
+                    JSONObject r = null;
+                    for (String u : list) {
+                        try {
+                            java.net.HttpURLConnection con = (java.net.HttpURLConnection) new java.net.URL(u.replaceAll("/+$", "") + "/api/mail/" + ("reg".equals(mode) ? "register" : "login")).openConnection();
+                            con.setConnectTimeout(8000); con.setReadTimeout(15000);
+                            con.setRequestMethod("POST"); con.setDoOutput(true);
+                            con.setRequestProperty("Content-Type", "application/json");
+                            con.getOutputStream().write(body.getBytes("UTF-8"));
+                            int rc = con.getResponseCode();
+                            java.io.InputStream in = rc < 400 ? con.getInputStream() : con.getErrorStream();
+                            java.io.ByteArrayOutputStream bo = new java.io.ByteArrayOutputStream();
+                            byte[] buf = new byte[8192]; int k;
+                            while (in != null && (k = in.read(buf)) > 0) bo.write(buf, 0, k);
+                            r = new JSONObject(bo.toString("UTF-8"));
+                            break;
+                        } catch (Exception ignored) { }
+                    }
+                    if (r == null) throw new Exception("Le PC FLIXORA est éteint pour le moment. Réessaie plus tard.");
+                    if (r.has("error")) throw new Exception(r.optString("error"));
+                    if (r.optBoolean("wait")) { js("onMailDone(true," + q("Compte créé ! Le propriétaire de FLIXORA doit maintenant l'accepter. Reviens te connecter un peu plus tard.") + ")"); return; }
+                    JSONObject prof = EmailAccount.login(MainActivity.this, email, r.optString("name", name), pass);
+                    js("window.onDiscordSilent && onDiscordSilent(" + JSONObject.quote(prof.toString()) + ")");
+                    JSONObject inv = new JSONObject().put("c", r.optString("code")).put("h", r.optJSONArray("hosts")).put("n", r.optString("srv"));
+                    String b64 = android.util.Base64.encodeToString(inv.toString().getBytes("UTF-8"),
+                            android.util.Base64.URL_SAFE | android.util.Base64.NO_PADDING | android.util.Base64.NO_WRAP);
+                    joinInvite("FLIXORA-" + b64);
+                } catch (Exception e) {
+                    String m = e.getMessage();
+                    js("onConnect(false," + q(m == null || m.isEmpty() ? "Connexion impossible, réessaie." : m) + ")");
+                }
+            } }).start();
+        }
+
         /** « Se connecter avec Discord » partout : profil ET accès aux films (plus jamais d'ancienne clé) */
         @JavascriptInterface
         public void discordLogin() { discordConnect(); }
@@ -433,7 +484,7 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public boolean needsDiscordAccess() {
             String c = Store.code(MainActivity.this);
-            return c != null && !c.isEmpty() && !c.startsWith("dc:");
+            return c != null && !c.isEmpty() && !c.startsWith("dc:") && !c.startsWith("ml:");
         }
 
 

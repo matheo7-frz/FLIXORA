@@ -1733,6 +1733,16 @@ html.desktop .yr{padding:28px 32px;margin-top:34px}html.desktop .yr h3{font-size
 .skind .ssort{margin-left:auto;display:flex;align-items:center;gap:6px}
 .skind .ssort svg{width:16px;height:16px}
 .skind .ssort.on{background:#fff;color:#000}
+
+.ml-connect{display:flex;align-items:center;gap:12px;width:100%;margin-top:10px;padding:14px;border-radius:12px;background:#000;border:1.5px solid #fff;color:#fff;text-align:left;font-weight:800;font-size:15px}
+.ml-connect svg{width:24px;height:24px;fill:#fff;flex:0 0 24px}.ml-connect small{display:block;font-weight:500;font-size:12px;color:#aaa;margin-top:2px}
+.dg-btn.dg-ml{background:#000;border:1.5px solid #fff;color:#fff;margin-bottom:10px}.dg-btn.dg-ml svg{fill:#fff}
+.mailf .mtabs{display:flex;gap:6px;margin:10px 0 12px}.mailf .mtabs button{flex:1;padding:9px;border-radius:9px;background:#000;border:1.5px solid #333;color:#bbb;font-weight:700;font-size:13px}
+.mailf .mtabs button.on{background:#fff;color:#000;border-color:#fff}
+.mailf .mrules{list-style:none;padding:0;margin:-2px 0 10px;font-size:12px;color:#888;text-align:left}
+.mailf .mrules li:before{content:"○ "}.mailf .mrules li.ok{color:#9be29b}.mailf .mrules li.ok:before{content:"✓ "}
+.mailf .mhint{font-size:12px;color:#999;margin:0 0 8px;text-align:left}.mailf .mhint b{color:#ddd}
+.mailf .merr{color:#ff6b6b;font-size:13px;min-height:4px;margin-bottom:8px;text-align:left}
 </style>
 </head>
 <body>
@@ -3317,6 +3327,7 @@ function connectBox(){
   return '<div style="padding:0 18px 30px"><div class="box">' +
     (App.discordConnect ? '<button class="dc-connect" onclick="setMsg(\'Connexion avec Discord…\', null);App.discordConnect()">' + DISCORD_IC.replace('fill:#5865F2', 'fill:#fff') + '<span>Se connecter avec Discord<small>Tu as été accepté sur le serveur Discord ? C\'est tout ce qu\'il faut.</small></span></button>'
       : '<div class="msg err">Mets à jour FLIXORA pour te connecter avec Discord.</div>') +
+    (App.mailConnect ? '<button class="ml-connect" onclick="mailForm()">' + IC.mail + '<span>Se connecter avec un e-mail<small>Pas de Discord ? Un e-mail et un mot de passe suffisent.</small></span></button>' : '') +
     '<div id="connMsg" class="msg"></div>' +
     '<div class="msg" style="margin-top:14px">Pas encore accepté ? Rejoins le serveur Discord FLIXORA, réponds aux questions, puis clique sur « Demander l\'accès ».</div>' +
     '</div></div>';
@@ -3980,34 +3991,55 @@ function discordLogout(){
   if (App.discordLogout) App.discordLogout(); DISCORD = null; applyLook(); render(); discordGate(); }
 /* écran « Connecte-toi avec Discord » : chaque personne de la famille a son compte */
 function discordGate(){
-  if ((DISCORD && DISCORD.kind !== 'email') || !App.discordLogin || $('dgate')) return;     // Discord obligatoire
+  if (DISCORD || !App.discordLogin || $('dgate')) return;     // Discord ou e-mail obligatoire
   var g = document.createElement('div'); g.id = 'dgate';
   g.innerHTML = '<div class="dg-in"><img src="logo.png" alt=""><h2>Qui regarde ?</h2>' +
     '<p>Connecte-toi avec Discord pour regarder. Ton compte relie ton téléphone et ton PC : tu reprends ton film là où tu l\'as arrêté, partout.</p>' +
+    (App.mailConnect ? '<button class="dg-btn dg-ml" onclick="mailForm()">' + IC.mail + 'Se connecter avec un e-mail</button>' : '') +
     '<button class="dg-btn" onclick="App.discordLogin()"><svg viewBox="0 0 24 24"><path d="M20.3 4.4A19.8 19.8 0 0 0 15.4 3l-.6 1.3a18.4 18.4 0 0 0-5.6 0L8.6 3a19.7 19.7 0 0 0-4.9 1.4C.6 9 0 13.6.3 18.1a19.9 19.9 0 0 0 6 3l1.3-2a12.8 12.8 0 0 1-2-1l.5-.4a14.2 14.2 0 0 0 12 0l.5.4-2 1 1.3 2a19.8 19.8 0 0 0 6-3c.4-5.2-.7-9.8-3.6-13.7zM8.7 15.4c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4zm6.6 0c-1.2 0-2.2-1.1-2.2-2.4s1-2.4 2.2-2.4 2.2 1.1 2.2 2.4-1 2.4-2.2 2.4z"/></svg>Se connecter avec Discord</button>' +
     '</div>';
   document.body.appendChild(g);
 }
-/* connexion avec un e-mail (sans Discord) : pseudo, mot de passe, puis photo et bannière au choix */
-function mailForm(){
+/* connexion avec un e-mail et un mot de passe (sans Discord) : le PC vérifie, le propriétaire accepte les nouveaux comptes */
+var MAIL_RE = /^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9])?@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$/, mailMode = 'login';
+function mailForm(mode){
+  var old = $('mailBox'); if (old) old.remove();
+  mailMode = mode || 'login';
+  var reg = mailMode === 'reg';
   var c = document.createElement('div'); c.className = 'confirm'; c.id = 'mailBox';
-  c.innerHTML = '<div class="in mailf"><b>Se connecter avec un e-mail</b>' +
-    '<p>Même e-mail et même mot de passe sur un autre téléphone = tu retrouves ton compte.</p>' +
-    '<input id="mEmail" type="email" placeholder="ton@email.com" autocomplete="email">' +
-    '<input id="mName" placeholder="Ton pseudo" maxlength="32">' +
-    '<input id="mPass" type="password" placeholder="Mot de passe (4 caractères ou plus)">' +
+  c.innerHTML = '<div class="in mailf"><b>' + (reg ? 'Créer un compte' : 'Se connecter avec un e-mail') + '</b>' +
+    '<div class="mtabs"><button class="' + (reg ? '' : 'on') + '" onclick="mailForm(\'login\')">Se connecter</button><button class="' + (reg ? 'on' : '') + '" onclick="mailForm(\'reg\')">Créer un compte</button></div>' +
+    (reg ? '<input id="mName" placeholder="Ton pseudo" maxlength="32" autocomplete="nickname">' : '') +
+    '<input id="mEmail" type="email" placeholder="Adresse e-mail" autocomplete="email" autocapitalize="off">' +
+    '<input id="mPass" type="password" placeholder="Mot de passe" autocomplete="' + (reg ? 'new-password' : 'current-password') + '"' + (reg ? ' oninput="mailRules()"' : '') + '>' +
+    (reg ? '<ul class="mrules"><li id="mr1">8 caractères ou plus</li><li id="mr2">au moins une lettre</li><li id="mr3">au moins un chiffre</li></ul>' +
+      '<input id="mPass2" type="password" placeholder="Retape le mot de passe" autocomplete="new-password">' +
+      '<p class="mhint">Le propriétaire de FLIXORA doit <b>accepter ton compte</b> avant que tu puisses regarder.</p>' : '') +
+    '<div id="mErr" class="merr"></div>' +
     '<div class="row"><button class="btn grey" onclick="this.closest(\'.confirm\').remove()">Annuler</button>' +
-    '<button class="btn red" onclick="mailLogin()">Se connecter</button></div></div>';
+    '<button class="btn red" id="mGo" onclick="mailLogin()">' + (reg ? 'Créer mon compte' : 'Se connecter') + '</button></div></div>';
   document.body.appendChild(c);
-  setTimeout(function(){ $('mEmail').focus(); }, 100);
+  setTimeout(function(){ ($('mName') || $('mEmail')).focus(); }, 100);
 }
+function mailRules(){
+  var p = ($('mPass') || {}).value || '';
+  [['mr1', p.length >= 8], ['mr2', /[A-Za-z]/.test(p)], ['mr3', /[0-9]/.test(p)]].forEach(function(x){ var e = $(x[0]); if (e) e.classList.toggle('ok', x[1]); });
+}
+function mailErr(t){ var e = $('mErr'); if (e) e.textContent = t; else toast(t); }
 function mailLogin(){
-  var e = $('mEmail').value.trim(), n = $('mName').value.trim(), p = $('mPass').value;
-  if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e)) { toast('Mets une adresse e-mail valable'); return; }
-  if (p.length < 4) { toast('Mot de passe : au moins 4 caractères'); return; }
+  var reg = mailMode === 'reg';
+  var e = $('mEmail').value.trim().toLowerCase(), p = $('mPass').value, n = $('mName') ? $('mName').value.trim() : '';
+  if (!MAIL_RE.test(e) || e.indexOf('..') >= 0) { mailErr('Cette adresse e-mail n\'est pas valable (exemple : prenom@gmail.com).'); return; }
+  if (reg) {
+    if (p.length < 8 || !/[A-Za-z]/.test(p) || !/[0-9]/.test(p)) { mailErr('Mot de passe : 8 caractères ou plus, avec au moins une lettre et un chiffre.'); return; }
+    if (p !== $('mPass2').value) { mailErr('Les deux mots de passe ne sont pas pareils.'); return; }
+  } else if (!p) { mailErr('Mets ton mot de passe.'); return; }
+  if (!App.mailConnect) { mailErr('Mets à jour FLIXORA pour te connecter avec un e-mail.'); return; }
   var b = $('mailBox'); if (b) b.remove();
-  App.emailLogin(e, n, p);
+  setMsg(reg ? 'Création du compte…' : 'Connexion…', null); toast(reg ? 'Création du compte…' : 'Connexion…');
+  App.mailConnect(reg ? 'reg' : 'login', e, p, n);
 }
+window.onMailDone = function(ok, text){ setMsg(text, ok); toast(text); };
 window.onProfile = function(json){
   try { DISCORD = JSON.parse(json); } catch(e) {}
   toast('Profil mis à jour');

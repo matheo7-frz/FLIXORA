@@ -963,6 +963,70 @@ def cf_stop():
     CF["url"] = ""
 
 
+MAIL_RE = re.compile(r"^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9])?@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$")
+MAIL_TYPOS = {"gmial.com": "gmail.com", "gmai.com": "gmail.com", "gmail.fr": "gmail.com", "gmal.com": "gmail.com", "gamil.com": "gmail.com",
+              "hotmial.com": "hotmail.com", "hotmai.com": "hotmail.com", "hotmail.con": "hotmail.com", "outlok.com": "outlook.com",
+              "yahooo.com": "yahoo.com", "yaho.com": "yahoo.com", "icloud.fr": "icloud.com", "gmail.con": "gmail.com"}
+MAIL_TRASH = {"yopmail.com", "yopmail.fr", "mailinator.com", "guerrillamail.com", "10minutemail.com", "tempmail.com", "temp-mail.org",
+              "trashmail.com", "jetable.org", "throwawaymail.com", "getnada.com", "sharklasers.com", "maildrop.cc", "dispostable.com"}
+
+
+def mail_check(email):
+    """adresse e-mail valable : bonne forme, pas une adresse jetable, et le domaine existe vraiment sur Internet"""
+    e = (email or "").strip().lower()
+    if len(e) > 120 or ".." in e or not MAIL_RE.match(e):
+        return None, "Cette adresse e-mail n'est pas valable (exemple : prenom@gmail.com)."
+    dom = e.split("@", 1)[1]
+    if dom in MAIL_TYPOS:
+        return None, "Tu voulais sûrement écrire @%s ?" % MAIL_TYPOS[dom]
+    if dom in MAIL_TRASH:
+        return None, "Les adresses e-mail jetables ne sont pas acceptées."
+    try:
+        old = socket.getdefaulttimeout()
+        socket.setdefaulttimeout(4)
+        try:
+            socket.getaddrinfo(dom, None)
+        finally:
+            socket.setdefaulttimeout(old)
+    except socket.gaierror:
+        try:                                    # le PC a-t-il Internet ? (sinon on ne bloque pas pour ça)
+            socket.getaddrinfo("gmail.com", None)
+            return None, "Le site de cette adresse (%s) n'existe pas. Vérifie ton e-mail." % dom
+        except Exception:
+            pass
+    except Exception:
+        pass
+    return e, ""
+
+
+def pass_check(pw, email=""):
+    """mot de passe valable : 8 caractères ou plus, au moins une lettre et un chiffre, pas trop facile"""
+    pw = pw or ""
+    if len(pw) < 8:
+        return "Mot de passe trop court : au moins 8 caractères."
+    if len(pw) > 128:
+        return "Mot de passe trop long."
+    if not re.search(r"[A-Za-z]", pw) or not re.search(r"[0-9]", pw):
+        return "Le mot de passe doit avoir au moins une lettre et un chiffre."
+    low = pw.lower()
+    if low in ("password1", "motdepasse1", "azerty123", "qwerty123", "12345678a", "abc12345", "flixora1", "flixora123") or len(set(low)) < 4:
+        return "Ce mot de passe est trop facile à deviner."
+    if email and email.split("@")[0].lower() in low and len(email.split("@")[0]) >= 4:
+        return "Le mot de passe ne doit pas contenir ton adresse e-mail."
+    return ""
+
+
+def mail_id(email):
+    """même numéro de compte que l'appli Android pour la même adresse"""
+    h = hashlib.sha256(("flixora-mail:" + email).encode("utf-8")).hexdigest()
+    out = "9"
+    i = 0
+    while len(out) < 18:
+        out += str(int(h[i], 16) % 10)
+        i += 1
+    return out
+
+
 def all_hosts():
     """toutes les adresses où le téléphone peut joindre le PC (Wi-Fi, puis à distance)"""
     hosts = ["%s:%d" % (local_ip(), PORT)]
@@ -4202,7 +4266,17 @@ class Handler(BaseHTTPRequestHandler):
         if code == self.app.cfg["code"]:
             # le code à 4 chiffres ne sert plus qu'au PC lui-même (tout le monde se connecte avec Discord)
             return self.client_address[0] in ("127.0.0.1", "::1") and not self.public
-        if not code.startswith("dc:") and self.app.cfg.get("discord_only", True):
+        if code.startswith("ml:"):
+            # compte e-mail accepté par le propriétaire
+            if not self.app.mail_ok(code):
+                return False
+            keys = self.app.cfg.setdefault("keys", {})
+            if code not in keys:
+                em_, a_ = self.app.mail_by_id(code.split(":")[1])
+                keys[code] = {"who": (a_ or {}).get("name") or "E-mail", "t": time.time(), "kind": "invite",
+                              "acc_id": code.split(":")[1], "mail": em_ or ""}
+                save_config(self.app.cfg)
+        elif not code.startswith("dc:") and self.app.cfg.get("discord_only", True):
             return False                  # anciennes clés désactivées : connexion Discord obligatoire
         if code.startswith("dc:"):
             # compte Discord accepté par le bot (rôle FLIXORA) : pas de code à coller
@@ -4341,7 +4415,7 @@ class Handler(BaseHTTPRequestHandler):
                 # FLIXORA Web (navigateur) : l'interface Netflix, avec la connexion Discord de la personne
                 k = (query.get("k") or [""])[0]
                 keys = self.app.cfg.get("keys") or {}
-                if k.startswith("dc:") and not self._check_code2(k):     # lien « Regarder » de Discord : clé créée à la 1re visite
+                if k.startswith(("dc:", "ml:")) and not self._check_code2(k):     # lien « Regarder » de Discord : clé créée à la 1re visite
                     return self._send_json({"error": "code"}, 403)
                 keys = self.app.cfg.get("keys") or {}
                 if k != self.app.cfg["code"] and k not in keys:
@@ -4359,9 +4433,13 @@ class Handler(BaseHTTPRequestHandler):
                 html, _ = web_files()
                 acc = "9" + str(int(hashlib.sha256(k.encode()).hexdigest()[:14], 16))[:17]
                 dc = k.startswith("dc:")
-                if dc:
-                    acc = k.split(":")[1]          # connecté par Discord : même compte que sur son téléphone
+                if dc or k.startswith("ml:"):
+                    acc = k.split(":")[1]          # connecté par Discord ou e-mail : même compte que sur son téléphone
                 prof = None
+                if k.startswith("ml:"):
+                    em_, a_ = self.app.mail_by_id(acc)
+                    prof = {"id": acc, "name": (a_ or {}).get("name") or "Moi", "user": (em_ or "").split("@")[0], "email": em_ or "",
+                            "kind": "web", "mail": 1, "color": "#ffffff"}
                 if dc:
                     try:
                         prof = dprof_get(acc, self.app.bot.token())
@@ -4637,9 +4715,58 @@ class Handler(BaseHTTPRequestHandler):
         except (ConnectionError, BrokenPipeError, socket.timeout):
             pass
 
+    def do_OPTIONS(self):
+        """FLIXORA Web (autre site) a le droit d'appeler la connexion par e-mail"""
+        self.send_response(204)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.send_header("Access-Control-Max-Age", "86400")
+        self.end_headers()
+
+    def _mail_api(self, path):
+        n = int(self.headers.get("Content-Length") or 0)
+        try:
+            body = json.loads(self.rfile.read(min(n, 4000)).decode("utf-8") or "{}")
+        except ValueError:
+            body = {}
+        ip = self._ip()
+        now = time.time()
+        with _FAILS_LOCK:
+            f = _FAILS.get(ip)
+            if f and now - f[1] > 600:
+                _FAILS.pop(ip, None)
+                f = None
+            locked = bool(f and f[0] >= 10)
+        if locked:
+            out, st = {"error": "Trop d'essais. Attends 10 minutes."}, 429
+        elif path == "/api/mail/register":
+            out = self.app.mail_register(str(body.get("email") or ""), str(body.get("pass") or ""), str(body.get("name") or ""))
+            st = 200 if out.get("ok") else 400
+            if out.get("ok"):
+                with _FAILS_LOCK:
+                    f = _FAILS.setdefault(ip, [0, now])
+                    f[0] += 2                     # pas plus de 5 comptes d'un coup depuis la même adresse
+        else:
+            out = self.app.mail_login(str(body.get("email") or ""), str(body.get("pass") or ""))
+            st = 200 if out.get("code") else 403
+            if out.pop("bad", False):
+                with _FAILS_LOCK:
+                    f = _FAILS.setdefault(ip, [0, now])
+                    f[0] += 1
+        data = json.dumps(out, ensure_ascii=False).encode("utf-8")
+        self.send_response(st)
+        self.send_header("Content-Type", "application/json; charset=utf-8")
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Content-Length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
     def do_POST(self):
         url = urllib.parse.urlparse(self.path)
         path = urllib.parse.unquote(url.path)
+        if path in ("/api/mail/register", "/api/mail/login"):
+            return self._mail_api(path)
         if path.startswith("/api/manage/"):
             return self._manage(path[len("/api/manage/"):], urllib.parse.parse_qs(url.query), "POST")
         if path.startswith("/api/enhance/"):
@@ -8172,6 +8299,95 @@ class FlixoraServer:
             return True
         return a["key"] == key
 
+    # ---- comptes e-mail (sans Discord) : le propriétaire accepte chaque nouveau compte
+    def mail_secret(self):
+        if not self.cfg.get("mail_secret"):
+            self.cfg["mail_secret"] = secrets.token_hex(32)
+            save_config(self.cfg)
+        return self.cfg["mail_secret"]
+
+    def mail_accounts(self):
+        return self.cfg.setdefault("mail_acc", {})
+
+    def mail_code(self, aid):
+        return "ml:%s:%s" % (aid, hmac.new(self.mail_secret().encode(), aid.encode(), hashlib.sha256).hexdigest()[:32])
+
+    def mail_by_id(self, aid):
+        for em, a in self.mail_accounts().items():
+            if a.get("id") == aid:
+                return em, a
+        return None, None
+
+    def mail_ok(self, code):
+        try:
+            _, aid, sig = code.split(":", 2)
+        except ValueError:
+            return False
+        good = hmac.new(self.mail_secret().encode(), aid.encode(), hashlib.sha256).hexdigest()[:32]
+        if len(sig) < 32 or not hmac.compare_digest(good, sig):
+            return False
+        em, a = self.mail_by_id(aid)
+        return bool(a) and a.get("state") == "ok" and not self.account_blocked(aid)
+
+    @staticmethod
+    def _pw_hash(pw, salt):
+        return hashlib.pbkdf2_hmac("sha256", pw.encode("utf-8"), bytes.fromhex(salt), 200000).hex()
+
+    def mail_register(self, email, pw, name):
+        em, err = mail_check(email)
+        if not em:
+            return {"error": err}
+        err = pass_check(pw, em)
+        if err:
+            return {"error": err}
+        accs = self.mail_accounts()
+        if em in accs and accs[em].get("state") in ("ok", "wait"):
+            return {"error": "Un compte existe déjà avec cette adresse. Connecte-toi."}
+        if sum(1 for a in accs.values() if a.get("state") == "wait") >= 30:
+            return {"error": "Trop de demandes en attente. Réessaie plus tard."}
+        name = re.sub(r"[\x00-\x1f<>]", "", name or "").strip()[:32] or em.split("@")[0][:32]
+        salt = secrets.token_hex(16)
+        accs[em] = {"id": mail_id(em), "name": name, "salt": salt, "hash": self._pw_hash(pw, salt), "state": "wait", "t": int(time.time())}
+        save_config(self.cfg)
+        self.event("📧 Nouvelle demande de compte : %s (%s) — accepte-la dans « Invités »" % (name, em))
+        def _dm():
+            try:
+                ch = self.bot.rest("POST", "/users/@me/channels", {"recipient_id": OWNER_DISCORD})
+                self.bot.rest("POST", "/channels/%s/messages" % ch["id"],
+                              {"content": "📧 **Nouvelle demande de compte FLIXORA** : %s (%s)\nAccepte-la sur ton PC : FLIXORA Server → Invités." % (name, em)})
+            except Exception:
+                pass
+        threading.Thread(target=_dm, daemon=True).start()
+        return {"ok": True, "wait": True}
+
+    def mail_login(self, email, pw):
+        em = (email or "").strip().lower()
+        a = self.mail_accounts().get(em)
+        if not a or not hmac.compare_digest(a.get("hash", ""), self._pw_hash(pw or "", a.get("salt", "00"))):
+            return {"error": "E-mail ou mot de passe faux.", "bad": True}
+        if a.get("state") == "wait":
+            return {"error": "Ton compte attend l'accord du propriétaire de FLIXORA. Réessaie un peu plus tard.", "wait": True}
+        if a.get("state") != "ok" or self.account_blocked(a["id"]):
+            return {"error": "Ce compte n'a pas accès à FLIXORA."}
+        a["last"] = int(time.time())
+        save_config(self.cfg)
+        hosts = all_hosts()
+        return {"code": self.mail_code(a["id"]), "id": a["id"], "name": a.get("name") or em.split("@")[0], "email": em,
+                "hosts": hosts, "srv": socket.gethostname()}
+
+    def mail_set_state(self, email, state):
+        a = self.mail_accounts().get(email)
+        if not a:
+            return False
+        if state == "del":
+            self.mail_accounts().pop(email, None)
+        else:
+            a["state"] = state
+        for k in [k for k in (self.cfg.get("keys") or {}) if k.startswith("ml:%s:" % a["id"])] if state != "ok" else []:
+            self.cfg["keys"].pop(k, None)
+        save_config(self.cfg)
+        return True
+
     def tickets_for(self, acc):
         if not acc or acc == self.cfg.get("owner_acc"):
             return self.cfg.get("tickets_cmd")
@@ -10068,6 +10284,67 @@ def run_gui():
         threading.Thread(target=run, daemon=True).start()
     button(rtop, "Actualiser", refresh_removed, side="right")
     root.after(4000, refresh_removed)
+
+    # ---------------------------------------------------------- comptes e-mail (sans Discord)
+    b = section(p, "Comptes avec un e-mail", "Ceux qui n'ont pas Discord créent un compte avec leur e-mail et un mot de passe "
+                "(sur le site, l'appli ou le .exe). Personne n'entre sans que tu acceptes ici.")
+    mtop = tk.Frame(b, bg=PANEL)
+    mtop.pack(fill="x", pady=(0, 8))
+    m_info = tk.Label(mtop, text="", fg=DIM, bg=PANEL, font=(F, 9))
+    m_info.pack(side="left")
+    mail_box = tk.Frame(b, bg=PANEL)
+    mail_box.pack(fill="x")
+    m_seen = {"sig": None}
+
+    def refresh_mail(force=False):
+        accs = server.mail_accounts()
+        sig = json.dumps([(e, a.get("state"), a.get("name")) for e, a in sorted(accs.items())])
+        if sig == m_seen["sig"] and not force:
+            return
+        m_seen["sig"] = sig
+        for w in mail_box.winfo_children():
+            w.destroy()
+        wait = [(e, a) for e, a in accs.items() if a.get("state") == "wait"]
+        m_info.config(text=("%d demande%s en attente  ·  " % (len(wait), "s" if len(wait) > 1 else "") if wait else "") +
+                      "%d compte%s e-mail" % (len(accs), "s" if len(accs) > 1 else ""))
+        order = sorted(accs.items(), key=lambda kv: ({"wait": 0, "ok": 1}.get(kv[1].get("state"), 2), -(kv[1].get("t") or 0)))
+        for i, (em, a) in enumerate(order):
+            if i:
+                tk.Frame(mail_box, bg=LINE, height=1).pack(fill="x", pady=6)
+            row_ = tk.Frame(mail_box, bg=PANEL)
+            row_.pack(fill="x")
+            inf = tk.Frame(row_, bg=PANEL)
+            inf.pack(side="left")
+            st_ = {"wait": "⏳ attend ton accord", "ok": "✓ a accès", "no": "✕ refusé"}.get(a.get("state"), a.get("state"))
+            tk.Label(inf, text=a.get("name") or em, fg=TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w")
+            tk.Label(inf, text="%s  ·  %s  ·  demandé le %s" % (em, st_, time.strftime("%d/%m/%Y", time.localtime(a.get("t") or 0))),
+                     fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
+
+            def act(em=em, state="ok", label=""):
+                if state == "del" and not messagebox.askyesno("FLIXORA Server", "Supprimer le compte %s ?\nSa progression reste sur le PC." % em):
+                    return
+                server.mail_set_state(em, state)
+                server.event(label % em)
+                refresh_mail(True)
+            if a.get("state") != "ok":
+                button(row_, "Accepter", lambda em=em: act(em, "ok", "✓ Compte e-mail accepté : %s"), "primary", side="right", padx=(8, 0))
+            if a.get("state") == "wait":
+                button(row_, "Refuser", lambda em=em: act(em, "no", "Compte e-mail refusé : %s"), "danger", side="right", padx=(8, 0))
+            elif a.get("state") == "ok":
+                button(row_, "Retirer l'accès", lambda em=em: act(em, "no", "Accès retiré au compte e-mail %s"), "danger", side="right", padx=(8, 0))
+            else:
+                button(row_, "Supprimer", lambda em=em: act(em, "del", "Compte e-mail supprimé : %s"), "ghost", side="right", padx=(8, 0))
+        if not accs:
+            tk.Label(mail_box, text="Personne n'a encore créé de compte avec un e-mail.", fg=DIM, bg=PANEL, font=(F, 9)).pack(anchor="w")
+
+    def mail_tick():
+        try:
+            refresh_mail()
+        except Exception:
+            pass
+        root.after(5000, mail_tick)
+    button(mtop, "Actualiser", lambda: refresh_mail(True), side="right")
+    root.after(3000, mail_tick)
 
     # ================================================================== Comptes
     p = page("acc", "Comptes", "Comptes", "Chaque personne se connecte sur son téléphone (Discord ou e-mail) et a sa propre progression.")

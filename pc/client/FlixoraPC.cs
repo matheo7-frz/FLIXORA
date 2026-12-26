@@ -45,7 +45,7 @@ namespace Flixora
     static class Updater
     {
         public const int BUILD = 0;            // remplacé par le numéro de version au moment de la construction
-        public const int EXE_VER = 3;          // à augmenter seulement quand ce fichier .cs change vraiment
+        public const int EXE_VER = 4;          // à augmenter seulement quand ce fichier .cs change vraiment
         const string VER_URL = "https://raw.githubusercontent.com/matheo7-frz/FLIXORA/main/pc/client/version.txt";
         public const string PAGE = "https://github.com/matheo7-frz/FLIXORA/releases/latest";
 
@@ -139,7 +139,7 @@ namespace Flixora
 
         Label status, title;
         TextBox codeBox;
-        Button mainBtn, otherBtn, tsBtn, dcBtn;
+        Button mainBtn, otherBtn, tsBtn, dcBtn, mailBtn;
         Config cfg;
         volatile bool busy;
 
@@ -191,10 +191,20 @@ namespace Flixora
             dcBtn.Click += delegate { DiscordConnect(); };
             Controls.Add(dcBtn);
 
+            mailBtn = MakeButton("Se connecter avec un e-mail", false);
+            mailBtn.BackColor = Color.Black;
+            mailBtn.ForeColor = Color.White;
+            mailBtn.FlatAppearance.BorderSize = 1;
+            mailBtn.FlatAppearance.BorderColor = Color.White;
+            mailBtn.Font = new Font("Segoe UI Semibold", 10.5f);
+            mailBtn.SetBounds(60, 258, 400, 40);
+            mailBtn.Click += delegate { MailConnect(); };
+            Controls.Add(mailBtn);
+
             status = new Label();
             status.ForeColor = DIM;
             status.TextAlign = ContentAlignment.MiddleCenter;
-            status.SetBounds(30, 298, 460, 48);
+            status.SetBounds(30, 302, 460, 48);
             Controls.Add(status);
 
             mainBtn = MakeButton("Se connecter", true);
@@ -211,14 +221,14 @@ namespace Flixora
             Controls.Add(tsBtn);
             RefreshTsButton();
 
-            otherBtn = MakeButton("Se connecter avec un autre compte Discord", false);
+            otherBtn = MakeButton("Se connecter avec un autre compte", false);
             otherBtn.SetBounds(60, 446, 400, 32);
             otherBtn.Click += delegate { Config.Forget(); cfg = null; ShowCodeScreen(""); };
             Controls.Add(otherBtn);
 
             cfg = Config.Load();
             // ancienne connexion par clé : on l'oublie, tout le monde se connecte avec Discord
-            if (cfg != null && (cfg.Key == null || !cfg.Key.StartsWith("dc:"))) { Config.Forget(); cfg = null; }
+            if (cfg != null && (cfg.Key == null || !(cfg.Key.StartsWith("dc:") || cfg.Key.StartsWith("ml:")))) { Config.Forget(); cfg = null; }
             if (cfg == null) ShowCodeScreen("");
             else Shown += delegate { Connect(); };
             Shown += delegate
@@ -293,8 +303,9 @@ namespace Flixora
         void ShowCodeScreen(string msg)
         {
             // une seule façon d'entrer : Discord (plus de clés ni de codes)
-            title.Text = "Connecte-toi avec Discord\n(il faut avoir été accepté sur le serveur Discord FLIXORA)";
+            title.Text = "Connecte-toi avec Discord ou avec un e-mail\n(accepté sur le serveur Discord FLIXORA, ou par le propriétaire)";
             dcBtn.Visible = true;
+            mailBtn.Visible = true;
             codeBox.Visible = false;
             codeBox.Text = "";
             otherBtn.Visible = false;
@@ -368,6 +379,70 @@ namespace Flixora
             });
         }
 
+        /// connexion avec un e-mail et un mot de passe : le PC FLIXORA vérifie, le propriétaire accepte les nouveaux comptes
+        void MailConnect()
+        {
+            if (busy) return;
+            MailWindow.Ask(this, delegate (bool reg, string email, string pass, string name)
+            {
+                busy = true;
+                SetStatus(reg ? "Création du compte…" : "Connexion…", false);
+                Thread t = new Thread(delegate ()
+                {
+                    string err = null, info = null; Config c = null;
+                    try
+                    {
+                        List<string> list = new List<string>();
+                        string web = CloudPc();
+                        if (web != "") list.Add(web);
+                        if (list.Count == 0) throw new Exception("Le PC FLIXORA est éteint pour le moment. Réessaie plus tard.");
+                        var js = new JavaScriptSerializer();
+                        string body = js.Serialize(new Dictionary<string, string> { { "email", email }, { "pass", pass }, { "name", name } });
+                        Dictionary<string, object> d = null;
+                        foreach (string u in list)
+                        {
+                            try
+                            {
+                                HttpWebRequest r = (HttpWebRequest)WebRequest.Create(u.TrimEnd('/') + "/api/mail/" + (reg ? "register" : "login"));
+                                r.Method = "POST"; r.ContentType = "application/json"; r.Timeout = 15000;
+                                byte[] b = Encoding.UTF8.GetBytes(body);
+                                using (Stream st = r.GetRequestStream()) st.Write(b, 0, b.Length);
+                                string txt;
+                                try { using (var resp = (HttpWebResponse)r.GetResponse()) using (var sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8)) txt = sr.ReadToEnd(); }
+                                catch (WebException we) { if (we.Response == null) throw; using (var sr = new StreamReader(we.Response.GetResponseStream(), Encoding.UTF8)) txt = sr.ReadToEnd(); }
+                                d = js.Deserialize<Dictionary<string, object>>(txt);
+                                break;
+                            }
+                            catch { }
+                        }
+                        if (d == null) throw new Exception("Le PC FLIXORA ne répond pas. Réessaie plus tard.");
+                        if (d.ContainsKey("error")) throw new Exception(Convert.ToString(d["error"]));
+                        if (d.ContainsKey("wait")) info = "Compte créé ! Le propriétaire de FLIXORA doit maintenant l'accepter.\nReviens te connecter un peu plus tard.";
+                        else
+                        {
+                            c = new Config();
+                            c.Key = Convert.ToString(d["code"]);
+                            c.Name = d.ContainsKey("srv") ? Convert.ToString(d["srv"]) : "PC";
+                            c.Who = d.ContainsKey("name") ? Convert.ToString(d["name"]) : "";
+                            c.Hosts.Add(list[0]);
+                            if (d.ContainsKey("hosts") && d["hosts"] is IEnumerable)
+                                foreach (object h in (IEnumerable)d["hosts"]) { string hs = Convert.ToString(h); if (!c.Hosts.Contains(hs)) c.Hosts.Add(hs); }
+                        }
+                    }
+                    catch (Exception ex) { err = ex.Message; }
+                    BeginInvoke((MethodInvoker)delegate
+                    {
+                        busy = false;
+                        if (err != null) { SetStatus(err, true); return; }
+                        if (info != null) { SetStatus(info, false); return; }
+                        cfg = c; cfg.Save(); Connect();
+                    });
+                });
+                t.IsBackground = true;
+                t.Start();
+            });
+        }
+
         /// adresse du bot FLIXORA sur le cloud (fichier cloud.json du dépôt GitHub)
         static string CloudBot()
         {
@@ -390,6 +465,7 @@ namespace Flixora
             busy = true;
             codeBox.Visible = false;
             dcBtn.Visible = false;
+            mailBtn.Visible = false;
             otherBtn.Visible = false;
             mainBtn.Visible = true;
             mainBtn.Enabled = false;
@@ -425,7 +501,7 @@ namespace Flixora
             {
                 Config.Forget();
                 cfg = null;
-                ShowCodeScreen("Connecte-toi avec Discord : les anciennes clés ne marchent plus.");
+                ShowCodeScreen(c.Key.StartsWith("ml:") ? "Ton compte e-mail n'a plus accès. Reconnecte-toi." : "Connecte-toi avec Discord : les anciennes clés ne marchent plus.");
                 return;
             }
             // le serveur peut annoncer de nouvelles adresses : on garde la bonne en premier
@@ -665,6 +741,77 @@ namespace Flixora
             };
             f.FormClosed += delegate { done(token ?? ""); };
             f.Show(owner);
+        }
+    }
+
+    /// petite fenêtre « Se connecter avec un e-mail » / « Créer un compte »
+    class MailWindow : Form
+    {
+        public delegate void Done(bool reg, string email, string pass, string name);
+        static readonly Color BG = Color.FromArgb(14, 14, 16), PANEL = Color.FromArgb(28, 28, 32), DIM = Color.FromArgb(150, 150, 155);
+        static readonly System.Text.RegularExpressions.Regex MAIL = new System.Text.RegularExpressions.Regex(
+            @"^[a-z0-9](?:[a-z0-9._%+-]{0,62}[a-z0-9])?@(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,24}$");
+        TextBox name, email, pass, pass2;
+        Label nameL, pass2L, err, hint;
+        Button go, swap;
+        bool reg;
+        Done done;
+
+        public static void Ask(Form owner, Done d) { var w = new MailWindow(); w.done = d; w.ShowDialog(owner); }
+
+        TextBox Field(string label, int y, out Label l, bool pw)
+        {
+            l = new Label(); l.Text = label; l.ForeColor = DIM; l.SetBounds(30, y, 340, 18); Controls.Add(l);
+            var t = new TextBox(); t.BackColor = PANEL; t.ForeColor = Color.White; t.BorderStyle = BorderStyle.FixedSingle;
+            t.Font = new Font("Segoe UI", 11f); t.SetBounds(30, y + 20, 340, 28); if (pw) t.UseSystemPasswordChar = true;
+            t.KeyDown += delegate (object s, KeyEventArgs e) { if (e.KeyCode == Keys.Enter) { e.SuppressKeyPress = true; Submit(); } };
+            Controls.Add(t); return t;
+        }
+
+        MailWindow()
+        {
+            Text = "FLIXORA · E-mail"; BackColor = BG; ForeColor = Color.White; Font = new Font("Segoe UI", 10f);
+            FormBorderStyle = FormBorderStyle.FixedDialog; MaximizeBox = false; MinimizeBox = false; StartPosition = FormStartPosition.CenterParent;
+            ClientSize = new Size(400, 420);
+            Label l;
+            name = Field("Pseudo", 20, out nameL, false);
+            email = Field("Adresse e-mail", 76, out l, false);
+            pass = Field("Mot de passe", 132, out l, true);
+            pass2 = Field("Retape le mot de passe", 188, out pass2L, true);
+            hint = new Label(); hint.ForeColor = DIM; hint.SetBounds(30, 244, 340, 36);
+            hint.Text = "8 caractères ou plus, avec au moins une lettre et un chiffre.\nLe propriétaire de FLIXORA doit accepter ton compte.";
+            Controls.Add(hint);
+            err = new Label(); err.ForeColor = Color.FromArgb(255, 93, 93); err.SetBounds(30, 282, 340, 36); Controls.Add(err);
+            go = new Button(); go.FlatStyle = FlatStyle.Flat; go.BackColor = Color.White; go.ForeColor = Color.Black;
+            go.Font = new Font("Segoe UI Semibold", 11f); go.SetBounds(30, 322, 340, 40); go.Click += delegate { Submit(); }; Controls.Add(go);
+            swap = new Button(); swap.FlatStyle = FlatStyle.Flat; swap.FlatAppearance.BorderSize = 0; swap.BackColor = BG; swap.ForeColor = DIM;
+            swap.SetBounds(30, 370, 340, 30); swap.Click += delegate { SetMode(!reg); }; Controls.Add(swap);
+            SetMode(false);
+        }
+
+        void SetMode(bool r)
+        {
+            reg = r;
+            nameL.Visible = name.Visible = pass2L.Visible = pass2.Visible = hint.Visible = r;
+            go.Text = r ? "Créer mon compte" : "Se connecter";
+            swap.Text = r ? "J'ai déjà un compte : me connecter" : "Pas encore de compte ? En créer un";
+            err.Text = "";
+            (r ? name : email).Focus();
+        }
+
+        void Submit()
+        {
+            string e = email.Text.Trim().ToLowerInvariant(), p = pass.Text;
+            if (!MAIL.IsMatch(e) || e.Contains("..")) { err.Text = "Cette adresse e-mail n'est pas valable (exemple : prenom@gmail.com)."; email.Focus(); return; }
+            if (reg)
+            {
+                if (p.Length < 8 || !System.Text.RegularExpressions.Regex.IsMatch(p, "[A-Za-z]") || !System.Text.RegularExpressions.Regex.IsMatch(p, "[0-9]"))
+                { err.Text = "Mot de passe : 8 caractères ou plus, avec au moins une lettre et un chiffre."; pass.Focus(); return; }
+                if (p != pass2.Text) { err.Text = "Les deux mots de passe ne sont pas pareils."; pass2.Focus(); return; }
+            }
+            else if (p == "") { err.Text = "Mets ton mot de passe."; pass.Focus(); return; }
+            Close();
+            done(reg, e, p, name.Text.Trim());
         }
     }
 
