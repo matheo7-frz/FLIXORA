@@ -152,6 +152,111 @@ def web_files():
         return b"<h1>FLIXORA</h1><p>Interface introuvable.</p>", b""
 
 
+class TvHls:
+    """FLIXORA TV : lecture en HLS (petits morceaux de 4 s) pour les télés qui ne lisent ni MKV, ni HEVC, ni la conversion directe.
+    ffmpeg prépare les morceaux pendant qu'on regarde ; tout est effacé quand la télé arrête."""
+
+    def __init__(self, app):
+        self.app = app
+        self.lock = threading.Lock()
+        self.ses = {}        # clé → {"proc", "dir", "last", "vid", "t"}
+
+    def _root(self):
+        d = os.path.join(self.app.library.cache_dir, "hls")
+        if not getattr(self, "_wiped", False):
+            self._wiped = True
+            shutil.rmtree(d, ignore_errors=True)         # restes d'une ancienne séance
+        os.makedirs(d, exist_ok=True)
+        return d
+
+    def clean(self, keep=None):
+        now = time.time()
+        with self.lock:
+            for k in list(self.ses):
+                s_ = self.ses[k]
+                if k != keep and (now - s_["last"] > 90 or (keep and s_.get("ip") == self.ses.get(keep, {}).get("ip"))):
+                    try:
+                        s_["proc"].kill()
+                    except Exception:
+                        pass
+                    shutil.rmtree(s_["dir"], ignore_errors=True)
+                    self.ses.pop(k, None)
+
+    def start(self, vid, t, ip):
+        key = "%s_%d" % (vid, int(t))
+        with self.lock:
+            s_ = self.ses.get(key)
+            if s_ and s_["proc"].poll() is None or (s_ and os.path.isfile(os.path.join(s_["dir"], "index.m3u8"))):
+                s_["last"] = time.time()
+                return key
+        src = self.app.library.media.get(vid)
+        ff = find_tool("ffmpeg")
+        if not src or not ff:
+            return None
+        lm = getattr(self.app, "light", None)
+        lf = lm.file(vid, src) if lm else None
+        src = lf or src                                  # copie légère déjà prête : beaucoup moins de travail
+        d = os.path.join(self._root(), key)
+        shutil.rmtree(d, ignore_errors=True)
+        os.makedirs(d, exist_ok=True)
+        info = {}
+        try:
+            fp = find_tool("ffprobe")
+            info = probe_cached(self.app.upscaler, fp, src) if fp and self.app.upscaler else {}
+        except Exception:
+            info = {}
+        copy = (info or {}).get("codec") == "h264" and not video_needs_fix(info) and int((info or {}).get("h") or 0) <= 1088
+        vcodec = ["-c:v", "copy"] if copy else ["-c:v", "libx264", "-preset", "veryfast", "-profile:v", "high", "-level", "4.0",
+                                                "-pix_fmt", "yuv420p", "-vf", "yadif=deint=interlaced,scale=-2:'min(720,ih)'",
+                                                "-b:v", "3000k", "-maxrate", "3500k", "-bufsize", "6000k", "-g", "48", "-sc_threshold", "0",
+                                                "-threads", str(max(2, (os.cpu_count() or 4) // 2))]
+        cmd = [ff, "-v", "error", "-ss", str(max(0, t)), "-i", ff_source(src), "-map", "0:v:0", "-map", "0:a:0?"] + vcodec + [
+            "-c:a", "aac", "-ac", "2", "-b:a", "160k", "-f", "hls", "-hls_time", "4", "-hls_list_size", "0",
+            "-hls_playlist_type", "event", "-hls_segment_filename", os.path.join(d, "s%05d.ts"), os.path.join(d, "index.m3u8")]
+        try:
+            proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
+        except Exception:
+            return None
+        with self.lock:
+            self.ses[key] = {"proc": proc, "dir": d, "last": time.time(), "vid": vid, "t": t, "ip": ip}
+        self.clean(keep=key)
+        return key
+
+    def playlist(self, key, code):
+        s_ = self.ses.get(key)
+        if not s_:
+            return None
+        pl = os.path.join(s_["dir"], "index.m3u8")
+        for _ in range(250):                                       # 25 s au plus pour les premiers morceaux
+            try:
+                with open(pl, "r", encoding="utf-8") as f:
+                    txt = f.read()
+                if txt.count(".ts") >= 2 or "#EXT-X-ENDLIST" in txt:
+                    break
+            except OSError:
+                pass
+            if s_["proc"].poll() is not None and not os.path.isfile(pl):
+                return None
+            time.sleep(0.1)
+        else:
+            return None
+        s_["last"] = time.time()
+        c = urllib.parse.quote(code)
+        return re.sub(r"^(s\d+\.ts)$", lambda m: "/hls/%s/%s?c=%s" % (key, m.group(1), c), txt, flags=re.M)
+
+    def segment(self, key, name):
+        s_ = self.ses.get(key)
+        if not s_ or not re.match(r"^s\d{5}\.ts$", name):
+            return None
+        s_["last"] = time.time()
+        p = os.path.join(s_["dir"], name)
+        for _ in range(100):
+            if os.path.isfile(p):
+                return p
+            time.sleep(0.1)
+        return None
+
+
 def web_tv():
     """FLIXORA TV : page légère pour les télés (même les vieilles télés LG de 2014)"""
     import base64
@@ -4570,6 +4675,50 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json(up.fix_now(path[len("/api/fix/"):]))
             if path.startswith("/live/"):
                 return self._send_live(path[len("/live/"):], query)
+            if path.startswith("/api/tvsrc/"):
+                # télé : lecture directe si elle sait lire le fichier, sinon HLS (morceaux convertis pendant qu'on regarde)
+                vid = path[len("/api/tvsrc/"):]
+                src = self.app.library.media.get(vid) or ""
+                code = (query.get("c") or [""])[0] or self.headers.get("X-Code") or ""
+                try:
+                    t = max(0.0, float((query.get("t") or ["0"])[0]))
+                except ValueError:
+                    t = 0.0
+                lm = getattr(self.app, "light", None)
+                lf = lm.file(vid, src) if lm and src else None
+                fp = find_tool("ffprobe")
+                inf_ = probe_cached(self.app.upscaler, fp, lf or src) if fp and self.app.upscaler and src and not src.startswith(("http://", "https://")) else {}
+                dur = float((inf_ or {}).get("dur") or 0)
+                direct = bool(lf) or (os.path.splitext(src)[1].lower() in (".mp4", ".m4v", ".mov") and (inf_ or {}).get("codec") == "h264"
+                                      and not video_needs_fix(inf_, src) and int((inf_ or {}).get("h") or 0) <= 1088)
+                if direct or src.startswith(("http://", "https://")):
+                    return self._send_json({"url": "/media/%s?c=%s&l=1&tv=1" % (vid, urllib.parse.quote(code)), "hls": False, "dur": dur})
+                key = self.app.tvhls.start(vid, t, client)
+                if not key:
+                    return self._send_json({"error": "ffmpeg"}, 500)
+                if lm:
+                    lm.want_fix(vid, force=True)               # la prochaine fois : copie prête, lecture directe
+                return self._send_json({"url": "/hls/%s/index.m3u8?c=%s" % (key, urllib.parse.quote(code)), "hls": True, "t": t, "dur": dur})
+            if path.startswith("/hls/"):
+                parts = path[len("/hls/"):].split("/")
+                if len(parts) != 2:
+                    return self._send_json({"error": "?"}, 404)
+                if parts[1] == "index.m3u8":
+                    txt = self.app.tvhls.playlist(parts[0], (query.get("c") or [""])[0] or self.headers.get("X-Code") or "")
+                    if txt is None:
+                        return self._send_json({"error": "hls"}, 404)
+                    data = txt.encode("utf-8")
+                    self.send_response(200)
+                    self.send_header("Content-Type", "application/vnd.apple.mpegurl")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "no-store")
+                    self.end_headers()
+                    self.wfile.write(data)
+                    return
+                sp = self.app.tvhls.segment(parts[0], parts[1])
+                if not sp:
+                    return self._send_json({"error": "hls"}, 404)
+                return self._send_file(sp, "video/mp2t", None)
             if path == "/api/catalog":
                 lib = self.app.library
                 # 2 secondes au plus pour les nouvelles affiches : le téléphone ne doit jamais attendre
@@ -8270,6 +8419,7 @@ class FlixoraServer:
         self.links = LinkFilms(self)
         self.usb = UsbDrives(self)
         self.intros = IntroFinder(self)
+        self.tvhls = TvHls(self)
         self.tx_bytes = 0                 # octets envoyés depuis le démarrage
         self.streams = {}                 # (ip, vidéo) → {"vid", "ip", "who", "since", "last", "bytes"}
         self.accounts = dict(self.cfg.get("accounts") or {})  # id Discord → nom, téléphone, dernier contact
