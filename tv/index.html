@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<html lang="fr"><head><meta charset="utf-8"><title>FLIXORA</title>
+<style>html,body{margin:0;height:100%;background:#000;color:#fff;font-family:system-ui,sans-serif}
+body{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:28px}
+img{width:220px;height:220px;border-radius:44px;box-shadow:0 0 80px #ffffff55}
+p{font-size:30px;color:#bbb;margin:0}.err{color:#ff7a7a;font-size:28px;text-align:center;max-width:1200px;line-height:1.4}
+button{font-size:30px;padding:16px 40px;border-radius:14px;background:#000;color:#fff;border:3px solid #fff}
+button:focus{background:#fff;color:#000;outline:none}</style></head>
+<body><img src="largeIcon.png" alt=""><p id="m">Ouverture de FLIXORA…</p>
+<script>
+// l'appli télé ouvre FLIXORA Web en mode télécommande (tout se met à jour tout seul, sans réinstaller l'appli)
+var SITE = 'https://flixora-bot-discord.vercel.app/?tv=1';
+function go(){
+  document.getElementById('m').textContent = 'Ouverture de FLIXORA…';
+  if (navigator.onLine === false) return fail();
+  location.replace(SITE);
+}
+function fail(){
+  var m = document.getElementById('m');
+  m.className = 'err'; m.innerHTML = 'La télé n\'est pas connectée à Internet.<br>Vérifie le Wi-Fi puis réessaie.<br><br><button id="b" onclick="go()">Réessayer</button>';
+  setTimeout(function(){ var b = document.getElementById('b'); if (b) b.focus(); }, 50);
+}
+document.addEventListener('keydown', function(e){ if (e.keyCode === 461) { try { webOS.platformBack(); } catch(x) { window.close(); } } });
+setTimeout(go, 400);
+</script></body></html>

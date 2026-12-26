@@ -55,6 +55,14 @@ jobs:
             -PksPass="$(cat "$RUNNER_TEMP/s/pass.txt")"
           cp app/build/outputs/apk/release/app-release.apk ../FLIXORA.apk
 
+      - name: Construire l'appli télé LG (webOS)
+        run: |
+          npm install -g @webos-tools/cli >/dev/null 2>&1
+          mkdir -p /tmp/tvb && cp tv/appinfo.json tv/index.html tv/icon.png tv/largeIcon.png tv/splash.png /tmp/tvb/
+          sed -i 's/"version": "1.0.0"/"version": "1.0.${{ github.run_number }}"/' /tmp/tvb/appinfo.json
+          ares-package /tmp/tvb -o /tmp/tvout
+          cp /tmp/tvout/*.ipk FLIXORA-TV.ipk
+
       - name: Préparer et signer le programme PC
         run: |
           sed "s/^BUILD = 0 /BUILD = ${{ github.run_number }} /" pc/FLIXORA_PC.pyw > FLIXORA_PC.pyw
@@ -96,10 +104,12 @@ jobs:
           body: |
             FLIXORA 1.0.${{ github.run_number }}
             Téléphone : FLIXORA.apk
+            Télé LG (webOS) : FLIXORA-TV.ipk
             PC Windows : FLIXORA.exe
             iPhone, Mac, tablette : FLIXORA Web → https://flixora-bot-discord.vercel.app/
           files: |
             FLIXORA.apk
+            FLIXORA-TV.ipk
 
   windows:
     needs: construire

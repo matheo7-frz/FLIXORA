@@ -1,0 +1,16 @@
+{
+  "id": "com.math0235.flixora",
+  "version": "1.0.0",
+  "vendor": "math_0235",
+  "type": "web",
+  "main": "index.html",
+  "title": "FLIXORA",
+  "icon": "icon.png",
+  "largeIcon": "largeIcon.png",
+  "splashBackground": "splash.png",
+  "bgColor": "#000000",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true,
+  "trustLevel": "default",
+  "requiredACG": []
+}
