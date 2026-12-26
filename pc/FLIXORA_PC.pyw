@@ -4588,6 +4588,21 @@ class Handler(BaseHTTPRequestHandler):
                         tail = rest[len(rest.split("/", 1)[0]):]
                         qs = [(k, v) for k, vs in query.items() for v in vs if k != "c"]
                         return self._proxy(peer, pre + urllib.parse.quote(orig) + tail, qs, rest.split("/", 1)[0] if pre == "/media/" else None, client)
+            if path == "/api/bot/mail":
+                # bouton « Accepter / Refuser » d'un compte e-mail, cliqué dans tes messages privés Discord (le bot relaie)
+                code = self.headers.get("X-Code") or ""
+                uid = code.split(":")[1] if code.startswith("dc:") and code.count(":") >= 2 else ""
+                if uid != OWNER_DISCORD or not self.app.bot.discord_ok(code):
+                    return self._send_json({"error": "owner"}, 403)
+                act = (query.get("act") or [""])[0]
+                em, a = self.app.mail_by_id((query.get("id") or [""])[0])
+                if not a:
+                    return self._send_json({"error": "Ce compte n'existe plus."}, 404)
+                was = a.get("state")
+                if act in ("ok", "no"):
+                    self.app.mail_set_state(em, act)
+                    self.app.event(("✓ Compte e-mail accepté depuis Discord : %s" if act == "ok" else "Compte e-mail refusé depuis Discord : %s") % em)
+                return self._send_json({"ok": True, "name": a.get("name") or em, "email": em, "was": was, "state": a.get("state")})
             if path == "/api/bot/continue":
                 # le bot Discord demande ce qu'une personne était en train de regarder (/continuer)
                 code = self.headers.get("X-Code") or ""
@@ -8353,8 +8368,14 @@ class FlixoraServer:
         def _dm():
             try:
                 ch = self.bot.rest("POST", "/users/@me/channels", {"recipient_id": OWNER_DISCORD})
-                self.bot.rest("POST", "/channels/%s/messages" % ch["id"],
-                              {"content": "📧 **Nouvelle demande de compte FLIXORA** : %s (%s)\nAccepte-la sur ton PC : FLIXORA Server → Invités." % (name, em)})
+                aid = accs[em]["id"]
+                self.bot.rest("POST", "/channels/%s/messages" % ch["id"], {
+                    "embeds": [{"color": 0xFFFFFF, "title": "📧 Nouvelle demande de compte FLIXORA",
+                                "description": "**Pseudo :** %s\n**E-mail :** %s\n\nIl s'est inscrit avec un e-mail (sans Discord). Tu l'acceptes ?" % (name, em),
+                                "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}],
+                    "components": [{"type": 1, "components": [
+                        {"type": 2, "style": 3, "label": "Accepter", "emoji": {"name": "✅"}, "custom_id": "flx:mok:" + aid},
+                        {"type": 2, "style": 2, "label": "Refuser", "emoji": {"name": "✖️"}, "custom_id": "flx:mno:" + aid}]}]})
             except Exception:
                 pass
         threading.Thread(target=_dm, daemon=True).start()

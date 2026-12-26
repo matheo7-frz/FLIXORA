@@ -303,6 +303,26 @@ async function requestDone(res, i, ok, uid) {
   return reply(res, { type: 7, data: { embeds: [e], components: [] } });
 }
 
+/** compte e-mail (sans Discord) : « Accepter / Refuser » depuis tes messages privés, même loin de chez toi */
+async function mailDecide(res, i, ok, aid) {
+  if (String(userOf(i).id) !== D.OWNER) return say(res, 'Seul le propriétaire peut répondre.');
+  const c = await D.catalog();
+  if (!c.pc) return say(res, '💤 Ton PC FLIXORA est éteint : allume FLIXORA Server puis réessaie (le bouton marche toujours).');
+  try {
+    const ctl = new AbortController(); setTimeout(() => ctl.abort(), 2400);
+    const r = await fetch(c.pc.replace(/\/$/, '') + '/api/bot/mail?act=' + (ok ? 'ok' : 'no') + '&id=' + encodeURIComponent(aid),
+      { signal: ctl.signal, headers: { 'X-Code': D.userKey(D.OWNER) } });
+    const d = await r.json();
+    if (d.error) return say(res, d.error === 'owner' ? 'Ton PC n\'a pas reconnu ton compte. Mets FLIXORA Server à jour.' : d.error);
+    const e = Object.assign({}, (i.message.embeds || [])[0] || {}, { color: ok ? 0x46D369 : 0x666666 });
+    e.title = (ok ? '✅ Compte accepté : ' : '✖️ Compte refusé : ') + d.name;
+    e.description = '**E-mail :** ' + d.email + (ok ? '\n\nIl peut maintenant se connecter sur le site, l\'appli ou le .exe.' : '');
+    return reply(res, { type: 7, data: { embeds: [e], components: [] } });
+  } catch (err) {
+    return say(res, '💤 Ton PC FLIXORA ne répond pas pour le moment : réessaie dans un instant (le bouton marche toujours).');
+  }
+}
+
 async function resume(res, i) {
   const u = userOf(i);
   const c = await D.catalog();
@@ -470,6 +490,7 @@ async function handle(i, res) {
       }
       if (id === 'flx:guide') return say(res, null, guide());
       if (id.startsWith('flx:ok:') || id.startsWith('flx:no:')) return decide(res, i, id.startsWith('flx:ok:'), id.split(':')[2]);
+      if (id.startsWith('flx:mok:') || id.startsWith('flx:mno:')) return mailDecide(res, i, id.startsWith('flx:mok:'), id.split(':')[2]);
       if (id.startsWith('flx:radd:') || id.startsWith('flx:rno:')) return requestDone(res, i, id.startsWith('flx:radd:'), id.split(':')[2]);
       const items = (await D.catalog()).items || [];
       if (id.startsWith('flx:cat:')) return say(res, null, catalogPage(items, 0, ''));
