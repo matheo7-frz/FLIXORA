@@ -182,44 +182,88 @@ class TvHls:
                     shutil.rmtree(s_["dir"], ignore_errors=True)
                     self.ses.pop(k, None)
 
-    def start(self, vid, t, ip):
-        key = "%s_%d" % (vid, int(t))
+    def info(self, src):
+        try:
+            fp = find_tool("ffprobe")
+            return (probe_cached(self.app.upscaler, fp, src) if fp and self.app.upscaler else {}) or {}
+        except Exception:
+            return {}
+
+    @staticmethod
+    def tv_ok(info, path=None):
+        """vidéo que la télé sait décoder telle quelle : H.264 8 bits, image non entrelacée, 1080p et 30 images/s au plus"""
+        return bool(info) and info.get("codec") == "h264" and not video_needs_fix(info) and 0 < int(info.get("h") or 0) <= 1088 \
+            and int(info.get("w") or 0) <= 1920 and float(info.get("fps") or 0) <= 30.5
+
+    def _enc(self, info, hw):
+        """1080p de très bonne qualité, réglé pour les décodeurs des télés (H.264 High 4.0, 30 images/s au plus)"""
+        fps = float(info.get("fps") or 0)
+        rate = (["-r", "%g" % (round(fps / 2 * 1000) / 1000)] if fps > 30.5 else [])
+        inter = info.get("fo") in ("tt", "bb", "tb", "bt")
+        vf = ("yadif=0:-1:0," if inter else "") + "scale=-2:'min(1080,ih)':flags=lanczos," + ("format=nv12" if hw == "h264_qsv" else "format=yuv420p")
+        com = ["-vf", vf] + rate + ["-g", "60", "-keyint_min", "60", "-profile:v", "high"]
+        if hw == "h264_nvenc":
+            return com + ["-c:v", "h264_nvenc", "-preset", "p5", "-tune", "hq", "-rc", "vbr", "-cq", "20", "-b:v", "7M",
+                          "-maxrate", "12M", "-bufsize", "16M", "-level", "4.0", "-bf", "2", "-spatial-aq", "1"]
+        if hw == "h264_qsv":
+            return com + ["-c:v", "h264_qsv", "-preset", "medium", "-global_quality", "21", "-maxrate", "12M", "-bufsize", "16M",
+                          "-look_ahead", "0", "-level", "40"]
+        if hw == "h264_amf":
+            return com + ["-c:v", "h264_amf", "-quality", "balanced", "-rc", "vbr_peak", "-b:v", "8M", "-maxrate", "12M",
+                          "-bufsize", "16M", "-level", "4.0"]
+        return com + ["-c:v", "libx264", "-preset", "veryfast", "-tune", "film", "-crf", "20", "-maxrate", "12M", "-bufsize", "16M",
+                      "-level", "4.0", "-sc_threshold", "0", "-threads", str(max(2, (os.cpu_count() or 4) - 1))]
+
+    def start(self, vid, t, ip, mode="enc"):
+        """mode « copy » : image d'origine sans rien réencoder (H.264 que la télé sait lire) ;
+        mode « enc » : 1080p réencodé (carte graphique si possible, sinon processeur)"""
+        key = "%s_%d_%s" % (vid, int(t), mode)
         with self.lock:
             s_ = self.ses.get(key)
             if s_ and s_["proc"].poll() is None or (s_ and os.path.isfile(os.path.join(s_["dir"], "index.m3u8"))):
                 s_["last"] = time.time()
                 return key
-        src = self.app.library.media.get(vid)
+        src = self.app.library.media.get(vid)            # toujours l'original : la meilleure image possible
         ff = find_tool("ffmpeg")
         if not src or not ff:
             return None
-        lm = getattr(self.app, "light", None)
-        lf = lm.file(vid, src) if lm else None
-        src = lf or src                                  # copie légère déjà prête : beaucoup moins de travail
         d = os.path.join(self._root(), key)
-        shutil.rmtree(d, ignore_errors=True)
-        os.makedirs(d, exist_ok=True)
-        info = {}
-        try:
-            fp = find_tool("ffprobe")
-            info = probe_cached(self.app.upscaler, fp, src) if fp and self.app.upscaler else {}
-        except Exception:
-            info = {}
-        # vieilles télés : même un MP4 H.264 en 1080p peut figer l'image (son qui continue) → toujours une image
-        # 720p « main » très facile à décoder, sauf si le fichier est déjà comme ça
-        copy = ((info or {}).get("codec") == "h264" and not video_needs_fix(info) and 0 < int((info or {}).get("h") or 0) <= 720
-                and float((info or {}).get("fps") or 0) <= 30.5)
-        vcodec = ["-c:v", "copy"] if copy else ["-c:v", "libx264", "-preset", "veryfast", "-profile:v", "main", "-level", "3.1",
-                                                "-pix_fmt", "yuv420p", "-vf", "yadif=deint=interlaced,scale=-2:'min(720,ih)'"] + (
-                                                ["-r", "30"] if float((info or {}).get("fps") or 0) > 30.5 else []) + [
-                                                "-b:v", "2500k", "-maxrate", "3000k", "-bufsize", "5000k", "-g", "60", "-keyint_min", "60",
-                                                "-sc_threshold", "0", "-threads", str(max(2, (os.cpu_count() or 4) // 2))]
-        cmd = [ff, "-v", "error", "-ss", str(max(0, t)), "-i", ff_source(src), "-map", "0:v:0", "-map", "0:a:0?"] + vcodec + [
-            "-c:a", "aac", "-ac", "2", "-b:a", "160k", "-f", "hls", "-hls_time", "4", "-hls_list_size", "0",
-            "-hls_playlist_type", "event", "-hls_segment_filename", os.path.join(d, "s%05d.ts"), os.path.join(d, "index.m3u8")]
-        try:
-            proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
-        except Exception:
+        info = self.info(src)
+        tries = []
+        if mode == "copy":
+            tries.append(["-c:v", "copy"])
+        else:
+            up = self.app.upscaler
+            try:
+                if up:
+                    up._detect(ff)
+            except Exception:
+                pass
+            hw = getattr(up, "hw", "") or ""
+            if hw:
+                tries.append(self._enc(info, hw))
+            tries.append(self._enc(info, ""))
+        proc = None
+        for vcodec in tries:
+            shutil.rmtree(d, ignore_errors=True)
+            os.makedirs(d, exist_ok=True)
+            cmd = [ff, "-v", "error", "-ss", str(max(0, t)), "-i", ff_source(src), "-map", "0:v:0", "-map", "0:a:%d?" % audio_pick(src)] + vcodec + [
+                "-af", "aresample=async=1:first_pts=0", "-c:a", "aac", "-ac", "2", "-b:a", "192k", "-ar", "48000",
+                "-f", "hls", "-hls_time", "4", "-hls_list_size", "0", "-hls_playlist_type", "event",
+                "-hls_segment_filename", os.path.join(d, "s%05d.ts"), os.path.join(d, "index.m3u8")]
+            try:
+                proc = subprocess.Popen(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW)
+            except Exception:
+                proc = None
+                continue
+            for _ in range(40):                                    # la carte graphique refuse ? on le voit tout de suite
+                if proc.poll() is not None or os.path.isfile(os.path.join(d, "s00000.ts")):
+                    break
+                time.sleep(0.1)
+            if proc.poll() is None or proc.returncode == 0:
+                break
+            proc = None
+        if not proc:
             return None
         with self.lock:
             self.ses[key] = {"proc": proc, "dir": d, "last": time.time(), "vid": vid, "t": t, "ip": ip}
@@ -231,7 +275,7 @@ class TvHls:
         if not s_:
             return None
         pl = os.path.join(s_["dir"], "index.m3u8")
-        for _ in range(250):                                       # 25 s au plus pour les premiers morceaux
+        for _ in range(400):                                       # 40 s au plus pour les premiers morceaux
             try:
                 with open(pl, "r", encoding="utf-8") as f:
                     txt = f.read()
@@ -4680,32 +4724,41 @@ class Handler(BaseHTTPRequestHandler):
             if path.startswith("/live/"):
                 return self._send_live(path[len("/live/"):], query)
             if path.startswith("/api/tvsrc/"):
-                # télé : lecture directe si elle sait lire le fichier, sinon HLS (morceaux convertis pendant qu'on regarde)
+                # télé : plusieurs façons de lire, de la meilleure image à la plus sûre. La télé essaie la suivante
+                # toute seule si une ne marche pas (erreur, ou image figée pendant que le son continue).
+                #  1. le fichier d'origine tel quel (MP4 H.264 jusqu'en 1080p)  2. l'image d'origine mise en morceaux HLS
+                #  3. 1080p réencodé en très bonne qualité
                 vid = path[len("/api/tvsrc/"):]
                 src = self.app.library.media.get(vid) or ""
                 code = (query.get("c") or [""])[0] or self.headers.get("X-Code") or ""
                 try:
                     t = max(0.0, float((query.get("t") or ["0"])[0]))
+                    n = max(0, int((query.get("try") or ["0"])[0]))
                 except ValueError:
-                    t = 0.0
-                lm = getattr(self.app, "light", None)
-                lf = lm.file(vid, src) if lm and src else None
-                fp = find_tool("ffprobe")
-                inf_ = probe_cached(self.app.upscaler, fp, lf or src) if fp and self.app.upscaler and src and not src.startswith(("http://", "https://")) else {}
+                    t, n = 0.0, 0
+                cq = urllib.parse.quote(code)
+                if src.startswith(("http://", "https://")):
+                    return self._send_json({"url": "/media/%s?c=%s" % (vid, cq), "hls": False, "dur": 0, "more": False}) if n == 0 \
+                        else self._send_json({"error": "fin"}, 404)
+                inf_ = self.app.tvhls.info(src) if src else {}
                 dur = float((inf_ or {}).get("dur") or 0)
-                # lecture directe seulement pour un MP4 H.264 en 720p au plus (les vieilles télés figent l'image au-delà)
-                okf = lf or src
-                direct = (os.path.splitext(okf)[1].lower() in (".mp4", ".m4v", ".mov") and (inf_ or {}).get("codec") == "h264"
-                          and not video_needs_fix(inf_, okf) and 0 < int((inf_ or {}).get("h") or 0) <= 720
-                          and float((inf_ or {}).get("fps") or 0) <= 30.5)
-                if direct or src.startswith(("http://", "https://")):
-                    return self._send_json({"url": "/media/%s?c=%s&l=1&tv=1" % (vid, urllib.parse.quote(code)), "hls": False, "dur": dur})
-                key = self.app.tvhls.start(vid, t, client)
+                ok = TvHls.tv_ok(inf_, src)
+                ways = []
+                if ok and os.path.splitext(src)[1].lower() in (".mp4", ".m4v", ".mov"):
+                    ways.append("direct")
+                if ok:
+                    ways.append("copy")
+                ways.append("enc")
+                if n >= len(ways):
+                    return self._send_json({"error": "fin"}, 404)
+                w = ways[n]
+                more = n + 1 < len(ways)
+                if w == "direct":
+                    return self._send_json({"url": "/media/%s?c=%s" % (vid, cq), "hls": False, "dur": dur, "more": more, "way": w})
+                key = self.app.tvhls.start(vid, t, client, w)
                 if not key:
-                    return self._send_json({"error": "ffmpeg"}, 500)
-                if lm:
-                    lm.want_fix(vid, force=True)               # la prochaine fois : copie prête, lecture directe
-                return self._send_json({"url": "/hls/%s/index.m3u8?c=%s" % (key, urllib.parse.quote(code)), "hls": True, "t": t, "dur": dur})
+                    return self._send_json({"error": "ffmpeg", "more": more}, 500)
+                return self._send_json({"url": "/hls/%s/index.m3u8?c=%s" % (key, cq), "hls": True, "t": t, "dur": dur, "more": more, "way": w})
             if path.startswith("/hls/"):
                 parts = path[len("/hls/"):].split("/")
                 if len(parts) != 2:
