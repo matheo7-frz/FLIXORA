@@ -53,10 +53,23 @@ html,body{margin:0;padding:0;background:#000;color:#fff;font-family:"LG Display"
 #v{position:fixed;left:0;top:0;width:100%;height:100%;z-index:1;display:none}
 body.playing #app{background:transparent}body.playing #hero,body.playing .top,body.playing #rowsWrap,body.playing #det{display:none}
 #app{z-index:2}
-#osd{position:absolute;left:0;bottom:0;width:1280px;padding:24px 60px 36px;background:rgba(0,0,0,.72);display:none}
-#osd b{font-size:24px}#osd .tm{float:right;font-size:20px;color:#ccc}
-#osd .tr{height:7px;background:#444;margin-top:16px}#osd .tr i{display:block;height:7px;background:#e50914}
-#osd .k{font-size:15px;color:#999;margin-top:12px}
+/* lecteur façon Netflix : titre en haut, barre avec le rond FLIXORA en bas */
+#osd{position:absolute;left:0;top:0;width:1280px;height:720px;display:none}
+#osdT{position:absolute;left:0;top:0;width:1280px;padding:34px 40px 70px;background:-webkit-linear-gradient(top,rgba(0,0,0,.8),rgba(0,0,0,0));background:linear-gradient(to bottom,rgba(0,0,0,.8),rgba(0,0,0,0))}
+#osdT .bk{display:inline-block;font-size:34px;margin-right:18px;vertical-align:middle}
+#osdT b{font-size:28px;vertical-align:middle}#osdT small{display:block;font-size:19px;color:#bbb;margin:6px 0 0 54px}
+#osdB{position:absolute;left:0;bottom:0;width:1280px;padding:80px 40px 30px;background:-webkit-linear-gradient(bottom,rgba(0,0,0,.85),rgba(0,0,0,0));background:linear-gradient(to top,rgba(0,0,0,.85),rgba(0,0,0,0))}
+#bar{position:relative;height:40px;margin-right:140px}
+#bar .tr{position:absolute;left:0;right:0;top:17px;height:6px;background:rgba(255,255,255,.3);border-radius:3px}
+#bar .bf{position:absolute;left:0;top:0;height:6px;background:rgba(255,255,255,.35);border-radius:3px}
+#pr{position:absolute;left:0;top:0;height:6px;background:#e50914;border-radius:3px}
+#th{position:absolute;top:0;width:40px;height:40px;margin-left:-20px;border-radius:20px;background:#000;border:2px solid #fff;-webkit-box-sizing:border-box;box-sizing:border-box;overflow:hidden;-webkit-box-shadow:0 0 12px rgba(0,0,0,.8);box-shadow:0 0 12px rgba(0,0,0,.8)}
+#th img{width:26px;height:26px;margin:5px}
+#tm{position:absolute;right:40px;bottom:103px;font-size:22px;font-weight:bold}
+#ctl{margin-top:16px;height:50px}
+#ctl span{display:inline-block;font-size:21px;padding:10px 18px;margin-right:10px;border-radius:6px;color:#fff;border:2px solid transparent}
+#ctl span.f,#ctl span:hover{background:#fff;color:#000}
+#ctl .r{float:right;margin-right:0}
 #msg{position:absolute;left:0;top:330px;width:1280px;text-align:center;font-size:24px;color:#ccc;z-index:30}
 #skip{position:absolute;right:60px;bottom:150px;padding:12px 24px;font-size:20px;font-weight:bold;background:#fff;color:#000;border-radius:6px;display:none;z-index:25}
 #quit{position:absolute;left:0;top:0;width:1280px;height:720px;background:rgba(0,0,0,.85);z-index:40;display:none}
@@ -68,7 +81,7 @@ body.playing #app{background:transparent}body.playing #hero,body.playing .top,bo
 <div class="top"><img src="logo.png" alt=""><span class="lg">FLIXORA</span><span class="q" id="qBtn">✕ Quitter</span><span class="q" id="rBtn">⟳ Actualiser</span></div>
 <div id="rowsWrap"><div id="rows"></div></div>
 <div id="det"><div id="detImg"></div><div id="detFade"></div><div id="detIn"></div><div id="eps"></div></div>
-<div id="pl"><div id="skip">OK : Passer le générique</div><div id="osd"><span class="tm" id="tm"></span><b id="pt"></b><div class="tr"><i id="pr"></i></div><div class="k">OK pause · ◀ −10 s · ▶ +30 s · ▲ autre façon de lire · Retour pour quitter</div></div></div>
+<div id="pl"><div id="skip">OK : Passer le générique</div><div id="osd"><div id="osdT"><span class="bk" id="cBk">←</span><b id="pt"></b><small id="pst"></small></div><div id="osdB"><div id="bar"><div class="tr" id="trk"><div class="bf" id="bf"></div><div id="pr"></div></div><div id="th"><img src="logo.png" alt=""></div></div><span id="tm"></span><div id="ctl"><span id="cPp">❚❚ Pause</span><span id="cRw">↺ 10 s</span><span id="cFw">↻ 30 s</span><span id="cNx">⏭ Épisode suivant</span><span class="r" id="cAlt">⇄ Autre façon de lire</span></div></div></div></div>
 <div id="quit"><div><h2>Quitter FLIXORA ?</h2><span class="b f" id="q1">Quitter</span><span class="b" id="q2">Rester</span></div></div>
 <div id="msg">Chargement de tes films…</div>
 </div>
@@ -298,10 +311,30 @@ function goTo(t){
 function fmt(s){ s = Math.max(0, Math.floor(s)); var h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return (h ? h + ':' + (m < 10 ? '0' : '') : '') + m + ':' + (x < 10 ? '0' : '') + x; }
 function osdTxt(){
   var e = vidEntry(), d = dur();
-  $('pt').innerHTML = esc(itemNow ? itemNow.title + (itemNow.type === 'serie' && e && e.title ? ' · ' + e.title : '') : '');
-  $('tm').innerHTML = fmt(pos()) + (d ? ' / ' + fmt(d) : ''); $('pr').style.width = d ? Math.min(100, pos() * 100 / d) + '%' : '0';
+  $('pt').innerHTML = esc(itemNow ? itemNow.title : '');
+  $('pst').innerHTML = itemNow && itemNow.type === 'serie' && e ? esc((e._s && e._s.name ? e._s.name + ' · ' : '') + (e.title || '')) : '';
+  var pc = d ? Math.max(0, Math.min(100, pos() * 100 / d)) : 0;
+  $('tm').innerHTML = d ? '-' + fmt(d - pos()) : fmt(pos());
+  $('pr').style.width = pc + '%'; $('th').style.left = pc + '%';
+  try { if (v.buffered && v.buffered.length && d) $('bf').style.width = Math.min(100, (v.buffered.end(v.buffered.length - 1) + base) * 100 / d) + '%'; } catch(x) {}
+  $('cPp').innerHTML = v.paused ? '▶ Lecture' : '❚❚ Pause';
+  $('cNx').style.display = itemNow && itemNow.type === 'serie' ? 'inline-block' : 'none';
+  $('cAlt').style.display = src && (src.more || tryN > 0) ? 'inline-block' : 'none';
 }
-function osd(){ osdTxt(); $('osd').style.display = 'block'; clearTimeout(osdT); osdT = setTimeout(function(){ if (!v.paused) $('osd').style.display = 'none'; }, 3500); }
+function osd(){ osdTxt(); if (!osdBound) bindOsd(); $('osd').style.display = 'block'; clearTimeout(osdT); osdT = setTimeout(function(){ if (!v.paused) $('osd').style.display = 'none'; }, 3500); }
+var osdBound = false;
+/* Magic Remote : cliquer sur la barre pour aller à un moment, et sur les boutons */
+function bindOsd(){
+  osdBound = true;
+  $('bar').onclick = function(ev){ var r = $('trk').getBoundingClientRect(), d = dur(); if (!d || !r.width) return; goTo(Math.max(0, Math.min(1, (ev.clientX - r.left) / r.width)) * d); };
+  $('cPp').onclick = function(){ if (v.paused) v.play(); else v.pause(); osd(); };
+  $('cRw').onclick = function(){ goTo(pos() - 10); };
+  $('cFw').onclick = function(){ goTo(pos() + 30); };
+  $('cNx').onclick = function(){ save(true); next(); };
+  $('cAlt').onclick = function(){ key(38); };
+  $('cBk').onclick = function(){ stop(); };
+  $('pl').onmousemove = function(){ if (mode === 'play') osd(); };
+}
 function next(){
   var it = itemNow; if (!it || it.type !== 'serie') { stop(); return; }
   for (var k = 0; k < it.videos.length; k++) if (it.videos[k].id === vidNow) { if (k + 1 < it.videos.length) { play(it.videos[k + 1].id, it, 0); return; } }
