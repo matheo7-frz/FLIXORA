@@ -92,10 +92,19 @@ var D = window.DESKTOP || {}, CODE = D.code || '', ACC = D.acc || '';
 function fit(){
   var w = window.innerWidth || document.documentElement.clientWidth || 1280, h = window.innerHeight || document.documentElement.clientHeight || 720;
   var sc = Math.min(w / 1280, h / 720), a = document.getElementById('app');
-  a.style.webkitTransform = a.style.transform = 'scale(' + sc + ')';
+  a.style.webkitTransform = a.style.transform = Math.abs(sc - 1) < 0.01 ? 'none' : 'scale(' + sc + ')';   // pas d'agrandissement inutile (les vieilles télés figent la vidéo)
   a.style.left = Math.round((w - 1280 * sc) / 2) + 'px'; a.style.top = Math.round((h - 720 * sc) / 2) + 'px';
 }
 fit(); window.addEventListener('resize', fit, false); setTimeout(fit, 500);
+/* Pendant le film, rien ne doit rester par-dessus la vidéo : sur les vieilles LG, une page posée sur la vidéo
+   la fige (le son continue). La page ne revient que le temps d'afficher la barre, un message ou « Passer l'intro ». */
+function vis(id){ var e = document.getElementById(id); return e && e.style.display === 'block'; }
+setInterval(function(){
+  var a = document.getElementById('app'), need = mode !== 'play' || vis('osd') || vis('msg') || vis('skip') || vis('quit');
+  var want = need ? 'block' : 'none';
+  if (a.style.display !== want) a.style.display = want;
+}, 250);
+document.addEventListener('mousemove', function(){ if (mode === 'play' && typeof osd === 'function' && document.getElementById('app').style.display === 'none') osd(); }, false);
 var items = [], prog = {}, rows = [], R = 0, C = [], mode = 'home', topF = -1, cur = null, epF = 0, btnF = 0, season = 0, quitF = 0, prevMode = 'home';
 var vidNow = null, itemNow = null, saveT = 0, src = null;
 function $(i){ return document.getElementById(i); }
