@@ -45,7 +45,7 @@ namespace Flixora
     static class Updater
     {
         public const int BUILD = 0;            // remplacé par le numéro de version au moment de la construction
-        public const int EXE_VER = 4;          // à augmenter seulement quand ce fichier .cs change vraiment
+        public const int EXE_VER = 5;          // à augmenter seulement quand ce fichier .cs change vraiment
         const string VER_URL = "https://raw.githubusercontent.com/matheo7-frz/FLIXORA/main/pc/client/version.txt";
         public const string PAGE = "https://github.com/matheo7-frz/FLIXORA/releases/latest";
 
@@ -145,7 +145,7 @@ namespace Flixora
 
         public MainForm()
         {
-            Text = "FLIXORA";
+            Text = "FLIXORA 2.0";
             BackColor = BG;
             ForeColor = TXT;
             FormBorderStyle = FormBorderStyle.FixedSingle;
@@ -163,7 +163,7 @@ namespace Flixora
             Controls.Add(logo);
 
             Label brand = new Label();
-            brand.Text = "FLIXORA";
+            brand.Text = "FLIXORA 2.0";
             brand.ForeColor = RED;
             brand.Font = new Font("Segoe UI Black", 24f, FontStyle.Bold);
             brand.TextAlign = ContentAlignment.MiddleCenter;
@@ -826,7 +826,7 @@ namespace Flixora
         public AppWindow(string url, Icon icon)
         {
             this.url = url;
-            Text = "FLIXORA";
+            Text = "FLIXORA 2.0";
             BackColor = Color.Black;
             if (icon != null) Icon = icon;
             StartPosition = FormStartPosition.CenterScreen;
@@ -865,7 +865,7 @@ namespace Flixora
                 core.Settings.AreDefaultContextMenusEnabled = false;
                 core.Settings.IsPasswordAutosaveEnabled = false;
                 core.Settings.IsGeneralAutofillEnabled = false;
-                core.DocumentTitleChanged += delegate { Text = "FLIXORA"; };
+                core.DocumentTitleChanged += delegate { Text = "FLIXORA 2.0"; };
                 core.ContainsFullScreenElementChanged += delegate { SetFull(core.ContainsFullScreenElement); };
                 core.WebMessageReceived += delegate (object s, Microsoft.Web.WebView2.Core.CoreWebView2WebMessageReceivedEventArgs e)
                 {
