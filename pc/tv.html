@@ -51,7 +51,7 @@ html,body{margin:0;padding:0;background:#000;color:#fff;font-family:"LG Display"
 #pl{position:absolute;left:0;top:0;width:1280px;height:720px;z-index:20;display:none}
 /* la vidéo est hors de la page agrandie : les télés LG affichent la vidéo sur une couche à part, qui fige si on l'agrandit */
 #v{position:fixed;left:0;top:0;width:100%;height:100%;z-index:1;display:none}
-body.playing #app{background:transparent}body.playing #hero,body.playing .top,body.playing #rowsWrap,body.playing #det{display:none}
+html.playing,body.playing,body.playing #app,body.playing #pl{background:transparent!important}body.playing #hero,body.playing .top,body.playing #rowsWrap,body.playing #det,body.playing #quit{display:none!important}
 #app{z-index:2}
 /* lecteur façon Netflix : titre en haut, barre avec le rond FLIXORA en bas */
 #osd{position:absolute;left:0;top:0;width:1280px;height:720px;display:none}
@@ -228,7 +228,7 @@ function play(vid, item, at, n){
   failed = false; vidNow = vid; itemNow = item; mode = 'play'; n = n || 0; tryN = n;
   var p = prog[vid], start = at != null ? at : (p && !p.w && p.p > 30000 ? p.p / 1000 : 0);
   startAt = start;
-  $('pl').style.display = 'block'; v.style.display = 'block'; document.body.className = 'playing'; $('msg').style.display = 'block';
+  $('pl').style.display = 'block'; v.style.display = 'block'; document.body.className = 'playing'; document.documentElement.className = 'playing'; $('msg').style.display = 'block';
   $('msg').innerHTML = n ? 'Ta télé n\'aime pas ce format, FLIXORA prépare l\'image pour elle…' : 'Chargement…';
   clearTimeout(watchT); clearInterval(frozT);
   req('GET', '/api/tvsrc/' + vid + '?c=' + encodeURIComponent(CODE) + '&t=' + Math.floor(start) + '&try=' + n, null, function(d){
@@ -237,7 +237,7 @@ function play(vid, item, at, n){
       if (d && d.more) { why.push('pc:' + (d.error || '?')); play(vid, item, start, n + 1); return; }
       $('msg').innerHTML = 'Ton PC n\'arrive pas à préparer cette vidéo.<br><br>Retour pour revenir.'; return;
     }
-    src = d; durKnown = d.dur || 0; base = d.hls ? (d.t || 0) : 0;
+    src = d; durKnown = d.dur || 0; base = d.hls ? (d.t || 0) : 0; off0 = -1;
     try { v.pause(); } catch(e) {}
     v.removeAttribute('src'); while (v.firstChild) v.removeChild(v.firstChild);
     var so = document.createElement('source');
@@ -283,7 +283,8 @@ function frozWatch(vid, n){
     else if (t > 60) clearInterval(frozT);
   }, 2000);
 }
-function pos(){ return (v.currentTime || 0) + base; }
+var off0 = -1;   /* certaines télés comptent le temps d'un flux HLS à partir d'un grand nombre : on le retire */
+function pos(){ var c = v.currentTime || 0; if (src && src.hls) { if (off0 < 0 && c > 0) off0 = c > 2 ? c : 0; c -= Math.max(0, off0); } return Math.max(0, c) + base; }
 function dur(){ return src && !src.hls && v.duration && isFinite(v.duration) ? v.duration : durKnown; }
 function vidEntry(){ var it = itemNow; if (!it) return null; for (var i = 0; i < it.videos.length; i++) if (it.videos[i].id === vidNow) return it.videos[i]; return null; }
 var saveN = 0;
@@ -342,7 +343,7 @@ function next(){
 }
 function stop(){
   save(false); clearInterval(saveT); clearTimeout(watchT); clearInterval(frozT); tryN = -1; try { v.pause(); } catch(e) {} v.removeAttribute('src'); while (v.firstChild) v.removeChild(v.firstChild); try { v.load(); } catch(e) {}
-  $('pl').style.display = 'none'; v.style.display = 'none'; document.body.className = ''; $('skip').style.display = 'none'; $('osd').style.display = 'none'; $('msg').style.display = 'none'; vidNow = null; src = null;
+  $('pl').style.display = 'none'; v.style.display = 'none'; document.body.className = ''; document.documentElement.className = ''; $('skip').style.display = 'none'; $('osd').style.display = 'none'; $('msg').style.display = 'none'; vidNow = null; src = null;
   if (cur) { mode = 'det'; drawDet(); } else { mode = 'home'; build(); }
 }
 function askQuit(){ prevMode = mode; mode = 'quit'; quitF = 0; drawQuit(); $('quit').style.display = 'block'; }
