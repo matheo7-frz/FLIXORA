@@ -48,8 +48,11 @@ html,body{margin:0;padding:0;background:#000;color:#fff;font-family:"LG Display"
 .ep .pb{display:inline-block;width:80px;height:5px;background:#444;margin-left:14px;vertical-align:middle}
 .ep .pb i{display:block;height:5px;background:#e50914}
 /* lecteur */
-#pl{position:absolute;left:0;top:0;width:1280px;height:720px;background:#000;z-index:20;display:none}
-#pl video{position:absolute;left:0;top:0;width:1280px;height:720px;background:#000}
+#pl{position:absolute;left:0;top:0;width:1280px;height:720px;z-index:20;display:none}
+/* la vidéo est hors de la page agrandie : les télés LG affichent la vidéo sur une couche à part, qui fige si on l'agrandit */
+#v{position:fixed;left:0;top:0;width:100%;height:100%;z-index:1;display:none}
+body.playing #app{background:transparent}body.playing #hero,body.playing .top,body.playing #rowsWrap,body.playing #det{display:none}
+#app{z-index:2}
 #osd{position:absolute;left:0;bottom:0;width:1280px;padding:24px 60px 36px;background:rgba(0,0,0,.72);display:none}
 #osd b{font-size:24px}#osd .tm{float:right;font-size:20px;color:#ccc}
 #osd .tr{height:7px;background:#444;margin-top:16px}#osd .tr i{display:block;height:7px;background:#e50914}
@@ -60,12 +63,12 @@ html,body{margin:0;padding:0;background:#000;color:#fff;font-family:"LG Display"
 #quit div{position:absolute;left:390px;top:240px;width:500px;padding:34px;background:#181818;border-radius:12px;text-align:center}
 #quit h2{margin:0 0 24px;font-size:28px}
 </style></head>
-<body><div id="app">
+<body><video id="v"></video><div id="app">
 <div id="hero"><div id="heroImg"></div><div id="heroFade"></div><div id="heroFade2"></div><div id="heroTxt"></div></div>
 <div class="top"><img src="logo.png" alt=""><span class="lg">FLIXORA</span><span class="q" id="qBtn">✕ Quitter</span><span class="q" id="rBtn">⟳ Actualiser</span></div>
 <div id="rowsWrap"><div id="rows"></div></div>
 <div id="det"><div id="detImg"></div><div id="detFade"></div><div id="detIn"></div><div id="eps"></div></div>
-<div id="pl"><video id="v"></video><div id="skip">OK : Passer le générique</div><div id="osd"><span class="tm" id="tm"></span><b id="pt"></b><div class="tr"><i id="pr"></i></div><div class="k">OK pause · ◀ −10 s · ▶ +30 s · Retour pour quitter</div></div></div>
+<div id="pl"><div id="skip">OK : Passer le générique</div><div id="osd"><span class="tm" id="tm"></span><b id="pt"></b><div class="tr"><i id="pr"></i></div><div class="k">OK pause · ◀ −10 s · ▶ +30 s · ▲ autre façon de lire · Retour pour quitter</div></div></div>
 <div id="quit"><div><h2>Quitter FLIXORA ?</h2><span class="b f" id="q1">Quitter</span><span class="b" id="q2">Rester</span></div></div>
 <div id="msg">Chargement de tes films…</div>
 </div>
@@ -206,17 +209,19 @@ function playFromDet(){
 }
 /* ---- lecteur : direct si la télé sait lire le fichier, sinon HLS préparé par le PC */
 var v = $('v'), osdT = 0, base = 0, durKnown = 0;
+var failed = false;
 function play(vid, item, at, n){
-  vidNow = vid; itemNow = item; mode = 'play'; n = n || 0; tryN = n;
+  if (!n) why = [];
+  failed = false; vidNow = vid; itemNow = item; mode = 'play'; n = n || 0; tryN = n;
   var p = prog[vid], start = at != null ? at : (p && !p.w && p.p > 30000 ? p.p / 1000 : 0);
   startAt = start;
-  $('pl').style.display = 'block'; $('msg').style.display = 'block';
+  $('pl').style.display = 'block'; v.style.display = 'block'; document.body.className = 'playing'; $('msg').style.display = 'block';
   $('msg').innerHTML = n ? 'Ta télé n\'aime pas ce format, FLIXORA prépare l\'image pour elle…' : 'Chargement…';
   clearTimeout(watchT); clearInterval(frozT);
   req('GET', '/api/tvsrc/' + vid + '?c=' + encodeURIComponent(CODE) + '&t=' + Math.floor(start) + '&try=' + n, null, function(d){
     if (vidNow !== vid || tryN !== n) return;
     if (!d || !d.url) {
-      if (d && d.more) { play(vid, item, start, n + 1); return; }
+      if (d && d.more) { why.push('pc:' + (d.error || '?')); play(vid, item, start, n + 1); return; }
       $('msg').innerHTML = 'Ton PC n\'arrive pas à préparer cette vidéo.<br><br>Retour pour revenir.'; return;
     }
     src = d; durKnown = d.dur || 0; base = d.hls ? (d.t || 0) : 0;
@@ -242,23 +247,26 @@ function play(vid, item, at, n){
 var tryN = 0, startAt = 0, watchT = 0, frozT = 0, played = false;
 window.FLXTV = {play: function(n){ for (var i = 0; i < items.length; i++) if (items[i].title.indexOf(n) >= 0) { play(items[i].videos[0].id, items[i]); return; } }, stop: function(){ stop(); }};
 /* une façon de lire ne marche pas : on passe toute seule à la suivante (de la meilleure image à la plus sûre) */
-function fail(vid, n){
+var why = [];
+function fail(vid, n, r){
   if (vidNow !== vid || tryN !== n) return;
+  why.push((src && src.way || '?') + ':' + (r || (v.error ? 'E' + v.error.code : (played ? 'gel' : 'attente'))));
   clearTimeout(watchT); clearInterval(frozT);
-  if (src && src.more === false) { $('msg').style.display = 'block'; $('msg').innerHTML = 'Cette vidéo ne passe pas sur cette télé.<br><br>Retour pour revenir.'; return; }
+  if (src && src.more === false) { $('msg').style.display = 'block'; $('msg').innerHTML = 'Cette vidéo ne passe pas sur cette télé.<br><br>OK pour réessayer · Retour pour revenir.<br><span style="font-size:15px;color:#777">(' + why.join('  ') + ')</span>'; failed = true; return; }
   var t = played ? pos() : startAt;
   play(vid, itemNow, t, n + 1);
 }
 /* image figée alors que le son continue : la télé ne décode pas l'image → façon suivante */
 function frozWatch(vid, n){
   if (typeof v.webkitDecodedFrameCount !== 'number') return;
-  var f0 = v.webkitDecodedFrameCount, t0 = v.currentTime, bad = 0;
+  var f0 = v.webkitDecodedFrameCount, t0 = v.currentTime, bad = 0, seen = f0 > 0;
   frozT = setInterval(function(){
     if (vidNow !== vid || tryN !== n) { clearInterval(frozT); return; }
     var f = v.webkitDecodedFrameCount, t = v.currentTime;
-    if (!v.paused && t - t0 > 1.5 && f === f0) bad++; else bad = 0;
+    if (f > 0) seen = true;                      // certaines télés ne comptent jamais les images (décodage matériel) : rien à surveiller
+    if (seen && !v.paused && t - t0 > 1.5 && f === f0) bad++; else bad = 0;
     f0 = f; t0 = t;
-    if (bad >= 3) { clearInterval(frozT); fail(vid, n); }
+    if (bad >= 3) { clearInterval(frozT); fail(vid, n, 'gel'); }
     else if (t > 60) clearInterval(frozT);
   }, 2000);
 }
@@ -301,7 +309,7 @@ function next(){
 }
 function stop(){
   save(false); clearInterval(saveT); clearTimeout(watchT); clearInterval(frozT); tryN = -1; try { v.pause(); } catch(e) {} v.removeAttribute('src'); while (v.firstChild) v.removeChild(v.firstChild); try { v.load(); } catch(e) {}
-  $('pl').style.display = 'none'; $('skip').style.display = 'none'; $('osd').style.display = 'none'; $('msg').style.display = 'none'; vidNow = null; src = null;
+  $('pl').style.display = 'none'; v.style.display = 'none'; document.body.className = ''; $('skip').style.display = 'none'; $('osd').style.display = 'none'; $('msg').style.display = 'none'; vidNow = null; src = null;
   if (cur) { mode = 'det'; drawDet(); } else { mode = 'home'; build(); }
 }
 function askQuit(){ prevMode = mode; mode = 'quit'; quitF = 0; drawQuit(); $('quit').style.display = 'block'; }
@@ -320,10 +328,12 @@ function key(k){
   if (mode === 'err') { if (k === 13) { mode = 'home'; load(); } else if (back) askQuit(); return; }
   if (mode === 'play') {
     if (back || k === 413) { stop(); return; }
+    if (failed && k === 13) { play(vidNow, itemNow, startAt, 0); return; }
+    if (k === 38 && src) { var nn = src.more ? tryN + 1 : 0; save(false); play(vidNow, itemNow, played ? pos() : startAt, nn); return; }
     if (k === 13) { var sk = skipBtn(); if (sk) { goTo(sk); return; } if (v.paused) v.play(); else v.pause(); osd(); return; }
     if (k === 415) { v.play(); osd(); return; } if (k === 19) { v.pause(); osd(); return; }
     if (k === 37 || k === 412) { goTo(pos() - 10); return; } if (k === 39 || k === 417) { goTo(pos() + 30); return; }
-    if (k === 38 || k === 40) { osd(); return; }
+    if (k === 40) { osd(); return; }
     return;
   }
   if (mode === 'det' || mode === 'eps') {
