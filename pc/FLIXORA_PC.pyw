@@ -2474,6 +2474,118 @@ class YouTubeTrailers:
 
 
 # ----------------------------------------------------------------- catalogue
+class Extraits:
+    """« bande-annonce » maison : 1 minute du film prise vers le milieu (jamais le début ni la fin).
+    Pour une série : un bout du dernier épisode sorti. Fait doucement, quand le PC ne sert à rien d'autre."""
+    LEN = 60
+
+    def __init__(self, server):
+        self.server = server
+
+    def folder(self):
+        d = os.path.join(self.server.library.cache_dir, "extraits")
+        os.makedirs(d, exist_ok=True)
+        return d
+
+    def path_of(self, iid):
+        iid = re.sub(r"[^A-Za-z0-9_-]", "", iid or "")
+        p = os.path.join(self.folder(), iid + ".mp4")
+        return p if iid and os.path.isfile(p) and os.path.getsize(p) > 50000 else None
+
+    def apply(self, items):
+        """les titres sans vraie bande-annonce reçoivent leur extrait (s'il est prêt)"""
+        try:
+            for it in items:
+                if not it.get("trailer") and it.get("kind") not in ("music", "clip") and self.path_of(it.get("id")):
+                    it["trailer"] = "/trailer/x_%s.mp4" % it["id"]
+                    it["extrait"] = 1
+        except Exception:
+            pass
+
+    def _source(self, it):
+        lib = self.server.library
+        if it.get("type") == "serie":
+            eps = []
+            for ss in it.get("seasons") or []:
+                for k, ep in enumerate(ss.get("episodes") or []):
+                    eps.append((int(ss.get("n") or 0), k, ep.get("id")))
+            for _n, _k, vid in sorted(eps, reverse=True):     # le dernier épisode sorti d'abord
+                p = lib.media.get(vid)
+                if p and not p.startswith(("http://", "https://")) and os.path.isfile(p):
+                    return p
+            return None
+        for v in it.get("videos") or [{"id": it.get("id")}]:
+            p = lib.media.get(v.get("id"))
+            if p and not p.startswith(("http://", "https://")) and os.path.isfile(p):
+                return p
+        return None
+
+    def make(self, it):
+        src = self._source(it)
+        ff, fp = find_tool("ffmpeg"), find_tool("ffprobe")
+        if not src or not ff:
+            return False
+        info = (probe_cached(self.server.upscaler, fp, src) if fp and self.server.upscaler else {}) or {}
+        dur = float(info.get("dur") or 0)
+        if dur < 240:                                       # trop court pour un vrai extrait
+            return False
+        start = dur * (0.55 if it.get("type") != "serie" else 0.5)
+        start = max(dur * 0.3, min(start, dur * 0.85 - self.LEN))
+        out = os.path.join(self.folder(), it["id"] + ".mp4")
+        tmp = out + ".part.mp4"
+        idle = 0x00000040 if IS_WIN else 0
+        cmd = [ff, "-y", "-v", "error", "-ss", "%.1f" % start, "-i", ff_source(src), "-t", str(self.LEN),
+               "-map", "0:v:0", "-map", "0:a:%d?" % audio_pick(src),
+               "-vf", "scale=-2:'min(720,ih)',format=yuv420p", "-c:v", "libx264", "-preset", "veryfast", "-crf", "24",
+               "-profile:v", "main", "-threads", "2", "-af", "afade=t=in:d=1,afade=t=out:st=%d:d=2" % (self.LEN - 2),
+               "-c:a", "aac", "-b:a", "128k", "-ac", "2", "-movflags", "+faststart", tmp]
+        try:
+            subprocess.run(cmd, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=900,
+                           creationflags=NO_WINDOW | idle)
+        except Exception:
+            pass
+        if os.path.isfile(tmp) and os.path.getsize(tmp) > 50000:
+            os.replace(tmp, out)
+            return True
+        try:
+            os.remove(tmp)
+        except OSError:
+            pass
+        return False
+
+    def loop(self):
+        time.sleep(int(os.environ.get("FLX_XWAIT") or 420))  # rien au démarrage : le PC doit rester fluide
+        tried = {}
+        while True:
+            try:
+                busy = self.server.intros._pc_busy()
+            except Exception:
+                busy = False
+            if busy:
+                time.sleep(60)
+                continue
+            done = False
+            try:
+                lib = self.server.library
+                items = [it for it in (getattr(lib, "local_items", None) or []) if it.get("kind") not in ("music", "clip")]
+                items.sort(key=lambda i: -(i.get("added") or 0))       # les nouveautés d'abord
+                for it in items:
+                    if (it.get("trailer") and not it.get("extrait")) or self.path_of(it.get("id")) or tried.get(it.get("id"), 0) > time.time() - 86400:
+                        continue
+                    tried[it["id"]] = time.time()
+                    if self.make(it):
+                        with lib.lock:
+                            for c in lib.catalog.get("items") or []:
+                                if c.get("id") == it["id"] and not c.get("trailer"):
+                                    c["trailer"] = "/trailer/x_%s.mp4" % it["id"]; c["extrait"] = 1
+                            lib.catalog = dict(lib.catalog, time=int(time.time()))
+                    done = True
+                    break
+            except Exception:
+                pass
+            time.sleep(20 if done else 600)
+
+
 class IntroFinder:
     """« Passer l'intro » comme sur Netflix : on écoute le début des épisodes d'une saison
     et on repère le passage qui revient à l'identique (le générique de début)."""
@@ -2792,7 +2904,7 @@ class Library:
         while True:
             item_id, video, thumb = self.thumb_queue.get()
             try:
-                times = (None,) if is_audio(video) else ("00:03:00", "00:00:20", "00:00:02")
+                times = (None,) if is_audio(video) else ("00:03:00", "00:00:20", "00:00:02", None)
                 for t in times:
                     subprocess.call(
                         [self.ffmpeg, "-y", "-loglevel", "error"] + (["-ss", t] if t else []) + ["-i", ff_source(video),
@@ -2802,9 +2914,29 @@ class Library:
                     )
                     if os.path.isfile(thumb) and os.path.getsize(thumb) > 0:
                         break
+                if os.path.isfile(thumb) and os.path.getsize(thumb) > 0:
+                    self._thumb_ready(item_id, thumb)
             except Exception:
                 pass
             self.thumb_pending.discard(item_id)
+
+    def _thumb_ready(self, item_id, thumb):
+        """l'image tirée de la vidéo est prête : l'affiche apparaît tout de suite (plus besoin d'attendre une nouvelle analyse)"""
+        if self.images.get(item_id) and os.path.isfile(self.images[item_id]):
+            return
+        self.images[item_id] = thumb
+        ver = "auto" + str(int(os.path.getmtime(thumb)))
+        changed = False
+        with self.lock:
+            for it in self.catalog.get("items") or []:
+                if it.get("id") == item_id and not it.get("img"):
+                    it["img"] = ver; changed = True
+                for ss in it.get("seasons") or []:
+                    for ep in ss.get("episodes") or []:
+                        if ep.get("id") == item_id and not ep.get("img"):
+                            ep["img"] = ver; changed = True
+            if changed:
+                self.catalog = dict(self.catalog, time=int(time.time()))
 
     def _apply_perso(self, items):
         """tes genres et tes affiches passent avant tout ce qui est trouvé automatiquement"""
@@ -3168,6 +3300,10 @@ class Library:
             except Exception:
                 pass
             self._apply_perso(items)
+            try:
+                self.server.extraits.apply(items)
+            except Exception:
+                pass
             self.all_items = items
             items = [it for it in items if it.get("id") not in self.hidden()]
             self.local_items = items
@@ -4932,8 +5068,14 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_file(p, "video/" + ("x-matroska" if p.lower().endswith(".mkv") else "mp4"),
                                        os.path.basename(p))
             if path.startswith("/trailer/"):
+                nm = path[len("/trailer/"):]
+                if nm.startswith("x_"):                        # extrait maison (1 minute du film)
+                    p = self.app.extraits.path_of(nm[2:].rsplit(".", 1)[0])
+                    if not p:
+                        return self._send_json({"error": "introuvable"}, 404)
+                    return self._send_file(p, "video/mp4", None)
                 yt = self.app.library.online.yt
-                p = yt.path_of(path[len("/trailer/"):]) if yt else None
+                p = yt.path_of(nm) if yt else None
                 if not p:
                     return self._send_json({"error": "introuvable"}, 404)
                 return self._send_file(p, "video/mp4", None)
@@ -8479,6 +8621,7 @@ class FlixoraServer:
         self.links = LinkFilms(self)
         self.usb = UsbDrives(self)
         self.intros = IntroFinder(self)
+        self.extraits = Extraits(self)
         self.tvhls = TvHls(self)
         self.tx_bytes = 0                 # octets envoyés depuis le démarrage
         self.streams = {}                 # (ip, vidéo) → {"vid", "ip", "who", "since", "last", "bytes"}
@@ -9013,6 +9156,7 @@ class FlixoraServer:
         threading.Thread(target=self.links.loop, daemon=True).start()
         threading.Thread(target=self.usb.loop, daemon=True).start()
         threading.Thread(target=self.intros.loop, daemon=True).start()
+        threading.Thread(target=self.extraits.loop, daemon=True).start()
         threading.Thread(target=self.mail_dm_pending, daemon=True).start()
         threading.Thread(target=ensure_remote_firewall, args=(self.cfg, self.event), daemon=True).start()
         # à chaque démarrage, on réessaie les affiches qui n'avaient pas été trouvées
