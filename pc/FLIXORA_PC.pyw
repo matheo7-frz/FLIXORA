@@ -731,6 +731,9 @@ def cursor_style(cfg):
         return ""
     sz = int(cfg.get("cursor_size") or 32)
     hx, hy = (sz // 2, sz // 2) if cfg.get("cursor_hot") == "c" else (1, 1)
+    if cfg.get("cursor_hot") == "f" and cfg.get("cursor_hxy"):      # la pointe enregistrée dans le fichier .cur
+        hx, hy = int(cfg["cursor_hxy"][0] * sz), int(cfg["cursor_hxy"][1] * sz)
+    hx, hy = max(0, min(sz - 1, hx)), max(0, min(sz - 1, hy))
     u = "url('/cursor.png?v=%s') %d %d" % (v, hx, hy)
     return ("<style id='flx-cursor'>html,body,*{cursor:%s,auto!important}"
             "a,button,[onclick],.tile,label,select,summary{cursor:%s,pointer!important}"
@@ -743,13 +746,33 @@ def cursor_make(src, size):
     if not ff:
         return False
     tmp = CURSOR_FILE + ".tmp.png"
+    inp = ["-i", src]
+    hot = None
     try:
-        subprocess.run([ff, "-y", "-v", "error", "-i", src, "-frames:v", "1", "-vf",
+        with open(src, "rb") as f_:
+            head = f_.read(22)
+        # fichier curseur Windows (.cur) : on garde sa pointe et on le lit comme une icône
+        if len(head) >= 22 and head[:4] in (b"\x00\x00\x02\x00", b"\x00\x00\x01\x00"):
+            data = bytearray(open(src, "rb").read())
+            w0 = data[6] or 256
+            if data[2] == 2:
+                hot = (int.from_bytes(data[10:12], "little") / w0, int.from_bytes(data[12:14], "little") / w0)
+                data[2] = 1
+                data[10:14] = b"\x01\x00\x20\x00"
+            ico = CURSOR_FILE + ".src.ico"
+            with open(ico, "wb") as f_:
+                f_.write(data)
+            inp = ["-f", "ico", "-i", ico]
+    except Exception:
+        pass
+    try:
+        subprocess.run([ff, "-y", "-v", "error"] + inp + ["-frames:v", "1", "-vf",
                         "scale=%d:%d:force_original_aspect_ratio=decrease:flags=lanczos,format=rgba" % (size, size), tmp],
                        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, creationflags=NO_WINDOW)
         if os.path.isfile(tmp) and os.path.getsize(tmp) > 50:
             os.replace(tmp, CURSOR_FILE)
-            return True
+            return hot or True
+        return False
     except Exception:
         pass
     return False
@@ -11377,7 +11400,7 @@ def run_gui():
             except Exception:
                 cur_prev.configure(image="", text="(image)")
             cur_info.configure(text="Curseur personnalisé activé (%s px, %s)." % (
-                server.cfg.get("cursor_size") or 32, "pointe au centre" if server.cfg.get("cursor_hot") == "c" else "pointe en haut à gauche"), fg=OK)
+                server.cfg.get("cursor_size") or 32, {"c": "pointe au centre", "f": "pointe du fichier .cur"}.get(server.cfg.get("cursor_hot"), "pointe en haut à gauche")), fg=OK)
         else:
             cur_prev.configure(image="", text="normal", width=8, height=4)
             cur_prev.image = None
@@ -11387,9 +11410,14 @@ def run_gui():
         sz = int(size_var.get() or 32)
         src = src or (server.cfg.get("cursor_src") if server.cfg.get("cursor_src") and os.path.isfile(server.cfg.get("cursor_src")) else None)
         if src:
-            if not cursor_make(src, sz):
+            r_ = cursor_make(src, sz)
+            if not r_:
                 messagebox.showerror("FLIXORA", "Cette image n'a pas pu être utilisée comme curseur.")
                 return
+            if isinstance(r_, tuple):                 # un vrai curseur Windows : on garde sa pointe
+                server.cfg["cursor_hxy"] = list(r_)
+                if src != server.cfg.get("cursor_src"):
+                    hot_var.set("f")
             server.cfg["cursor_src"] = src
         if not os.path.isfile(CURSOR_FILE):
             return
@@ -11418,7 +11446,7 @@ def run_gui():
                        selectcolor=PANEL2, activebackground=PANEL, activeforeground=TXT, font=(F, 10), bd=0,
                        highlightthickness=0).pack(side="left", padx=(0, 6))
     tk.Label(opt, text="   La pointe", fg=DIM, bg=PANEL, font=(F, 10)).pack(side="left", padx=(10, 8))
-    for lab_, val_ in (("en haut à gauche", "tl"), ("au centre", "c")):
+    for lab_, val_ in (("en haut à gauche", "tl"), ("au centre", "c"), ("celle du fichier .cur", "f")):
         tk.Radiobutton(opt, text=lab_, value=val_, variable=hot_var, command=lambda: cur_apply(), bg=PANEL, fg=TXT,
                        selectcolor=PANEL2, activebackground=PANEL, activeforeground=TXT, font=(F, 10), bd=0,
                        highlightthickness=0).pack(side="left", padx=(0, 6))
