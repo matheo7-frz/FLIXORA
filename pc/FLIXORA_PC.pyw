@@ -721,6 +721,40 @@ def review_put(iid, who, name, r, text):
     return True
 
 
+CURSOR_FILE = os.path.join(BASE, "flixora_curseur.png")
+
+
+def cursor_style(cfg):
+    """le curseur choisi par le propriétaire, pour FLIXORA Web et FLIXORA.exe (rien sur téléphone ni télé)"""
+    v = cfg.get("cursor_v")
+    if not v or not os.path.isfile(CURSOR_FILE):
+        return ""
+    sz = int(cfg.get("cursor_size") or 32)
+    hx, hy = (sz // 2, sz // 2) if cfg.get("cursor_hot") == "c" else (1, 1)
+    u = "url('/cursor.png?v=%s') %d %d" % (v, hx, hy)
+    return ("<style id='flx-cursor'>html,body,*{cursor:%s,auto!important}"
+            "a,button,[onclick],.tile,label,select,summary{cursor:%s,pointer!important}"
+            "input,textarea,[contenteditable]{cursor:%s,text!important}</style>" % (u, u, u))
+
+
+def cursor_make(src, size):
+    """met l'image choisie à la bonne taille pour un curseur (les navigateurs refusent les grands curseurs)"""
+    ff = find_tool("ffmpeg")
+    if not ff:
+        return False
+    tmp = CURSOR_FILE + ".tmp.png"
+    try:
+        subprocess.run([ff, "-y", "-v", "error", "-i", src, "-frames:v", "1", "-vf",
+                        "scale=%d:%d:force_original_aspect_ratio=decrease:flags=lanczos,format=rgba" % (size, size), tmp],
+                       stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, timeout=30, creationflags=NO_WINDOW)
+        if os.path.isfile(tmp) and os.path.getsize(tmp) > 50:
+            os.replace(tmp, CURSOR_FILE)
+            return True
+    except Exception:
+        pass
+    return False
+
+
 def save_config(cfg):
     """écriture sûre : fichier temporaire puis remplacement d'un coup (jamais de fichier à moitié écrit),
     une écriture à la fois, et une copie de secours de la dernière version correcte"""
@@ -4752,6 +4786,8 @@ class Handler(BaseHTTPRequestHandler):
                 inject = ('<script>window.DESKTOP={code:%s,name:%s,who:%s,acc:%s,dc:%s,prof:%s};</script>' % (
                     json.dumps(k), json.dumps(socket.gethostname()), json.dumps(who), json.dumps(acc),
                     "true" if dc else "false", json.dumps(prof).replace("</", "<\\/"))).encode("utf-8")
+                if (query.get("tv") or [""])[0] != "1":
+                    inject += cursor_style(self.app.cfg).encode("utf-8")
                 html = html.replace(b"<head>", b"<head>" + inject, 1)
                 self.send_response(200)
                 self.send_header("Content-Type", "text/html; charset=utf-8")
@@ -4759,6 +4795,18 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Cache-Control", "no-store")
                 self.end_headers()
                 self.wfile.write(html)
+                return
+            if path in ("/cursor.png", "/app/cursor.png"):
+                if not os.path.isfile(CURSOR_FILE):
+                    return self._send_json({"error": "aucun"}, 404)
+                with open(CURSOR_FILE, "rb") as f_:
+                    data = f_.read()
+                self.send_response(200)
+                self.send_header("Content-Type", "image/png")
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "public, max-age=31536000")
+                self.end_headers()
+                self.wfile.write(data)
                 return
             if path in ("/", "/app", "/app/"):
                 # l'appli pour regarder sur le PC a été retirée : on regarde sur le téléphone
@@ -11306,6 +11354,79 @@ def run_gui():
     upd_state = kv(b, "État", text="À jour", color=OK)
     tk.Frame(b, bg=PANEL, height=8).pack()
     button(b, "Rechercher maintenant", lambda: look_for_update(once=True))
+
+    # ---- curseur : toi seul choisis le curseur de tout le monde sur FLIXORA Web et FLIXORA.exe
+    b = section(p, "Curseur", "Choisis l'image du curseur de souris pour tous ceux qui regardent sur FLIXORA Web et "
+                "FLIXORA.exe. Une image PNG avec un fond transparent rend le mieux. Ça change chez eux la prochaine fois "
+                "qu'ils ouvrent FLIXORA.")
+    cur_row = tk.Frame(b, bg=PANEL)
+    cur_row.pack(fill="x", pady=(6, 4))
+    cur_prev = tk.Label(cur_row, bg=BG, width=8, height=4, text="", fg=DIM, font=(F, 9))
+    cur_prev.pack(side="left", padx=(0, 14))
+    cur_info = tk.Label(cur_row, text="", fg=DIM, bg=PANEL, font=(F, 10), anchor="w", justify="left")
+    cur_info.pack(side="left", fill="x", expand=True)
+    size_var = tk.StringVar(value=str(server.cfg.get("cursor_size") or 32))
+    hot_var = tk.StringVar(value=server.cfg.get("cursor_hot") or "tl")
+
+    def cur_show():
+        if server.cfg.get("cursor_v") and os.path.isfile(CURSOR_FILE):
+            try:
+                im = tk.PhotoImage(file=CURSOR_FILE)
+                cur_prev.configure(image=im, text="", width=64, height=64)
+                cur_prev.image = im
+            except Exception:
+                cur_prev.configure(image="", text="(image)")
+            cur_info.configure(text="Curseur personnalisé activé (%s px, %s)." % (
+                server.cfg.get("cursor_size") or 32, "pointe au centre" if server.cfg.get("cursor_hot") == "c" else "pointe en haut à gauche"), fg=OK)
+        else:
+            cur_prev.configure(image="", text="normal", width=8, height=4)
+            cur_prev.image = None
+            cur_info.configure(text="Curseur normal de Windows.", fg=DIM)
+
+    def cur_apply(src=None):
+        sz = int(size_var.get() or 32)
+        src = src or (server.cfg.get("cursor_src") if server.cfg.get("cursor_src") and os.path.isfile(server.cfg.get("cursor_src")) else None)
+        if src:
+            if not cursor_make(src, sz):
+                messagebox.showerror("FLIXORA", "Cette image n'a pas pu être utilisée comme curseur.")
+                return
+            server.cfg["cursor_src"] = src
+        if not os.path.isfile(CURSOR_FILE):
+            return
+        server.cfg["cursor_v"] = int(time.time())
+        server.cfg["cursor_size"] = sz
+        server.cfg["cursor_hot"] = hot_var.get()
+        save_config(server.cfg)
+        cur_show()
+
+    def cur_pick():
+        f_ = filedialog.askopenfilename(title="Choisir l'image du curseur",
+                                        filetypes=[("Images", "*.png *.gif *.webp *.jpg *.jpeg *.ico *.cur *.bmp"), ("Tous", "*.*")])
+        if f_:
+            cur_apply(f_)
+
+    def cur_off():
+        server.cfg.pop("cursor_v", None)
+        save_config(server.cfg)
+        cur_show()
+
+    opt = tk.Frame(b, bg=PANEL)
+    opt.pack(fill="x", pady=(4, 6))
+    tk.Label(opt, text="Taille", fg=DIM, bg=PANEL, font=(F, 10)).pack(side="left", padx=(0, 8))
+    for lab_, val_ in (("Petit", "32"), ("Moyen", "48"), ("Grand", "64")):
+        tk.Radiobutton(opt, text=lab_, value=val_, variable=size_var, command=lambda: cur_apply(), bg=PANEL, fg=TXT,
+                       selectcolor=PANEL2, activebackground=PANEL, activeforeground=TXT, font=(F, 10), bd=0,
+                       highlightthickness=0).pack(side="left", padx=(0, 6))
+    tk.Label(opt, text="   La pointe", fg=DIM, bg=PANEL, font=(F, 10)).pack(side="left", padx=(10, 8))
+    for lab_, val_ in (("en haut à gauche", "tl"), ("au centre", "c")):
+        tk.Radiobutton(opt, text=lab_, value=val_, variable=hot_var, command=lambda: cur_apply(), bg=PANEL, fg=TXT,
+                       selectcolor=PANEL2, activebackground=PANEL, activeforeground=TXT, font=(F, 10), bd=0,
+                       highlightthickness=0).pack(side="left", padx=(0, 6))
+    br_ = tk.Frame(b, bg=PANEL)
+    br_.pack(fill="x")
+    button(br_, "Choisir une image…", cur_pick, kind="primary")
+    button(br_, "Remettre le curseur normal", cur_off)
+    cur_show()
 
     # ---- bot Discord : panneau dans ton salon, demandes d'accès que tu acceptes en privé, annonces des nouveautés
     b = section(p, "Bot Discord",
