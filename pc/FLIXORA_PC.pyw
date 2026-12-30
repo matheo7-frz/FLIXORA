@@ -735,9 +735,10 @@ def cursor_style(cfg):
         hx, hy = int(cfg["cursor_hxy"][0] * sz), int(cfg["cursor_hxy"][1] * sz)
     hx, hy = max(0, min(sz - 1, hx)), max(0, min(sz - 1, hy))
     u = "url('/cursor.png?v=%s') %d %d" % (v, hx, hy)
-    return ("<style id='flx-cursor'>html,body,*{cursor:%s,auto!important}"
-            "a,button,[onclick],.tile,label,select,summary{cursor:%s,pointer!important}"
-            "input,textarea,[contenteditable]{cursor:%s,text!important}</style>" % (u, u, u))
+    # « :root » : passe devant le curseur FLIXORA de base
+    return ("<style id='flx-cursor'>:root,:root body,:root *{cursor:%s,auto!important}"
+            ":root a,:root button,:root [onclick],:root .tile,:root label,:root select{cursor:%s,pointer!important}"
+            ":root input,:root textarea,:root [contenteditable]{cursor:%s,text!important}</style>" % (u, u, u))
 
 
 def cursor_make(src, size):
