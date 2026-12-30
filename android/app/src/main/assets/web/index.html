@@ -1865,13 +1865,11 @@ html.desktop .hero .bgblur{filter:brightness(.6) grayscale(.15)!important}
 .ntf-i .nw{width:8px;height:8px;border-radius:50%;background:#fff;flex:0 0 8px}
 .ntf-e{padding:30px 16px 40px;text-align:center;color:#999}
 /* boutons Télécharger / Retirer : ronds, noir et blanc */
-.ep .st{border:1.5px solid #ffffff55;background:#000}
-.ep .st svg{width:20px!important;height:20px!important;fill:#fff!important}
+.ep .st{border:0;background:none}
+.ep .st svg{width:26px!important;height:26px!important}
 .ep .st.ok{background:#fff;border-color:#fff}.ep .st.ok svg{fill:#000!important}
-.dl-act{border-radius:50%;border:1.5px solid #ffffff40;background:#000;transition:border-color .2s,background .2s}
-.dl-act:active,.dl-act:hover{border-color:#fff}
-.dl-act svg{width:21px!important;height:21px!important;fill:#fff!important}
-.dl-bin:hover,.dl-bin:active{background:#fff}.dl-bin:hover svg,.dl-bin:active svg{fill:#000!important}
+.dl-act svg{width:28px!important;height:28px!important}
+.dl-act:active svg{transform:scale(.9)}
 /* ---------- partout ---------- */
 .row-title{font-weight:900!important;letter-spacing:.2px}
 .row-title::before{content:"";display:inline-block;width:4px;height:.9em;background:#fff;border-radius:2px;margin-right:10px;vertical-align:-1px}
@@ -1928,10 +1926,10 @@ var IC = {
   edit:'<svg viewBox="0 0 24 24"><path d="M3 17.25V21h3.75L17.81 9.94l-3.75-3.75zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75z"/></svg>',
   play:'<svg viewBox="0 0 24 24"><path d="M7 4v16l13-8z"/></svg>',
   info:'<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 15h-2v-6h2zm0-8h-2V7h2z"/></svg>',
-  dl:'<svg viewBox="0 0 24 24"><path d="M12 15.6q-.2 0-.375-.063-.175-.062-.325-.212l-3.6-3.6q-.3-.3-.287-.7.012-.4.287-.7.3-.3.713-.312.412-.013.712.287L11 12.175V5q0-.425.288-.713Q11.575 4 12 4t.713.287Q13 4.575 13 5v7.175l1.875-1.875q.3-.3.713-.288.412.013.712.313.275.3.288.7.012.4-.288.7l-3.6 3.6q-.15.15-.325.212-.175.063-.375.063ZM6 20q-.825 0-1.412-.587Q4 18.825 4 18v-2q0-.425.287-.713Q4.575 15 5 15t.713.287Q6 15.575 6 16v2h12v-2q0-.425.288-.713Q18.575 15 19 15t.712.287Q20 15.575 20 16v2q0 .825-.587 1.413Q18.825 20 18 20Z"/></svg>',
+  dl:'<svg viewBox="0 0 24 24"><path d="M4 13.5v4.6A1.9 1.9 0 0 0 5.9 20h12.2a1.9 1.9 0 0 0 1.9-1.9v-4.6" fill="none" stroke="#fff" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round"/><path d="M10.4 3.2h3.2v7.2h3.1L12 15.6l-4.7-5.2h3.1z" fill="#2fd16a" stroke="#0b6b31" stroke-width=".6" stroke-linejoin="round"/></svg>',
   ok:'<svg viewBox="0 0 24 24"><path d="M9 16.2 4.8 12l-1.4 1.4L9 19 21 7l-1.4-1.4z"/></svg>',
   okc:'<svg viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm-2 15-5-5 1.4-1.4 3.6 3.6 7.6-7.6L19 8z"/></svg>',
-  trash:'<svg viewBox="0 0 24 24"><path d="M7 21q-.825 0-1.412-.587Q5 19.825 5 19V6q-.425 0-.713-.287Q4 5.425 4 5t.287-.713Q4.575 4 5 4h4q0-.425.288-.713Q9.575 3 10 3h4q.425 0 .713.287Q15 3.575 15 4h4q.425 0 .712.287Q20 4.575 20 5t-.288.713Q19.425 6 19 6v13q0 .825-.587 1.413Q17.825 21 17 21ZM7 6v13h10V6Zm2 10q0 .425.288.712Q9.575 17 10 17t.713-.288Q11 16.425 11 16V9q0-.425-.287-.713Q10.425 8 10 8t-.712.287Q9 8.575 9 9Zm4 0q0 .425.288.712.287.288.712.288t.713-.288Q15 16.425 15 16V9q0-.425-.287-.713Q14.425 8 14 8t-.712.287Q13 8.575 13 9Z"/></svg>',
+  trash:'<svg viewBox="0 0 24 24"><rect x="1" y="1" width="22" height="22" rx="5" fill="#3d3d3d"/><path d="M9.6 5.2h4.8M7 7.1h10" stroke="#fff" stroke-width="1.7" stroke-linecap="round" fill="none"/><path d="M8.1 9h7.8l-.6 9.1a1.3 1.3 0 0 1-1.3 1.2h-4a1.3 1.3 0 0 1-1.3-1.2z" fill="#fff"/><path d="M10.6 11v6.1M13.4 11v6.1" stroke="#3d3d3d" stroke-width="1.3" stroke-linecap="round"/></svg>',
   close:'<svg viewBox="0 0 24 24"><path d="M19 6.4 17.6 5 12 10.6 6.4 5 5 6.4 10.6 12 5 17.6 6.4 19 12 13.4 17.6 19 19 17.6 13.4 12z"/></svg>',
   pc:'<svg viewBox="0 0 24 24"><path d="M20 18a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2H0v2h24v-2zM4 6h16v10H4z"/></svg>',
   restart:'<svg viewBox="0 0 24 24"><path d="M12 5V1L7 6l5 5V7a6 6 0 1 1-6 6H4a8 8 0 1 0 8-8z"/></svg>',
