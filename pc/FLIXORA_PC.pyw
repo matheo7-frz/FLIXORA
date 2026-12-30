@@ -2551,10 +2551,13 @@ class Extraits:
         return p if iid and os.path.isfile(p) and os.path.getsize(p) > 50000 else None
 
     def apply(self, items):
-        """les titres sans vraie bande-annonce reçoivent leur extrait (s'il est prêt)"""
+        """l'extrait vient du film lui-même : c'est toujours le bon. Il passe donc avant la bande-annonce trouvée
+        sur Internet (qui peut être celle d'un autre film du même nom)."""
         try:
             for it in items:
-                if not it.get("trailer") and it.get("kind") not in ("music", "clip") and self.path_of(it.get("id")):
+                if it.get("kind") not in ("music", "clip") and self.path_of(it.get("id")) and not it.get("extrait"):
+                    if it.get("trailer"):
+                        it["trailer_web"] = it["trailer"]
                     it["trailer"] = "/trailer/x_%s.mp4" % it["id"]
                     it["extrait"] = 1
         except Exception:
@@ -2628,13 +2631,15 @@ class Extraits:
                 items = [it for it in (getattr(lib, "local_items", None) or []) if it.get("kind") not in ("music", "clip")]
                 items.sort(key=lambda i: -(i.get("added") or 0))       # les nouveautés d'abord
                 for it in items:
-                    if (it.get("trailer") and not it.get("extrait")) or self.path_of(it.get("id")) or tried.get(it.get("id"), 0) > time.time() - 86400:
+                    if self.path_of(it.get("id")) or tried.get(it.get("id"), 0) > time.time() - 86400:
                         continue
                     tried[it["id"]] = time.time()
                     if self.make(it):
                         with lib.lock:
                             for c in lib.catalog.get("items") or []:
-                                if c.get("id") == it["id"] and not c.get("trailer"):
+                                if c.get("id") == it["id"] and not c.get("extrait"):
+                                    if c.get("trailer"):
+                                        c["trailer_web"] = c["trailer"]
                                     c["trailer"] = "/trailer/x_%s.mp4" % it["id"]; c["extrait"] = 1
                             lib.catalog = dict(lib.catalog, time=int(time.time()))
                     done = True
