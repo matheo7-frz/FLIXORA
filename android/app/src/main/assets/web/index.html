@@ -5154,8 +5154,19 @@ function nbTip(ev, i){
 /* cadres ajoutés dans l'Atelier de FLIXORA Server : ils arrivent ici avec leur image */
 var USHOP = null;
 function shopNorm(t){ return String(t || '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, ''); }
+function shopImg(u){
+  // image de la boutique envoyée par lien : sur le téléphone, on la fait pointer vers le PC FLIXORA
+  try {
+    if (u && u.charAt(0) === '/' && window.App && App.srvBase) {
+      var b = App.srvBase(), i = b.indexOf('|');
+      if (i > 0) return b.slice(0, i) + u + (u.indexOf('&c=') < 0 ? '&c=' + encodeURIComponent(b.slice(i + 1)) : '');
+    }
+  } catch(e) {}
+  return u;
+}
 function applyShop(d){
   if (!d || !d.items) return;
+  try { d = JSON.parse(JSON.stringify(d)); d.items.forEach(function(x){ x.img = shopImg(x.img); }); } catch(e) {}
   USHOP = d;
   d.items.forEach(function(x){
     var k = 'u' + x.id, pre = x.k === 'p' ? 'p:' : x.k === 'b' ? 'i:' : 'f:';
@@ -5186,7 +5197,8 @@ window.onShop = function(r){
 };
 function loadShop(){
   try { var c = JSON.parse(localStorage.getItem('flx_shop') || 'null'); if (c) applyShop(c); } catch(e) {}
-  try { if (App.apiAsync) App.apiAsync('/api/shop?v=' + (USHOP ? USHOP.v : ''), '', 'onShop'); } catch(e) {}
+  // sur le téléphone aussi, les images arrivent par lien : une seule grosse réponse échouait de loin (4G, autre Wi-Fi)
+  try { if (App.apiAsync) App.apiAsync('/api/shop?v=' + (USHOP ? USHOP.v : '') + (App.srvBase ? '&u=1' : ''), '', 'onShop'); } catch(e) {}
 }
 
 /* ===== styles de pseudo et effets de profil ===== */
