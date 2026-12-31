@@ -6024,5 +6024,56 @@ function openNotifs(e){
 }
 setInterval(ntfCount, 5000); setTimeout(ntfCount, 1500);
 </script>
+<script>
+/* Nouvel An 2027 : feu d'artifice à minuit (ou à la première ouverture après), message, et « FLIXORA 2027 » */
+(function(){
+  var NY = new Date(2027, 0, 1, 0, 0, 0).getTime(), END = new Date(2027, 0, 15).getTime();
+  function badge(){ var l = document.querySelectorAll('.f2b'); for (var i = 0; i < l.length; i++) l[i].textContent = '2027'; try { document.title = 'FLIXORA 2027'; } catch(e) {} }
+  function seen(){ try { return localStorage.getItem('flx_ny2027') === '1'; } catch(e) { return false; } }
+  function show(){
+    if (seen() || document.getElementById('nyw')) return;
+    try { localStorage.setItem('flx_ny2027', '1'); } catch(e) {}
+    var w = document.createElement('div'); w.id = 'nyw';
+    w.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;color:#fff;font-family:inherit;opacity:0;transition:opacity .6s';
+    w.innerHTML = '<canvas id="nyc" style="position:absolute;inset:0;width:100%;height:100%"></canvas>' +
+      '<div style="position:relative;padding:0 24px"><div style="font-size:15px;letter-spacing:6px;font-weight:800;color:#bbb">FLIXORA</div>' +
+      '<div style="font-size:min(22vw,150px);font-weight:900;line-height:1;margin:8px 0 6px;text-shadow:0 0 40px #fff6">2027</div>' +
+      '<div style="font-size:min(7vw,34px);font-weight:900">Bonne année !</div>' +
+      '<div style="max-width:460px;margin:14px auto 0;font-size:16px;line-height:1.5;color:#ddd">Merci d\'être là sur FLIXORA. Plein de bons films et de bonnes séries pour 2027 !<br><span style="color:#999">— math_0235</span></div>' +
+      '<button id="nyb" style="margin-top:26px;background:#fff;color:#000;border:0;border-radius:8px;padding:13px 34px;font-size:17px;font-weight:900;cursor:pointer">C\'est parti pour 2027</button></div>';
+    document.body.appendChild(w);
+    requestAnimationFrame(function(){ w.style.opacity = '1'; });
+    var c = document.getElementById('nyc'), x = c.getContext('2d'), P = [], run = true, t0 = Date.now();
+    function size(){ c.width = innerWidth * (devicePixelRatio > 1 ? 1.5 : 1); c.height = innerHeight * (devicePixelRatio > 1 ? 1.5 : 1); }
+    size(); addEventListener('resize', size);
+    var cols = ['#ffffff', '#ffd76a', '#ff5a5a', '#6fd3ff', '#9dff8a', '#ff8af0'];
+    function burst(){
+      var cx = c.width * (.15 + Math.random() * .7), cy = c.height * (.12 + Math.random() * .4), col = cols[Math.floor(Math.random() * cols.length)], n = 70 + Math.floor(Math.random() * 40);
+      for (var i = 0; i < n; i++) { var a = Math.PI * 2 * i / n, s = (1.5 + Math.random() * 3.5) * c.width / 900; P.push({x: cx, y: cy, vx: Math.cos(a) * s, vy: Math.sin(a) * s, l: 1, c: col}); }
+    }
+    var next = 0;
+    (function loop(){
+      if (!run) return;
+      x.globalCompositeOperation = 'destination-out'; x.fillStyle = 'rgba(0,0,0,.18)'; x.fillRect(0, 0, c.width, c.height);
+      x.globalCompositeOperation = 'lighter';
+      if (Date.now() > next) { burst(); next = Date.now() + 350 + Math.random() * 600; }
+      for (var i = P.length - 1; i >= 0; i--) {
+        var p = P[i]; p.x += p.vx; p.y += p.vy; p.vy += .04 * c.width / 900; p.vx *= .985; p.vy *= .985; p.l -= .012;
+        if (p.l <= 0) { P.splice(i, 1); continue; }
+        x.globalAlpha = p.l; x.fillStyle = p.c; x.beginPath(); x.arc(p.x, p.y, 2.2 * c.width / 900 + 1, 0, 7); x.fill();
+      }
+      x.globalAlpha = 1;
+      requestAnimationFrame(loop);
+    })();
+    function close(){ run = false; w.style.opacity = '0'; setTimeout(function(){ w.remove(); }, 600); }
+    document.getElementById('nyb').onclick = close;
+    setTimeout(function(){ if (document.getElementById('nyw')) close(); }, 45000);
+  }
+  function go(){ badge(); if (Date.now() < END) show(); }
+  var now = Date.now();
+  if (now >= NY) { setTimeout(go, 2500); setInterval(badge, 3000); }
+  else if (NY - now < 48 * 3600 * 1000) setTimeout(function(){ go(); setInterval(badge, 3000); }, NY - now);
+})();
+</script>
 </body>
 </html>
