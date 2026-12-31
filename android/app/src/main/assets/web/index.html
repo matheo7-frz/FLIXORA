@@ -1999,7 +1999,12 @@ if (window.DESKTOP && !window.App) (function(){
         ignored: [], host: '127.0.0.1:8787', code: CODE, auto: false, remote: true, metered: false});
     },
     syncStatus: function(){ return '{"running":false}'; },
-    apiAsync: function(path, body, cb){ setTimeout(function(){ var r = req(body ? 'POST' : 'GET', path, body ? JSON.parse(body) : undefined); if (window[cb]) window[cb](r); }, 0); },
+    apiAsync: function(path, body, cb){
+      // boutique : sur le web, les images arrivent par lien (sinon la réponse est trop grosse pour le site)
+      if (path.indexOf('/api/shop') === 0) path += (path.indexOf('?') < 0 ? '?' : '&') + 'u=1';
+      setTimeout(function(){ var r = req(body ? 'POST' : 'GET', path, body ? JSON.parse(body) : undefined);
+        if (r && r.items && path.indexOf('/api/shop') === 0) r.items.forEach(function(x){ if (x.img && x.img.charAt(0) === '/') x.img += '&c=' + encodeURIComponent(CODE); });
+        if (window[cb]) window[cb](r); }, 0); },
     sync: function(){ setTimeout(function(){ refreshAll(true); toast('Bibliothèque à jour'); }, 50); },
     stopSync: function(){}, download: function(){}, deleteLocal: function(){}, deleteAll: function(){},
     play: function(id){ WebPlayer.open(id); },

@@ -659,11 +659,17 @@ def shop_remove(iid):
         pass
 
 
-def shop_public(known=""):
-    """Ce que les applis reçoivent : les cadres avec leur image (rien si elles ont déjà la bonne version)."""
+def shop_public(known="", urls=False):
+    """Ce que les applis reçoivent : les cadres avec leur image (rien si elles ont déjà la bonne version).
+    urls=True (FLIXORA Web et .exe) : un lien vers chaque image au lieu de l'image entière dans la réponse,
+    sinon la réponse devient énorme quand il y a beaucoup de créations et le site n'arrive pas à la recevoir."""
     d = shop_load()
     if known and str(d["v"]) == str(known):
         return {"same": True, "v": d["v"]}
+    if urls:
+        return {"v": d["v"], "items": [{"id": it["id"], "n": it["n"], "p": it["p"], "c": it["c"], "d": it.get("d", ""), "k": it.get("k", "f"),
+                                        "bl": it.get("bl", 0), "an": it.get("an", 1), "img": "/api/shopimg/%s?v=%s" % (it["id"], d["v"])}
+                                       for it in d["items"] if os.path.isfile(os.path.join(SHOP_DIR, it["id"] + ".img"))]}
     if _shop_cache["v"] == d["v"]:
         return _shop_cache["data"]
     items = []
@@ -5059,7 +5065,24 @@ class Handler(BaseHTTPRequestHandler):
                         break
                 return self._send_json({"items": rows})
             if path == "/api/shop":
-                return self._send_json(shop_public((query.get("v") or [""])[0] if isinstance(query.get("v"), list) else query.get("v", "")))
+                return self._send_json(shop_public((query.get("v") or [""])[0] if isinstance(query.get("v"), list) else query.get("v", ""),
+                                                   urls=(query.get("u") or [""])[0] == "1"))
+            if path.startswith("/api/shopimg/"):
+                sid = re.sub(r"[^0-9A-Za-z_-]", "", path[len("/api/shopimg/"):])
+                it_ = next((x for x in shop_load()["items"] if x["id"] == sid), None)
+                fp_ = os.path.join(SHOP_DIR, sid + ".img")
+                if not it_ or not os.path.isfile(fp_):
+                    return self._send_json({"error": "introuvable"}, 404)
+                with open(fp_, "rb") as f_:
+                    data = f_.read()
+                self.send_response(200)
+                self.send_header("Content-Type", it_.get("m", "image/webp"))
+                self.send_header("Content-Length", str(len(data)))
+                self.send_header("Cache-Control", "public, max-age=31536000")
+                self.send_header("Access-Control-Allow-Origin", "*")
+                self.end_headers()
+                self.wfile.write(data)
+                return
             if path == "/api/reviews":
                 return self._send_json(reviews_summary(self._reviewer(query)))
             if path.startswith(("/media/", "/live/")):
