@@ -4629,7 +4629,7 @@ function lotPrice(c){ var t = 0, n = 0; c.items.forEach(function(id){ var it = i
 function daysLeft(c){ return c.end ? Math.max(1, Math.ceil((c.end() - new Date()) / 864e5)) : 0; }
 
 var ST = {f: 'tout', q: '', seed: 0, slide: 0};
-function openStore(){ ST.f = 'tout'; ST.q = ''; pushSheet({type: 'store'}); }
+function openStore(){ ST.f = 'tout'; ST.q = ''; pushSheet({type: 'store'}); if (FUN.free > 0) setTimeout(function(){ toast('Ton cadeau du Nouvel An : choisis UN article, il est gratuit !'); }, 400); }
 function wideUi(){ return document.documentElement.classList.contains('desktop') && innerWidth >= 1000; }
 function sxPreview(c){        // petite carte de profil penchée, avec un objet de la collection
   return '<div class="sx-pc"><div class="sx-pcb" style="' + (c.banp && BAN[c.banp] ? 'background-image:url(' + BAN[c.banp].img + ');background-size:cover;background-position:center' : bannerStyle()) + '">' + (c.pfxp ? pfxHtml(c.pfxp) : '') + '</div>' + ppWith('pp-sx', c.prev || FUN.frame) +
@@ -4802,6 +4802,16 @@ function buyItem(id){
   if (FUN.tickets < it.p) { toast('Il te manque ' + (it.p - FUN.tickets) + ' tickets'); return; }
   FUN.tickets -= it.p; give(id); saveFun(); updTickets(); stBurst(); equip(id);
 }
+/* cadeau du Nouvel An : un article gratuit au choix (un seul) */
+var _buyItem = buyItem;
+buyItem = function(id){
+  var it = itemInfo(id);
+  if (FUN.free > 0 && it && !owns(id) && !itemSeasonOff(id)) {
+    FUN.free--; give(id); saveFun(); updTickets(); stBurst(); equip(id);
+    toast('Cadeau du Nouvel An : « ' + it.n + ' » est à toi, gratuit !'); return;
+  }
+  _buyItem(id);
+};
 function buyLot(cid){
   var c = COLLS.filter(function(x){ return x.id === cid; })[0]; if (!c) return;
   var lp = lotPrice(c); if (!lp.n) return;
@@ -6031,7 +6041,8 @@ setInterval(ntfCount, 5000); setTimeout(ntfCount, 1500);
   function badge(){ var l = document.querySelectorAll('.f2b'); for (var i = 0; i < l.length; i++) l[i].textContent = '2027'; try { document.title = 'FLIXORA 2027'; } catch(e) {} }
   function seen(){ try { return localStorage.getItem('flx_ny2027') === '1'; } catch(e) { return false; } }
   function show(){
-    if (seen() || document.getElementById('nyw')) return;
+    var gift = window.FUN && !FUN.ny27;
+    if ((seen() && !gift) || document.getElementById('nyw')) return;
     try { localStorage.setItem('flx_ny2027', '1'); } catch(e) {}
     var w = document.createElement('div'); w.id = 'nyw';
     w.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;color:#fff;font-family:inherit;opacity:0;transition:opacity .6s';
@@ -6040,7 +6051,8 @@ setInterval(ntfCount, 5000); setTimeout(ntfCount, 1500);
       '<div style="font-size:min(22vw,150px);font-weight:900;line-height:1;margin:8px 0 6px;text-shadow:0 0 40px #fff6">2027</div>' +
       '<div style="font-size:min(7vw,34px);font-weight:900">Bonne année !</div>' +
       '<div style="max-width:460px;margin:14px auto 0;font-size:16px;line-height:1.5;color:#ddd">Merci d\'être là sur FLIXORA. Plein de bons films et de bonnes séries pour 2027 !<br><span style="color:#999">— math_0235</span></div>' +
-      '<button id="nyb" style="margin-top:26px;background:#fff;color:#000;border:0;border-radius:8px;padding:13px 34px;font-size:17px;font-weight:900;cursor:pointer">C\'est parti pour 2027</button></div>';
+      (gift ? '<div style="margin:22px auto 0;max-width:420px;border:1px solid #ffffff40;border-radius:14px;padding:14px 16px;background:#0008"><div style="font-weight:900;font-size:17px">Tes cadeaux du Nouvel An</div><div style="color:#ddd;margin-top:6px;font-size:15px">1000 tickets + 1 article gratuit au choix dans la boutique</div></div>' : '') +
+      '<button id="nyb" style="margin-top:22px;background:#fff;color:#000;border:0;border-radius:8px;padding:13px 34px;font-size:17px;font-weight:900;cursor:pointer">' + (gift ? 'Récupérer mes cadeaux' : 'C\'est parti pour 2027') + '</button></div>';
     document.body.appendChild(w);
     requestAnimationFrame(function(){ w.style.opacity = '1'; });
     var c = document.getElementById('nyc'), x = c.getContext('2d'), P = [], run = true, t0 = Date.now();
@@ -6066,8 +6078,15 @@ setInterval(ntfCount, 5000); setTimeout(ntfCount, 1500);
       requestAnimationFrame(loop);
     })();
     function close(){ run = false; w.style.opacity = '0'; setTimeout(function(){ w.remove(); }, 600); }
-    document.getElementById('nyb').onclick = close;
-    setTimeout(function(){ if (document.getElementById('nyw')) close(); }, 45000);
+    document.getElementById('nyb').onclick = function(){
+      if (gift && window.FUN && !FUN.ny27) {
+        FUN.ny27 = 1; FUN.free = (FUN.free || 0) + 1;
+        try { addTickets(1000, 'Cadeau du Nouvel An'); } catch(e) { FUN.tickets += 1000; saveFun(); }
+        setTimeout(function(){ try { toast('+ 1 article gratuit au choix dans la boutique'); } catch(e) {} }, 2200);
+      }
+      close();
+    };
+    if (!gift) setTimeout(function(){ if (document.getElementById('nyw')) close(); }, 45000);
   }
   function go(){ badge(); if (Date.now() < END) show(); }
   var now = Date.now();
