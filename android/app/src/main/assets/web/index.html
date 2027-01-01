@@ -1678,9 +1678,14 @@ html.desktop .sgenres{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))!
 .sg2 img{position:absolute;bottom:-14px;right:calc(var(--k) * 30px - 8px);width:52px;aspect-ratio:2/3;object-fit:cover;border-radius:6px;transform:rotate(calc(12deg - var(--k) * 10deg));box-shadow:0 6px 16px #000a;z-index:1}
 html.desktop .sg2{transition:transform .2s}html.desktop .sg2:hover{transform:translateY(-3px)}
 @media (max-width:760px){
-  .pf-row{flex-direction:column;align-items:center;text-align:center;gap:6px}
-  .pf-row .pp-pf,.pf-row>:first-child{margin-left:auto;margin-right:auto}
-  .pf-nm{padding-top:2px;width:100%}.pf-bd{justify-content:center}
+  /* profil au téléphone façon HeiwaStream : photo à gauche, pseudo à droite, badges puis boutons dessous */
+  .pf-row{flex-wrap:wrap;align-items:flex-end;gap:12px;padding:0 6px}
+  .pf-row .pp-pf{width:96px!important;height:96px!important;margin-top:-40px!important}
+  .pf-nm{flex:1;min-width:0;padding-top:0;padding-bottom:6px}
+  .pf-nm>span,.pf-nm>b,.pf-nm .nfx{font-size:26px!important}
+  .pf-nm small{font-size:13px}
+  .pf-bd{position:static;width:100%;order:3}
+  .pf-nm .pf-bd{margin-top:10px}
   .pf-ban{height:150px}
 }
 
@@ -2100,6 +2105,22 @@ html:not(.desktop) .hero .bgimg{position:absolute;inset:0;width:100%;height:100%
 html:not(.desktop) .hero:after,html:not(.desktop) .hero:before{display:none!important}
 html:not(.desktop) .hero .dots{bottom:-22px}
 html:not(.desktop) #heroBox + .rows{margin-top:34px}
+/* fiche d'un film au téléphone (façon HeiwaStream) */
+html:not(.desktop) .dsheet .d-btns{display:flex;flex-direction:column;gap:12px}
+html:not(.desktop) .dsheet .d-btns>.btn.white{background:#fff!important;color:#000!important;border:0!important;height:50px;border-radius:999px!important;font-weight:900}
+html:not(.desktop) .dsheet .d-btns>.btn.white svg{fill:#000!important}
+html:not(.desktop) .dsheet .d-btns>.btn.grey{border-radius:999px!important;height:46px}
+html:not(.desktop) .dsheet .d-rb{display:flex;gap:10px;flex-wrap:wrap}
+html:not(.desktop) .dsheet .d-rb button{display:flex;align-items:center;gap:7px;height:42px;padding:0 15px;border-radius:999px;background:#ffffff12;border:1px solid #ffffff26;color:#fff;font-weight:800;font-size:13.5px}
+html:not(.desktop) .dsheet .d-rb button svg{width:18px;height:18px;fill:currentColor}
+html:not(.desktop) .dsheet .d-rb button.rb{width:42px;padding:0;justify-content:center;font-size:0;gap:0}
+html:not(.desktop) .dsheet .ep-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px 12px;margin-top:10px}
+html:not(.desktop) .dsheet .ep-grid .ep{display:block!important;padding:0!important;margin:0!important;border:0!important;background:none!important}
+html:not(.desktop) .dsheet .ep-grid .ep .th{width:100%!important;flex:none!important;aspect-ratio:16/9;height:auto!important;border-radius:10px;overflow:hidden;display:block;position:relative}
+html:not(.desktop) .dsheet .ep-grid .ep .th img{width:100%;height:100%;object-fit:cover}
+html:not(.desktop) .dsheet .ep-grid .ep .tx{padding:7px 0 0!important}
+html:not(.desktop) .dsheet .ep-grid .ep .tx b{font-size:13.5px}
+html:not(.desktop) .dsheet .ep-grid .ep .tx p,html:not(.desktop) .dsheet .ep-grid .ep .ep-d{display:none}
 /* page Aléatoire */
 .rnd-hero{position:relative;min-height:min(78vh,720px);display:flex;align-items:flex-end;padding:0 4% 50px;overflow:hidden}
 .rnd-bg{position:absolute;inset:0}.rnd-bg img,.rnd-bg .ph{width:100%;height:100%;object-fit:cover;object-position:center 25%}
@@ -6492,14 +6513,21 @@ function drawSheet(){
   var scroll = box.firstChild ? box.firstChild.scrollTop : 0;
   box.innerHTML = '<div class="sheet' + (s.type === 'detail' ? ' dsheet' : '') + ((s.type === 'store' || s.type === 'shop' || s.type === 'settings') && wideUi() ? ' full' : '') + '">' + (s.type === 'detail' ? detailHtml(s.id) : s.type === 'send' ? sendHtml() : s.type === 'advent' ? adventHtml() : s.type === 'shop' ? shopHtml() : s.type === 'store' ? storeHtml() : s.type === 'badges' ? badgesHtml() : s.type === 'look' ? lookHtml() : s.type === 'enh' ? enhHtml() : s.type === 'invites' ? invitesHtml() : settingsHtml()) + '</div>';
   // fiche en pleine page sur l'ordinateur : l'affiche à gauche, comme HeiwaStream
-  if (s.type === 'detail' && document.documentElement.classList.contains('desktop')) {
-    var bt = box.querySelector('.d-btns'), ac = box.querySelector('.acts');
-    if (bt && ac) { [].slice.call(ac.children).forEach(function(b){ var t = b.textContent.trim(); b.title = t; if (!/Bande-annonce/.test(t)) b.classList.add('rb'); bt.appendChild(b); }); ac.remove(); }
-    var eps = box.querySelectorAll('.d-body > .ep');
-    if (eps.length) { var gw = document.createElement('div'); gw.className = 'ep-grid'; eps[0].parentNode.insertBefore(gw, eps[0]); [].forEach.call(eps, function(e){ gw.appendChild(e); }); }
-  }
+  if (s.type === 'detail') dsheetFix(box);
   if (s._drawn) box.firstChild.scrollTop = scroll; else box.firstChild.style.animation = '';
   s._drawn = true;
+}
+// fiche d'un film façon HeiwaStream (PC et téléphone) : boutons ronds à côté de « Lecture », épisodes en grandes cartes
+function dsheetFix(box){
+  var bt = box.querySelector('.d-btns'), ac = box.querySelector('.acts');
+  if (bt && ac) {
+    var row = document.createElement('div'); row.className = 'd-rb';
+    [].slice.call(ac.children).forEach(function(b){ var t = b.textContent.trim(); b.title = t; if (!/Bande-annonce/.test(t)) b.classList.add('rb'); row.appendChild(b); });
+    if (document.documentElement.classList.contains('desktop')) { [].slice.call(row.children).forEach(function(b){ bt.appendChild(b); }); } else bt.appendChild(row);
+    ac.remove();
+  }
+  var eps = box.querySelectorAll('.d-body > .ep');
+  if (eps.length) { var gw = document.createElement('div'); gw.className = 'ep-grid'; eps[0].parentNode.insertBefore(gw, eps[0]); [].forEach.call(eps, function(e){ gw.appendChild(e); }); }
 }
 function refreshSheet(){
   if (!sheetStack.length) return;
@@ -6514,6 +6542,7 @@ function refreshSheet(){
         var sc = sh.scrollTop;
         nh.parentNode.replaceChild(oldHero, nh);
         sh.innerHTML = ''; while (tmp.firstChild) sh.appendChild(tmp.firstChild);
+        dsheetFix(sh);
         sh.scrollTop = sc;
         return;
       }
