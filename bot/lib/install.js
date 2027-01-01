@@ -87,8 +87,8 @@ const PLAN = [
   { cat: CAT('COULISSES'), old: ['🔒 COULISSES'], acc: 'staff', chans: [
     { name: '🛠️・staff', topic: 'Entre le staff.' },
     { name: '📋・logs', topic: 'Le journal du serveur.' },
-    { name: 'flixora-demandes', keep: true, topic: 'Les demandes de films et séries des membres.' },
-    { name: 'flixora-donnees', keep: true, topic: 'Données de FLIXORA (le catalogue envoyé par ton PC). Ne rien écrire ici.' } ] }
+    { name: 'flixora-demandes', keep: true, staffRead: true, topic: 'Les demandes de films et séries des membres.' },
+    { name: 'flixora-donnees', keep: true, secret: true, topic: 'Données de FLIXORA (le catalogue envoyé par ton PC). Ne rien écrire ici.' } ] }
 ];
 
 const RULES = [
@@ -135,7 +135,7 @@ async function install(gid, extras, log) {
     const plain = r.name.replace(/^[^\p{L}]+\s/u, '').toLowerCase();                  // « 👑 Fondateur » → « fondateur »
     let ex = roles0.find(x => !x.managed && !Object.values(roles).includes(x.id) && (x.name === r.name || x.name.replace(/^[^\p{L}]+\s/u, '').toLowerCase() === plain));
     if (!ex) { ex = await call('POST', '/guilds/' + gid + '/roles', { name: r.name, color: r.color, hoist: r.hoist, permissions: r.perm || '0', mentionable: false }); log('Rôle ' + r.name + ' créé'); }
-    else { try { await call('PATCH', '/guilds/' + gid + '/roles/' + ex.id, { name: r.name, color: r.color, hoist: r.hoist, ...(r.perm ? { permissions: r.perm } : {}) }); } catch (e) {} }
+    else { try { await call('PATCH', '/guilds/' + gid + '/roles/' + ex.id, { name: r.name, color: r.color, hoist: r.hoist, permissions: r.perm || '0', mentionable: false }); } catch (e) {} }
     roles[r.name] = ex.id;
   }
   // ranger les rôles dans l'ordre, juste sous le rôle du bot
@@ -145,6 +145,21 @@ async function install(gid, extras, log) {
     const top = Math.max(...all.filter(x => me.roles.includes(x.id)).map(x => x.position));
     await call('PATCH', '/guilds/' + gid + '/roles', ROLES.map((r, k) => ({ id: roles[r.name], position: Math.max(1, top - 1 - k) })));
   } catch (e) { log('⚠️ Ordre des rôles : mets le rôle du bot tout en haut, puis relance /installer'); }
+  // protection : @everyone ne garde que le strict nécessaire (lire, écrire là où c'est permis, vocal).
+  // Plus de @everyone / @here, plus de liens d'invitation, plus de gestion de salons ou de rôles pour les membres.
+  try {
+    await call('PATCH', '/guilds/' + gid + '/roles/' + gid, { permissions: S(P.VIEW, P.HISTORY, P.REACT, P.SEND, P.EMBED, P.ATTACH, P.APPCMD, P.THREAD_SEND, P.CONNECT, P.SPEAK, P.STREAM, P.VAD, P.NICK) });
+    log('🔒 Permissions de base verrouillées (plus de @everyone, d\'invitations ni de gestion pour les membres)');
+  } catch (e) { log('⚠️ Permissions de base : ' + e.message); }
+  // les autres rôles (pas ceux de FLIXORA) perdent les pouvoirs dangereux, sauf les rôles des bots
+  try {
+    const mine = new Set(Object.values(roles)), danger = P.ADMIN | (1n << 4n) | (1n << 5n) | (1n << 28n) | (1n << 29n) | P.BAN | P.KICK | (1n << 17n) | P.MANAGE_MSG;
+    for (const r of await call('GET', '/guilds/' + gid + '/roles')) {
+      if (r.managed || r.id === gid || mine.has(r.id)) continue;
+      const pm = BigInt(r.permissions || '0');
+      if (pm & danger) { await call('PATCH', '/guilds/' + gid + '/roles/' + r.id, { permissions: String(pm & ~danger) }).catch(() => {}); log('🔒 Rôle « ' + r.name + ' » : pouvoirs dangereux retirés'); }
+    }
+  } catch (e) {}
   // toi = Fondateur
   try { await call('PUT', '/guilds/' + gid + '/members/' + D.OWNER + '/roles/' + roles['👑 Fondateur']); log('Tu es **👑 Fondateur**'); } catch (e) { log('⚠️ Rôle Fondateur : ' + e.message); }
 
@@ -169,8 +184,12 @@ async function install(gid, extras, log) {
       else flx.forEach(id => o.push({ id, type: 0, allow: S(...CHAT, ...VOICE) }));
       staff.forEach(id => o.push({ id, type: 0, allow: S(...CHAT, ...VOICE, P.MOVE, P.MUTE) }));
     } else {
-      o.push({ id: gid, type: 0, deny: S(P.VIEW) });
-      staff.forEach(id => o.push({ id, type: 0, allow: S(...CHAT) }));
+      // coulisses : invisibles pour tout le monde sauf le staff ; les données de ton PC, seulement toi et le bot
+      o.push({ id: gid, type: 0, deny: S(P.VIEW, P.SEND, P.THREADS, P.INVITE) });
+      [roles['🍿 Spectateur'], roles['🔔 Nouveautés'], roles['🎉 Giveaways'], roles['🤝 Partenaire']].concat(flx).forEach(id => id && o.push({ id, type: 0, deny: S(P.VIEW) }));
+      if (ch && ch.secret) staff.forEach(id => o.push({ id, type: 0, deny: S(P.VIEW) }));
+      else if (ch && ch.staffRead) staff.forEach(id => o.push({ id, type: 0, allow: S(...READ), deny: S(P.SEND, P.THREADS) }));
+      else staff.forEach(id => o.push({ id, type: 0, allow: S(...CHAT) }));
       o.push({ id: D.OWNER, type: 1, allow: S(...CHAT) });
     }
     return o.filter(x => x.id);
