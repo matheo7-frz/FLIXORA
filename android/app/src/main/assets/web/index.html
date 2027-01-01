@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
-<title>FLIXORA 2.0</title>
+<title>FLIXORA</title>
 <link rel="icon" type="image/png" href="logo.png">
 <link rel="apple-touch-icon" href="logo.png">
 <style>
@@ -1818,7 +1818,7 @@ html.desktop #nav button{color:#b3b3b3!important;background:none!important;font-
 html.desktop #nav button:hover{color:#fff!important}
 html.desktop #nav button.on{color:#fff!important;font-weight:900!important;background:none!important;box-shadow:inset 0 -2px 0 #fff;border-radius:0!important}
 html.desktop #nav button[data-tab="clips"]{display:flex!important}
-html.desktop #nav{left:calc(4% + 260px)!important}
+html.desktop #nav{left:calc(4% + 200px)!important;right:auto!important;width:auto!important}
 /* Nouveautés sur FLIXORA 2.0 : grandes cartes bande-annonce */
 .nv-row{gap:12px!important;scroll-snap-type:x mandatory;padding-bottom:6px}
 .nv{flex:0 0 86vw;max-width:520px;scroll-snap-align:start;background:#141414;border-radius:16px;overflow:hidden;border:1px solid #ffffff14}
@@ -1870,6 +1870,74 @@ html.desktop .hero .bgblur{filter:brightness(.6) grayscale(.15)!important}
 .ep .st.ok{background:#fff;border-color:#fff}.ep .st.ok svg{fill:#000!important}
 .dl-act svg{width:28px!important;height:28px!important}
 .dl-act:active svg{transform:scale(.9)}
+/* ordinateur : grande affiche façon HeiwaStream (titre géant, boutons ronds) + « Pour toi » en cartes larges */
+html.desktop .hero h1{font-size:clamp(52px,6.2vw,104px)!important;font-weight:900!important;letter-spacing:-1.5px;line-height:.95!important;text-shadow:0 6px 40px #000c}
+html.desktop .hero .btns .btn{border-radius:999px!important;height:48px;padding:0 26px!important;font-size:16px!important;font-weight:800!important}
+html.desktop .hero .btns .btn.white{background:#fff!important;color:#000!important;border:0!important}
+html.desktop .hero .btns .btn.white svg{fill:#000!important}
+html.desktop .hero .btns .btn.grey{background:rgba(255,255,255,.14)!important;color:#fff!important;border:1px solid #ffffff30!important;-webkit-backdrop-filter:blur(12px);backdrop-filter:blur(12px)}
+html.desktop .hero .btns .btn.grey:hover{background:rgba(255,255,255,.24)!important}
+html.desktop .hero-kick{letter-spacing:2.5px!important;font-weight:800!important}
+.fy-row{gap:14px!important}
+.fy{position:relative;flex:0 0 420px;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#111;text-align:left;border:1px solid #ffffff14;transition:transform .2s,border-color .2s}
+.fy:hover{transform:translateY(-3px);border-color:#ffffff50}
+.fy-bg{position:absolute;inset:0}.fy-bg img,.fy-bg .ph{position:absolute;inset:-20px;width:calc(100% + 40px);height:calc(100% + 40px);object-fit:cover;filter:blur(18px) brightness(.45) grayscale(.2)}
+.fy-p{position:absolute;right:16px;top:14px;bottom:14px;aspect-ratio:2/3;border-radius:8px;overflow:hidden;box-shadow:0 10px 30px #000c}
+.fy-p img,.fy-p .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;font-size:0!important}
+.fy-t{position:absolute;left:20px;right:150px;bottom:18px}
+.fy-t small{display:block;font-size:12px;font-weight:800;letter-spacing:1.5px;color:#bbb;text-transform:uppercase}
+.fy-t b{display:block;font-size:24px;font-weight:900;line-height:1.1;margin-top:6px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.fy-t em{display:block;font-style:normal;color:#999;font-size:13px;margin-top:6px}
+.fy-pl{position:absolute;left:20px;top:18px;width:42px;height:42px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center;opacity:0;transition:opacity .2s}
+.fy:hover .fy-pl{opacity:1}.fy-pl svg{width:20px;height:20px;fill:#000}
+/* Catalogue façon HeiwaStream */
+.cat{display:flex;gap:28px;align-items:flex-start;padding:10px 4% 40px}
+.cat-f{flex:0 0 280px;position:sticky;top:90px;background:#0c0c0c;border:1px solid #ffffff1c;border-radius:18px;padding:18px 16px;max-height:calc(100vh - 110px);overflow:auto}
+.cat-fh{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px}.cat-fh b{font-size:19px;font-weight:900}
+.cat-clear{font-size:12.5px;color:#aaa;text-decoration:underline}
+.cat-types{display:grid;grid-template-columns:repeat(4,1fr);gap:4px;background:#161616;border-radius:12px;padding:4px}
+.cat-p{padding:9px 4px;border-radius:9px;font-size:13.5px;font-weight:700;color:#aaa}
+.cat-p.on{background:#fff;color:#000}
+.cat-h{display:flex;justify-content:space-between;align-items:baseline;margin:20px 2px 10px}.cat-h span{font-size:12px;font-weight:900;letter-spacing:1.5px;color:#999;text-transform:uppercase}.cat-h small{color:#666;font-size:11.5px}
+.cat-g{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.cat-g button{padding:10px 11px;border-radius:10px;border:1px solid #ffffff1f;background:#121212;font-size:13.5px;font-weight:700;text-align:left;color:#ddd;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cat-g button:hover{border-color:#ffffff55}.cat-g button.on{background:#fff;color:#000;border-color:#fff}
+.cat-sels{margin-top:16px;border-top:1px solid #ffffff14}
+.cat-s{display:flex;align-items:center;justify-content:space-between;padding:13px 2px;border-bottom:1px solid #ffffff10;font-size:14.5px;font-weight:800}
+.cat-s select,.cat-sort select{background:#000;color:#ccc;border:0;font:inherit;font-weight:600;font-size:13.5px;text-align:right;cursor:pointer;outline:none}
+.cat-m{flex:1;min-width:0}
+.cat-top{display:flex;align-items:center;gap:14px;margin-bottom:18px;flex-wrap:wrap}
+.cat-top h2{font-size:24px;font-weight:900;flex:1;margin:0}
+.cat-n{color:#999;font-size:14px}.cat-n b{color:#fff}
+.cat-sort{display:flex;align-items:center;gap:8px;border:1px solid #ffffff30;border-radius:999px;padding:9px 16px;font-size:13.5px;color:#aaa}
+.cat-sort select{color:#fff;font-weight:800}
+.cat-ft{display:none;border:1px solid #ffffff30;border-radius:999px;padding:9px 16px;font-weight:800;font-size:13.5px}
+.cat-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(170px,1fr));gap:16px}
+.cat-grid .tile{width:auto!important;margin:0!important}
+.cat-empty{text-align:center;color:#999;padding:60px 0}.cat-empty button{margin-top:14px;background:#fff;color:#000;border-radius:999px;padding:10px 20px;font-weight:800}
+@media (max-width: 860px){
+  .cat{display:block;padding:6px 14px 120px}
+  .cat-f{display:none;position:static;max-height:none;margin-bottom:16px}
+  .cat-f.open{display:block}
+  .cat-ft{display:inline-block}
+  .cat-top h2{flex-basis:100%;font-size:22px}
+  .cat-grid{grid-template-columns:repeat(3,1fr);gap:9px}
+}
+/* barre du haut façon HeiwaStream (ordinateur) : liens, recherche directe, cloche, avatar */
+.hsq,.ntf-bell{display:none}
+html.desktop .hsq{display:flex;align-items:center;gap:10px;width:min(320px,26vw);height:42px;padding:0 16px;border:1px solid #ffffff2a;border-radius:999px;background:rgba(255,255,255,.06);margin-right:6px;cursor:text}
+html.desktop .hsq:focus-within{border-color:#ffffff80;background:rgba(255,255,255,.1)}
+html.desktop .hsq svg{width:18px;height:18px;fill:#aaa;flex:0 0 18px}
+html.desktop .hsq input{flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font:inherit;font-size:14.5px}
+html.desktop .hsq input::placeholder{color:#888}
+html.desktop .hsrch,html.desktop #syncBtn,html.desktop #fsBtn,html.desktop #nav button[data-tab="search"],html.desktop #nav button[data-tab="me"]{display:none!important}
+html.desktop .ntf-dots{display:none}html.desktop .ntf-bell{display:block}
+html.desktop #ntfBtn{width:42px;height:42px;border-radius:50%;border:1px solid #ffffff2a}
+html.desktop .ntf-dot{background:#e50914;color:#fff;box-shadow:0 0 0 2px #000}
+.nav-rand{display:none!important}html.desktop .nav-rand{display:flex!important}
+html.desktop .searchbar{display:none!important}
+.cat-grid .tile{aspect-ratio:2/3;height:auto!important}
+.cat-s select,.cat-sort select{background:transparent}.cat-s select option,.cat-sort select option{background:#111}
 /* ---------- partout ---------- */
 .row-title{font-weight:900!important;letter-spacing:.2px}
 .row-title::before{content:"";display:inline-block;width:4px;height:.9em;background:#fff;border-radius:2px;margin-right:10px;vertical-align:-1px}
@@ -1881,18 +1949,19 @@ html.desktop .hero .bgblur{filter:brightness(.6) grayscale(.15)!important}
 </head>
 <body>
 
-<div id="splash"><img src="logo.png" alt=""><b>FLIXORA<i class="f2b">2.0</i></b><em id="splashX"></em></div>
+<div id="splash"><img src="logo.png" alt=""><b>FLIXORA</b><em id="splashX"></em></div>
 <svg width="0" height="0" style="position:absolute"><filter id="sharp"><feConvolveMatrix order="3" preserveAlpha="true" kernelMatrix="0 -0.35 0 -0.35 2.4 -0.35 0 -0.35 0"/></filter></svg>
 <header id="hdr">
   <button class="icon-btn hdr-back" onclick="setTab(tab === 'dl' ? 'me' : 'home')" aria-label="Retour"><svg viewBox="0 0 24 24"><path d="M20 11H7.8l5.6-5.6L12 4l-8 8 8 8 1.4-1.4L7.8 13H20z"/></svg></button>
   <img class="logo" src="logo.png" alt="">
-  <span class="name" id="hdrName">FLIXORA</span><i class="f2b hb">2.0</i>
+  <span class="name" id="hdrName">FLIXORA</span>
   <span class="sp"></span>
   <button class="icon-btn upd-btn" id="updNowBtn" onclick="updNow()" aria-label="Mise à jour"><svg viewBox="0 0 24 24"><path d="M12 3a1 1 0 0 1 1 1v8.6l2.8-2.8 1.4 1.4L12 16.4l-5.2-5.2 1.4-1.4 2.8 2.8V4a1 1 0 0 1 1-1zM5 18h14v2H5z"/></svg><i class="upd-dot hidden" id="updDot"></i></button>
   <button class="icon-btn" id="syncBtn" onclick="doSync()" aria-label="Synchroniser"><svg viewBox="0 0 24 24"><path d="M12 4V1L8 5l4 4V6a6 6 0 0 1 5.65 8.03l1.46 1.46A7.95 7.95 0 0 0 20 12a8 8 0 0 0-8-8zm0 14a6 6 0 0 1-5.65-8.03L4.89 8.51A7.95 7.95 0 0 0 4 12a8 8 0 0 0 8 8v3l4-4-4-4v3z"/></svg></button>
-  <button class="icon-btn" onclick="setTab('search')" aria-label="Rechercher"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
+  <label class="hsq" id="hsqBox"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg><input id="hsq" type="search" placeholder="Rechercher un film, une série…" autocomplete="off" oninput="hdrSearch(this.value)" onkeydown="if(event.key==='Escape'){this.value='';hdrSearch('');this.blur()}"></label>
+  <button class="icon-btn hsrch" onclick="setTab('search')" aria-label="Rechercher"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg></button>
   <button class="icon-btn fs-btn" id="fsBtn" onclick="toggleFull()" aria-label="Plein écran" title="Plein écran (F)"></button>
-  <button class="icon-btn ntf-btn" id="ntfBtn" onclick="openNotifs(event)" aria-label="Notifications"><svg viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg><i class="ntf-dot hidden" id="ntfDot"></i></button>
+  <button class="icon-btn ntf-btn" id="ntfBtn" onclick="openNotifs(event)" aria-label="Notifications"><svg class="ntf-dots" viewBox="0 0 24 24"><path d="M12 8a2 2 0 1 0 0-4 2 2 0 0 0 0 4zm0 2a2 2 0 1 0 0 4 2 2 0 0 0 0-4zm0 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4z"/></svg><svg class="ntf-bell" viewBox="0 0 24 24"><path d="M12 22a2.5 2.5 0 0 0 2.45-2h-4.9A2.5 2.5 0 0 0 12 22zm7-6V11a7 7 0 0 0-5.5-6.84V3.5a1.5 1.5 0 0 0-3 0v.66A7 7 0 0 0 5 11v5l-2 2v1h18v-1zm-2 1H7v-6a5 5 0 0 1 10 0z"/></svg><i class="ntf-dot hidden" id="ntfDot"></i></button>
   <button class="hdr-me" id="hdrMe" onclick="toggleMeMenu(event)" aria-label="Mon compte"></button>
 </header>
 <div id="meMenu" class="me-menu hidden" onclick="event.stopPropagation()"></div>
@@ -1909,6 +1978,8 @@ html.desktop .hero .bgblur{filter:brightness(.6) grayscale(.15)!important}
 
 <nav id="nav">
   <button data-tab="home" class="on" onclick="setTab('home')"><svg viewBox="0 0 24 24"><path d="M12 3 2 11h3v10h6v-6h2v6h6V11h3z"/></svg>Accueil</button>
+  <button data-tab="cat" onclick="setTab('cat')"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg>Catalogue</button>
+  <button data-tab="rand" class="nav-rand" onclick="randomTitle()"><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2zM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2z"/></svg>Aléatoire</button>
   <button data-tab="clips" onclick="setTab('clips')"><svg viewBox="0 0 24 24"><path d="M8 2h9a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1zm2.5 3.5 5 3.5-5 3.5zM3 6h1v13a2 2 0 0 0 2 2h10v1H6a3 3 0 0 1-3-3z"/></svg>Extraits</button>
   <button data-tab="new" class="nav-new" onclick="setTab('new')"><svg viewBox="0 0 24 24"><path d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 14H3V5h18zM10 8v6l5-3z"/></svg>Nouveautés</button>
   <button data-tab="search" onclick="setTab('search')"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>Recherche</button>
@@ -2669,7 +2740,7 @@ function row(title, items, extra){
 var NVMUTE = true;
 function nvRow(list){
   if (!list.length) return '';
-  return '<div class="row-title">Nouveautés sur FLIXORA 2.0</div><div class="slider nv-row">' + list.map(function(it){
+  return '<div class="row-title">Nouveautés sur FLIXORA</div><div class="slider nv-row">' + list.map(function(it){
     var d = ''; try { d = duration(it); } catch(e) {}
     var meta = [it.type === 'serie' ? 'Série' : 'Film', d, it.year || ''].filter(Boolean).map(esc).join('<i>•</i>');
     return '<div class="nv" data-id="' + esc(it.id) + '"><div class="nv-m" onclick="openDetail(\'' + it.id + '\')">' + art(it.id, it.title) +
@@ -2797,6 +2868,7 @@ function render(){
     else if (tab === 'season') m.innerHTML = gridPage((season() || {}).title || 'Collection', sorted(seasonItems()));
     else if (tab === 'genre') m.innerHTML = gridPage(GENRE_NAMES[genreFilter] || genreFilter, sorted(avail(S.items).filter(function(i){ return genresOf(i).indexOf(genreFilter) >= 0; })));
     else if (tab === 'new') m.innerHTML = newPage();
+    else if (tab === 'cat') m.innerHTML = catPage();
     else if (tab === 'clips') { m.innerHTML = clipsPage(); clipsStart(); }
     else if (tab === 'search') { m.innerHTML = searchPage(); doSearch(); }
     else if (tab === 'me') m.innerHTML = mePage();
@@ -2940,6 +3012,91 @@ function seasonBlock(){
     '<div class="slider">' + l.slice(0, 15).map(tile).join('') + '</div>' +
     '<div class="season-b"><button onclick="setTab(\'season\')">Tout explorer</button></div></div>';
 }
+/* « Pour toi » façon HeiwaStream (ordinateur) : grandes cartes larges, choisies selon les genres que tu regardes */
+function forYouRow(items){
+  if (!document.documentElement.classList.contains('desktop')) return '';
+  var likes = {};
+  items.forEach(function(it){ it.videos.forEach(function(v){ if (prog(v.id)) genresOf(it).forEach(function(g){ likes[g] = (likes[g] || 0) + 1; }); }); });
+  var day = Math.floor(Date.now() / 864e5);
+  var sc = function(it){ var n = 0; genresOf(it).forEach(function(g){ n += likes[g] || 0; }); var h = 0, s2 = it.id + day; for (var i = 0; i < s2.length; i++) h = (h * 31 + s2.charCodeAt(i)) % 997; return n * 1000 + h; };
+  var l = items.filter(function(it){ return !it.videos.every(function(v){ var p = prog(v.id); return p && p.w; }); })
+    .sort(function(a, b){ return sc(b) - sc(a); }).slice(0, 12);
+  if (l.length < 3) return '';
+  return '<div class="row-title">Pour toi</div><div class="slider fy-row">' + l.map(function(it){
+    var g = genresOf(it).slice(0, 2).join(' · ');
+    return '<button class="fy" onclick="openDetail(\'' + it.id + '\')"><span class="fy-bg">' + art(it.id, it.title) + '</span>' +
+      '<span class="fy-p">' + art(it.id, it.title) + '</span><span class="fy-t"><small>' + (it.type === 'serie' ? 'Série' : 'Film') + (g ? ' · ' + esc(g) : '') + '</small><b>' + esc(it.title) + '</b>' +
+      (it.year ? '<em>' + it.year + '</em>' : '') + '</span><span class="fy-pl">' + IC.play + '</span></button>';
+  }).join('') + '</div>';
+}
+/* ===== CATALOGUE façon HeiwaStream : filtres à gauche (type, genres, année, historique), tout le catalogue à droite ===== */
+var CAT = {t: 'tout', g: [], y: 'tout', h: 'tout', sort: 'recent', open: false};
+function isAnime(it){
+  if (genresOf(it).some(function(g){ return /^anim[ée]$/i.test(g) || /^anime$/i.test(g); })) return true;
+  return /anim[ée]s?\b|\banime\b/i.test(it.folder || it.path || '');
+}
+function catFiltered(){
+  var l = avail(S.items).filter(function(i){ return i.type === 'film' || i.type === 'serie'; });
+  if (CAT.t === 'films') l = l.filter(function(i){ return i.type === 'film' && !isAnime(i); });
+  else if (CAT.t === 'series') l = l.filter(function(i){ return i.type === 'serie' && !isAnime(i); });
+  else if (CAT.t === 'animes') l = l.filter(isAnime);
+  if (CAT.g.length) l = l.filter(function(i){ var g = genresOf(i); return CAT.g.every(function(x){ return g.indexOf(x) >= 0; }); });
+  if (CAT.y !== 'tout') l = l.filter(function(i){ var y = +i.year || 0;
+    return CAT.y === 'old' ? y && y < 1990 : CAT.y === '90' ? y >= 1990 && y < 2000 : CAT.y === '00' ? y >= 2000 && y < 2010 : CAT.y === '10' ? y >= 2010 && y < 2020 : y >= 2020; });
+  if (CAT.h !== 'tout') l = l.filter(function(i){
+    var seen = i.videos.filter(function(v){ return prog(v.id); }).length, done = i.videos.every(function(v){ var p = prog(v.id); return p && p.w; });
+    return CAT.h === 'jamais' ? !seen : CAT.h === 'encours' ? seen && !done : done; });
+  var by = {
+    recent: function(a, b){ return (b.added || 0) - (a.added || 0); },
+    az: function(a, b){ return String(a.title).localeCompare(String(b.title), 'fr'); },
+    year: function(a, b){ return (+b.year || 0) - (+a.year || 0); },
+    note: function(a, b){ var ra = REV[a.id] || {}, rb = REV[b.id] || {}; return (rb.s || 0) - (ra.s || 0) || (rb.n || 0) - (ra.n || 0); }
+  };
+  return l.sort(by[CAT.sort] || by.recent);
+}
+function catSet(k, v){
+  if (k === 'g') { var i = CAT.g.indexOf(v); if (i >= 0) CAT.g.splice(i, 1); else CAT.g.push(v); }
+  else CAT[k] = v;
+  var y = window.scrollY; render(); window.scrollTo(0, y);
+}
+function catPage(){
+  var gen = {}; avail(S.items).forEach(function(it){ genresOf(it).forEach(function(g){ gen[g] = (gen[g] || 0) + 1; }); });
+  var gl = Object.keys(gen).filter(function(g){ return !/^anim[ée]$/i.test(g); }).sort(function(a, b){ return a.localeCompare(b, 'fr'); });
+  var L = catFiltered();
+  var pill = function(k, v, lab){ return '<button class="cat-p' + (CAT[k] === v ? ' on' : '') + '" onclick="catSet(\'' + k + '\',\'' + v + '\')">' + lab + '</button>'; };
+  var sel = function(k, lab, opts){ return '<label class="cat-s"><span>' + lab + '</span><select onchange="catSet(\'' + k + '\', this.value)">' +
+    opts.map(function(o){ return '<option value="' + o[0] + '"' + (CAT[k] === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') + '</select></label>'; };
+  var n = (CAT.t !== 'tout') + CAT.g.length + (CAT.y !== 'tout') + (CAT.h !== 'tout');
+  var side = '<aside class="cat-f' + (CAT.open ? ' open' : '') + '"><div class="cat-fh"><b>Filtres</b>' +
+    (n ? '<button class="cat-clear" onclick="CAT.t=\'tout\';CAT.g=[];CAT.y=\'tout\';CAT.h=\'tout\';render()">Tout effacer</button>' : '') + '</div>' +
+    '<div class="cat-types">' + pill('t', 'tout', 'Tout') + pill('t', 'films', 'Films') + pill('t', 'series', 'Séries') + pill('t', 'animes', 'Animés') + '</div>' +
+    (gl.length ? '<div class="cat-h"><span>Genre</span><small>plusieurs possibles</small></div><div class="cat-g">' +
+      gl.map(function(g){ return '<button class="' + (CAT.g.indexOf(g) >= 0 ? 'on' : '') + '" onclick="catSet(\'g\',\'' + esc(g).replace(/'/g, "\\'") + '\')">' + esc(g) + '</button>'; }).join('') + '</div>' : '') +
+    '<div class="cat-sels">' +
+    sel('y', 'Année de sortie', [['tout', 'Tout'], ['20', '2020 et après'], ['10', '2010 – 2019'], ['00', '2000 – 2009'], ['90', '1990 – 1999'], ['old', 'Avant 1990']]) +
+    sel('h', 'Historique', [['tout', 'Tout'], ['jamais', 'Pas encore vus'], ['encours', 'En cours'], ['vus', 'Déjà vus']]) +
+    '</div></aside>';
+  var grid = '<section class="cat-m"><div class="cat-top"><h2>' + ({tout: 'Tout le catalogue', films: 'Films', series: 'Séries', animes: 'Animés'})[CAT.t] + '</h2>' +
+    '<span class="cat-n"><b>' + L.length + '</b> titre' + (L.length > 1 ? 's' : '') + '</span>' +
+    '<button class="cat-ft" onclick="CAT.open=!CAT.open;render()">Filtres' + (n ? ' (' + n + ')' : '') + '</button>' +
+    '<label class="cat-sort"><span>Trier</span><select onchange="catSet(\'sort\', this.value)">' +
+    [['recent', 'Ajouts récents'], ['az', 'De A à Z'], ['year', 'Année de sortie'], ['note', 'Les mieux notés']].map(function(o){ return '<option value="' + o[0] + '"' + (CAT.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>'; }).join('') +
+    '</select></label></div>' +
+    (L.length ? '<div class="cat-grid">' + L.map(function(it){ return tile(it); }).join('') + '</div>'
+      : '<div class="cat-empty">Aucun titre avec ces filtres.<br><button onclick="CAT.t=\'tout\';CAT.g=[];CAT.y=\'tout\';CAT.h=\'tout\';render()">Tout effacer</button></div>') + '</section>';
+  return '<div class="page-top"></div><div class="cat">' + side + grid + '</div>';
+}
+/* barre du haut façon HeiwaStream : recherche directe et « Aléatoire » */
+function hdrSearch(v){
+  query = v || '';
+  if (tab !== 'search') { setTab('search'); setTimeout(function(){ var i = $('hsq'); if (i) { i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch(e) {} } }, 30); }
+  var q = $('q'); if (q) { q.value = query; try { q.dispatchEvent(new Event('input', {bubbles: true})); } catch(e) {} } else render();
+}
+function randomTitle(){
+  var l = avail(S.items).filter(function(i){ return i.type === 'film' || i.type === 'serie'; });
+  if (!l.length) return;
+  openDetail(l[Math.floor(Math.random() * l.length)].id);
+}
 function homeRows(){
   var items = avail(S.items);
   var off = isOffline();
@@ -2952,6 +3109,7 @@ function homeRows(){
     return h + '<div style="height:20px"></div>';
   }
   h += contRow();
+  h += forYouRow(items);
   h += moodBlock();
   h += row('Ma liste', myList.map(findItem).filter(Boolean));
   h += annRow();
@@ -5790,12 +5948,13 @@ function libUpHtml(u){
 setInterval(function(){ if (tab === 'lib' && $('libUp') && App.uploadStatus) { try { $('libUp').innerHTML = libUpHtml(JSON.parse(App.uploadStatus())); } catch(e) {} } }, 1500);
 function libAdd(kind){ openSend(); send.kind = kind; refreshSheet(); if (kind === 'film') setTimeout(function(){ App.pickVideos(); }, 250); }
 
-var TAB_TITLE = {season: 'Collection', clips: 'Extraits', home: 'Accueil', new: 'Nouveautés', search: 'Recherche', me: 'Mon profil', series: 'Séries', films: 'Films', videos: 'Vidéos', lib: 'Mes films', genre: 'Catégories', dl: 'Téléchargements'};
+var TAB_TITLE = {cat: 'Catalogue', season: 'Collection', clips: 'Extraits', home: 'Accueil', new: 'Nouveautés', search: 'Recherche', me: 'Mon profil', series: 'Séries', films: 'Films', videos: 'Vidéos', lib: 'Mes films', genre: 'Catégories', dl: 'Téléchargements'};
 function setTab(t){
   clipsStop(); document.body.classList.toggle('on-clips', t === 'clips');
   document.body.classList.toggle('on-sub', t === 'dl' || t === 'season' || t === 'genre');
   if (t === 'home' || t === 'new' || t === 'search' || t === 'me') prevTab = t === 'home' ? 'home' : prevTab;
   tab = t;
+  if (t !== 'search') { var hq = document.getElementById('hsq'); if (hq && hq.value) hq.value = ''; }
   var navTab = ({series: 'home', films: 'home', videos: 'home', genre: 'home', dl: 'me'})[t] || t;
   [].forEach.call(document.querySelectorAll('nav button'), function(b){ b.classList.toggle('on', b.dataset.tab === navTab); });
   var hn = $('hdrName'); if (hn && !document.documentElement.classList.contains('desktop')) hn.textContent = TAB_TITLE[t] || 'FLIXORA';
@@ -6028,7 +6187,7 @@ function openNotifs(e){
   var seen = ntfSeen(), L = ntfList(), wk = Date.now() / 1000 - 7 * 86400;
   var item = function(it){
     return '<button class="ntf-i" data-id="' + esc(it.id) + '"><span class="im">' + art(it.id, it.title) + '</span><span class="tx"><small>' +
-      (it.type === 'serie' ? 'Nouveaux épisodes' : 'Nouveau film') + ' sur FLIXORA 2.0</small><b>' + esc(it.title) + '</b><em>' + ntfAgo(it.added) + '</em></span>' +
+      (it.type === 'serie' ? 'Nouveaux épisodes' : 'Nouveau film') + ' sur FLIXORA</small><b>' + esc(it.title) + '</b><em>' + ntfAgo(it.added) + '</em></span>' +
       (it.added > seen ? '<span class="nw"></span>' : '') + '</button>';
   };
   var a = L.filter(function(i){ return i.added >= wk; }), b = L.filter(function(i){ return i.added < wk; });
@@ -6051,7 +6210,7 @@ setInterval(ntfCount, 5000); setTimeout(ntfCount, 1500);
 /* Nouvel An 2027 : feu d'artifice à minuit (ou à la première ouverture après), message, et « FLIXORA 2027 » */
 (function(){
   var NY = new Date(2027, 0, 1, 0, 0, 0).getTime(), END = new Date(2027, 0, 15).getTime();
-  function badge(){ var l = document.querySelectorAll('.f2b'); for (var i = 0; i < l.length; i++) l[i].textContent = '2027'; try { document.title = 'FLIXORA 2027'; } catch(e) {} }
+  function badge(){}
   function seen(){ try { return localStorage.getItem('flx_ny2027') === '1'; } catch(e) { return false; } }
   function show(){
     var gift = window.FUN && !FUN.ny27;

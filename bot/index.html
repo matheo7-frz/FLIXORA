@@ -356,7 +356,7 @@ function enter(){
 /* Nouvel An 2027 : feu d'artifice à minuit (ou à la première ouverture après), message, et « FLIXORA 2027 » */
 (function(){
   var NY = new Date(2027, 0, 1, 0, 0, 0).getTime(), END = new Date(2027, 0, 15).getTime();
-  function badge(){ var l = document.querySelectorAll('.f2b'); for (var i = 0; i < l.length; i++) l[i].textContent = '2027'; try { document.title = 'FLIXORA 2027'; } catch(e) {} }
+  function badge(){}
   function seen(){ try { return localStorage.getItem('flx_ny2027') === '1'; } catch(e) { return false; } }
   function show(){
     if (seen() || document.getElementById('nyw')) return;

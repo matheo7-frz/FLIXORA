@@ -18,7 +18,7 @@
     </queries>
 
     <application
-        android:label="FLIXORA 2.0"
+        android:label="FLIXORA"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:usesCleartextTraffic="true"
