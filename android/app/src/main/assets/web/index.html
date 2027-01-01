@@ -1938,6 +1938,71 @@ html.desktop .ntf-dot{background:#e50914;color:#fff;box-shadow:0 0 0 2px #000}
 html.desktop .searchbar{display:none!important}
 .cat-grid .tile{aspect-ratio:2/3;height:auto!important}
 .cat-s select,.cat-sort select{background:transparent}.cat-s select option,.cat-sort select option{background:#111}
+/* fiche film / série en pleine page sur l'ordinateur (façon HeiwaStream) : grande image à droite, titre à gauche */
+html.desktop .sheet.dsheet{left:0!important;top:0!important;bottom:0!important;right:0;width:auto!important;max-width:none!important;transform:none!important;border-radius:0!important;box-shadow:none!important;background:#000!important;animation:dfade .25s ease}
+@keyframes dfade{from{opacity:0}to{opacity:1}}
+html.desktop .dsheet>.close{position:fixed;top:20px;right:28px;z-index:30;width:46px;height:46px;background:#000a;border:1px solid #ffffff40}
+html.desktop .dsheet .d-hero{position:absolute!important;left:0;right:0;top:0;height:92vh;aspect-ratio:auto!important;background:#000}
+html.desktop .dsheet .d-hero img.d-blur{inset:-30px;filter:blur(40px) brightness(.35) grayscale(.2)!important}
+html.desktop .dsheet .d-hero img:not(.d-blur),html.desktop .dsheet .d-hero .ph{position:absolute!important;left:auto!important;right:0;top:0;width:66%!important;height:100%!important;object-fit:cover!important;object-position:center 22%;filter:none!important;-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 38%);mask-image:linear-gradient(90deg,transparent 0%,#000 38%)}
+html.desktop .dsheet .d-hero video.trail{position:absolute;left:auto;right:0;top:0;width:66%;height:100%;object-fit:cover;-webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 38%);mask-image:linear-gradient(90deg,transparent 0%,#000 38%)}
+html.desktop .dsheet .d-hero:after{background:linear-gradient(#0000 45%,#000 100%)!important;z-index:2}
+html.desktop .dsheet .d-hero .mute{z-index:4;bottom:auto;top:22px;right:90px}
+html.desktop .dsheet .d-body{position:relative;z-index:3;padding:36vh 14% 80px 14%;max-width:none;background:none!important}
+html.desktop .dsheet .d-body>.d-kind,html.desktop .dsheet .d-body>h2,html.desktop .dsheet .d-body>.d-meta,html.desktop .dsheet .d-body>.d-btns,html.desktop .dsheet .d-body>.plan,html.desktop .dsheet .d-body>.d-desc,html.desktop .dsheet .d-body>.d-genre{max-width:640px}
+html.desktop .dsheet .d-kind{letter-spacing:2.5px;font-weight:800}
+html.desktop .dsheet h2{font-size:clamp(46px,5vw,84px)!important;font-weight:900!important;letter-spacing:-1px;line-height:.98!important;margin:10px 0 12px!important;text-shadow:0 6px 30px #000}
+html.desktop .dsheet .d-meta{font-size:15px}html.desktop .dsheet .match{color:#fff!important}
+html.desktop .dsheet .d-btns{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin:22px 0 10px}
+html.desktop .dsheet .d-btns>button{flex:0 0 auto!important;width:auto!important;border-radius:999px!important;height:54px;padding:0 30px!important;font-size:16.5px!important;font-weight:800!important;display:flex;align-items:center;gap:10px;border:0;background:rgba(255,255,255,.13);color:#fff;-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px)}
+html.desktop .dsheet .d-btns>button svg{width:22px;height:22px;fill:currentColor}
+html.desktop .dsheet .d-btns>button.btn.white{background:#fff!important;color:#000!important}
+html.desktop .dsheet .d-btns>button.btn.white svg{fill:#000!important}
+html.desktop .dsheet .d-btns>button.rb{width:54px!important;padding:0!important;justify-content:center;font-size:0!important;gap:0;border:1px solid #ffffff30}
+html.desktop .dsheet .d-btns>button.rb span{display:none}
+html.desktop .dsheet .d-btns>button:hover{background:rgba(255,255,255,.24)}
+html.desktop .dsheet .d-btns>button.btn.white:hover{background:#e6e6e6!important}
+html.desktop .dsheet .d-desc{font-size:16px;line-height:1.55;color:#ddd}
+html.desktop .dsheet .d-tabs{margin-top:40px}
+html.desktop .dsheet .ep{border-radius:12px;padding:10px;margin:0 -10px}
+html.desktop .dsheet .ep:hover{background:#ffffff0c}
+html.desktop .dsheet .ep .th{width:220px;flex:0 0 220px}
+/* lecteur « salle de cinéma » sur l'ordinateur (façon HeiwaStream) ; le plein écran reste possible */
+#wp .wp-top,#wp .wp-side{display:none}
+#wp.theater:not(:fullscreen){background:#050505;cursor:default}
+#wp.theater:not(:fullscreen) .wp-top{display:flex;align-items:center;gap:14px;position:absolute;left:48px;right:48px;top:0;height:76px;z-index:6}
+#wp.theater .wp-top button{display:flex;align-items:center;gap:6px;color:#aaa;font-size:14px;font-weight:700}
+#wp.theater .wp-top button:hover{color:#fff}
+#wp.theater .wp-top button svg{width:20px;height:20px;fill:currentColor}
+#wp.theater .wp-top b{font-size:16px;font-weight:900;margin-left:10px}#wp.theater .wp-top small{color:#888;font-size:14px}
+#wp.theater:not(:fullscreen) #wpv,#wp.theater:not(:fullscreen) .wp-ui,#wp.theater:not(:fullscreen) .wp-msg,#wp.theater:not(:fullscreen) .wp-next,#wp.theater:not(:fullscreen) .wp-panel{left:48px!important;top:86px!important;right:436px!important;bottom:40px!important;width:auto!important;height:auto!important;position:absolute!important}
+#wp.theater:not(:fullscreen) #wpv{width:calc(100vw - 484px)!important;height:calc(100vh - 126px)!important;max-width:none!important;max-height:none!important;object-fit:contain!important;transform:none!important;border-radius:16px 0 0 16px;background:#000;box-shadow:0 0 0 1px #ffffff14}
+#wp.theater:not(:fullscreen) .wp-ui{border-radius:16px 0 0 16px;overflow:hidden}
+#wp.theater:not(:fullscreen) .wp-back{display:none}
+#wp.theater:not(:fullscreen) .wp-title{visibility:hidden}
+#wp.theater:not(:fullscreen) .wp-side{display:flex;flex-direction:column;position:absolute;right:48px;top:86px;bottom:40px;width:388px;background:#0e0e0e;border:1px solid #ffffff14;border-left:0;border-radius:0 16px 16px 0;overflow:hidden;z-index:5}
+.ws-h{padding:18px 18px 14px;border-bottom:1px solid #ffffff10}.ws-h small{display:block;font-size:11px;font-weight:900;letter-spacing:2px;color:#888}
+.ws-h b{display:block;font-size:18px;font-weight:900;margin-top:4px}.ws-h span{display:block;font-size:13px;color:#aaa;margin-top:4px}
+.ws-d{padding:12px 18px 0;font-size:13.5px;color:#bbb;line-height:1.5;max-height:120px;overflow:hidden}
+.ws-st{padding:16px 18px 6px;font-size:12px;font-weight:900;letter-spacing:1.5px;color:#888;text-transform:uppercase}
+.ws-l{flex:1;overflow:auto;padding:8px 10px}
+.ws-e{position:relative;display:flex;align-items:center;gap:12px;width:100%;padding:8px;border-radius:12px;text-align:left;border:1px solid transparent;margin-bottom:4px}
+.ws-e:hover{background:#ffffff0a}.ws-e.on{border-color:#ffffff40;background:#ffffff0d}
+.ws-e .th{position:relative;width:96px;height:54px;flex:0 0 96px;border-radius:8px;overflow:hidden;background:#222}
+.ws-e .th.po{width:54px;height:80px;flex:0 0 54px}
+.ws-e .th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ws-e .tx{flex:1;min-width:0}.ws-e .tx b{display:block;font-size:13.5px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ws-e .tx small{display:block;font-size:12px;color:#888;margin-top:3px}
+.ws-e i{position:absolute;left:8px;bottom:3px;height:3px;background:#fff;border-radius:2px;max-width:calc(100% - 16px)}
+.ws-next{margin:10px 14px 14px;height:46px;border-radius:999px;background:#fff;color:#000;font-weight:900;font-size:14.5px}
+/* épisodes en grandes cartes (4 par ligne) dans la fiche, sur l'ordinateur */
+html.desktop .dsheet .ep-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:22px 18px;margin-top:10px}
+html.desktop .dsheet .ep-grid .ep{display:block!important;padding:0!important;margin:0!important;border:0!important;background:none!important}
+html.desktop .dsheet .ep-grid .ep .th{width:100%!important;flex:none!important;aspect-ratio:16/9;height:auto!important;border-radius:12px;overflow:hidden;display:block;position:relative}
+html.desktop .dsheet .ep-grid .ep .th img{width:100%;height:100%;object-fit:cover}
+html.desktop .dsheet .ep-grid .ep .th:hover{outline:2px solid #fff}
+html.desktop .dsheet .ep-grid .ep .tx{padding:10px 2px 0}
+html.desktop .dsheet .ep-grid .ep .tx b{font-size:14.5px}
 /* ---------- partout ---------- */
 .row-title{font-weight:900!important;letter-spacing:.2px}
 .row-title::before{content:"";display:inline-block;width:4px;height:.9em;background:#fff;border-radius:2px;margin-right:10px;vertical-align:-1px}
@@ -2237,8 +2302,11 @@ var WebPlayer = (function(){
       '<button id="wpNext">' + I.next + '</button><button id="wpEps">' + I.eps + '</button><button id="wpSubs">' + I.subs + '</button>' +
       '<button id="wpQ" class="wp-qb">HD</button><button id="wpSpeed" title="Vitesse et minuterie">' + I.speed + '</button>' + (document.pictureInPictureEnabled ? '<button id="wpPip" title="Mini-fenêtre">' + I.pip + '</button>' : '') + '<button id="wpFull">' + I.full + '</button></div></div></div>' +
       '<div class="wp-next" id="wpNx"><button class="wp-cred" id="wpCred">Regarder le générique</button><button class="wp-nbtn" id="wpNb"><i id="wpNfill"></i><span>' + I.play.replace('#fff', '#000') + 'Épisode suivant</span></button></div>' +
-      '<div class="wp-panel" id="wpP"></div>';
+      '<div class="wp-panel" id="wpP"></div>' +
+      '<div class="wp-top" id="wpTop"><button id="wpTBack">' + I.back + '<span>Retour</span></button><b id="wpTT"></b><small id="wpTS"></small></div>' +
+      '<aside class="wp-side" id="wpSide"></aside>';
     document.body.appendChild(el);
+    $('wpTBack').onclick = close;
     v = $('wpv');
     $('wpBack').onclick = close; $('wpPlay').onclick = toggle; $('wpB').onclick = function(){ seek(-10); }; $('wpF').onclick = function(){ seek(10); };
     $('wpVol').onclick = function(){ v.muted = !v.muted; volIcon(); }; $('wpVr').oninput = function(){ v.volume = this.value; v.muted = false; volIcon(); };
@@ -2433,6 +2501,7 @@ var WebPlayer = (function(){
     $('wpTitle').innerHTML = '<b>' + esc(f.it.title) + '</b>' + (f.s ? '&nbsp; ' + (multi ? 'S' + f.s.n + ':' : '') + 'É' + f.e.n + '&nbsp; ' + esc(f.e.title) : '');
     $('wpNext').style.display = nextEp ? '' : 'none'; $('wpEps').style.display = f.s ? '' : 'none';
     el.classList.add('on'); stopHero(); phoneFull();
+    theater(f);
     if (f.e.ac && !/^(aac|mp3|opus|vorbis|flac)$/.test(String(f.e.ac).split(',')[0]) && window.DESKTOP) {
       // son pas lisible par le navigateur (E-AC3, AC3, DTS…) : FLIXORA PC le convertit pendant la lecture
       msg('Préparation du son…'); showUi(); goLive(); return;
@@ -2453,6 +2522,7 @@ var WebPlayer = (function(){
     msg('Chargement…'); showUi(); watchdog();
   }
   function trailer(url, title){
+    if (el) el.classList.remove('theater');
     if (!el) build();
     trailerMode = true; live = false; cur = null; el.classList.add('trailer'); nextEp = null; hideNext();
     $('wpTitle').innerHTML = '<b>' + esc(title) + '</b>&nbsp; Bande-annonce';
@@ -2460,6 +2530,40 @@ var WebPlayer = (function(){
     el.classList.add('on'); stopHero(); phoneFull(); v.src = url; v.play().catch(function(){}); msg('Chargement…'); showUi();
   }
   function playNext(){ if (!nextEp) return; var n = nextEp; if (cur && D() && D() - T() < 60) App.saveProgress(cur, item.id, D() * 1000, D() * 1000); else save(); cur = null; open(n.id); }
+  /* ordinateur : salle de cinéma façon HeiwaStream — la vidéo dans un cadre, « En lecture » et les épisodes à droite */
+  function theater(f){
+    var on = !!f && document.documentElement.classList.contains('desktop') && !trailerMode;
+    el.classList.toggle('theater', on);
+    if (!on) return;
+    var multi = (f.it.seasons || []).length > 1;
+    var two = function(n){ return (n < 10 ? '0' : '') + n; };
+    $('wpTT').textContent = f.it.title;
+    $('wpTS').textContent = f.s ? 'S' + two(f.s.n) + 'E' + two(f.e.n) : (f.it.year || '');
+    var h = '<div class="ws-h"><small>EN LECTURE</small><b>' + esc(f.it.title) + '</b><span>' + (f.s ? esc((multi ? 'Saison ' + f.s.n + ' · ' : '') + 'Épisode ' + f.e.n + (f.e.title ? ' · ' + f.e.title : '')) : (f.it.type === 'film' ? 'Film' : '') + (f.it.year ? ' · ' + f.it.year : '')) + '</span></div>';
+    if (f.s) {
+      h += '<div class="ws-l">' + (f.s.episodes || []).map(function(e){
+        var p = prog(e.id), pc = pct(e.id), now = e.id === f.e.id;
+        return '<button class="ws-e' + (now ? ' on' : '') + '" data-v="' + esc(e.id) + '"><span class="th">' + (S.imgs[e.id] ? '<img src="' + esc(S.imgs[e.id]) + '" alt="">' : '') + '</span>' +
+          '<span class="tx"><b>E' + two(e.n) + (e.title ? ' · ' + esc(e.title) : '') + '</b><small>' + (now ? 'En lecture' : p && p.w ? 'Déjà vu' : pc ? 'Commencé' : '') + '</small></span>' +
+          (pc && !now ? '<i style="width:' + pc + '%"></i>' : '') + '</button>';
+      }).join('') + '</div>';
+    } else {
+      var sim = S.items.filter(function(o){ return o.id !== f.it.id && o.type === f.it.type && genresOf(o).some(function(g){ return genresOf(f.it).indexOf(g) >= 0; }); }).slice(0, 8);
+      if (!sim.length) sim = S.items.filter(function(o){ return o.id !== f.it.id && o.type === f.it.type; }).slice(0, 8);
+      h += (f.it.desc ? '<p class="ws-d">' + esc(f.it.desc) + '</p>' : '') + (sim.length ? '<div class="ws-st">À regarder ensuite</div><div class="ws-l">' + sim.map(function(o){
+        return '<button class="ws-e" data-o="' + esc(o.id) + '"><span class="th po">' + (S.imgs[o.id] ? '<img src="' + esc(S.imgs[o.id]) + '" alt="">' : '') + '</span><span class="tx"><b>' + esc(o.title) + '</b><small>' + (o.year || '') + '</small></span></button>';
+      }).join('') + '</div>' : '');
+    }
+    if (nextEp) { var nf = findVideo(nextEp.id) || {}; h += '<button class="ws-next" id="wsNext">Suivant' + (nf.s ? ' · ' + (nf.s !== f.s ? 'Saison ' + nf.s.n + ' · ' : '') + 'É' + two(nf.e.n) : '') + ' ›</button>'; }
+    var sd = $('wpSide'); sd.innerHTML = h;
+    sd.onclick = function(e){
+      var b = e.target.closest ? e.target.closest('button') : null; if (!b) return;
+      if (b.id === 'wsNext') { playNext(); return; }
+      if (b.getAttribute('data-v') && b.getAttribute('data-v') !== cur) { save(); open(b.getAttribute('data-v')); return; }
+      if (b.getAttribute('data-o')) { close(); openDetail(b.getAttribute('data-o')); }
+    };
+    var on_ = sd.querySelector('.ws-e.on'); if (on_) setTimeout(function(){ on_.scrollIntoView({block: 'center'}); }, 50);
+  }
   function phoneFull(){       // FLIXORA Web sur téléphone : plein écran en paysage, comme l'APK
     if (window.App || !matchMedia('(pointer:coarse)').matches || document.fullscreenElement) return;
     try { var fp = el.requestFullscreen && el.requestFullscreen({navigationUI: 'hide'});
@@ -5883,7 +5987,14 @@ function drawSheet(){
   if (!sheetStack.length) { box.innerHTML = ''; return; }
   var s = sheetStack[sheetStack.length - 1];
   var scroll = box.firstChild ? box.firstChild.scrollTop : 0;
-  box.innerHTML = '<div class="sheet' + ((s.type === 'store' || s.type === 'shop' || s.type === 'settings') && wideUi() ? ' full' : '') + '">' + (s.type === 'detail' ? detailHtml(s.id) : s.type === 'send' ? sendHtml() : s.type === 'advent' ? adventHtml() : s.type === 'shop' ? shopHtml() : s.type === 'store' ? storeHtml() : s.type === 'badges' ? badgesHtml() : s.type === 'look' ? lookHtml() : s.type === 'enh' ? enhHtml() : s.type === 'invites' ? invitesHtml() : settingsHtml()) + '</div>';
+  box.innerHTML = '<div class="sheet' + (s.type === 'detail' ? ' dsheet' : '') + ((s.type === 'store' || s.type === 'shop' || s.type === 'settings') && wideUi() ? ' full' : '') + '">' + (s.type === 'detail' ? detailHtml(s.id) : s.type === 'send' ? sendHtml() : s.type === 'advent' ? adventHtml() : s.type === 'shop' ? shopHtml() : s.type === 'store' ? storeHtml() : s.type === 'badges' ? badgesHtml() : s.type === 'look' ? lookHtml() : s.type === 'enh' ? enhHtml() : s.type === 'invites' ? invitesHtml() : settingsHtml()) + '</div>';
+  // fiche en pleine page sur l'ordinateur : l'affiche à gauche, comme HeiwaStream
+  if (s.type === 'detail' && document.documentElement.classList.contains('desktop')) {
+    var bt = box.querySelector('.d-btns'), ac = box.querySelector('.acts');
+    if (bt && ac) { [].slice.call(ac.children).forEach(function(b){ var t = b.textContent.trim(); b.title = t; if (!/Bande-annonce/.test(t)) b.classList.add('rb'); bt.appendChild(b); }); ac.remove(); }
+    var eps = box.querySelectorAll('.d-body > .ep');
+    if (eps.length) { var gw = document.createElement('div'); gw.className = 'ep-grid'; eps[0].parentNode.insertBefore(gw, eps[0]); [].forEach.call(eps, function(e){ gw.appendChild(e); }); }
+  }
   if (s._drawn) box.firstChild.scrollTop = scroll; else box.firstChild.style.animation = '';
   s._drawn = true;
 }
