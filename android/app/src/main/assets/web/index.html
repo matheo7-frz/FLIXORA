@@ -1934,7 +1934,7 @@ html.desktop .hsrch,html.desktop #syncBtn,html.desktop #fsBtn,html.desktop #nav 
 html.desktop .ntf-dots{display:none}html.desktop .ntf-bell{display:block}
 html.desktop #ntfBtn{width:42px;height:42px;border-radius:50%;border:1px solid #ffffff2a}
 html.desktop .ntf-dot{background:#e50914;color:#fff;box-shadow:0 0 0 2px #000}
-.nav-rand{display:none!important}html.desktop .nav-rand{display:flex!important}
+
 html.desktop .searchbar{display:none!important}
 .cat-grid .tile{aspect-ratio:2/3;height:auto!important}
 .cat-s select,.cat-sort select{background:transparent}.cat-s select option,.cat-sort select option{background:#111}
@@ -2077,6 +2077,36 @@ html.fb-on,html.fb-on body{overflow:hidden!important}
   .fbs-full{align-items:flex-end}.fbs-heat{width:100%}.fbs-heat i{height:16px}.fbs-orb{width:100%;flex:0 0 240px!important;height:240px}
   .fbs-cards{width:76vw;flex:0 0 52vh!important;height:52vh}.fbs-cycle{flex:0 0 auto!important;height:48vw}.fbs-streak div{justify-content:flex-start}.fbs-streak small{text-align:left}
 }
+/* téléphone façon HeiwaStream : une barre de recherche en haut à la place du titre */
+html:not(.desktop) #hdr .hsq{display:flex;align-items:center;gap:9px;flex:1;min-width:0;height:42px;padding:0 14px;border:1px solid #ffffff22;border-radius:999px;background:#ffffff10;margin:0 4px 0 2px}
+html:not(.desktop) #hdr .hsq svg{width:18px;height:18px;fill:#aaa;flex:0 0 18px}
+html:not(.desktop) #hdr .hsq input{flex:1;min-width:0;background:none;border:0;outline:none;color:#fff;font:inherit;font-size:14.5px}
+html:not(.desktop) #hdr .hsq input::placeholder{color:#888}
+html:not(.desktop) body:not(.on-sub) #hdr #hdrName,html:not(.desktop) body:not(.on-sub) #hdr .sp,html:not(.desktop) #hdr #syncBtn,html:not(.desktop) #hdr .hsrch{display:none!important}
+html:not(.desktop) body.on-sub #hdr .hsq{display:none}
+html:not(.desktop) .searchbar{display:none!important}
+/* page Aléatoire */
+.rnd-hero{position:relative;min-height:min(78vh,720px);display:flex;align-items:flex-end;padding:0 4% 50px;overflow:hidden}
+.rnd-bg{position:absolute;inset:0}.rnd-bg img,.rnd-bg .ph{width:100%;height:100%;object-fit:cover;object-position:center 25%}
+.rnd-bg:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#000e 0%,#0008 45%,#0000 75%),linear-gradient(#0000 55%,#000 100%)}
+.rnd-in{position:relative;max-width:620px}
+.rnd-kick{display:flex;align-items:center;gap:8px;font-size:13px;font-weight:800;color:#ddd;text-transform:uppercase;letter-spacing:1px}.rnd-kick i{width:0;height:0;border-left:9px solid #fff;border-top:6px solid transparent;border-bottom:6px solid transparent}
+.rnd-in h1{font-size:clamp(38px,5.6vw,82px);font-weight:900;line-height:.98;margin:12px 0 10px}
+.rnd-meta{color:#ccc;font-size:14.5px;font-weight:700}.rnd-in p{color:#ddd;font-size:15px;line-height:1.5;margin:12px 0 0}
+.rnd-btns{display:flex;flex-wrap:wrap;gap:10px;margin-top:22px}
+.rnd-btns button,.rnd-more button{display:flex;align-items:center;gap:8px;height:46px;padding:0 20px;border-radius:999px;background:#ffffff1c;border:1px solid #ffffff30;color:#fff;font-weight:800;font-size:15px}
+.rnd-btns button svg,.rnd-more button svg{width:19px;height:19px;fill:currentColor}.rnd-btns button.w{background:#fff;color:#000;border-color:#fff}
+.rnd-t{padding:0 4%}
+.rnd-ideas{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;padding:0 4%;margin-bottom:26px}
+.rnd-idea{position:relative;aspect-ratio:16/9;border-radius:14px;overflow:hidden;text-align:left;background:#111}
+.rnd-ib{position:absolute;inset:0}.rnd-ib img,.rnd-ib .ph{width:100%;height:100%;object-fit:cover}.rnd-idea:after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 40%,#000d)}
+.rnd-it{position:absolute;left:16px;right:16px;bottom:14px;z-index:1}.rnd-it small{display:block;color:#ccc;font-size:12.5px;font-weight:700}.rnd-it b{display:block;font-size:19px;font-weight:900;margin-top:2px}
+.rnd-idea:hover .rnd-ib img{transform:scale(1.05)}.rnd-ib img{transition:transform .4s}
+.rnd-more{display:flex;justify-content:center;padding:10px 0 120px}
+@media (max-width:860px){.rnd-hero{min-height:74vh;padding:0 5% 30px}.rnd-bg:after{background:linear-gradient(#0000 25%,#000c 70%,#000)}.rnd-ideas{grid-template-columns:1fr;padding:0 5%}.rnd-btns button{height:42px;padding:0 16px;font-size:14px}}
+/* bandeau Flashback sur l'accueil */
+.fb-ban{display:flex;align-items:center;gap:12px;width:calc(100% - 8%);margin:6px 4% 18px;padding:12px 14px 12px 18px;border-radius:14px;background:linear-gradient(90deg,#4c1d95,#1e1b4b 60%,#7f1d1d);color:#fff;text-align:left}
+.fb-ban b{flex:1;font-size:16px;font-weight:900}.fb-ban i{font-style:normal;background:#fff;color:#000;font-weight:900;font-size:13px;padding:6px 14px;border-radius:999px}
 /* page Flashback */
 .fb-ys{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px;scrollbar-width:none}.fb-ys button{flex:0 0 auto;padding:9px 18px;border-radius:999px;border:1px solid #ffffff30;font-weight:800;font-size:14px;color:#ccc}.fb-ys button.on{background:#fff;color:#000;border-color:#fff}
 .fbp{padding:10px 4% 120px}
@@ -2135,8 +2165,8 @@ html.fb-on,html.fb-on body{overflow:hidden!important}
 .rq-ok{position:absolute;right:8px;top:8px;z-index:2;width:30px;height:30px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center}.rq-ok svg{width:16px;height:16px;fill:#000}
 .rq-own{color:#999;margin:-10px 0 30px}.rq-own button{color:#fff;font-weight:800;text-decoration:underline;margin-left:6px}
 .rq-e{color:#888;padding:40px 0;text-align:center}
-@media (max-width:860px){.rq-k{display:none}.rq-hero{height:auto;flex-wrap:wrap;padding:22px}.rq-hv b{font-size:44px}.rq-g{grid-template-columns:repeat(3,1fr);gap:12px 9px}}
-.nav-req{display:none!important}html.desktop .nav-req{display:flex!important}
+@media (max-width:860px){.rq-k{display:none}.rq-hero{height:auto;flex-wrap:wrap;padding:22px}.rq-hv b{font-size:44px}.rq-g{grid-template-columns:repeat(3,minmax(0,1fr));gap:12px 9px;align-items:start}.rq-c{min-width:0}}
+html:not(.desktop) #nav button[data-tab="flash"],html:not(.desktop) #nav button[data-tab="search"]{display:none!important}
 /* ---------- partout ---------- */
 .row-title{font-weight:900!important;letter-spacing:.2px}
 .row-title::before{content:"";display:inline-block;width:4px;height:.9em;background:#fff;border-radius:2px;margin-right:10px;vertical-align:-1px}
@@ -2179,7 +2209,7 @@ html.fb-on,html.fb-on body{overflow:hidden!important}
   <button data-tab="home" class="on" onclick="setTab('home')"><svg viewBox="0 0 24 24"><path d="M12 3 2 11h3v10h6v-6h2v6h6V11h3z"/></svg>Accueil</button>
   <button data-tab="cat" onclick="setTab('cat')"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg>Catalogue</button>
   <button data-tab="req" class="nav-req" onclick="setTab('req')"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2zm0-2a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm7 3h2v4h4v2h-4v4h-2v-4H7V9h4z"/></svg>Demandes</button>
-  <button data-tab="rand" class="nav-rand" onclick="randomTitle()"><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2zM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2z"/></svg>Aléatoire</button>
+  <button data-tab="rand" class="nav-rand" onclick="setTab('rand')"><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2zM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2z"/></svg>Aléatoire</button>
   <button data-tab="flash" onclick="setTab('flash')"><svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.9 3.9L9 12H6a7 7 0 1 1 2.05 4.95l-1.42 1.42A9 9 0 1 0 13 3zm-1 5v5l4.25 2.52.77-1.28-3.52-2.09V8z"/></svg>Flashback</button>
   <button data-tab="new" class="nav-new" onclick="setTab('new')"><svg viewBox="0 0 24 24"><path d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 14H3V5h18zM10 8v6l5-3z"/></svg>Nouveautés</button>
   <button data-tab="search" onclick="setTab('search')"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>Recherche</button>
@@ -3111,6 +3141,7 @@ function render(){
     else if (tab === 'new') m.innerHTML = newPage();
     else if (tab === 'cat') m.innerHTML = catPage();
     else if (tab === 'req') { m.innerHTML = reqPage(); reqLoad(); }
+    else if (tab === 'rand') { m.innerHTML = randPage(); }
     else if (tab === 'flash') { m.innerHTML = '<div class="page-top"></div>'; setTimeout(function(){ if (tab === 'flash' && !$('fbx')) fbOpen(FB_Y); }, 0); }
     else if (tab === 'search') { m.innerHTML = searchPage(); doSearch(); }
     else if (tab === 'me') m.innerHTML = mePage();
@@ -3335,6 +3366,43 @@ function hdrSearch(v){
   if (tab !== 'search') { setTab('search'); setTimeout(function(){ var i = $('hsq'); if (i) { i.focus(); try { i.setSelectionRange(i.value.length, i.value.length); } catch(e) {} } }, 30); }
   var q = $('q'); if (q) { q.value = query; try { q.dispatchEvent(new Event('input', {bubbles: true})); } catch(e) {} } else render();
 }
+/* ---------- Aléatoire (façon HeiwaStream) : un grand titre tiré au sort, trois idées pour ce soir,
+   puis des films, des séries et des animés au hasard. « Autre chose » retire tout. */
+var RND = null;
+function rndShuffle(l){ l = l.slice(); for (var i = l.length - 1; i > 0; i--) { var j = Math.floor(Math.random() * (i + 1)), t = l[i]; l[i] = l[j]; l[j] = t; } return l; }
+function rndRoll(){
+  var all = avail(S.items).filter(function(i){ return (i.type === 'film' || i.type === 'serie') && !i.kind; });
+  var sh = rndShuffle(all), used = {};
+  function take(f, n){ var o = []; sh.forEach(function(i){ if (o.length < n && !used[i.id] && f(i)) { o.push(i); used[i.id] = 1; } }); return o; }
+  var hero = take(function(){ return true; }, 1)[0];
+  var ideas = take(function(){ return true; }, 3);
+  var G = {}; all.forEach(function(i){ genresOf(i).forEach(function(g){ G[g] = (G[g] || 0) + 1; }); });
+  var gs = rndShuffle(Object.keys(G).filter(function(g){ return G[g] >= 4; })).slice(0, 2);
+  RND = {hero: hero, ideas: ideas,
+    films: take(function(i){ return i.type === 'film' && !isAnime(i); }, 14),
+    series: take(function(i){ return i.type === 'serie' && !isAnime(i); }, 14),
+    animes: take(function(i){ return isAnime(i); }, 14),
+    genres: gs.map(function(g){ return [g, rndShuffle(all.filter(function(i){ return genresOf(i).indexOf(g) >= 0; })).slice(0, 14)]; })};
+}
+function rndAgain(){ rndRoll(); var m = $('main'); if (m && tab === 'rand') { m.innerHTML = randPage(true); window.scrollTo(0, 0); } }
+function randPage(keep){
+  if (!RND || !keep) rndRoll();
+  var it = RND.hero;
+  if (!it) return '<div class="page-top"></div>' + emptyBox(IC.play, 'Rien à tirer au sort', 'Ajoute des films et des séries dans FLIXORA Server.');
+  var r = resumeOf(it), g = genresOf(it).slice(0, 2), d = ''; try { d = duration(it); } catch(e) {}
+  var desc = it.desc || ''; if (desc.length > 200) desc = desc.slice(0, 195).replace(/\s+\S*$/, '') + '…';
+  var h = '<div class="rnd-hero"><div class="rnd-bg">' + art(it.id, it.title) + '</div><div class="rnd-in"><div class="rnd-kick"><i></i>' + (it.type === 'serie' ? 'Série' : 'Film') + (it.year ? ' · ' + esc(it.year) : '') + '</div>' +
+    '<h1>' + esc(it.title) + '</h1><div class="rnd-meta">' + g.concat(d ? [d] : []).map(esc).join(' · ') + '</div>' + (desc ? '<p>' + esc(desc) + '</p>' : '') +
+    '<div class="rnd-btns"><button class="w" onclick="playV(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : 'Regarder') + '</button>' +
+    '<button onclick="openDetail(\'' + it.id + '\')">' + IC.info + 'Plus d\'infos</button><button onclick="rndAgain()">' + DICE + 'Autre chose</button></div></div></div>';
+  if (RND.ideas.length) h += '<div class="row-title rnd-t">Trois idées pour ce soir</div><div class="rnd-ideas">' + RND.ideas.map(function(x){
+    return '<button class="rnd-idea" onclick="openDetail(\'' + x.id + '\')"><span class="rnd-ib">' + art(x.id, x.title) + '</span><span class="rnd-it"><small>' + (x.type === 'serie' ? 'Série' : 'Film') + (genresOf(x)[0] ? ' · ' + esc(genresOf(x)[0]) : '') + '</small><b>' + esc(x.title) + '</b></span></button>';
+  }).join('') + '</div>';
+  h += '<div class="rows rnd-rows">' + row('Des séries, au hasard', RND.series) + row('Des films, au hasard', RND.films) + row('Des animés, au hasard', RND.animes) +
+    RND.genres.map(function(x){ return row('Côté ' + x[0].toLowerCase(), x[1]); }).join('') + '</div>' +
+    '<div class="rnd-more"><button onclick="rndAgain()">' + DICE + 'Tout retirer au sort</button></div>';
+  return h;
+}
 function randomTitle(){
   var l = avail(S.items).filter(function(i){ return i.type === 'film' || i.type === 'serie'; });
   if (!l.length) return;
@@ -3408,10 +3476,15 @@ function reqPage(){
     '<div class="rq-k">' + [['', 'Tout'], ['films', 'Films'], ['series', 'Séries'], ['animes', 'Animés']].map(function(k){ return '<button data-k="' + k[0] + '" class="' + (RQ.k === k[0] ? 'on' : '') + '" onclick="reqKind(\'' + k[0] + '\')">' + k[1] + '</button>'; }).join('') + '</div></div>' +
     '<div id="reqMain">' + reqMainHtml() + '</div></div>';
 }
+function fbBanner(){
+  var d = new Date(), y = d.getMonth() === 0 ? d.getFullYear() - 1 : d.getMonth() === 11 && d.getDate() >= 1 ? d.getFullYear() : 0;
+  if (!y || !Object.keys(S.progress).length) return '';
+  return '<button class="fb-ban" onclick="setTab(\'flash\')"><span>⏪</span><b>Ton flashback ' + y + '</b><i>Voir</i></button>';
+}
 function homeRows(){
   var items = avail(S.items);
   var off = isOffline();
-  var h = off ? offlineCard() : linkCard();
+  var h = (off ? offlineCard() : linkCard()) + fbBanner();
   if (App.needsDiscordAccess && App.needsDiscordAccess()) h = '<div class="old-key"><b>Reconnecte-toi avec Discord</b><p>Ce téléphone utilise une ancienne clé, qui ne marche plus. Appuie ici pour retrouver tous les films et séries.</p>' +
     '<button class="btn white" onclick="App.discordConnect()">' + DISCORD_IC + ' Se connecter avec Discord</button></div>' + h;
   if (off) {
@@ -6476,7 +6549,7 @@ function libUpHtml(u){
 setInterval(function(){ if (tab === 'lib' && $('libUp') && App.uploadStatus) { try { $('libUp').innerHTML = libUpHtml(JSON.parse(App.uploadStatus())); } catch(e) {} } }, 1500);
 function libAdd(kind){ openSend(); send.kind = kind; refreshSheet(); if (kind === 'film') setTimeout(function(){ App.pickVideos(); }, 250); }
 
-var TAB_TITLE = {req: 'Demandes', cat: 'Catalogue', season: 'Collection', flash: 'Flashback', home: 'Accueil', new: 'Nouveautés', search: 'Recherche', me: 'Mon profil', series: 'Séries', films: 'Films', videos: 'Vidéos', lib: 'Mes films', genre: 'Catégories', dl: 'Téléchargements'};
+var TAB_TITLE = {req: 'Demandes', cat: 'Catalogue', season: 'Collection', flash: 'Flashback', rand: 'Au hasard', home: 'Accueil', new: 'Nouveautés', search: 'Recherche', me: 'Mon profil', series: 'Séries', films: 'Films', videos: 'Vidéos', lib: 'Mes films', genre: 'Catégories', dl: 'Téléchargements'};
 function setTab(t){
   clipsStop(); document.body.classList.toggle('on-clips', t === 'clips');
   document.body.classList.toggle('on-sub', t === 'dl' || t === 'season' || t === 'genre');
@@ -6487,7 +6560,7 @@ function setTab(t){
   [].forEach.call(document.querySelectorAll('nav button'), function(b){ b.classList.toggle('on', b.dataset.tab === navTab); });
   var hn = $('hdrName'); if (hn && !document.documentElement.classList.contains('desktop')) hn.textContent = TAB_TITLE[t] || 'FLIXORA';
   render(); window.scrollTo(0, 0); onScroll();
-  if (t === 'search') setTimeout(function(){ var q = $('q'); if (q && !query) q.focus(); }, 100);
+  if (t === 'search') setTimeout(function(){ var q = $('q'), hq = $('hsq'); if (q && q.offsetParent === null && hq) q = hq; if (q && !query) q.focus(); }, 100);
 }
 function onScroll(){
   var solid = (tab !== 'home' && tab !== 'me') || window.scrollY > 40;
