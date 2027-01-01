@@ -555,7 +555,7 @@ html.desktop .row-title{margin:26px 4% 10px;font-size:21px}
 html.desktop .slider{padding:0 4% 6px;gap:8px}
 html.desktop .tile,html.desktop .ct{flex:0 0 calc(92%/7);max-width:none}
 html.desktop .tile{transition:transform .25s}
-html.desktop .tile:hover{transform:scale(1.08);z-index:5}
+html.desktop .tile{transition:filter .2s,box-shadow .2s}html.desktop .tile:hover{filter:brightness(1.12);box-shadow:0 0 0 2px #ffffffcc}
 html.desktop .top{width:calc(92%/4.2);max-width:none}
 html.desktop .top .tile{flex:0 0 62%}
 html.desktop .top .num{font-size:170px}
@@ -2176,6 +2176,18 @@ html.desktop .psheet .pe{padding-top:90px}
   body.cat-open #nav{display:none!important}
   .cat-f .cat-clear{display:none}
 }
+/* « Reprendre » façon HeiwaStream : grandes cartes 16:9 */
+.ct2{flex:0 0 min(300px,72vw);scroll-snap-align:start;min-width:0}
+.ct2-img{position:relative;display:block;width:100%;aspect-ratio:16/9;border-radius:12px;overflow:hidden;background:#1a1a1a}
+.ct2-img img,.ct2-img .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.ct2-img:after{content:"";position:absolute;inset:0;background:linear-gradient(#0000 55%,#000a)}
+.ct2-left{position:absolute;left:10px;top:10px;z-index:2;background:#fff;color:#000;font-size:11.5px;font-weight:900;padding:4px 9px;border-radius:999px}
+.ct2-play{position:absolute;right:10px;bottom:14px;z-index:2;width:38px;height:38px;border-radius:50%;background:#fff;display:flex;align-items:center;justify-content:center}.ct2-play svg{width:18px;height:18px;fill:#000;margin-left:2px}
+.ct2-bar{position:absolute;left:10px;right:58px;bottom:12px;height:4px;border-radius:2px;background:#ffffff40;z-index:2;overflow:hidden}.ct2-bar i{display:block;height:100%;background:#fff}
+.ct2-t{display:flex;align-items:flex-start;gap:6px;padding:8px 2px 0}.ct2-t span{flex:1;min-width:0;cursor:pointer}.ct2-t b{display:block;font-size:14px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.ct2-t small{display:block;color:#999;font-size:12.5px}
+.ct2-t button{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#aaa}.ct2-t button svg{width:18px;height:18px;fill:currentColor}
+html.desktop .ct2{flex-basis:320px}
+html.desktop .ct2-img:hover{filter:brightness(1.1)}
 /* page Aléatoire */
 .rnd-hero{position:relative;min-height:min(78vh,720px);display:flex;align-items:flex-end;padding:0 4% 50px;overflow:hidden}
 .rnd-bg{position:absolute;inset:0}.rnd-bg img,.rnd-bg .ph{width:100%;height:100%;object-fit:cover;object-position:center 25%}
@@ -3064,10 +3076,14 @@ function contList(){
 }
 function contTile(c){
   var it = c.it, r = c.r;
-  return '<div class="ct"><button class="ct-img" onclick="playV(\'' + r.vid + '\')">' + art(it.id, it.title) +
-    '<span class="ct-play">' + IC.play + '</span><span class="pbar"><i style="width:' + Math.max(3, r.pct) + '%"></i></span></button>' +
-    '<div class="ct-bar"><button onclick="openDetail(\'' + it.id + '\')">' + IC.info + '</button>' +
-    '<span>' + (r.label || (it.kind === 'music' ? 'Musique' : it.kind === 'video' ? 'Vidéo' : it.type === 'film' ? 'Film' : '')) + leftTxt(r.vid) + '</span>' +
+  // grande carte façon HeiwaStream : image de l'épisode, « Plus que 1 h 44 », bouton lecture, barre de progression
+  var p = prog(r.vid), left = '';
+  if (p && p.d && p.p && !p.w) { var m = Math.max(1, Math.round((p.d - p.p) / 60000)); left = 'Plus que ' + (m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60 ? String(m % 60).padStart(2, '0') : '') : m + ' min'); }
+  var sub = r.label || (it.kind === 'music' ? 'Musique' : it.kind === 'video' ? 'Vidéo' : it.type === 'film' ? 'Film' : '');
+  return '<div class="ct2"><button class="ct2-img" onclick="playV(\'' + r.vid + '\')">' + art(r.vid, it.title, it.id) +
+    (left ? '<span class="ct2-left">' + left + '</span>' : '') + '<span class="ct2-play">' + IC.play + '</span>' +
+    '<span class="ct2-bar"><i style="width:' + Math.max(3, r.pct) + '%"></i></span></button>' +
+    '<div class="ct2-t"><span onclick="openDetail(\'' + it.id + '\')"><b>' + esc(it.title) + '</b><small>' + esc(sub) + '</small></span>' +
     '<button onclick="contMenu(\'' + it.id + '\')">' + IC.dots + '</button></div></div>';
 }
 function leftTxt(vid){
