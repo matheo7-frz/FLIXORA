@@ -6107,5 +6107,20 @@ setInterval(ntfCount, 5000); setTimeout(ntfCount, 1500);
   else if (NY - now < 48 * 3600 * 1000) setTimeout(function(){ go(); setInterval(badge, 3000); }, NY - now);
 })();
 </script>
+<script>
+/* pas de menu clic droit sur FLIXORA (sauf dans les cases où on écrit), pas de glisser des affiches,
+   et les raccourcis « Page source » / « Inspecter » sont bloqués */
+(function(){
+  function typing(t){ return t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable); }
+  document.addEventListener('contextmenu', function(e){ if (!typing(e.target)) e.preventDefault(); }, true);
+  document.addEventListener('dragstart', function(e){ if (e.target && (e.target.tagName === 'IMG' || e.target.tagName === 'VIDEO')) e.preventDefault(); }, true);
+  document.addEventListener('keydown', function(e){
+    var k = (e.key || '').toLowerCase();
+    if (e.key === 'F12' || (e.ctrlKey && e.shiftKey && (k === 'i' || k === 'j' || k === 'c')) || (e.ctrlKey && !e.shiftKey && (k === 'u' || k === 's'))) {
+      e.preventDefault(); e.stopPropagation();
+    }
+  }, true);
+})();
+</script>
 </body>
 </html>
