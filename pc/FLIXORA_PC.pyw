@@ -5167,6 +5167,10 @@ class Handler(BaseHTTPRequestHandler):
                     if len(rows) >= 8:
                         break
                 return self._send_json({"items": rows})
+            if path == "/api/requests":
+                return self._send_json({"items": self.app.requests_public(self._reviewer(query))})
+            if path == "/api/request/search":
+                return self._send_json({"items": self.app.request_search((query.get("q") or [""])[0], (query.get("k") or [""])[0])})
             if path == "/api/shop":
                 return self._send_json(shop_public((query.get("v") or [""])[0] if isinstance(query.get("v"), list) else query.get("v", ""),
                                                    urls=(query.get("u") or [""])[0] == "1"))
@@ -5389,6 +5393,28 @@ class Handler(BaseHTTPRequestHandler):
                 save_config(self.app.cfg)
                 self.app.event("Téléphone relais enregistré (%s) : ton PC pourra être rallumé à distance" % host)
             return self._send_json({"ok": True})
+        if path in ("/api/request", "/api/request/state", "/api/request/vote"):
+            q = urllib.parse.parse_qs(url.query)
+            if not self._authorized(q):
+                return self._send_json({"error": "code"}, 403)
+            n = int(self.headers.get("Content-Length") or 0)
+            try:
+                body = json.loads(self.rfile.read(min(n, 20000)).decode("utf-8") or "{}")
+            except ValueError:
+                body = {}
+            if path == "/api/request/state":
+                if not self._is_owner():
+                    return self._send_json({"error": "owner"}, 403)
+                ok = self.app.request_state(str(body.get("id") or ""), str(body.get("st") or ""))
+                return self._send_json({"ok": ok, "items": self.app.requests_public(self._reviewer(q))})
+            if path == "/api/request/vote":
+                ok = self.app.request_vote(str(body.get("id") or ""), self._reviewer(q))
+                return self._send_json({"ok": ok, "items": self.app.requests_public(self._reviewer(q))})
+            err = self.app.request_add(body.get("t"), body.get("n"), self._reviewer(q), self._reviewer_name(),
+                                       body.get("y"), body.get("k"), body.get("img"))
+            if err:
+                return self._send_json({"error": err}, 400)
+            return self._send_json({"ok": True, "items": self.app.requests_public(self._reviewer(q))})
         if path == "/api/review":
             q = urllib.parse.parse_qs(url.query)
             if not self._authorized(q):
@@ -9104,6 +9130,142 @@ class FlixoraServer:
                 self.mail_dm(em)
                 time.sleep(2)
 
+    # ---------------------------------------------------------------- Demandes de films (façon HeiwaStream)
+    def _requests(self):
+        return self.cfg.setdefault("requests", [])
+
+    _rq_cache = {}
+
+    def request_search(self, q, kind=""):
+        """cherche un film / une série / un animé sur Internet (Apple et TVmaze) pour la page Demandes"""
+        q = re.sub(r"\s+", " ", str(q or "")).strip()[:60]
+        if len(q) < 2:
+            return []
+        ck = (norm(q), kind)
+        hit = self._rq_cache.get(ck)
+        if hit and time.time() - hit[0] < 3600:
+            return hit[1]
+        op = self.library.online
+        out, seen = [], set()
+        now_y = time.gmtime().tm_year
+        if kind in ("", "films"):
+            try:
+                url = "https://itunes.apple.com/search?" + urllib.parse.urlencode(
+                    {"term": q, "media": "movie", "entity": "movie", "limit": 12, "country": "FR", "lang": "fr_fr"})
+                for r in op._json(url).get("results", []):
+                    t, y = r.get("trackName") or "", (r.get("releaseDate") or "")[:4]
+                    k = norm(t) + y
+                    if not t or k in seen:
+                        continue
+                    seen.add(k)
+                    out.append({"t": t, "y": y, "k": "film", "img": op._big_artwork(r.get("artworkUrl100")) or "",
+                                "st": "soon" if y and int(y) >= now_y else ""})
+            except Exception:
+                pass
+        if kind in ("", "series", "animes"):
+            try:
+                for r in op._json("https://api.tvmaze.com/search/shows?" + urllib.parse.urlencode({"q": q}))[:12]:
+                    sh = r.get("show") or {}
+                    t, y = sh.get("name") or "", (sh.get("premiered") or "")[:4]
+                    anime = sh.get("type") == "Animation" and (sh.get("language") == "Japanese")
+                    if kind == "animes" and not anime:
+                        continue
+                    k = norm(t) + y
+                    if not t or k in seen:
+                        continue
+                    seen.add(k)
+                    out.append({"t": t, "y": y, "k": "anime" if anime else "serie",
+                                "img": ((sh.get("image") or {}).get("original") or (sh.get("image") or {}).get("medium") or "").replace("http://", "https://"),
+                                "st": "soon" if sh.get("status") == "In Development" or not y else ""})
+            except Exception:
+                pass
+        self._rq_cache[ck] = (time.time(), out[:24])
+        return out[:24]
+
+    def request_vote(self, rid, who):
+        """« Moi aussi » : on s'ajoute (ou on se retire) de ceux qui attendent ce titre"""
+        for r in self._requests():
+            if r.get("id") == rid:
+                v = r.setdefault("votes", [r.get("who")] if r.get("who") else [])
+                if who in v:
+                    if who != r.get("who"):
+                        v.remove(who)
+                else:
+                    v.append(who)
+                save_config(self.cfg)
+                return True
+        return False
+
+    def request_add(self, title, note, who, name, year="", kind="", img=""):
+        t = re.sub(r"\s+", " ", str(title or "")).strip()[:90]
+        if len(t) < 2:
+            return "Écris le nom du film ou de la série."
+        if not who:
+            return "Compte inconnu."
+        reqs = self._requests()
+        y = re.sub(r"[^0-9]", "", str(year or ""))[:4]
+        for r in reqs:                                      # déjà demandé : on ajoute juste sa voix
+            if norm(r.get("t", "")) == norm(t) and (not y or not r.get("y") or r.get("y") == y) and r.get("st") == "wait":
+                self.request_vote(r["id"], who) if who not in (r.get("votes") or [r.get("who")]) else None
+                return None
+        if sum(1 for r in reqs if r.get("who") == who and r.get("st") == "wait") >= 10:
+            return "Tu as déjà 10 demandes en attente. Attends qu'elles soient traitées."
+        img = str(img or "")
+        if not img.startswith("https://") or len(img) > 400:
+            img = ""
+        rid = hashlib.sha1(("%s|%s|%s" % (who, t, time.time())).encode()).hexdigest()[:10]
+        reqs.insert(0, {"id": rid, "t": t, "n": re.sub(r"\s+", " ", str(note or "")).strip()[:200], "who": who, "votes": [who],
+                        "y": y, "k": kind if kind in ("film", "serie", "anime") else "", "img": img,
+                        "name": (name or "Invité")[:40], "at": int(time.time()), "st": "wait"})
+        del reqs[200:]
+        save_config(self.cfg)
+        self.event("🎬 Nouvelle demande : « %s » par %s" % (t, name or "un invité"))
+        try:
+            ch = self.bot.rest("POST", "/users/@me/channels", {"recipient_id": OWNER_DISCORD})
+            self.bot.rest("POST", "/channels/%s/messages" % ch["id"], {"embeds": [{
+                "color": 0xFFFFFF, "title": "🎬 Nouvelle demande sur FLIXORA",
+                "description": "**%s**%s\n\nDemandé par %s. Tu la gères dans FLIXORA Server → Invités → Demandes."
+                               % (t, ("\n« %s »" % reqs[0]["n"]) if reqs[0]["n"] else "", name or "un invité"),
+                "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())}]})
+        except Exception:
+            pass
+        return None
+
+    def request_state(self, rid, st):
+        if st not in ("ok", "no", "wait", "del"):
+            return False
+        reqs = self._requests()
+        for r in reqs:
+            if r.get("id") == rid:
+                if st == "del":
+                    reqs.remove(r)
+                else:
+                    r["st"] = st
+                save_config(self.cfg)
+                return True
+        return False
+
+    def requests_public(self, who=""):
+        """les demandes de tout le monde (sans les identifiants) ; un titre arrivé dans FLIXORA passe tout seul à « Ajouté »"""
+        try:
+            have = {norm(i.get("title", "")): i.get("id") for i in (self.library.local_items or [])}
+        except Exception:
+            have = {}
+        out, changed = [], False
+        for r in self._requests()[:100]:
+            iid = have.get(norm(r.get("t", "")))
+            if iid and r.get("st") == "wait":
+                r["st"] = "ok"
+                changed = True
+            votes = r.get("votes") or ([r["who"]] if r.get("who") else [])
+            out.append({"id": r["id"], "t": r["t"], "n": r.get("n", ""), "name": r.get("name", ""), "at": r.get("at", 0),
+                        "st": r.get("st", "wait"), "mine": bool(who) and r.get("who") == who, "item": iid or "",
+                        "y": r.get("y", ""), "k": r.get("k", ""), "img": r.get("img", ""), "v": len(votes),
+                        "me": bool(who) and who in votes})
+        if changed:
+            save_config(self.cfg)
+        return out
+
     def mail_dm(self, em):
         """message privé au propriétaire avec « Accepter / Refuser »"""
         accs = self.mail_accounts()
@@ -11058,6 +11220,41 @@ def run_gui():
         threading.Thread(target=run, daemon=True).start()
     button(rtop, "Actualiser", refresh_removed, side="right")
     root.after(4000, refresh_removed)
+
+    # ---------------------------------------------------------- demandes de films (page « Demandes » des invités)
+    b = section(p, "Demandes", "Les films et séries que tes invités te demandent (page « Demandes » sur le site, l'appli et le .exe). "
+                "Quand tu ajoutes le titre dans tes dossiers, la demande passe toute seule à « Ajouté ».")
+    rq_lb = tk.Listbox(b, height=7, bg=BG, fg=TXT, selectbackground=RED, selectforeground="black", relief="flat",
+                       highlightthickness=0, bd=0, font=(F, 10), activestyle="none", exportselection=False)
+    rq_lb.pack(fill="x", pady=(0, 8))
+    rq_rows = {"l": []}
+
+    def rq_fill():
+        try:
+            items = server.requests_public()
+        except Exception:
+            items = []
+        rq_rows["l"] = items
+        rq_lb.delete(0, "end")
+        lab = {"wait": "⏳ En attente", "ok": "✓ Ajouté", "no": "✕ Refusé"}
+        for r in items:
+            rq_lb.insert("end", "%s   ·   %s   ·   par %s%s" % (lab.get(r["st"], r["st"]), r["t"], r["name"] or "?", ("   —   « %s »" % r["n"]) if r["n"] else ""))
+        if not items:
+            rq_lb.insert("end", "Aucune demande pour l'instant.")
+
+    def rq_set(st):
+        sel = rq_lb.curselection()
+        if not sel or sel[0] >= len(rq_rows["l"]):
+            return
+        server.request_state(rq_rows["l"][sel[0]]["id"], st)
+        rq_fill()
+    rqb = tk.Frame(b, bg=PANEL)
+    rqb.pack(fill="x")
+    button(rqb, "C'est ajouté", lambda: rq_set("ok"), "primary")
+    button(rqb, "Refuser", lambda: rq_set("no"))
+    button(rqb, "Supprimer", lambda: rq_set("del"), "ghost")
+    button(rqb, "Actualiser", rq_fill, "ghost", side="right")
+    root.after(4500, rq_fill)
 
     # ---------------------------------------------------------- comptes e-mail (sans Discord)
     b = section(p, "Comptes avec un e-mail", "Ceux qui n'ont pas Discord créent un compte avec leur e-mail et un mot de passe "
