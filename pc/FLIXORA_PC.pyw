@@ -8748,9 +8748,19 @@ class DiscordBot:
         return h
 
     def _now_watching(self):
+        """« En ce moment sur FLIXORA » : supprimé pour de bon (math_0235 n'en veut pas).
+        On efface juste l'ancien message s'il est encore dans le salon, et on n'en envoie plus jamais."""
         b = self.cfg.setdefault("discord_bot", {})
-        if b.get("watching") is False or not self.channel_id():
-            return
+        mid, ch = b.get("watch_msg"), self.channel_id()
+        if mid and ch:
+            try:
+                self.rest("DELETE", "/channels/%s/messages/%s" % (ch, mid))
+            except Exception:
+                pass
+        if mid or b.get("watch_txt"):
+            b["watch_msg"], b["watch_txt"] = None, ""
+            save_config(self.cfg)
+        return
         lines = []
         for v in self.server.active_streams(90):
             who = v.get("who") or "Quelqu'un"
@@ -12557,14 +12567,6 @@ def run_gui():
         root.clipboard_append(server.bot.secret())
         log_queue.put(time.strftime("%H:%M:%S  ") + "Secret du bot copié : colle-le dans Vercel (FLIXORA_SECRET)")
     button(srow, "Copier", copy_secret, "ghost", padx=(8, 0))
-    watch_var = tk.BooleanVar(value=(server.cfg.get("discord_bot") or {}).get("watching") is not False)
-
-    def watch_toggle():
-        server.cfg.setdefault("discord_bot", {})["watching"] = bool(watch_var.get())
-        save_config(server.cfg)
-    tk.Checkbutton(b, text="Montrer dans le salon ce que les gens regardent en ce moment", variable=watch_var, command=watch_toggle,
-                   bg=PANEL, fg=TXT, selectcolor=BG, activebackground=PANEL, activeforeground=TXT, font=(F, 10), bd=0,
-                   highlightthickness=0).pack(anchor="w", pady=(6, 0))
     bot_state = kv(b, "État", text=server.bot.state if getattr(server, "bot", None) else "Arrêté")
     rowb = tk.Frame(b, bg=PANEL)
     rowb.pack(fill="x", pady=(10, 0))
