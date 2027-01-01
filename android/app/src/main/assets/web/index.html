@@ -961,7 +961,7 @@ body.on-clips header,body.on-clips .chips,body.on-clips #glow{display:none!impor
 .clip-act .clip-pp{width:72px;height:72px;overflow:hidden;border:2px solid #fff;padding:0}
 .clip-act .clip-pp img,.clip-act .clip-pp .ph{width:100%;height:100%;object-fit:cover}
 html:not(.desktop) nav .nav-new{display:none}
-html.desktop #nav button[data-tab="clips"]{display:none}
+
 /* ---- recherche façon Netflix */
 html:not(.desktop) .sres{background:none;padding:6px 16px 6px 0;margin:0 0 10px 14px;gap:16px}
 html:not(.desktop) .sres .th{width:150px;height:84px;border-radius:6px;overflow:hidden;flex:0 0 auto}
@@ -1817,7 +1817,7 @@ html.desktop #hdr .name{font-size:24px!important;letter-spacing:.5px!important;f
 html.desktop #nav button{color:#b3b3b3!important;background:none!important;font-weight:600;padding:8px 13px!important;font-size:15.5px!important}
 html.desktop #nav button:hover{color:#fff!important}
 html.desktop #nav button.on{color:#fff!important;font-weight:900!important;background:none!important;box-shadow:inset 0 -2px 0 #fff;border-radius:0!important}
-html.desktop #nav button[data-tab="clips"]{display:flex!important}
+
 html.desktop #nav{left:calc(4% + 200px)!important;right:auto!important;width:auto!important}
 /* Nouveautés sur FLIXORA 2.0 : grandes cartes bande-annonce */
 .nv-row{gap:12px!important;scroll-snap-type:x mandatory;padding-bottom:6px}
@@ -2003,6 +2003,27 @@ html.desktop .dsheet .ep-grid .ep .th img{width:100%;height:100%;object-fit:cove
 html.desktop .dsheet .ep-grid .ep .th:hover{outline:2px solid #fff}
 html.desktop .dsheet .ep-grid .ep .tx{padding:10px 2px 0}
 html.desktop .dsheet .ep-grid .ep .tx b{font-size:14.5px}
+/* page Flashback */
+.fbp{padding:10px 4% 120px}
+.fb-hero{position:relative;min-height:330px;border-radius:22px;overflow:hidden;background:#0d0d0d;border:1px solid #ffffff14;display:flex;align-items:flex-end;margin-bottom:16px}
+.fb-bg{position:absolute;inset:-40px}.fb-bg img{width:100%;height:100%;object-fit:cover;filter:grayscale(1) blur(16px) brightness(.35)}
+.fb-hero:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#000e,#0006)}
+.fb-in{position:relative;z-index:1;padding:32px 36px;width:100%}
+.fb-in small{font-weight:900;letter-spacing:4px;font-size:13px;color:#aaa}
+.fb-in h2{font-size:clamp(64px,10vw,140px);font-weight:900;line-height:.9;margin:6px 0 4px;letter-spacing:-3px}
+.fb-in p{color:#ccc;font-size:16px;margin:0 0 22px}
+.fb-n{display:flex;flex-wrap:wrap;gap:12px 38px}.fb-n b{display:block;font-size:40px;font-weight:900;line-height:1}.fb-n span{color:#aaa;font-size:13px}
+.fb-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:14px;margin-bottom:34px}
+.fb-c{background:#111;border:1px solid #ffffff14;border-radius:16px;padding:18px 20px;cursor:pointer}
+.fb-c small{display:block;color:#888;font-weight:800;font-size:12px;text-transform:uppercase;letter-spacing:1px}.fb-c b{display:block;font-size:22px;font-weight:900;margin:6px 0 2px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.fb-c span{color:#aaa;font-size:13.5px}
+.fb-top{display:flex;gap:6px;overflow-x:auto;padding-bottom:10px;margin-bottom:30px;scrollbar-width:none}
+.fb-t{position:relative;flex:0 0 190px;height:210px;display:flex;align-items:flex-end;cursor:pointer}
+.fb-t em{font-style:normal;font-weight:900;font-size:170px;line-height:.78;color:#000;-webkit-text-stroke:3px #fff;letter-spacing:-12px;margin-right:-22px;z-index:0}
+.fb-t span{position:relative;z-index:1;width:120px;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:#161616;flex:0 0 120px}.fb-t span img{width:100%;height:100%;object-fit:cover}
+.fb-row{display:flex;gap:12px;overflow-x:auto;padding-bottom:8px;margin-bottom:30px;scrollbar-width:none}
+.fb-p{flex:0 0 150px;cursor:pointer}.fb-p span{display:block;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:#161616}.fb-p span img{width:100%;height:100%;object-fit:cover}
+.fb-p b{display:block;font-size:13.5px;margin-top:7px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fb-p small{color:#888;font-size:12px}
+@media (max-width:860px){.fb-in{padding:22px}.fb-n b{font-size:30px}.fb-t{flex-basis:150px;height:170px}.fb-t em{font-size:130px}.fb-t span{width:96px;flex-basis:96px}.fb-p{flex-basis:112px}}
 /* page Demandes (façon HeiwaStream) */
 .rqp{padding:10px 4% 120px}
 .rq-bar{display:flex;align-items:center;gap:10px;height:54px;padding:0 8px 0 18px;border:1px solid #ffffff24;border-radius:999px;background:#0c0c0c;margin-bottom:26px}
@@ -2084,7 +2105,7 @@ html.desktop .dsheet .ep-grid .ep .tx b{font-size:14.5px}
   <button data-tab="cat" onclick="setTab('cat')"><svg viewBox="0 0 24 24"><path d="M4 4h7v7H4zm9 0h7v7h-7zM4 13h7v7H4zm9 0h7v7h-7z"/></svg>Catalogue</button>
   <button data-tab="req" class="nav-req" onclick="setTab('req')"><svg viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2zm0-2a2 2 0 0 0-2 2v18l4-4h14a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2zm7 3h2v4h4v2h-4v4h-2v-4H7V9h4z"/></svg>Demandes</button>
   <button data-tab="rand" class="nav-rand" onclick="randomTitle()"><svg viewBox="0 0 24 24"><path d="M10.6 9.2 5.4 4 4 5.4l5.2 5.2zM14.5 4l2 2L4 18.6 5.4 20 18 7.5l2 2V4zm.3 9.4-1.4 1.4 3.1 3.1-2 2H20v-5.5l-2 2z"/></svg>Aléatoire</button>
-  <button data-tab="clips" onclick="setTab('clips')"><svg viewBox="0 0 24 24"><path d="M8 2h9a3 3 0 0 1 3 3v12a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zm0 2a1 1 0 0 0-1 1v12a1 1 0 0 0 1 1h9a1 1 0 0 0 1-1V5a1 1 0 0 0-1-1zm2.5 3.5 5 3.5-5 3.5zM3 6h1v13a2 2 0 0 0 2 2h10v1H6a3 3 0 0 1-3-3z"/></svg>Extraits</button>
+  <button data-tab="flash" onclick="setTab('flash')"><svg viewBox="0 0 24 24"><path d="M13 3a9 9 0 0 0-9 9H1l3.9 3.9L9 12H6a7 7 0 1 1 2.05 4.95l-1.42 1.42A9 9 0 1 0 13 3zm-1 5v5l4.25 2.52.77-1.28-3.52-2.09V8z"/></svg>Flashback</button>
   <button data-tab="new" class="nav-new" onclick="setTab('new')"><svg viewBox="0 0 24 24"><path d="M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 14H3V5h18zM10 8v6l5-3z"/></svg>Nouveautés</button>
   <button data-tab="search" onclick="setTab('search')"><svg viewBox="0 0 24 24"><path d="M15.5 14h-.79l-.28-.27A6.47 6.47 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z"/></svg>Recherche</button>
   <button data-tab="lib" id="navLib" style="display:none" onclick="setTab('lib')"><svg viewBox="0 0 24 24"><path d="M10 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-8zm3 12h-2v-3H8v-2h3V8h2v3h3v2h-3z"/></svg>Mes films</button>
@@ -3014,7 +3035,7 @@ function render(){
     else if (tab === 'new') m.innerHTML = newPage();
     else if (tab === 'cat') m.innerHTML = catPage();
     else if (tab === 'req') { m.innerHTML = reqPage(); reqLoad(); }
-    else if (tab === 'clips') { m.innerHTML = clipsPage(); clipsStart(); }
+    else if (tab === 'flash') { m.innerHTML = flashPage(); }
     else if (tab === 'search') { m.innerHTML = searchPage(); doSearch(); }
     else if (tab === 'me') m.innerHTML = mePage();
     else if (tab === 'lib') m.innerHTML = libPage();
@@ -3177,6 +3198,7 @@ function forYouRow(items){
 /* ===== CATALOGUE façon HeiwaStream : filtres à gauche (type, genres, année, historique), tout le catalogue à droite ===== */
 var CAT = {t: 'tout', g: [], y: 'tout', h: 'tout', sort: 'recent', open: false};
 function isAnime(it){
+  if (it.anime) return true;
   if (genresOf(it).some(function(g){ return /^anim[ée]$/i.test(g) || /^anime$/i.test(g); })) return true;
   return /anim[ée]s?\b|\banime\b/i.test(it.folder || it.path || '');
 }
@@ -5929,6 +5951,60 @@ function moodCard(next){
     '<button class="nw-btn" onclick="moodPick(MOOD.k)">' + DICE + 'Une autre idée</button></div></div></div>';
 }
 
+/* ---------- Flashback : ton année passée sur FLIXORA (façon bilan de fin d'année) + voyage dans le temps par décennie */
+function flashData(){
+  var now = new Date(), y = now.getFullYear();
+  function span(yy){ return [new Date(yy, 0, 1).getTime(), new Date(yy + 1, 0, 1).getTime()]; }
+  function collect(yy){
+    var r = span(yy), ms = 0, films = 0, eps = 0, per = {}, gc = {}, days = {}, nights = 0;
+    Object.keys(S.progress).forEach(function(id){ var p = S.progress[id] || {}; var t = (p.t || 0) > 1e12 ? p.t : (p.t || 0) * 1000;
+      if (t < r[0] || t >= r[1]) return;
+      var it = (p.s && findItem(p.s)) || findItem(id) || epOwner(id); if (!it) return;
+      var m = p.w ? (p.d || 0) : (p.p || 0); ms += m;
+      if (it.type === 'film') films++; else eps++;
+      per[it.id] = per[it.id] || {it: it, ms: 0, n: 0}; per[it.id].ms += m; per[it.id].n++;
+      var d = new Date(t); days[d.toDateString()] = 1; if (d.getHours() < 5) nights++;
+    });
+    var top = Object.keys(per).map(function(k){ return per[k]; }).sort(function(a, b){ return b.ms - a.ms || b.n - a.n; });
+    top.forEach(function(x){ genresOf(x.it).slice(0, 2).forEach(function(g){ gc[g] = (gc[g] || 0) + x.n; }); });
+    return {y: yy, ms: ms, films: films, eps: eps, top: top, days: Object.keys(days).length, nights: nights,
+      genres: Object.keys(gc).sort(function(a, b){ return gc[b] - gc[a]; }).slice(0, 3)};
+  }
+  var d = collect(now.getMonth() === 0 ? y - 1 : y);      // en janvier, c'est le flashback de l'année qui vient de finir
+  if (!d.top.length) { var o = collect(d.y === y ? y - 1 : y); if (o.top.length) d = o; }
+  return d;
+}
+function flashPage(){
+  var d = flashData(), h = '<div class="page-top"></div><div class="fbp">';
+  if (d.top.length) {
+    var hrs = Math.round(d.ms / 3600000), big = d.top[0].it;
+    h += '<div class="fb-hero">' + (big.img ? '<span class="fb-bg">' + art(big.id, big.title) + '</span>' : '') +
+      '<div class="fb-in"><small>FLASHBACK</small><h2>' + d.y + '</h2><p>Ton année sur FLIXORA</p>' +
+      '<div class="fb-n"><div><b>' + (hrs >= 1 ? hrs : Math.max(1, Math.round(d.ms / 60000))) + '</b><span>' + (hrs >= 1 ? 'heure' + (hrs > 1 ? 's' : '') : 'minutes') + ' regardées</span></div>' +
+      '<div><b>' + d.top.length + '</b><span>titres</span></div><div><b>' + d.films + '</b><span>films</span></div><div><b>' + d.eps + '</b><span>épisodes</span></div>' +
+      '<div><b>' + d.days + '</b><span>jours devant l\'écran</span></div></div></div></div>';
+    h += '<div class="fb-cards"><div class="fb-c" onclick="openDetail(\'' + big.id + '\')"><small>Ton titre n°1</small><b>' + esc(big.title) + '</b><span>' + (d.top[0].n > 1 ? d.top[0].n + ' fois lancé' : 'Ton coup de cœur') + '</span></div>' +
+      (d.genres.length ? '<div class="fb-c"><small>Tes genres</small><b>' + d.genres.map(esc).join(' · ') + '</b><span>Ce que tu as le plus regardé</span></div>' : '') +
+      '<div class="fb-c"><small>Couche-tard</small><b>' + d.nights + '</b><span>' + (d.nights ? 'lecture' + (d.nights > 1 ? 's' : '') + ' après minuit' : 'Jamais après minuit, bravo') + '</span></div></div>';
+    h += '<div class="rq-sh"><div class="rq-st2">Ton top ' + Math.min(10, d.top.length) + ' de ' + d.y + '</div></div><div class="fb-top">' + d.top.slice(0, 10).map(function(x, i){
+      return '<div class="fb-t" onclick="openDetail(\'' + x.it.id + '\')"><em>' + (i + 1) + '</em><span>' + art(x.it.id, x.it.title) + '</span></div>';
+    }).join('') + '</div>';
+  } else {
+    h += '<div class="fb-hero fb-empty"><div class="fb-in"><small>FLASHBACK</small><h2>' + d.y + '</h2><p>Regarde des films et des séries : ton flashback se remplira tout seul.</p></div></div>';
+  }
+  // voyage dans le temps : ta bibliothèque rangée par décennie
+  var dec = {};
+  avail(S.items).forEach(function(it){ if (it.kind) return; var yy = parseInt(it.year, 10); if (!yy) return;
+    var k = yy < 1980 ? 1970 : Math.floor(yy / 10) * 10; (dec[k] = dec[k] || []).push(it); });
+  Object.keys(dec).sort(function(a, b){ return b - a; }).forEach(function(k){
+    var l = dec[k].sort(function(a, b){ return (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0); });
+    var name = +k === 1970 ? 'Les classiques (avant 1980)' : 'Les années ' + (k >= 2000 ? k : String(k).slice(2));
+    h += '<div class="rq-sh"><div class="rq-st2">' + name + '</div><span>' + l.length + ' titre' + (l.length > 1 ? 's' : '') + '</span></div>' +
+      '<div class="fb-row">' + l.slice(0, 30).map(function(it){ return '<div class="fb-p" onclick="openDetail(\'' + it.id + '\')"><span>' + art(it.id, it.title) + '</span><b>' + esc(it.title) + '</b><small>' + esc(it.year) + '</small></div>'; }).join('') + '</div>';
+  });
+  return h + '</div>';
+}
+
 /* ---------- Ton année sur FLIXORA (bilan, dans Mon profil) ---------- */
 function yearBlock(){
   var y = new Date().getFullYear(), t0 = new Date(y, 0, 1).getTime();
@@ -6168,7 +6244,7 @@ function libUpHtml(u){
 setInterval(function(){ if (tab === 'lib' && $('libUp') && App.uploadStatus) { try { $('libUp').innerHTML = libUpHtml(JSON.parse(App.uploadStatus())); } catch(e) {} } }, 1500);
 function libAdd(kind){ openSend(); send.kind = kind; refreshSheet(); if (kind === 'film') setTimeout(function(){ App.pickVideos(); }, 250); }
 
-var TAB_TITLE = {req: 'Demandes', cat: 'Catalogue', season: 'Collection', clips: 'Extraits', home: 'Accueil', new: 'Nouveautés', search: 'Recherche', me: 'Mon profil', series: 'Séries', films: 'Films', videos: 'Vidéos', lib: 'Mes films', genre: 'Catégories', dl: 'Téléchargements'};
+var TAB_TITLE = {req: 'Demandes', cat: 'Catalogue', season: 'Collection', flash: 'Flashback', home: 'Accueil', new: 'Nouveautés', search: 'Recherche', me: 'Mon profil', series: 'Séries', films: 'Films', videos: 'Vidéos', lib: 'Mes films', genre: 'Catégories', dl: 'Téléchargements'};
 function setTab(t){
   clipsStop(); document.body.classList.toggle('on-clips', t === 'clips');
   document.body.classList.toggle('on-sub', t === 'dl' || t === 'season' || t === 'genre');

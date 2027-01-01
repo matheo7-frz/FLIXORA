@@ -3299,6 +3299,9 @@ class Library:
 
             FILM_DIRS = ("films", "film", "movies")
             SERIE_DIRS = ("séries", "series", "série", "serie", "séries tv")
+            # un dossier « Animés » : chaque dossier dedans est un animé (série ou film), jamais UNE grosse série
+            ANIME_DIRS = ("animés", "animes", "animé", "anime", "animes japonais", "animés japonais", "mangas", "manga")
+            anime_roots = []
 
             def videos_in(d):
                 vids = []
@@ -3372,6 +3375,11 @@ class Library:
                 if not os.path.isdir(p):
                     return
                 low = name.lower()
+                if hint in (None, "film", "serie") and low in ANIME_DIRS:
+                    anime_roots.append(os.path.abspath(p).rstrip("\\/") + os.sep)
+                    for child in sorted(os.listdir(p), key=natural_key):
+                        handle(os.path.join(p, child), child, "anime")
+                    return
                 if hint is None and low in FILM_DIRS + SERIE_DIRS:
                     sub = "film" if low in FILM_DIRS else "serie"
                     for child in sorted(os.listdir(p), key=natural_key):
@@ -3419,6 +3427,18 @@ class Library:
             for show, files in loose_series.items():
                 seasons = self._episodes_from_files(files, 1)
                 items.append(self._serie(show, seasons, None, "loose/" + show.lower()))
+
+            # tout ce qui est rangé dans un dossier « Animés » est marqué animé (page Catalogue → Animés)
+            if anime_roots:
+                for it in items:
+                    p = self.media.get(it["id"], "")
+                    if it["type"] == "serie":
+                        for ss in it.get("seasons") or []:
+                            if ss.get("episodes"):
+                                p = self.media.get(ss["episodes"][0]["id"], ""); break
+                    ap = os.path.abspath(p) if p and not str(p).startswith(("http://", "https://")) else ""
+                    if ap and any(ap.startswith(r) for r in anime_roots):
+                        it["anime"] = 1
 
             # le même film en plusieurs exemplaires (même titre exact et même année) : un seul dans l'appli.
             # Rien n'est JAMAIS déplacé ni supprimé : les autres exemplaires restent dans ton dossier.
