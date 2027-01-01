@@ -4754,7 +4754,7 @@ function settingsWideHtml(){
       setRow(FUN.deco !== false, 'Décoration Discord', 'Montrer ta décoration d\'avatar Discord autour de ta photo.', "FUN.deco=this.classList.toggle('on');saveFun();applyLook()") +
       setRow(!FUN.noFx, 'Effets animés', 'Effets de profil et styles de pseudo animés. Désactive si ton PC rame.', "FUN.noFx=!this.classList.toggle('on');saveFun();document.documentElement.classList.toggle('nofx',!!FUN.noFx)") + '</div>';
   } else if (SETP === 'lect') {
-    h += '<div class="sp-box">' + setRow(!!FUN.skipIntro, 'Passer le générique tout seul', 'Le générique du début est sauté automatiquement (quand il est repéré ou réglé dans FLIXORA Server).', "FUN.skipIntro=this.classList.toggle('on');saveFun()") +
+    h += '<div class="sp-box">' + setRow(!!FUN.skipIntro, 'Passer le générique tout seul', 'Le générique du début est sauté automatiquement, même pour les épisodes téléchargés sur le téléphone.', "FUN.skipIntro=this.classList.toggle('on');saveFun()") +
       setRow(FUN.autoNext !== false, 'Épisode suivant automatique', 'À la fin d\'un épisode, le suivant se lance tout seul après quelques secondes.', "FUN.autoNext=this.classList.toggle('on');saveFun()") + '</div>';
   } else if (SETP === 'aide') {
     h += '<div class="sp-box"><div class="sp-row"><span><b>Un souci, une idée ?</b><small>Écris à math_0235 sur Discord : c\'est lui qui s\'occupe de FLIXORA.</small></span></div>' +

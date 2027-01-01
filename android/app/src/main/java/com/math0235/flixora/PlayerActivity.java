@@ -230,11 +230,28 @@ public class PlayerActivity extends Activity {
         root.addView(box, nlp);
     }
 
+    boolean skipAutoDone = false;
+
+    /** réglages de Paramètres → Lecture (les mêmes que sur le site) */
+    boolean funOn(String k, boolean def) {
+        try { JSONObject f = new JSONObject(Store.prefs(this).getString("fun", "{}")); return f.has(k) ? f.optBoolean(k, def) : def; }
+        catch (Exception e) { return def; }
+    }
+
+    boolean online() {
+        try {
+            android.net.ConnectivityManager cm = (android.net.ConnectivityManager) getSystemService(CONNECTIVITY_SERVICE);
+            android.net.NetworkInfo ni = cm.getActiveNetworkInfo();
+            return ni != null && ni.isConnected();
+        } catch (Exception e) { return true; }
+    }
+
     void showNextCard() {
         if (nextShown || creditsChosen || nextEp == null || trailerMode) return;
         nextShown = true;
         nextCard.setVisibility(View.VISIBLE);
         nextFill.setScaleX(0f);
+        if (!funOn("autoNext", true)) return;             // « Épisode suivant automatique » coupé : on attend qu'on appuie
         nextFill.animate().scaleX(1f).setDuration(6000).setInterpolator(new android.view.animation.LinearInterpolator())
                 .withEndAction(new Runnable() { public void run() { if (nextShown && !creditsChosen) playNext(); } }).start();
     }
@@ -718,6 +735,13 @@ public class PlayerActivity extends Activity {
             setTitleLine(item.optString("title"), ep + "  " + entry.optString("title"));
         }
         nextEp = isFilm ? null : Store.nextEpisode(catalog, id);
+        // sans Internet (épisodes téléchargés) : l'épisode suivant doit être sur le téléphone, sinon on prend le prochain téléchargé
+        if (nextEp != null && !online() && Store.localMedia(this, nextEp) == null) {
+            JSONObject n = nextEp;
+            while (n != null && Store.localMedia(this, n) == null) n = Store.nextEpisode(catalog, n.optString("id"));
+            nextEp = n;
+        }
+        skipAutoDone = false;
         nextBtn.setVisibility(nextEp != null ? View.VISIBLE : View.GONE);
         epBtn.setVisibility(isFilm ? View.GONE : View.VISIBLE);
 
@@ -907,7 +931,13 @@ public class PlayerActivity extends Activity {
                     // série : « Passer l'intro » pendant le générique de début
                     JSONArray intro = entry == null || trailerMode ? null : entry.optJSONArray("intro");
                     if (intro != null && intro.length() == 2 && pos >= intro.optDouble(0) * 1000
-                            && pos < intro.optDouble(1) * 1000 - 1500 && !endShown) showSkip(intro.optDouble(1));
+                            && pos < intro.optDouble(1) * 1000 - 1500 && !endShown) {
+                        if (funOn("skipIntro", false) && !skipAutoDone) {     // réglage « Passer le générique tout seul »
+                            skipAutoDone = true;
+                            video.seekTo((int) (intro.optDouble(1) * 1000));
+                            toastHint("Générique passé");
+                        } else showSkip(intro.optDouble(1));
+                    }
                     else hideSkip();
                     // film : au générique de fin, « À regarder ensuite » comme Netflix
                     if (isFilmNow() && dur > 20 * 60000) {
@@ -1457,6 +1487,7 @@ public class PlayerActivity extends Activity {
         showControls(true);
         if (sleepEndEp) { sleepNow(); return; }
         if (isFilmNow()) { endDismissed = false; if (!endShown) showEndPanel(); return; }
+        if (nextEp != null && !funOn("autoNext", true)) { nextShown = false; showNextCard(); return; }   // on attend qu'on appuie
         if (nextEp != null) {
             countdownLeft = 6;
             countdown.setVisibility(View.VISIBLE);
