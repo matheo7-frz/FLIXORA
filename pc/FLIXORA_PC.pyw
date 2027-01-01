@@ -3493,10 +3493,49 @@ class Library:
         if not item.get("year") and inf.get("year"):
             item["year"] = inf["year"]
 
+    # ---- fichier déplacé (ex : rangé dans « Animés ») : il garde le même identifiant → la progression,
+    #      les téléchargements, « Ma liste » et les avis suivent, et il n'est pas annoncé comme nouveau
+    def _fps(self):
+        if getattr(self, "_fp", None) is None:
+            try:
+                with open(os.path.join(self.cache_dir, "empreintes.json"), encoding="utf-8") as f:
+                    d = json.load(f)
+                self._fp, self._own = d.get("fp") or {}, d.get("own") or {}
+            except Exception:
+                self._fp, self._own = {}, {}
+            self._fp_dirty = False
+        return self._fp
+
+    def _fps_save(self):
+        if getattr(self, "_fp_dirty", False):
+            try:
+                tmp = os.path.join(self.cache_dir, "empreintes.json.tmp")
+                with open(tmp, "w", encoding="utf-8") as f:
+                    json.dump({"fp": self._fp, "own": self._own}, f)
+                os.replace(tmp, os.path.join(self.cache_dir, "empreintes.json"))
+                self._fp_dirty = False
+            except Exception:
+                pass
+
     def _video_entry(self, prefix, path):
         st = os.stat(path)
         rel = self.rel(path).replace("\\", "/")
         vid = self.server.aliases.get(rel) or make_id(prefix, rel)
+        try:
+            fps = self._fps()
+            fp = os.path.basename(path).lower() + "|" + str(st.st_size)
+            old = fps.get(fp)
+            if old and old[1] != rel and old[0] != vid and rel not in self.server.aliases:
+                oldp = self._abs(old[1])
+                if not oldp or not os.path.exists(oldp):                 # l'ancien fichier n'existe plus : c'est un déplacement
+                    vid = old[0]
+                    self.server.aliases[rel] = vid
+                    self.server.save_aliases()
+            if not old or old[0] != vid or old[1] != rel:
+                fps[fp] = [vid, rel]
+                self._fp_dirty = True
+        except Exception:
+            pass
         self.media[vid] = path
         e = {"size": st.st_size, "ext": os.path.splitext(path)[1].lower().lstrip("."), "added": int(st.st_mtime)}
         up = getattr(self.server, "upscaler", None)
@@ -3610,8 +3649,32 @@ class Library:
             seasons.setdefault(s, []).append(ep)
         return seasons
 
+    def _abs(self, rel):
+        """chemin complet d'un fichier à partir de son chemin relatif (dossier principal ou dossier en plus)"""
+        try:
+            for tag, root in self.extra_roots():
+                if rel.startswith(tag + "/"):
+                    return os.path.join(root, rel[len(tag) + 1:])
+            if rel.startswith("+"):
+                return None
+            return os.path.join(self.folder, rel)
+        except Exception:
+            return None
+
     def _serie(self, name, seasons, img_path, key):
         sid = make_id("s", key)
+        try:                                                       # série déplacée : elle garde son identifiant
+            self._fps()
+            first = next((e["id"] for n in sorted(seasons) for e in seasons[n]), None)
+            if first:
+                prev = self._own.get(first)
+                if prev and prev != sid:
+                    sid = prev
+                elif not prev:
+                    self._own[first] = sid
+                    self._fp_dirty = True
+        except Exception:
+            pass
         title, year = clean_title(name)
         out_seasons = []
         added = 0
@@ -3870,6 +3933,7 @@ class Library:
             self.all_items = items
             items = [it for it in items if it.get("id") not in self.hidden()]
             self.local_items = items
+            self._fps_save()
             self.catalog = {"app": APP_NAME, "name": socket.gethostname(), "hosts": all_hosts(),
                             "wake": self._wake, "relay": self.server.cfg.get("relay", ""),
                             "tickets": self.server.cfg.get("tickets_cmd"),
@@ -9055,7 +9119,18 @@ class DiscordBot:
         except Exception as e:
             self.log("nouveautés à compléter (%s)" % str(e)[:80])
         # on attend que l'affiche et les infos soient trouvées sur Internet (30 min au plus)
+        # un titre déjà là (juste déplacé ou renommé de dossier, ex : rangé dans « Animés ») n'est jamais réannoncé
+        seen_t = set(b.get("seen_t") or [])
+        if not seen_t:
+            seen_t = set(norm(it.get("title", "")) for it in items if it.get("id") in seen)
+        moved = [it for it in items if it.get("id") not in seen and norm(it.get("title", "")) in seen_t]
+        for it in moved:
+            seen.add(it.get("id"))
         new = [it for it in items if it.get("id") not in seen and self._news_ready(it)][:5]
+        b["seen_t"] = sorted(seen_t | set(norm(it.get("title", "")) for it in new))
+        if moved and not new:
+            b["seen"] = list(seen & set(now))
+            save_config(self.cfg)
         if not new:
             return
         for it in new:
