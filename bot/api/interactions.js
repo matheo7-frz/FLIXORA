@@ -23,29 +23,65 @@ function btn(label, id, style, emoji) {
 }
 const row = (...b) => ({ type: 1, components: b });
 
-const BANNER = 'https://flixora-bot-discord.vercel.app/banner.png';
-const isAnime = it => (it.genres || []).some(g => /anim/i.test(g));
+const BANNER = 'https://flixora-bot-discord.vercel.app/banner.png?v=3';
+const LOGO = 'https://flixora-bot-discord.vercel.app/icone.png';
+const SITE = 'https://flixora-bot-discord.vercel.app/';
+const isAnime = it => !!it.anime || (it.genres || []).some(g => /anim/i.test(g));
 const fmt = n => Number(n || 0).toLocaleString('fr-BE');
+const plural = (n, w) => fmt(n) + ' ' + w + (n > 1 && !/s$/.test(w) ? 's' : '');
 
+// le panneau du salon : façon page de manga (bannière encrée), les chiffres à jour, les derniers ajouts et le mieux noté
 function panel(items, loading) {
   const films = items.filter(i => i.type !== 'serie' && !isAnime(i));
   const series = items.filter(i => i.type === 'serie' && !isAnime(i));
   const anim = items.filter(isAnime);
   const ss = series.reduce((a, i) => a + (i.seasons || 0), 0), ep = series.reduce((a, i) => a + (i.episodes || 0), 0);
-  const desc = loading ? 'Clique 🔎 **Rechercher** ou 🎬 **Catalogue** pour voir les films et séries.' :
-    '🎬 **Catalogue Films**\nNotre catalogue contient actuellement **' + fmt(films.length) + '** films.\n' +
-    '📺 **Catalogue Séries**\nNotre catalogue contient actuellement **' + fmt(series.length) + '** séries, réparties sur **' + fmt(ss) + '** saisons, **' + fmt(ep) + '** épisodes !\n' +
-    '✨ **Catalogue Animés**\nNotre catalogue contient actuellement **' + fmt(anim.length) + '** animés.\n\n' +
-    '🔒 Accès privé : clique **Demander l\'accès** pour regarder sur ton téléphone ou ton PC.';
+  const fresh = items.slice().sort((a, b) => (b.added || 0) - (a.added || 0)).slice(0, 4);
+  const best = items.filter(i => (i.votes || 0) >= 2).sort((a, b) => (b.score || 0) - (a.score || 0) || (b.votes || 0) - (a.votes || 0))[0];
+  const e = {
+    author: { name: 'FLIXORA · le cinéma privé de math_0235', icon_url: LOGO },
+    color: D.RED, image: { url: BANNER }, thumbnail: { url: LOGO },
+    description: loading ? 'Le catalogue se charge… Clique 🔎 **Rechercher** ou 🎬 **Catalogue** dans 2 secondes.' :
+      'Films, séries et animés sur ton **téléphone**, ton **PC** et ta **télé**.\n' +
+      'Tu reprends partout là où tu t\'es arrêté. ' + fmt(items.length) + ' titres à regarder.',
+    fields: loading ? [] : [
+      { name: '🎬 Films', value: '**' + fmt(films.length) + '**', inline: true },
+      { name: '📺 Séries', value: '**' + fmt(series.length) + '**\n' + plural(ss, 'saison') + ' · ' + plural(ep, 'épisode'), inline: true },
+      { name: '✨ Animés', value: '**' + fmt(anim.length) + '**', inline: true }
+    ],
+    footer: { text: 'Accès privé, sur invitation · fait par math_0235' },
+    timestamp: new Date().toISOString()
+  };
+  if (!loading && fresh.length) e.fields.push({ name: '🆕 Derniers ajouts', value: fresh.map(i => '▸ **' + i.title + '**' + (i.year ? ' (' + i.year + ')' : '') + (i.type === 'serie' ? ' · série' : '')).join('\n') });
+  if (!loading && best) e.fields.push({ name: '⭐ Le mieux noté', value: '**' + best.title + '** · 👍 ' + best.score + ' % (' + plural(best.votes, 'avis') + ')' });
+  if (!loading) e.fields.push({ name: '🔒 Pour regarder', value: 'Clique **Demander l\'accès**. Une fois accepté, installe l\'appli avec le bouton **Guide**.' });
   return {
-    embeds: [{ title: 'FLIXORA', color: D.RED, description: desc, image: { url: BANNER }, footer: { text: 'Propulsé par FLIXORA · fait par math_0235' } }],
+    embeds: [e],
     components: [
-      row(btn('Rechercher', 'flx:search', 3, '🔎'), btn('Catalogue', 'flx:cat:0', 2, '🎬')),
-      row(btn('Pour toi', 'flx:foryou', 2, '💖'), btn('Guide', 'flx:guide', 2, '📁')),
-      row(btn('Mon profil', 'flx:profile', 2, '👥'), btn('Aléatoire', 'flx:random', 2, '🎲')),
-      row(btn('Faire une demande d\'ajout', 'flx:req', 1, '📝'), btn('Demander l\'accès', 'flx:acces', 4, '🔑'))
+      row(btn('Rechercher', 'flx:search', 3, '🔎'), btn('Catalogue', 'flx:cat:0', 2, '🎬'), btn('Aléatoire', 'flx:random', 2, '🎲')),
+      row(btn('Pour toi', 'flx:foryou', 2, '💖'), btn('Mon profil', 'flx:profile', 2, '👥'), btn('Guide', 'flx:guide', 2, '📁')),
+      row(btn('Faire une demande d\'ajout', 'flx:req', 1, '📝'), btn('Demander l\'accès', 'flx:acces', 4, '🔑'), { type: 2, style: 5, url: SITE, label: 'FLIXORA Web', emoji: { name: '🌐' } })
     ]
   };
+}
+
+// quand quelqu'un touche un bouton du panneau, on remet ses chiffres à jour (au plus une fois toutes les 10 minutes)
+const PANEL_SEEN = {};
+function refreshPanel(i) {
+  try {
+    const m = i.message, e = m && m.embeds && m.embeds[0];
+    if (!m || !e || !(e.title === 'FLIXORA' || (e.author && /^FLIXORA/.test(e.author.name || '')))) return;
+    if (m.flags && (m.flags & 64)) return;                    // pas les messages privés « visibles seulement par toi »
+    if (PANEL_SEEN[m.id] && Date.now() - PANEL_SEEN[m.id] < 600000) return;
+    PANEL_SEEN[m.id] = Date.now();
+    const job = (async () => {
+      const cat = await D.catalog();
+      if (cat.loading || !(cat.items || []).length) return;
+      const have = await ICONS.get(false, 1500);
+      await D.api('PATCH', '/channels/' + i.channel_id + '/messages/' + m.id, ICONS.skin(panel(cat.items, false), have));
+    })().catch(() => {});
+    if (waitUntil) waitUntil(job);
+  } catch (e) {}
 }
 
 // ---- Catalogue : tous les titres, 15 par page, avec ◀ ▶
@@ -420,6 +456,7 @@ async function handle(i, res) {
     }
     if (i.type === 3) {                                       // boutons
       const id = i.data.custom_id;
+      refreshPanel(i);                                        // le panneau se remet à jour tout seul (chiffres, derniers ajouts)
       if (id === 'flx:acces') return askAccess(res, i);
       if (id === 'flx:cont') return resume(res, i);
       if (id === 'flx:code') {

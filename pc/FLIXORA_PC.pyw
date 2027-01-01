@@ -8717,7 +8717,7 @@ class DiscordBot:
                           "desc": (it.get("desc") or "")[:300], "genres": (it.get("genres") or [])[:4],
                           "added": int(it.get("added") or it.get("mtime") or 0),
                           "seasons": len(ss), "episodes": sum(len(x.get("episodes") or []) for x in ss),
-                          "score": r.get("s") or 0, "votes": r.get("n") or 0})
+                          "score": r.get("s") or 0, "votes": r.get("n") or 0, "anime": 1 if it.get("anime") else 0})
         hosts = all_hosts() + ([PUBLIC_URL] if PUBLIC_URL else [])
         doc = {"name": socket.gethostname(), "hosts": hosts, "pc": PUBLIC_URL or "", "items": items}
         blob = json.dumps(doc, ensure_ascii=False, sort_keys=True).encode("utf-8")
