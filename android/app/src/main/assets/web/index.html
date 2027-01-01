@@ -1984,9 +1984,20 @@ if (window.DESKTOP && !window.App) (function(){
     if (body !== undefined) x.setRequestHeader('Content-Type', 'application/json');
     try { x.send(body === undefined ? null : JSON.stringify(body)); return JSON.parse(x.responseText || 'null'); } catch(e) { return null; }
   }
+  /* la même chose sans bloquer la page (la plupart des appels passent par ici) */
+  function reqA(method, url, body, cb){
+    var x = new XMLHttpRequest();
+    x.open(method, url, true);
+    x.setRequestHeader('X-Code', CODE);
+    if (DESKTOP.acc) { x.setRequestHeader('X-Account', DESKTOP.acc); x.setRequestHeader('X-Account-Name', encodeURIComponent(DESKTOP.who || 'PC')); x.setRequestHeader('X-Phone', 'PC Windows'); x.setRequestHeader('X-Device', 'PC'); }
+    if (body !== undefined) x.setRequestHeader('Content-Type', 'application/json');
+    x.onload = function(){ var r = null; try { r = JSON.parse(x.responseText || 'null'); } catch(e) {} if (cb) cb(r); };
+    x.onerror = x.ontimeout = function(){ if (cb) cb(null); };
+    try { x.send(body === undefined ? null : JSON.stringify(body)); } catch(e) { if (cb) cb(null); }
+  }
   var progress = req('GET', '/api/store/progress') || {};
   function imgUrl(id, v){ return '/img/' + id + '?c=' + encodeURIComponent(CODE) + '&v=' + encodeURIComponent(v); }
-  function saveProg(){ req('POST', '/api/store/progress', progress); }
+  function saveProg(){ reqA('POST', '/api/store/progress', progress); }
   window.App = {
     getState: function(){
       var cat = req('GET', '/api/catalog?fast=1') || {items: []};
@@ -2002,9 +2013,9 @@ if (window.DESKTOP && !window.App) (function(){
     apiAsync: function(path, body, cb){
       // boutique : sur le web, les images arrivent par lien (sinon la réponse est trop grosse pour le site)
       if (path.indexOf('/api/shop') === 0) path += (path.indexOf('?') < 0 ? '?' : '&') + 'u=1';
-      setTimeout(function(){ var r = req(body ? 'POST' : 'GET', path, body ? JSON.parse(body) : undefined);
+      reqA(body ? 'POST' : 'GET', path, body ? JSON.parse(body) : undefined, function(r){
         if (r && r.items && path.indexOf('/api/shop') === 0) r.items.forEach(function(x){ if (x.img && x.img.charAt(0) === '/') x.img += '&c=' + encodeURIComponent(CODE); });
-        if (window[cb]) window[cb](r); }, 0); },
+        if (window[cb]) window[cb](r); }); },
     sync: function(){ setTimeout(function(){ refreshAll(true); toast('Bibliothèque à jour'); }, 50); },
     stopSync: function(){}, download: function(){}, deleteLocal: function(){}, deleteAll: function(){},
     play: function(id){ WebPlayer.open(id); },
