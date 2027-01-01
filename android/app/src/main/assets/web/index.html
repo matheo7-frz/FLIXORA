@@ -1596,7 +1596,7 @@ html:not(.desktop) .d-blur{filter:brightness(.55)!important;width:10%!important;
 
 
 /* ===== grosse mise à jour graphique : Nouveautés, Recherche, Extraits, Profil ===== */
-.nw-head{padding:6px 16px 4px}html:not(.desktop) .nw-head h1{display:none}.nw-head h1{font-size:28px;font-weight:900;letter-spacing:-.5px}.nw-head p{color:#9a9a9a;font-size:13px;margin-top:2px}
+.nw-head{padding:6px 16px 4px}.nw-head h1{font-size:28px;font-weight:900;letter-spacing:-.5px}.nw-head p{color:#9a9a9a;font-size:13px;margin-top:2px}
 .nw-grp{font-size:13px;font-weight:800;letter-spacing:1.4px;text-transform:uppercase;color:#bbb;padding:22px 16px 10px;display:flex;align-items:center;gap:10px}
 .nw-grp::after{content:"";flex:1;height:1px;background:linear-gradient(90deg,#ffffff30,transparent)}
 .nw-grid{display:grid;grid-template-columns:1fr;gap:18px;padding:0 14px}
@@ -4046,8 +4046,8 @@ function doSearch(){
         return '<button class="sg2" onclick="setQuery(' + esc(JSON.stringify(g)) + ')" style="' + phColor(g) + '"><b>' + esc(g) + '</b>' +
           ex.map(function(it, k){ return '<img src="' + esc(S.imgs[it.id]) + '" style="--k:' + k + '" alt="">'; }).join('') + '</button>'; }).join('') + '</div>';
     var fresh = pool.slice().sort(function(a, b){ return (b.added || 0) - (a.added || 0); }).slice(0, 12);
-    if (fresh.length > 3) h += '<div class="srow-t">Ajoutés récemment</div><div class="s-rail">' + fresh.map(function(it, k){
-      return '<button class="s-rk" onclick="openDetail(\'' + it.id + '\')"><em>' + (k + 1) + '</em><span>' + art(it.id, it.title) + '</span></button>'; }).join('') + '</div>';
+    if (fresh.length > 3) h += '<div class="srow-t">Ajoutés récemment</div><div class="slider">' + fresh.map(function(it, k){
+      return tile(it); }).join('') + '</div>';
     h += '<div class="srow-t">' + (sKind === 'serie' ? 'Toutes les séries' : sKind === 'film' ? 'Tous les films' : 'Tout le catalogue') + ' <small>(' + pool.length + ')</small></div>' +
       '<div class="grid s-grid">' + (sSort ? applySort(pool) : sorted(pool)).map(function(it){ return tile(it); }).join('') + '</div>';
     box.innerHTML = h;
