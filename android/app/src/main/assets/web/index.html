@@ -2121,6 +2121,40 @@ html:not(.desktop) .dsheet .ep-grid .ep .th img{width:100%;height:100%;object-fi
 html:not(.desktop) .dsheet .ep-grid .ep .tx{padding:7px 0 0!important}
 html:not(.desktop) .dsheet .ep-grid .ep .tx b{font-size:13.5px}
 html:not(.desktop) .dsheet .ep-grid .ep .tx p,html:not(.desktop) .dsheet .ep-grid .ep .ep-d{display:none}
+/* menu du bas au téléphone façon HeiwaStream : 5 icônes réparties, pas de texte, celle choisie dans un rond clair */
+html:not(.desktop) #nav{left:14px!important;right:14px!important;transform:none!important;width:auto!important;max-width:none!important;justify-content:space-around!important;padding:7px 8px!important;border-radius:26px!important;background:rgba(18,18,18,.82)!important;backdrop-filter:blur(18px) saturate(1.4);-webkit-backdrop-filter:blur(18px) saturate(1.4);border:1px solid #ffffff1a!important}
+html:not(.desktop) #nav button,html:not(.desktop) #nav button.on{flex:0 0 52px!important;width:52px!important;min-width:52px!important;height:46px!important;padding:0!important;font-size:0!important;gap:0!important;justify-content:center!important;border-radius:16px!important}
+html:not(.desktop) #nav button.on{background:#ffffff24!important;color:#fff!important}
+html:not(.desktop) #nav button svg{width:23px!important;height:23px!important}
+html:not(.desktop) #nav button .navme,html:not(.desktop) #nav button .pp.navme{width:30px!important;height:30px!important;opacity:1!important;box-shadow:none!important}
+html:not(.desktop) #nav button.on .navme{box-shadow:0 0 0 2px #fff!important}
+/* Infos d'un titre (façon HeiwaStream) */
+.d-info{margin-top:34px;padding-top:6px;border-top:1px solid #ffffff14}
+.di-h{font-size:24px;font-weight:900;margin:18px 0 14px}
+.di{display:grid;grid-template-columns:1.1fr 1fr;gap:40px}
+.di-dir{color:#aaa;font-size:14.5px;margin:0 0 16px}.di-dir a{color:#fff;font-weight:700;text-decoration:underline;text-underline-offset:3px;cursor:pointer}
+.di-cast{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:18px 10px}
+.cast{display:flex;flex-direction:column;align-items:center;text-align:center;color:#fff;min-width:0;cursor:pointer}
+.cast-i{position:relative;width:78px;height:78px;border-radius:50%;overflow:hidden;background:#1c1c1c;border:1px solid #ffffff1c;transition:transform .2s;display:block}
+.cast-i img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}
+.cast-i i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-weight:900;font-size:22px;color:#555}
+.cast:hover .cast-i{transform:scale(1.06)}
+.cast b{display:block;font-size:13px;font-weight:800;margin-top:8px;max-width:100%;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.cast small{display:block;font-size:11.5px;color:#999;margin-top:2px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cast.sk .cast-i{animation:skp 1.2s ease-in-out infinite}.cast.sk b{width:60px;height:10px;border-radius:5px;background:#1c1c1c}.cast.sk small{width:40px;height:8px;border-radius:4px;background:#161616}
+@keyframes skp{50%{opacity:.5}}
+.di-desc{color:#ddd;font-size:14.5px;line-height:1.6;margin:0 0 14px}
+.di-kv{display:flex;justify-content:space-between;gap:16px;padding:12px 0;border-bottom:1px solid #ffffff10;font-size:14px}.di-kv span{color:#999}.di-kv b{font-weight:700;text-align:right}
+@media (max-width:860px){.di{grid-template-columns:minmax(0,1fr);gap:22px}.di-kv b{min-width:0;overflow-wrap:anywhere}.di-cast{display:flex;overflow-x:auto;gap:12px;scrollbar-width:none;padding-bottom:4px}.di-cast .cast{flex:0 0 86px}.cast-i{width:70px;height:70px}}
+/* page d'une personne */
+.pe{padding:60px 4% 60px;max-width:1200px;margin:0 auto}
+.pe-top{display:flex;align-items:center;gap:26px;margin-bottom:30px}
+.pe-img{position:relative;flex:0 0 150px;height:150px;border-radius:50%;overflow:hidden;background:#1c1c1c;border:1px solid #ffffff22}
+.pe-img img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:1}.pe-img i{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:54px;font-weight:900;color:#444}
+.pe-top h2{font-size:clamp(28px,4vw,48px);font-weight:900;margin:0}.pe-top small{color:#999;font-size:14px}.pe-top p{color:#ccc;font-size:14.5px;line-height:1.55;margin:10px 0 0;max-width:720px}
+.pe-face{pointer-events:none}.pe-face .cast-i{width:120px;height:120px}
+html.desktop .psheet .pe{padding-top:90px}
+@media (max-width:860px){.pe{padding:64px 5% 110px}.pe-top{flex-direction:column;text-align:center;gap:14px}.pe-img{flex-basis:auto;width:120px;height:120px}}
 /* page Aléatoire */
 .rnd-hero{position:relative;min-height:min(78vh,720px);display:flex;align-items:flex-end;padding:0 4% 50px;overflow:hidden}
 .rnd-bg{position:absolute;inset:0}.rnd-bg img,.rnd-bg .ph{width:100%;height:100%;object-fit:cover;object-position:center 25%}
@@ -4241,9 +4275,86 @@ function detailHtml(id){
     else if (cur === 'sim') h += '<div class="grid" style="padding:12px 0">' + sim.map(function(o){ return tile(o); }).join('') + '</div>';
     else if (cur === 'avis') h += reviewsHtml(it);
   }
+  h += '<div class="d-info" id="dInfo" data-id="' + esc(it.id) + '">' + infoHtml(it) + '</div>';
+  setTimeout(function(){ creditsLoad(it.id); }, 30);
   return h + '</div>';
 }
 var dTab = {};
+/* ---------- Infos (façon HeiwaStream) : réalisation, acteurs et voix avec leur photo, pays, studio… */
+var CRED = {}, PERS = {};
+var PAYS_FR = {'United States': 'États-Unis', 'United Kingdom': 'Royaume-Uni', Japan: 'Japon', France: 'France', Canada: 'Canada', Germany: 'Allemagne', Spain: 'Espagne', Italy: 'Italie', 'Korea, Republic of': 'Corée du Sud', 'South Korea': 'Corée du Sud', Belgium: 'Belgique', Switzerland: 'Suisse', Australia: 'Australie', China: 'Chine', India: 'Inde', Mexico: 'Mexique', Brazil: 'Brésil', Sweden: 'Suède', Denmark: 'Danemark', Norway: 'Norvège', Netherlands: 'Pays-Bas', Ireland: 'Irlande', Turkey: 'Turquie', Poland: 'Pologne', Argentina: 'Argentine', 'New Zealand': 'Nouvelle-Zélande'};
+var LANG_FR = {English: 'Anglais', Japanese: 'Japonais', French: 'Français', Spanish: 'Espagnol', Korean: 'Coréen', German: 'Allemand', Italian: 'Italien', Chinese: 'Chinois', Portuguese: 'Portugais', Hindi: 'Hindi', Turkish: 'Turc', Dutch: 'Néerlandais', Swedish: 'Suédois', Danish: 'Danois', Norwegian: 'Norvégien', Russian: 'Russe', Arabic: 'Arabe', Polish: 'Polonais', Thai: 'Thaï', EN: 'Anglais', FR: 'Français', JA: 'Japonais', ES: 'Espagnol', KO: 'Coréen', DE: 'Allemand', IT: 'Italien', ZH: 'Chinois', PT: 'Portugais'};
+function creditsLoad(id, n){
+  if (CRED[id] || !App.apiAsync) return;
+  window['onCred_' + id.replace(/\W/g, '_')] = function(r){
+    if (r && r.c) { CRED[id] = r.c; var b = $('dInfo'); if (b && b.getAttribute('data-id') === id) b.innerHTML = infoHtml(findItem(id)); }
+    else if (r && r.wait && (n || 0) < 12) setTimeout(function(){ creditsLoad(id, (n || 0) + 1); }, 1500);
+    else { CRED[id] = {}; var b2 = $('dInfo'); if (b2 && b2.getAttribute('data-id') === id) b2.innerHTML = infoHtml(findItem(id)); }
+  };
+  try { App.apiAsync('/api/credits/' + encodeURIComponent(id), '', 'onCred_' + id.replace(/\W/g, '_')); } catch(e) {}
+}
+function faceHtml(c, cls){
+  var ini = esc((c.n || '?').split(/\s+/).map(function(w){ return w.charAt(0); }).join('').slice(0, 2).toUpperCase());
+  return '<button class="' + (cls || 'cast') + '" onclick="openPerson(\'' + esc(c.p) + '\',\'' + esc(c.n).replace(/'/g, "\\'") + '\')"><span class="cast-i">' +
+    (c.img ? '<img src="' + esc(c.img) + '" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '<i>' + ini + '</i></span>' +
+    '<b>' + esc(c.n) + '</b>' + (c.c ? '<small>' + esc(c.c) + '</small>' : '') + '</button>';
+}
+function infoHtml(it){
+  if (!it) return '';
+  var c = CRED[it.id], d = ''; try { d = duration(it); } catch(e) {}
+  var kv = [];
+  if (it.year) kv.push(['Sortie', it.year]);
+  if (d && it.type !== 'serie') kv.push(['Durée', d]);
+  if (it.type === 'serie' && (it.seasons || []).length) kv.push(['Saisons', it.seasons.length + ' saison' + (it.seasons.length > 1 ? 's' : '') + ' · ' + videosOf(it).length + ' épisodes']);
+  if (genresOf(it).length) kv.push(['Genres', genresOf(it).join(', ')]);
+  if (it.rating) kv.push(['Public', it.rating]);
+  if (c) {
+    if (c.orig) kv.push(['Titre original', c.orig]);
+    if ((c.country || []).length) kv.push(['Pays', c.country.map(function(x){ return PAYS_FR[x] || x; }).join(', ')]);
+    if ((c.studio || []).length) kv.push([it.type === 'serie' ? 'Chaîne / studio' : 'Studio', c.studio.join(', ')]);
+    if (c.lang) kv.push(['Langue d\'origine', LANG_FR[c.lang] || c.lang]);
+    if (c.status) kv.push(['Statut', c.status]);
+  }
+  var left = '';
+  if (c && (c.dir || []).length) left += '<p class="di-dir">' + esc(c.dirl || 'Réalisation') + ' : ' + c.dir.map(function(x){ return '<a onclick="openPerson(\'' + esc(x.p) + '\',\'' + esc(x.n).replace(/'/g, "\\'") + '\')">' + esc(x.n) + '</a>'; }).join(', ') + '</p>';
+  if (c && (c.cast || []).length) left += '<div class="di-cast">' + c.cast.map(function(x){ return faceHtml(x); }).join('') + '</div>';
+  else if (!c) left += '<div class="di-cast di-load">' + [0,1,2,3,4,5].map(function(){ return '<span class="cast sk"><span class="cast-i"></span><b></b><small></small></span>'; }).join('') + '</div>';
+  return '<h3 class="di-h">Infos</h3><div class="di"><div class="di-l">' + left + '</div><div class="di-r">' + (it.desc ? '<p class="di-desc">' + esc(it.desc) + '</p>' : '') +
+    kv.map(function(x){ return '<div class="di-kv"><span>' + esc(x[0]) + '</span><b>' + esc(String(x[1])) + '</b></div>'; }).join('') + '</div></div>';
+}
+function openPerson(pid, name){ if (!pid) return; pushSheet({type: 'person', pid: pid, n: name}); personLoad(pid); }
+function personLoad(pid, n){
+  if (PERS[pid] || !App.apiAsync) return;
+  var cb = 'onPers_' + pid.replace(/\W/g, '_');
+  window[cb] = function(r){
+    if (r && r.p) { PERS[pid] = r.p; var t = sheetStack[sheetStack.length - 1]; if (t && t.type === 'person' && t.pid === pid) drawSheet(); }
+    else if (r && r.wait && (n || 0) < 14) setTimeout(function(){ personLoad(pid, (n || 0) + 1); }, 1500);
+  };
+  try { App.apiAsync('/api/person/' + encodeURIComponent(pid), '', cb); } catch(e) {}
+}
+function personAsk(i){
+  var t = sheetStack[sheetStack.length - 1], p = t && PERS[t.pid], x = p && p.known[i]; if (!x) return;
+  window.onPersReq = function(r){ if (!r || r.error) toast((r && r.error) || 'Demande impossible'); else { toast('Demande envoyée à math_0235 ✓'); REQS = r.items || REQS; drawSheet(); } };
+  try { App.apiAsync('/api/request', JSON.stringify({t: x.t, y: x.y, k: x.k, img: x.img}), 'onPersReq'); } catch(e) {}
+}
+function personHtml(s){
+  var p = PERS[s.pid], h = '<button class="close" onclick="goBack()">' + IC.close + '</button><div class="pe">';
+  if (!p) return h + '<div class="pe-top">' + faceHtml({n: s.n, p: ''}, 'pe-face') + '</div><div class="rq-e">Chargement…</div></div>';
+  var lib = {}; avail(S.items).forEach(function(it){ lib[String(it.title).toLowerCase().replace(/[^a-z0-9]/g, '')] = it; });
+  var asked = {}; (REQS || []).forEach(function(r){ asked[String(r.t).toLowerCase()] = r; });
+  var onF = [], other = [];
+  (p.known || []).forEach(function(x, i){ var it = lib[String(x.t).toLowerCase().replace(/[^a-z0-9]/g, '')]; if (it) onF.push({x: x, it: it}); else other.push({x: x, i: i}); });
+  h += '<div class="pe-top"><span class="pe-img">' + (p.img ? '<img src="' + esc(p.img) + '" alt="" referrerpolicy="no-referrer" onerror="this.remove()">' : '') + '<i>' + esc((p.n || s.n || '?').charAt(0)) + '</i></span>' +
+    '<div><h2>' + esc(p.n || s.n) + '</h2><small>' + [p.born ? 'Né(e) en ' + p.born : '', p.from].filter(Boolean).map(esc).join(' · ') + '</small>' + (p.bio ? '<p>' + esc(p.bio) + '</p>' : '') + '</div></div>';
+  if (onF.length) h += '<div class="rq-sh"><div class="rq-st2">Sur FLIXORA</div><span>' + onF.length + '</span></div><div class="rq-g">' + onF.map(function(o){
+    return '<div class="rq-c" onclick="openDetail(\'' + o.it.id + '\')" style="cursor:pointer">' + '<span class="rq-p">' + art(o.it.id, o.it.title) + '</span><div class="rq-ct"><b>' + esc(o.it.title) + '</b><small>' + esc(o.x.c || o.x.y || '') + '</small></div></div>'; }).join('') + '</div>';
+  if (other.length) h += '<div class="rq-sh"><div class="rq-st2">Ses autres films et séries</div><span>Pas encore sur FLIXORA</span></div><div class="rq-g">' + other.map(function(o){
+    var x = o.x, a = asked[String(x.t).toLowerCase()];
+    return '<div class="rq-c">' + reqPoster({t: x.t, img: x.img}, 'rq-p') + '<div class="rq-ct"><b>' + esc(x.t) + '</b><small>' + [x.k === 'serie' ? 'Série' : 'Film', x.y, x.c].filter(Boolean).map(esc).join(' · ') + '</small></div>' +
+      (a ? '<button class="rq-b on" disabled>' + IC.ok + 'Demandé</button>' : '<button class="rq-b" onclick="personAsk(' + o.i + ')">+ Demander</button>') + '</div>'; }).join('') + '</div>';
+  if (!onF.length && !other.length) h += '<div class="rq-e">Pas d\'autres films trouvés pour cette personne.</div>';
+  return h + '</div>';
+}
 /* ---------- avis et notes (partagés entre tous ceux qui regardent sur ton PC) */
 var REV = {}, RATE_OPEN = null;
 var RATES = [[1, 'Pas pour moi', 'tdown'], [2, 'J\'aime', 'tup'], [3, 'J\'adore !', 'tlove']];
@@ -6511,7 +6622,7 @@ function drawSheet(){
   if (!sheetStack.length) { box.innerHTML = ''; return; }
   var s = sheetStack[sheetStack.length - 1];
   var scroll = box.firstChild ? box.firstChild.scrollTop : 0;
-  box.innerHTML = '<div class="sheet' + (s.type === 'detail' ? ' dsheet' : '') + ((s.type === 'store' || s.type === 'shop' || s.type === 'settings') && wideUi() ? ' full' : '') + '">' + (s.type === 'detail' ? detailHtml(s.id) : s.type === 'send' ? sendHtml() : s.type === 'advent' ? adventHtml() : s.type === 'shop' ? shopHtml() : s.type === 'store' ? storeHtml() : s.type === 'badges' ? badgesHtml() : s.type === 'look' ? lookHtml() : s.type === 'enh' ? enhHtml() : s.type === 'invites' ? invitesHtml() : settingsHtml()) + '</div>';
+  box.innerHTML = '<div class="sheet' + (s.type === 'detail' || s.type === 'person' ? ' dsheet' + (s.type === 'person' ? ' psheet' : '') : '') + ((s.type === 'store' || s.type === 'shop' || s.type === 'settings') && wideUi() ? ' full' : '') + '">' + (s.type === 'detail' ? detailHtml(s.id) : s.type === 'person' ? personHtml(s) : s.type === 'send' ? sendHtml() : s.type === 'advent' ? adventHtml() : s.type === 'shop' ? shopHtml() : s.type === 'store' ? storeHtml() : s.type === 'badges' ? badgesHtml() : s.type === 'look' ? lookHtml() : s.type === 'enh' ? enhHtml() : s.type === 'invites' ? invitesHtml() : settingsHtml()) + '</div>';
   // fiche en pleine page sur l'ordinateur : l'affiche à gauche, comme HeiwaStream
   if (s.type === 'detail') dsheetFix(box);
   if (s._drawn) box.firstChild.scrollTop = scroll; else box.firstChild.style.animation = '';

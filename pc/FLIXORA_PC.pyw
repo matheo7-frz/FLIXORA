@@ -2209,6 +2209,348 @@ class OnlinePosters:
         return None
 
 
+class Credits:
+    """La fiche détaillée d'un film / d'une série / d'un animé : qui l'a réalisé, les acteurs et les voix
+    (avec leur photo et le personnage joué), le pays, le studio… Et pour chaque personne : ses autres films.
+    Sources gratuites, sans clé : TVmaze pour les séries et animés, Wikidata pour les films.
+    Si tu mets une clé TMDB dans FLIXORA Server (Paramètres), TMDB passe en premier (plus complet, en français)."""
+    FILM_TYPES = "wd:Q11424 wd:Q202866 wd:Q24862 wd:Q506240 wd:Q20650540 wd:Q17517379 wd:Q29168811 wd:Q1261214"
+    SERIE_TYPES = "wd:Q5398426 wd:Q63952888 wd:Q581714 wd:Q1259759 wd:Q117467246 wd:Q15416"
+    UA = "FLIXORA/1.0 (math_0235; films perso)"
+
+    def __init__(self, app):
+        self.app = app
+        self.lock = threading.Lock()
+        self.busy = set()
+        self._db = None
+
+    # ---------- cache sur le PC (les infos ne changent pas : on ne redemande pas à Internet)
+    def _file(self):
+        return os.path.join(self.app.library.cache_dir, "credits.json")
+
+    def _load(self):
+        if self._db is None:
+            try:
+                with open(self._file(), encoding="utf-8") as f:
+                    self._db = json.load(f)
+            except Exception:
+                self._db = {}
+        return self._db
+
+    def _save(self):
+        try:
+            tmp = self._file() + ".tmp"
+            with open(tmp, "w", encoding="utf-8") as f:
+                json.dump(self._db, f, ensure_ascii=False)
+            os.replace(tmp, self._file())
+        except Exception:
+            pass
+
+    def _cached(self, key, days_ok=60, days_none=3):
+        with self.lock:
+            e = self._load().get(key)
+        if not e:
+            return None
+        age = time.time() - e.get("at", 0)
+        if e.get("v") is None and age > days_none * 86400:
+            return None
+        if age > days_ok * 86400:
+            return None
+        return e
+
+    def _put(self, key, v):
+        with self.lock:
+            self._load()[key] = {"at": int(time.time()), "v": v}
+            self._save()
+
+    def _bg(self, key, fn):
+        """on cherche en arrière-plan : la page s'affiche tout de suite, les infos arrivent 1 ou 2 secondes après"""
+        with self.lock:
+            if key in self.busy:
+                return
+            self.busy.add(key)
+
+        def run():
+            try:
+                v = fn()
+            except Exception:
+                v = None
+            self._put(key, v)
+            with self.lock:
+                self.busy.discard(key)
+        threading.Thread(target=run, daemon=True).start()
+
+    # ---------- petits outils réseau
+    def _json(self, url, data=None, headers=None):
+        h = {"User-Agent": self.UA, "Accept": "application/json"}
+        h.update(headers or {})
+        req = urllib.request.Request(url, data=data, headers=h)
+        import ssl
+        try:
+            with urllib.request.urlopen(req, timeout=15) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except urllib.error.URLError as e:
+            if not isinstance(getattr(e, "reason", None), ssl.SSLError):
+                raise
+        ctx = ssl.create_default_context()
+        try:
+            ctx.load_default_certs()
+            with urllib.request.urlopen(req, timeout=15, context=ctx) as r:
+                return json.loads(r.read().decode("utf-8"))
+        except Exception:
+            with urllib.request.urlopen(req, timeout=15, context=ssl._create_unverified_context()) as r:
+                return json.loads(r.read().decode("utf-8"))
+
+    def _sparql(self, q):
+        url = "https://query.wikidata.org/sparql?" + urllib.parse.urlencode({"query": q, "format": "json"})
+        return self._json(url, headers={"Accept": "application/sparql-results+json"}).get("results", {}).get("bindings", [])
+
+    @staticmethod
+    def _v(b, k):
+        return (b.get(k) or {}).get("value", "")
+
+    @staticmethod
+    def _commons(url, w=240):
+        if not url:
+            return ""
+        url = url.replace("http://", "https://")
+        return url + ("&" if "?" in url else "?") + "width=%d" % w
+
+    @staticmethod
+    def _q(s):
+        return str(s or "").replace("\\", "").replace('"', "")
+
+    def _tmdb_key(self):
+        k = str(self.app.cfg.get("tmdb_key") or "").strip()
+        return k if re.match(r"^[A-Za-z0-9.\-_]{20,400}$", k) else ""
+
+    def _tmdb(self, path, **params):
+        k = self._tmdb_key()
+        headers = {}
+        if len(k) > 40:                                  # jeton « lecture » (v4)
+            headers["Authorization"] = "Bearer " + k
+        else:
+            params["api_key"] = k
+        params.setdefault("language", "fr-FR")
+        return self._json("https://api.themoviedb.org/3" + path + "?" + urllib.parse.urlencode(params), headers=headers)
+
+    # ---------- la fiche d'un titre
+    def get(self, kind, title, year, anime=False):
+        """renvoie les infos si on les a, sinon None (et on les cherche en arrière-plan)"""
+        key = "t|%s|%s|%s" % (kind, norm(title), year or "")
+        e = self._cached(key)
+        if e is not None:
+            return e.get("v") or {}
+        self._bg(key, lambda: self._find(kind, title, year, anime))
+        return None
+
+    def _find(self, kind, title, year, anime):
+        out = None
+        if self._tmdb_key():
+            try:
+                out = self._tmdb_title(kind, title, year)
+            except Exception:
+                out = None
+        if not out and kind == "serie":
+            try:
+                out = self._tvmaze_title(title, year)
+            except Exception:
+                out = None
+        if not out:
+            try:
+                out = self._wd_title(kind, title, year)
+            except Exception:
+                out = None
+        return out
+
+    def _tmdb_title(self, kind, title, year):
+        tv = kind == "serie"
+        p = {"query": title}
+        if year:
+            p["first_air_date_year" if tv else "year"] = year
+        res = self._tmdb("/search/tv" if tv else "/search/movie", **p).get("results") or []
+        if not res and year:
+            res = self._tmdb("/search/tv" if tv else "/search/movie", query=title).get("results") or []
+        if not res:
+            return None
+        tid = res[0]["id"]
+        d = self._tmdb(("/tv/%d" if tv else "/movie/%d") % tid, append_to_response="aggregate_credits,credits" if tv else "credits")
+        cr = d.get("aggregate_credits") or d.get("credits") or {}
+        cast = []
+        for c in (cr.get("cast") or [])[:24]:
+            role = c.get("character") or ", ".join(r.get("character", "") for r in (c.get("roles") or [])[:2] if r.get("character"))
+            cast.append({"n": c.get("name", ""), "c": role or "", "img": ("https://image.tmdb.org/t/p/w185" + c["profile_path"]) if c.get("profile_path") else "",
+                         "p": "t%d" % c["id"]})
+        dirs = [{"n": x.get("name", ""), "p": "t%d" % x["id"]} for x in (d.get("created_by") or [])]
+        if not dirs:
+            dirs = [{"n": x.get("name", ""), "p": "t%d" % x["id"]} for x in (cr.get("crew") or []) if x.get("job") == "Director"][:3]
+        return {"src": "TMDB", "dir": dirs, "dirl": "Création" if tv and d.get("created_by") else "Réalisation", "cast": cast,
+                "country": [c.get("name", "") for c in (d.get("production_countries") or [])][:3],
+                "studio": [c.get("name", "") for c in (d.get("production_companies") or d.get("networks") or [])][:3],
+                "orig": d.get("original_title") or d.get("original_name") or "", "lang": (d.get("original_language") or "").upper(),
+                "status": d.get("status") or "", "tag": d.get("tagline") or ""}
+
+    def _tvmaze_title(self, title, year):
+        res = self._json("https://api.tvmaze.com/search/shows?" + urllib.parse.urlencode({"q": title}))[:8]
+        if not res:
+            return None
+        pick = res[0]["show"]
+        if year:
+            for r in res:
+                if (r["show"].get("premiered") or "")[:4] == str(year):
+                    pick = r["show"]
+                    break
+        sh = self._json("https://api.tvmaze.com/shows/%d?embed[]=cast&embed[]=crew" % pick["id"])
+        emb = sh.get("_embedded") or {}
+        cast = []
+        for c in (emb.get("cast") or [])[:24]:
+            pe, ch = c.get("person") or {}, c.get("character") or {}
+            img = (pe.get("image") or {}).get("medium") or (ch.get("image") or {}).get("medium") or ""
+            cast.append({"n": pe.get("name", ""), "c": ch.get("name", "") + (" (voix)" if c.get("voice") else ""), "img": img.replace("http://", "https://"),
+                         "p": "m%d" % pe.get("id", 0)})
+        dirs = [{"n": (x.get("person") or {}).get("name", ""), "p": "m%d" % (x.get("person") or {}).get("id", 0)}
+                for x in (emb.get("crew") or []) if x.get("type") in ("Creator", "Developer")][:3]
+        net = sh.get("network") or sh.get("webChannel") or {}
+        country = ((net.get("country") or {}).get("name")) or ""
+        return {"src": "TVmaze", "dir": dirs, "dirl": "Création", "cast": cast, "country": [country] if country else [],
+                "studio": [net.get("name")] if net.get("name") else [], "orig": "", "lang": sh.get("language") or "", "status":
+                {"Ended": "Terminée", "Running": "En cours", "To Be Determined": "À suivre", "In Development": "En préparation"}.get(sh.get("status"), "")}
+
+    def _wd_title(self, kind, title, year):
+        types = self.SERIE_TYPES if kind == "serie" else self.FILM_TYPES
+        q = """SELECT ?f ?y WHERE {
+          SERVICE wikibase:mwapi { bd:serviceParam wikibase:api "EntitySearch"; wikibase:endpoint "www.wikidata.org";
+            mwapi:search "%s"; mwapi:language "fr". ?f wikibase:apiOutputItem mwapi:item. ?num wikibase:apiOrdinal true. }
+          ?f wdt:P31 ?t. VALUES ?t { %s }
+          OPTIONAL { ?f wdt:P577 ?d. BIND(YEAR(?d) AS ?y) }
+        } ORDER BY ?num LIMIT 30""" % (self._q(title), types)
+        rows = self._sparql(q)
+        if not rows:
+            return None
+        pick = None
+        if year:
+            for r in rows:
+                try:
+                    if abs(int(self._v(r, "y") or 0) - int(year)) <= 1:
+                        pick = self._v(r, "f")
+                        break
+                except ValueError:
+                    pass
+        pick = (pick or self._v(rows[0], "f")).rsplit("/", 1)[-1]
+        q = """SELECT ?k ?p ?pLabel ?img ?role WHERE {
+          { wd:%s wdt:P57 ?p. BIND("dir" AS ?k) } UNION { wd:%s wdt:P170 ?p. BIND("crea" AS ?k) } UNION
+          { wd:%s p:P161 ?st. ?st ps:P161 ?p. BIND("cast" AS ?k) OPTIONAL { ?st pq:P453 ?c. ?c rdfs:label ?role. FILTER(LANG(?role) = "fr") }
+            OPTIONAL { ?st pq:P4633 ?role } } UNION
+          { wd:%s p:P725 ?st. ?st ps:P725 ?p. BIND("voice" AS ?k) OPTIONAL { ?st pq:P453 ?c. ?c rdfs:label ?role. FILTER(LANG(?role) = "fr") }
+            OPTIONAL { ?st pq:P4633 ?role } }
+          OPTIONAL { ?p wdt:P18 ?img }
+          SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en". }
+        } LIMIT 120""" % (pick, pick, pick, pick)
+        cast, dirs, seen = [], [], set()
+        for r in self._sparql(q):
+            pid = self._v(r, "p").rsplit("/", 1)[-1]
+            k = self._v(r, "k")
+            name = self._v(r, "pLabel")
+            if not name or re.match(r"^Q\d+$", name):
+                continue
+            if k in ("dir", "crea"):
+                if pid not in [d["p"][1:] for d in dirs]:
+                    dirs.append({"n": name, "p": "w" + pid})
+                continue
+            if (pid, k) in seen or len(cast) >= 24:
+                continue
+            seen.add((pid, k))
+            role = self._v(r, "role")
+            cast.append({"n": name, "c": (role + " (voix)" if role else "Voix") if k == "voice" else role, "img": self._commons(self._v(r, "img")), "p": "w" + pid})
+        cast.sort(key=lambda c: 0 if c["img"] else 1)
+        q = """SELECT ?k ?xLabel ?o WHERE {
+          { wd:%s wdt:P495 ?x. BIND("country" AS ?k) } UNION { wd:%s wdt:P272 ?x. BIND("studio" AS ?k) } UNION
+          { wd:%s wdt:P364 ?x. BIND("lang" AS ?k) } UNION { wd:%s wdt:P1476 ?o. BIND("orig" AS ?k) }
+          SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en". } } LIMIT 30""" % (pick, pick, pick, pick)
+        extra = {"country": [], "studio": [], "lang": [], "orig": ""}
+        for r in self._sparql(q):
+            k = self._v(r, "k")
+            if k == "orig":
+                extra["orig"] = extra["orig"] or self._v(r, "o")
+            elif self._v(r, "xLabel") and self._v(r, "xLabel") not in extra[k]:
+                extra[k].append(self._v(r, "xLabel"))
+        if not cast and not dirs:
+            return None
+        return {"src": "Wikidata", "dir": dirs[:3], "dirl": "Réalisation" if kind != "serie" else "Création", "cast": cast,
+                "country": extra["country"][:3], "studio": extra["studio"][:3], "lang": ", ".join(extra["lang"][:2]),
+                "orig": extra["orig"] if norm(extra["orig"]) != norm(title) else ""}
+
+    # ---------- une personne : sa photo, quelques mots, et ses autres films / séries
+    def person(self, pid):
+        pid = str(pid or "")
+        if not re.match(r"^(t|m)\d{1,10}$|^wQ\d{1,12}$", pid):
+            return {}
+        key = "p|" + pid
+        e = self._cached(key, days_ok=30)
+        if e is not None:
+            return e.get("v") or {}
+        self._bg(key, lambda: self._person(pid))
+        return None
+
+    def _person(self, pid):
+        if pid[0] == "t" and self._tmdb_key():
+            d = self._tmdb("/person/%s" % pid[1:], append_to_response="combined_credits")
+            known, seen = [], set()
+            cc = d.get("combined_credits") or {}
+            for c in sorted((cc.get("cast") or []) + [x for x in (cc.get("crew") or []) if x.get("job") in ("Director", "Creator")],
+                            key=lambda x: -(x.get("popularity") or 0)):
+                t = c.get("title") or c.get("name") or ""
+                if not t or norm(t) in seen:
+                    continue
+                seen.add(norm(t))
+                known.append({"t": t, "y": (c.get("release_date") or c.get("first_air_date") or "")[:4], "k": "serie" if c.get("media_type") == "tv" else "film",
+                              "img": ("https://image.tmdb.org/t/p/w342" + c["poster_path"]) if c.get("poster_path") else "", "c": c.get("character") or c.get("job") or ""})
+                if len(known) >= 40:
+                    break
+            bio = d.get("biography") or ""
+            return {"n": d.get("name", ""), "img": ("https://image.tmdb.org/t/p/w342" + d["profile_path"]) if d.get("profile_path") else "",
+                    "bio": bio[:700], "born": (d.get("birthday") or "")[:4], "from": d.get("place_of_birth") or "", "known": known}
+        if pid[0] == "m":
+            pe = self._json("https://api.tvmaze.com/people/%s" % pid[1:])
+            cr = self._json("https://api.tvmaze.com/people/%s/castcredits?embed[]=show&embed[]=character" % pid[1:])
+            known, seen = [], set()
+            for c in cr:
+                sh = (c.get("_embedded") or {}).get("show") or {}
+                t = sh.get("name") or ""
+                if not t or norm(t) in seen:
+                    continue
+                seen.add(norm(t))
+                known.append({"t": t, "y": (sh.get("premiered") or "")[:4], "k": "serie", "img": ((sh.get("image") or {}).get("medium") or "").replace("http://", "https://"),
+                              "c": ((c.get("_embedded") or {}).get("character") or {}).get("name", "")})
+            known.sort(key=lambda x: x["y"] or "0", reverse=True)
+            return {"n": pe.get("name", ""), "img": ((pe.get("image") or {}).get("original") or (pe.get("image") or {}).get("medium") or "").replace("http://", "https://"),
+                    "bio": "", "born": (pe.get("birthday") or "")[:4], "from": ((pe.get("country") or {}).get("name")) or "", "known": known[:40]}
+        if pid[0] == "w":
+            q = pid[1:]
+            rows = self._sparql("""SELECT ?pLabel ?desc ?img ?born ?fromLabel WHERE { BIND(wd:%s AS ?p)
+              OPTIONAL { ?p schema:description ?desc FILTER(LANG(?desc) = "fr") } OPTIONAL { ?p wdt:P18 ?img }
+              OPTIONAL { ?p wdt:P569 ?b. BIND(YEAR(?b) AS ?born) } OPTIONAL { ?p wdt:P19 ?from }
+              SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en". } } LIMIT 1""" % q)
+            info = rows[0] if rows else {}
+            films = self._sparql("""SELECT ?f ?fLabel (MIN(?yy) AS ?y) (SAMPLE(?tt) AS ?t) WHERE {
+              { ?f wdt:P161 wd:%s } UNION { ?f wdt:P725 wd:%s } UNION { ?f wdt:P57 wd:%s }
+              ?f wdt:P31 ?tt. VALUES ?tt { %s %s }
+              OPTIONAL { ?f wdt:P577 ?d. BIND(YEAR(?d) AS ?yy) }
+              SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en". }
+            } GROUP BY ?f ?fLabel ORDER BY DESC(?y) LIMIT 60""" % (q, q, q, self.FILM_TYPES, self.SERIE_TYPES))
+            known, seen = [], set()
+            serie_t = set(x.replace("wd:", "") for x in self.SERIE_TYPES.split())
+            for r in films:
+                t = self._v(r, "fLabel")
+                if not t or re.match(r"^Q\d+$", t) or norm(t) in seen:
+                    continue
+                seen.add(norm(t))
+                known.append({"t": t, "y": self._v(r, "y"), "k": "serie" if self._v(r, "t").rsplit("/", 1)[-1] in serie_t else "film", "img": "", "c": ""})
+            return {"n": self._v(info, "pLabel"), "img": self._commons(self._v(info, "img"), 400), "bio": self._v(info, "desc"),
+                    "born": self._v(info, "born"), "from": self._v(info, "fromLabel"), "known": known[:40]}
+        return None
+
+
 class YouTubeTrailers:
     """Bandes-annonces prises sur YouTube et gardées sur le PC : elles se lisent dans FLIXORA,
     sans jamais ouvrir YouTube. Une par film, une par saison pour les séries, en français si possible."""
@@ -5189,6 +5531,19 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json({"items": rows})
             if path == "/api/requests":
                 return self._send_json({"items": self.app.requests_public(self._reviewer(query))})
+            if path.startswith("/api/credits/") or path.startswith("/api/person/"):
+                cr = getattr(self.app, "credits_", None)
+                if cr is None:
+                    cr = self.app.credits_ = Credits(self.app)
+                if path.startswith("/api/person/"):
+                    v = cr.person(path.rsplit("/", 1)[-1])
+                    return self._send_json({"wait": 1} if v is None else {"p": v})
+                iid = urllib.parse.unquote(path.rsplit("/", 1)[-1])
+                it = next((x for x in (self.app.library.catalog.get("items") or []) if x.get("id") == iid), None)
+                if not it:
+                    return self._send_json({"error": "titre"}, 404)
+                v = cr.get(it.get("type"), it.get("title"), it.get("year"), bool(it.get("anime")))
+                return self._send_json({"wait": 1} if v is None else {"c": v})
             if path == "/api/request/search":
                 return self._send_json({"items": self.app.request_search((query.get("q") or [""])[0], (query.get("k") or [""])[0])})
             if path == "/api/shop":
@@ -12058,6 +12413,30 @@ def run_gui():
     upd_state = kv(b, "État", text="À jour", color=OK)
     tk.Frame(b, bg=PANEL, height=8).pack()
     button(b, "Rechercher maintenant", lambda: look_for_update(once=True))
+
+    # ---- fiches détaillées : acteurs, voix, réalisateur (TMDB facultatif, sinon TVmaze et Wikidata gratuits)
+    b = section(p, "Fiches des films (acteurs et voix)", "Les fiches montrent le réalisateur, les acteurs et les voix avec leur photo. "
+                "Ça marche tout seul, gratuitement (TVmaze pour les séries, Wikidata pour les films). Pour des fiches encore plus "
+                "complètes et en français, tu peux coller ici une clé TMDB gratuite (themoviedb.org → Paramètres → API). Facultatif.")
+    tm_row = tk.Frame(b, bg=PANEL)
+    tm_row.pack(fill="x", pady=(6, 2))
+    tm_var = tk.StringVar(value=server.cfg.get("tmdb_key") or "")
+    tk.Entry(tm_row, textvariable=tm_var, show="•", width=46, bg=BG, fg=TXT, insertbackground=TXT, relief="flat",
+             font=(F, 10)).pack(side="left", ipady=5, padx=(0, 10))
+
+    def tm_save():
+        server.cfg["tmdb_key"] = tm_var.get().strip()
+        save_config(server.cfg)
+        try:
+            cr = getattr(server, "credits_", None)
+            if cr is not None:
+                with cr.lock:
+                    cr._db = {}
+                    cr._save()
+        except Exception:
+            pass
+        messagebox.showinfo("FLIXORA", "C'est noté. Les fiches vont se remettre à jour." if tm_var.get().strip() else "Clé enlevée : les fiches utilisent TVmaze et Wikidata.")
+    button(tm_row, "Enregistrer", tm_save)
 
     # ---- curseur : toi seul choisis le curseur de tout le monde sur FLIXORA Web et FLIXORA.exe
     b = section(p, "Curseur", "Choisis l'image du curseur de souris pour tous ceux qui regardent sur FLIXORA Web et "
