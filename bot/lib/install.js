@@ -67,9 +67,6 @@ const PLAN = [
     { name: '🔐・codes', ro: true, topic: 'Les codes secrets FLIXORA : tape le numéro dans la recherche de l\'appli.' },
     { name: '📊・versus', ro: true, vote: true, topic: 'Duels de films : vote pour ton préféré !' },
     { name: '📨・demandes', topic: 'Demande un film ou une série (ou bouton « Faire une demande d\'ajout »).', rename: ['🙋・suggestions'] } ] },
-  { cat: CAT('JEUX'), acc: 'mem', chans: [
-    { name: '🎲・film-du-jour', ro: true, topic: 'Chaque jour, un film ou une série à regarder.' },
-    { name: '🧩・devine-le-film', topic: 'Chaque jour : devine le film grâce au résumé. Réponds ici, la solution est cachée dans le message !' } ] },
   { cat: CAT('SALLES DE CINÉMA'), old: ['🎬 LES SALLES'], acc: 'flx', chans: [
     { name: '🍿・salle-chat', topic: 'On commente le film ensemble.' },
     { name: 'Salle 1', type: 2, rename: ['Général', 'General', 'général', 'general'] },
@@ -120,6 +117,16 @@ async function install(gid, extras, log) {
   const app = D.appId();
   const [roles0, chans0] = await Promise.all([call('GET', '/guilds/' + gid + '/roles'), call('GET', '/guilds/' + gid + '/channels')]);
   const roles = {};
+  // ---- salons retirés à la demande de math_0235 : la catégorie JEUX (film du jour, devine le film)
+  try {
+    const GONE = ['🎲・film-du-jour', '🧩・devine-le-film', 'film-du-jour', 'devine-le-film'];
+    const jeux = (chans0 || []).filter(c => c.type === 4 && /JEUX/i.test(c.name));
+    for (const c of chans0 || []) if (c.type !== 4 && (GONE.includes(c.name) || /devine-le-film|film-du-jour/.test(c.name))) {
+      await call('DELETE', '/channels/' + c.id).then(() => log('Salon retiré : #' + c.name)).catch(() => {});
+      c._gone = true;
+    }
+    for (const k of jeux) if (!(chans0 || []).some(c => c.parent_id === k.id && !c._gone)) await call('DELETE', '/channels/' + k.id).then(() => log('Catégorie retirée : ' + k.name)).catch(() => {});
+  } catch (e) {}
   // ---- le serveur
   try { await call('PATCH', '/guilds/' + gid, { name: 'FLIXORA', icon: LOGO, default_message_notifications: 1 }); log('Serveur renommé **FLIXORA**, avec ton logo'); }
   catch (e) { try { await call('PATCH', '/guilds/' + gid, { name: 'FLIXORA' }); log('Serveur renommé **FLIXORA**'); } catch (e2) { log('⚠️ Nom du serveur : ' + e2.message); } }

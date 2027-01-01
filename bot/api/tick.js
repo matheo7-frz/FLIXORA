@@ -50,21 +50,6 @@ module.exports = async (req, res) => {
 
     // les nouveautés sont postées par ton PC (il a tes affiches) : voir _post_new dans FLIXORA_PC.pyw
 
-    await step('film_du_jour', () => daily('🎲・film-du-jour', () => {
-      const l = items.filter(i => i.desc); if (!l.length) return null;
-      const it = pick(l);
-      return { embeds: [cardOf(it, '🎲 Le film du jour')], content: '' };
-    }));
-
-    await step('devine', () => daily('🧩・devine-le-film', () => {
-      const l = items.filter(i => (i.desc || '').length > 60); if (!l.length) return null;
-      const it = pick(l);
-      let d = it.desc.slice(0, 400);
-      for (const w of it.title.split(/[\s:,'’.!?-]+/).filter(w => w.length > 2)) d = d.replace(new RegExp(w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'gi'), '▒▒▒');
-      return { embeds: [{ color: D.RED, title: '🧩 Devine le film !', description: d + '\n\n' + [it.type === 'serie' ? '📺 Série' : '🎬 Film', it.year, (it.genres || []).slice(0, 2).join(', ')].filter(Boolean).join(' · ') +
-        '\n\nRéponds ici 👇\nLa réponse : ||' + it.title + '||', footer: { text: 'Un nouveau chaque jour · FLIXORA' } }] };
-    }));
-
     await step('versus', () => daily('📊・versus', () => {
       const l = items.filter(i => i.type !== 'serie'); if (l.length < 2) return null;
       const a = pick(l); let b = a; while (b === a) b = pick(l);
