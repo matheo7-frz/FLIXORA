@@ -4567,7 +4567,7 @@ function dlItem(id, force){
     $('cYes').onclick = function(){ c.remove(); dlItem(id, true); };
     return;
   }
-  App.download(id); toast('Copie demandée'); setTimeout(refreshAll, 800);
+  App.download(id); toast('Téléchargement lancé ✓'); setTimeout(refreshAll, 800);
 }
 /* ---------- tout télécharger / tout retirer d'un coup (saison ou série entière) */
 function bulkBar(it, season, nSeasons){
