@@ -4167,10 +4167,12 @@ class Library:
         return
 
     def stats(self):
-        films = sum(1 for i in self.catalog["items"] if i["type"] == "film" and not i.get("kind"))
-        series = [i for i in self.catalog["items"] if i["type"] == "serie"]
+        items = self.catalog["items"]
+        films = sum(1 for i in items if i["type"] == "film" and not i.get("kind") and not i.get("anime"))
+        series = [i for i in items if i["type"] == "serie"]
         eps = sum(len(s["episodes"]) for i in series for s in i["seasons"])
-        return films, len(series), eps
+        animes = sum(1 for i in items if i.get("anime"))
+        return films, sum(1 for i in series if not i.get("anime")), eps, animes
 
 
 # ----------------------------------------------------------------- serveur HTTP
@@ -10796,15 +10798,15 @@ def run_gui():
     update_queue = queue.Queue()
     restart_queue = queue.Queue()
     folder_queue = queue.Queue()
-    n_films, n_series, n_eps, n_dev = (tk.StringVar(value="—") for _ in range(4))
+    n_films, n_series, n_eps, n_dev, n_anim = (tk.StringVar(value="—") for _ in range(5))
 
-    def on_stats(f, s_, e):
-        n_films.set(str(f)); n_series.set(str(s_)); n_eps.set(str(e))
+    def on_stats(f, s_, e, a=0):
+        n_films.set(str(f)); n_series.set(str(s_)); n_eps.set(str(e)); n_anim.set(str(a))
         try:
             refresh_lib()
         except NameError:
             pass
-    server = FlixoraServer(on_event=log_queue.put, on_stats=lambda f, s_, e: root.after(0, on_stats, f, s_, e))
+    server = FlixoraServer(on_event=log_queue.put, on_stats=lambda *a: root.after(0, on_stats, *a))
     server.on_pair = lambda req, name, ip: pair_queue.put((req, name, ip))
     server.on_pick_folder = lambda: folder_queue.put(1)
 
@@ -10938,7 +10940,7 @@ def run_gui():
     p = page("home", "Vue d'ensemble", "Vue d'ensemble", "État du serveur et de ta bibliothèque.")
     tiles = tk.Frame(p, bg=BG)
     tiles.pack(fill="x", pady=(0, 14))
-    for i, (var, lab) in enumerate(((n_films, "Films"), (n_series, "Séries"), (n_eps, "Épisodes"), (n_dev, "Appareils reliés"))):
+    for i, (var, lab) in enumerate(((n_films, "Films"), (n_series, "Séries"), (n_anim, "Animés"), (n_eps, "Épisodes"), (n_dev, "Appareils reliés"))):
         t = tk.Frame(tiles, bg=PANEL, highlightbackground=LINE, highlightthickness=1)
         t.grid(row=0, column=i, sticky="nsew", padx=(0 if i == 0 else 10, 0))
         tiles.grid_columnconfigure(i, weight=1, uniform="t")
