@@ -2214,6 +2214,11 @@ html.manga .cat-types{border:2px solid #f4f4f4;border-radius:999px;box-shadow:3p
 .ep-grid .ep .st svg{width:20px!important;height:20px!important;fill:#fff!important}
 .ep-grid .ep .st.ok{background:#fff!important}.ep-grid .ep .st.ok svg{fill:#000!important}
 .ep-grid .ep .st .ring{width:20px;height:20px;border-radius:50%;display:block}
+.di-none{color:#888;font-size:14px;margin:0}
+html.desktop .dsheet .d-btns{flex-wrap:nowrap!important}
+html.desktop .dsheet .d-btns>*{flex:0 0 auto}
+html.desktop .dsheet .sim-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))!important;gap:16px 12px!important}
+html.desktop .dsheet .ba-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
 /* page Aléatoire */
 .rnd-hero{position:relative;min-height:min(78vh,720px);display:flex;align-items:flex-end;padding:0 4% 50px;overflow:hidden}
 .rnd-bg{position:absolute;inset:0}.rnd-bg img,.rnd-bg .ph{width:100%;height:100%;object-fit:cover;object-position:center 25%}
@@ -4399,8 +4404,10 @@ function detailHtml(id){
   var sim = S.items.filter(function(o){ return o.id !== it.id && (genresOf(o).some(function(g){ return genresOf(it).indexOf(g) >= 0; }) || o.type === it.type); }).slice(0, 12);
   var tabs = [];
   if (it.type === 'serie') tabs.push(['eps', 'Épisodes']);
+  // film : « Titres similaires » d'abord (comme HeiwaStream), la bande-annonce est déjà en haut
+  if (sim.length && it.type !== 'serie') tabs.push(['sim', 'Titres similaires']);
   if (trs.length) tabs.push(['ba', trs.length > 1 ? 'Bandes-annonces' : 'Bande-annonce']);
-  if (sim.length) tabs.push(['sim', 'Titres similaires']);
+  if (sim.length && it.type === 'serie') tabs.push(['sim', 'Titres similaires']);
   var rv = REV[it.id];
   tabs.push(['avis', 'Avis' + (rv && rv.n ? ' (' + rv.n + ')' : '')]);
   var cur = dTab[it.id];
@@ -4416,7 +4423,7 @@ function detailHtml(id){
         '<span class="ba-th">' + (img ? '<img src="' + esc(img) + '" alt="" loading="lazy">' : '') + '<span class="ba-play">' + IC.play + '</span></span>' +
         '<b>' + esc(t.t) + '</b></button>';
     }).join('') + '</div>';
-    else if (cur === 'sim') h += '<div class="grid" style="padding:12px 0">' + sim.map(function(o){ return tile(o); }).join('') + '</div>';
+    else if (cur === 'sim') h += '<div class="grid sim-grid" style="padding:12px 0">' + sim.map(function(o){ return tile(o); }).join('') + '</div>';
     else if (cur === 'avis') h += reviewsHtml(it);
   }
   h += '<div class="d-info" id="dInfo" data-id="' + esc(it.id) + '">' + infoHtml(it) + '</div>';
@@ -4447,7 +4454,7 @@ function infoHtml(it){
   if (!it) return '';
   var c = CRED[it.id], d = ''; try { d = duration(it); } catch(e) {}
   var kv = [];
-  if (it.year) kv.push(['Sortie', it.year]);
+  if (it.year || (c && c.year)) kv.push(['Sortie', it.year || c.year]);
   if (d && it.type !== 'serie') kv.push(['Durée', d]);
   if (it.type === 'serie' && (it.seasons || []).length) kv.push(['Saisons', it.seasons.length + ' saison' + (it.seasons.length > 1 ? 's' : '') + ' · ' + videosOf(it).length + ' épisodes']);
   if (genresOf(it).length) kv.push(['Genres', genresOf(it).join(', ')]);
@@ -4462,6 +4469,7 @@ function infoHtml(it){
   var left = '';
   if (c && (c.dir || []).length) left += '<p class="di-dir">' + esc(c.dirl || 'Réalisation') + ' : ' + c.dir.map(function(x){ return '<a onclick="openPerson(\'' + esc(x.p) + '\',\'' + esc(x.n).replace(/'/g, "\\'") + '\')">' + esc(x.n) + '</a>'; }).join(', ') + '</p>';
   if (c && (c.cast || []).length) left += '<div class="di-cast">' + c.cast.map(function(x){ return faceHtml(x); }).join('') + '</div>';
+  else if (c && !(c.dir || []).length) left += '<p class="di-none">Pas encore de fiche détaillée pour ce titre (acteurs, voix). Elle arrive dès que FLIXORA la trouve.</p>';
   else if (!c) left += '<div class="di-cast di-load">' + [0,1,2,3,4,5].map(function(){ return '<span class="cast sk"><span class="cast-i"></span><b></b><small></small></span>'; }).join('') + '</div>';
   return '<h3 class="di-h">Infos</h3><div class="di"><div class="di-l">' + left + '</div><div class="di-r">' + (it.desc ? '<p class="di-desc">' + esc(it.desc) + '</p>' : '') +
     kv.map(function(x){ return '<div class="di-kv"><span>' + esc(x[0]) + '</span><b>' + esc(String(x[1])) + '</b></div>'; }).join('') + '</div></div>';

@@ -2339,7 +2339,7 @@ class Credits:
     # ---------- la fiche d'un titre
     def get(self, kind, title, year, anime=False):
         """renvoie les infos si on les a, sinon None (et on les cherche en arrière-plan)"""
-        key = "t2|%s|%s|%s" % (kind, norm(title), year or "")
+        key = "t3|%s|%s|%s" % (kind, norm(title), year or "")
         e = self._cached(key)
         if e is not None:
             return e.get("v") or {}
@@ -2446,77 +2446,132 @@ class Credits:
                 "studio": [net.get("name")] if net.get("name") else [], "orig": "", "lang": sh.get("language") or "", "status":
                 {"Ended": "Terminée", "Running": "En cours", "To Be Determined": "À suivre", "In Development": "En préparation"}.get(sh.get("status"), "")}
 
+    # ---------- Wikidata par son API simple (plus rapide et plus fiable que les grosses requêtes SPARQL)
+    def _wd(self, **params):
+        params.setdefault("format", "json")
+        return self._json("https://www.wikidata.org/w/api.php?" + urllib.parse.urlencode(params))
+
+    def _wd_entities(self, ids, props="labels|descriptions|claims"):
+        out = {}
+        ids = [i for i in dict.fromkeys(ids) if i]
+        for k in range(0, len(ids), 50):
+            r = self._wd(action="wbgetentities", ids="|".join(ids[k:k + 50]), props=props, languages="fr|en")
+            out.update(r.get("entities") or {})
+        return out
+
+    @staticmethod
+    def _lab(e):
+        lb = (e or {}).get("labels") or {}
+        return (lb.get("fr") or lb.get("en") or {}).get("value", "")
+
+    @staticmethod
+    def _claims(e, prop):
+        return [c for c in ((e or {}).get("claims") or {}).get(prop) or [] if c.get("rank") != "deprecated"]
+
+    @staticmethod
+    def _cid(c):
+        v = ((c.get("mainsnak") or {}).get("datavalue") or {}).get("value")
+        return v.get("id") if isinstance(v, dict) else None
+
+    @staticmethod
+    def _cval(c):
+        return ((c.get("mainsnak") or {}).get("datavalue") or {}).get("value")
+
+    def _year_of(self, e):
+        for c in self._claims(e, "P577"):
+            v = self._cval(c)
+            if isinstance(v, dict) and v.get("time"):
+                m = re.search(r"([12]\d{3})", v["time"])
+                if m:
+                    return m.group(1)
+        return ""
+
     def _wd_title(self, kind, title, year):
-        types = self.SERIE_TYPES if kind == "serie" else self.FILM_TYPES
-        q = """SELECT ?f ?fLabel ?y WHERE {
-          SERVICE wikibase:mwapi { bd:serviceParam wikibase:api "EntitySearch"; wikibase:endpoint "www.wikidata.org";
-            mwapi:search "%s"; mwapi:language "fr". ?f wikibase:apiOutputItem mwapi:item. ?num wikibase:apiOrdinal true. }
-          ?f wdt:P31 ?t. VALUES ?t { %s }
-          OPTIONAL { ?f wdt:P577 ?d. BIND(YEAR(?d) AS ?y) }
-          SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en". }
-        } ORDER BY ?num LIMIT 30""" % (self._q(title), types)
-        rows = [r for r in self._sparql(q) if self._close(title, self._v(r, "fLabel")) >= 0.8]
-        if not rows:
+        serie = kind == "serie"
+        cands = []
+        for lang in ("fr", "en"):
+            r = self._wd(action="wbsearchentities", search=title, language=lang, uselang="fr", type="item", limit=12)
+            for c in r.get("search") or []:
+                if c.get("id") not in [x.get("id") for x in cands]:
+                    cands.append(c)
+            if cands:
+                break
+        words = ("série", "series", "anime", "feuilleton", "sitcom") if serie else ("film", "movie", "long métrage", "court métrage", "téléfilm")
+        ok = []
+        for c in cands:
+            lab = c.get("label") or ""
+            als = [a for a in (c.get("aliases") or [])] if isinstance(c.get("aliases"), list) else []
+            sc = max([self._close(title, lab)] + [self._close(title, a) for a in als if isinstance(a, str)])
+            desc = (c.get("description") or "").lower()
+            if sc < 0.8 or not any(w in desc for w in words):
+                continue
+            yb = 0
+            if year:
+                m = re.search(r"([12]\d{3})", desc)
+                if m and abs(int(m.group(1)) - int(year)) <= 1:
+                    yb = 0.3
+            ok.append((sc + yb, c["id"]))
+        if not ok:
             return None
-        pick = None
-        if year:
-            for r in rows:
-                try:
-                    if abs(int(self._v(r, "y") or 0) - int(year)) <= 1:
-                        pick = self._v(r, "f")
+        ok.sort(key=lambda x: -x[0])
+        qid = ok[0][1]
+        ent = self._wd_entities([qid]).get(qid) or {}
+        # qui a réalisé, qui joue (avec le personnage), les voix, le pays, le studio
+        cast_claims = [("cast", c) for c in self._claims(ent, "P161")[:30]] + [("voice", c) for c in self._claims(ent, "P725")[:20]]
+        dir_ids = [self._cid(c) for c in self._claims(ent, "P57" if not serie else "P170")[:3]] or [self._cid(c) for c in self._claims(ent, "P57")[:3]]
+        chars = {}
+        for _k, c in cast_claims:
+            for q in ((c.get("qualifiers") or {}).get("P453") or []):
+                v = (q.get("datavalue") or {}).get("value")
+                if isinstance(v, dict) and v.get("id"):
+                    chars.setdefault(self._cid(c), v["id"])
+        others = [self._cid(c) for c in self._claims(ent, "P495")[:3]] + [self._cid(c) for c in self._claims(ent, "P272")[:3]] + [self._cid(c) for c in self._claims(ent, "P364")[:2]]
+        people = self._wd_entities([self._cid(c) for _k, c in cast_claims] + dir_ids + list(chars.values()) + others, props="labels|claims")
+        cast, seen = [], set()
+        for k, c in cast_claims:
+            pid = self._cid(c)
+            pe = people.get(pid) or {}
+            name = self._lab(pe)
+            if not pid or not name or pid in seen:
+                continue
+            seen.add(pid)
+            role = self._lab(people.get(chars.get(pid)))
+            if not role:
+                for q in ((c.get("qualifiers") or {}).get("P4633") or []):
+                    v = (q.get("datavalue") or {}).get("value")
+                    if isinstance(v, str):
+                        role = v
                         break
-                except ValueError:
-                    pass
-        pick = (pick or self._v(rows[0], "f")).rsplit("/", 1)[-1]
-        q = """SELECT ?k ?p ?pLabel ?img ?role WHERE {
-          { wd:%s wdt:P57 ?p. BIND("dir" AS ?k) } UNION { wd:%s wdt:P170 ?p. BIND("crea" AS ?k) } UNION
-          { wd:%s p:P161 ?st. ?st ps:P161 ?p. BIND("cast" AS ?k) OPTIONAL { ?st pq:P453 ?c. ?c rdfs:label ?role. FILTER(LANG(?role) = "fr") }
-            OPTIONAL { ?st pq:P4633 ?role } } UNION
-          { wd:%s p:P725 ?st. ?st ps:P725 ?p. BIND("voice" AS ?k) OPTIONAL { ?st pq:P453 ?c. ?c rdfs:label ?role. FILTER(LANG(?role) = "fr") }
-            OPTIONAL { ?st pq:P4633 ?role } }
-          OPTIONAL { ?p wdt:P18 ?img }
-          SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en". }
-        } LIMIT 120""" % (pick, pick, pick, pick)
-        cast, dirs, seen = [], [], set()
-        for r in self._sparql(q):
-            pid = self._v(r, "p").rsplit("/", 1)[-1]
-            k = self._v(r, "k")
-            name = self._v(r, "pLabel")
-            if not name or re.match(r"^Q\d+$", name):
-                continue
-            if k in ("dir", "crea"):
-                if pid not in [d["p"][1:] for d in dirs]:
-                    dirs.append({"n": name, "p": "w" + pid})
-                continue
-            if (pid, k) in seen or len(cast) >= 24:
-                continue
-            seen.add((pid, k))
-            role = self._v(r, "role")
-            cast.append({"n": name, "c": (role + " (voix)" if role else "Voix") if k == "voice" else role, "img": self._commons(self._v(r, "img")), "p": "w" + pid})
-        cast.sort(key=lambda c: 0 if c["img"] else 1)
-        q = """SELECT ?k ?xLabel ?o WHERE {
-          { wd:%s wdt:P495 ?x. BIND("country" AS ?k) } UNION { wd:%s wdt:P272 ?x. BIND("studio" AS ?k) } UNION
-          { wd:%s wdt:P364 ?x. BIND("lang" AS ?k) } UNION { wd:%s wdt:P1476 ?o. BIND("orig" AS ?k) }
-          SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en". } } LIMIT 30""" % (pick, pick, pick, pick)
-        extra = {"country": [], "studio": [], "lang": [], "orig": ""}
-        for r in self._sparql(q):
-            k = self._v(r, "k")
-            if k == "orig":
-                extra["orig"] = extra["orig"] or self._v(r, "o")
-            elif self._v(r, "xLabel") and self._v(r, "xLabel") not in extra[k]:
-                extra[k].append(self._v(r, "xLabel"))
+            img = ""
+            for ic in self._claims(pe, "P18")[:1]:
+                fn = self._cval(ic)
+                if isinstance(fn, str):
+                    img = self._commons("https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(fn.replace(" ", "_")))
+            cast.append({"n": name, "c": (role + " (voix)" if role else "Voix") if k == "voice" else role, "img": img, "p": "w" + pid})
+            if len(cast) >= 24:
+                break
+        cast.sort(key=lambda x: 0 if x["img"] else 1)
+        dirs = [{"n": self._lab(people.get(d)), "p": "w" + d} for d in dir_ids if d and self._lab(people.get(d))]
+        lab_of = lambda ids: [self._lab(people.get(i)) for i in ids if i and self._lab(people.get(i))]
+        orig = ""
+        for c in self._claims(ent, "P1476")[:1]:
+            v = self._cval(c)
+            if isinstance(v, dict):
+                orig = v.get("text", "")
         if not cast and not dirs:
             return None
-        return {"src": "Wikidata", "dir": dirs[:3], "dirl": "Réalisation" if kind != "serie" else "Création", "cast": cast,
-                "country": extra["country"][:3], "studio": extra["studio"][:3], "lang": ", ".join(extra["lang"][:2]),
-                "orig": extra["orig"] if norm(extra["orig"]) != norm(title) else ""}
+        return {"src": "Wikidata", "dir": dirs, "dirl": "Création" if serie else "Réalisation", "cast": cast,
+                "country": lab_of([self._cid(c) for c in self._claims(ent, "P495")[:3]]),
+                "studio": lab_of([self._cid(c) for c in self._claims(ent, "P272")[:3]]),
+                "lang": ", ".join(lab_of([self._cid(c) for c in self._claims(ent, "P364")[:2]])),
+                "orig": orig if norm(orig) != norm(title) else "", "year": self._year_of(ent)}
 
     # ---------- une personne : sa photo, quelques mots, et ses autres films / séries
     def person(self, pid):
         pid = str(pid or "")
         if not re.match(r"^(t|m)\d{1,10}$|^wQ\d{1,12}$", pid):
             return {}
-        key = "p|" + pid
+        key = "p2|" + pid
         e = self._cached(key, days_ok=30)
         if e is not None:
             return e.get("v") or {}
@@ -2558,27 +2613,40 @@ class Credits:
                     "bio": "", "born": (pe.get("birthday") or "")[:4], "from": ((pe.get("country") or {}).get("name")) or "", "known": known[:40]}
         if pid[0] == "w":
             q = pid[1:]
-            rows = self._sparql("""SELECT ?pLabel ?desc ?img ?born ?fromLabel WHERE { BIND(wd:%s AS ?p)
-              OPTIONAL { ?p schema:description ?desc FILTER(LANG(?desc) = "fr") } OPTIONAL { ?p wdt:P18 ?img }
-              OPTIONAL { ?p wdt:P569 ?b. BIND(YEAR(?b) AS ?born) } OPTIONAL { ?p wdt:P19 ?from }
-              SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en". } } LIMIT 1""" % q)
-            info = rows[0] if rows else {}
-            films = self._sparql("""SELECT ?f ?fLabel (MIN(?yy) AS ?y) (SAMPLE(?tt) AS ?t) WHERE {
-              { ?f wdt:P161 wd:%s } UNION { ?f wdt:P725 wd:%s } UNION { ?f wdt:P57 wd:%s }
-              ?f wdt:P31 ?tt. VALUES ?tt { %s %s }
-              OPTIONAL { ?f wdt:P577 ?d. BIND(YEAR(?d) AS ?yy) }
-              SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en". }
-            } GROUP BY ?f ?fLabel ORDER BY DESC(?y) LIMIT 60""" % (q, q, q, self.FILM_TYPES, self.SERIE_TYPES))
-            known, seen = [], set()
+            pe = self._wd_entities([q]).get(q) or {}
+            img = ""
+            for ic in self._claims(pe, "P18")[:1]:
+                fn = self._cval(ic)
+                if isinstance(fn, str):
+                    img = self._commons("https://commons.wikimedia.org/wiki/Special:FilePath/" + urllib.parse.quote(fn.replace(" ", "_")), 400)
+            born = ""
+            for c in self._claims(pe, "P569")[:1]:
+                v = self._cval(c)
+                m = re.search(r"([12]\d{3})", (v or {}).get("time", "")) if isinstance(v, dict) else None
+                born = m.group(1) if m else ""
+            from_id = next((self._cid(c) for c in self._claims(pe, "P19")[:1]), None)
+            # ses films et séries : tout ce qui le cite comme acteur, voix ou réalisateur
+            ids = []
+            for prop in ("P161", "P725", "P57"):
+                try:
+                    r = self._wd(action="query", list="search", srsearch="haswbstatement:%s=%s" % (prop, q), srlimit=50, srnamespace=0)
+                    ids += [x.get("title") for x in (r.get("query") or {}).get("search") or []]
+                except Exception:
+                    pass
+            ents = self._wd_entities(list(dict.fromkeys([i for i in ids if i])) + ([from_id] if from_id else []), props="labels|claims")
             serie_t = set(x.replace("wd:", "") for x in self.SERIE_TYPES.split())
-            for r in films:
-                t = self._v(r, "fLabel")
-                if not t or re.match(r"^Q\d+$", t) or norm(t) in seen:
+            known, seen = [], set()
+            for i in dict.fromkeys(ids):
+                e = ents.get(i) or {}
+                t = self._lab(e)
+                if not t or norm(t) in seen:
                     continue
+                types = {self._cid(c) for c in self._claims(e, "P31")}
                 seen.add(norm(t))
-                known.append({"t": t, "y": self._v(r, "y"), "k": "serie" if self._v(r, "t").rsplit("/", 1)[-1] in serie_t else "film", "img": "", "c": ""})
-            return {"n": self._v(info, "pLabel"), "img": self._commons(self._v(info, "img"), 400), "bio": self._v(info, "desc"),
-                    "born": self._v(info, "born"), "from": self._v(info, "fromLabel"), "known": known[:40]}
+                known.append({"t": t, "y": self._year_of(e), "k": "serie" if types & serie_t else "film", "img": "", "c": ""})
+            known.sort(key=lambda x: x["y"] or "0", reverse=True)
+            desc = ((pe.get("descriptions") or {}).get("fr") or (pe.get("descriptions") or {}).get("en") or {}).get("value", "")
+            return {"n": self._lab(pe), "img": img, "bio": desc, "born": born, "from": self._lab(ents.get(from_id)) if from_id else "", "known": known[:48]}
         return None
 
 
