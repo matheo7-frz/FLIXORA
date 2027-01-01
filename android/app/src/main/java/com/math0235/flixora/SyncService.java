@@ -143,7 +143,11 @@ public class SyncService extends Service {
         nm.notify(NOTIF_ID, buildNotif(text, max, progress));
     }
 
+    static volatile boolean retryLater = false;
+
     private void work() {
+        int failed = 0;
+        retryLater = false;
         WifiManager.WifiLock wifiLock = null;
         PowerManager.WakeLock wake = null;
         try {
@@ -290,7 +294,8 @@ public class SyncService extends Service {
                     replaced = true;
                 }
                 boolean want;
-                synchronized (wanted) { want = replaced || wanted.contains(id) || wanted.contains(v[1].optString("id")); }
+                // un épisode retiré à la main ne revient pas tout seul, même si la série entière avait été demandée
+                synchronized (wanted) { want = replaced || wanted.contains(id) || (wanted.contains(v[1].optString("id")) && !ignored.contains(id)); }
                 if (want || (auto && !ignored.contains(id) && !ignored.contains(v[1].optString("id")))) todo.add(v);
             }
             prioritize(c, merged, todo);
@@ -318,7 +323,20 @@ public class SyncService extends Service {
                 final int fi = i;
                 final int fcount = todo.size();
                 boolean ok = false;
-                for (int attempt = 0; attempt < 3 && !ok && !stopAsked; attempt++) {
+                // coupure de réseau, PC qui change d'adresse… : jusqu'à 6 essais, de plus en plus espacés,
+                // et le fichier reprend là où il s'était arrêté (jamais depuis le début)
+                for (int attempt = 0; attempt < 6 && !ok && !stopAsked; attempt++) {
+                    if (attempt == 2 || attempt == 4) {
+                        try {
+                            String webNow = Net.cloudPc();
+                            if (!Store.onWifi(c) && !webNow.isEmpty() && !webNow.equals(base)) { Store.setServer(c, webNow, code); base = Store.baseUrl(c); }
+                            else for (String h : Store.searchHosts(c)) {
+                                try { if (Net.getJson(Store.url(h) + "/api/ping", code, 4000).optBoolean("ok")) { Store.setServer(c, h, code); base = Store.baseUrl(c); break; } }
+                                catch (Exception ignored3) { }
+                            }
+                        } catch (Exception ignored4) { }
+                        message = "Reconnexion au PC… (« " + currentTitle + " »)";
+                    }
                     try {
                         ok = Net.download(base + "/media/" + currentId, code, part,
                                 Store.mediaFile(c, currentId, entry.optString("ext", "mp4")),
@@ -337,14 +355,28 @@ public class SyncService extends Service {
                                     }
                                 }, size);
                     } catch (Exception e) {
-                        try { Thread.sleep(2000); } catch (InterruptedException ignored2) { }
+                        try { Thread.sleep(Math.min(20000, 2000L << attempt)); } catch (InterruptedException ignored2) { }
                     }
                 }
                 if (ok) synchronized (wanted) { wanted.remove(currentId); }
+                else if (!stopAsked) failed++;
+            }
+            // la série entière est sur le téléphone : on l'oublie de la liste des demandes
+            synchronized (wanted) {
+                for (JSONObject[] v : Store.allVideos(merged)) {
+                    String itemId = v[1].optString("id");
+                    if (!wanted.contains(itemId)) continue;
+                    boolean all = true;
+                    for (JSONObject[] w : Store.allVideos(merged))
+                        if (itemId.equals(w[1].optString("id")) && Store.localMedia(c, w[0]) == null && !ignored.contains(w[0].optString("id"))) { all = false; break; }
+                    if (all) wanted.remove(itemId);
+                }
             }
             phase = "fini";
             currentId = "";
             if (stopAsked) message = "Copie arrêtée";
+            retryLater = !stopAsked && failed > 0;
+            else if (failed > 0) message = failed + " copie" + (failed > 1 ? "s" : "") + " pas finie" + (failed > 1 ? "s" : "") + " (réseau coupé) : nouvel essai dans 1 minute";
             else if (count == 0) message = Store.metered(c) && Store.auto(c) ? "À jour (les épisodes réparés se copient partout, les nouveautés attendent le Wi-Fi)" : "Tout est à jour";
             else message = "Copie terminée";
         } catch (Exception e) {
@@ -357,6 +389,13 @@ public class SyncService extends Service {
             try { if (wake != null && wake.isHeld()) wake.release(); } catch (Exception ignored) { }
             if (Build.VERSION.SDK_INT >= 24) stopForeground(STOP_FOREGROUND_REMOVE); else stopForeground(true);
             stopSelf();
+            // des copies n'ont pas pu finir (réseau coupé) : on réessaie tout seul une minute après
+            if (retryLater) {
+                final Context app = getApplicationContext();
+                new android.os.Handler(android.os.Looper.getMainLooper()).postDelayed(new Runnable() { public void run() {
+                    if (!running) { try { start(app); } catch (Exception ignored) { } }
+                } }, 60000);
+            }
         }
     }
 
