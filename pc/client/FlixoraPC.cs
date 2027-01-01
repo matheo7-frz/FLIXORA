@@ -661,6 +661,14 @@ namespace Flixora
                 string stamp = File.GetLastWriteTimeUtc(me.Location).Ticks.ToString();
                 dir = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "FLIXORA", "moteur", stamp);
                 Directory.CreateDirectory(dir);
+                // les anciennes versions du moteur (une par mise à jour) prenaient de la place sur le PC : on les efface
+                try
+                {
+                    foreach (string old in Directory.GetDirectories(Path.GetDirectoryName(dir)))
+                        if (!string.Equals(old, dir, StringComparison.OrdinalIgnoreCase))
+                            try { Directory.Delete(old, true); } catch { }
+                }
+                catch { }
                 string[,] files = { { "wv2.core", "Microsoft.Web.WebView2.Core.dll" },
                                     { "wv2.winforms", "Microsoft.Web.WebView2.WinForms.dll" },
                                     { "wv2.loader", "WebView2Loader.dll" } };
@@ -724,7 +732,8 @@ namespace Flixora
                 try
                 {
                     Directory.CreateDirectory(Engine.DataDir);
-                    var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, Engine.DataDir);
+                    var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, Engine.DataDir,
+                        new Microsoft.Web.WebView2.Core.CoreWebView2EnvironmentOptions("--disk-cache-size=104857600"));
                     await w.EnsureCoreWebView2Async(env);
                     w.CoreWebView2.NavigationStarting += delegate (object s2, Microsoft.Web.WebView2.Core.CoreWebView2NavigationStartingEventArgs e2)
                     {
@@ -857,7 +866,7 @@ namespace Flixora
             {
                 Directory.CreateDirectory(Engine.DataDir);
                 var env = await Microsoft.Web.WebView2.Core.CoreWebView2Environment.CreateAsync(null, Engine.DataDir,
-                    new Microsoft.Web.WebView2.Core.CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required"));
+                    new Microsoft.Web.WebView2.Core.CoreWebView2EnvironmentOptions("--autoplay-policy=no-user-gesture-required --disk-cache-size=104857600"));
                 await web.EnsureCoreWebView2Async(env);
                 var core = web.CoreWebView2;
                 core.Settings.AreDevToolsEnabled = false;
