@@ -3532,6 +3532,10 @@ class Library:
             except Exception:
                 pass
         self._cd_ok = d
+        try:
+            THUMB_DIR["d"] = os.path.join(d, "vignettes")
+        except Exception:
+            pass
         return d
 
     def extra_roots(self):
@@ -10503,6 +10507,7 @@ class FlixoraServer:
             self.restore_originals()
         # démarrage éclair : la liste gardée de la dernière fois tout de suite, la vraie lecture des dossiers en fond
         self.library.load_snapshot()
+        threading.Thread(target=_clean_old_thumbs, daemon=True).start()
 
         def _first_scan():
             try:
@@ -10775,6 +10780,34 @@ def audio_fixed(path, cache_dir, on_log=None):
 
 
 _THUMB_LOCK = threading.Lock()
+THUMB_DIR = {"d": ""}       # vignettes rangées dans le dossier caché de ta bibliothèque (ta clé USB), plus sur le PC
+
+
+def _thumb_dir():
+    d = THUMB_DIR["d"]
+    if not d:                # bibliothèque pas encore prête : dossier local caché (jamais OneDrive / Bureau)
+        d = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "FLIXORA", "vignettes")
+    os.makedirs(d, exist_ok=True)
+    return d
+
+
+def _clean_old_thumbs():
+    """l'ancien dossier « flixora_vignettes » à côté du programme (sur le Bureau/OneDrive) n'est plus utilisé :
+    on le vide tout seul. Il ne contient QUE des petites copies d'affiches faites par FLIXORA."""
+    old = os.path.join(BASE, "flixora_vignettes")
+    if not os.path.isdir(old):
+        return
+    try:
+        for n in os.listdir(old):
+            if re.match(r"^[0-9a-f]{10}_[0-9a-f]+_\d+\.jpg(\.tmp)?$", n):
+                try:
+                    os.remove(os.path.join(old, n))
+                except Exception:
+                    pass
+        if not os.listdir(old):
+            os.rmdir(old)
+    except Exception:
+        pass
 
 
 def _thumb(src, w):
@@ -10785,8 +10818,7 @@ def _thumb(src, w):
         return None
     try:
         st = os.stat(src)
-        d = os.path.join(BASE, "flixora_vignettes")
-        os.makedirs(d, exist_ok=True)
+        d = _thumb_dir()
         key = "%s_%x_%d.jpg" % (hashlib.md5(src.encode("utf-8", "replace")).hexdigest()[:10], int(st.st_mtime), w)
         out = os.path.join(d, key)
         if os.path.isfile(out):
