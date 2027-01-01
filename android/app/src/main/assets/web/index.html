@@ -2239,8 +2239,10 @@ var WebPlayer = (function(){
     $('wpt').textContent = fmt(D() - T());
     if (!trailerMode && Date.now() - saveT > 5000) { saveT = Date.now(); save(); }
     var left = D() - T();
-    if (!trailerMode && nextEp && left <= 31 && D() > 60 && !credits && !v.paused) showNext();
-    else if (left > 33 && nextShown) hideNext();
+    // générique de fin repéré (ou réglé dans FLIXORA Server) : « Épisode suivant » dès qu'il commence, sinon 30 s avant la fin
+    var oT = (curE && curE.outro && !trailerMode) ? curE.outro : 0, atEnd = oT ? T() >= oT : left <= 31;
+    if (!trailerMode && nextEp && atEnd && D() > 60 && !credits && !v.paused) showNext();
+    else if ((oT ? T() < oT - 2 : left > 33) && nextShown) hideNext();
     var iv = (curE && !trailerMode) ? curE.intro : null, sk = $('wpSkip');
     if (iv && T() >= iv[0] && T() < iv[1] - 1.5 && !endOn) {
       if (!sk) { sk = document.createElement('button'); sk.id = 'wpSkip'; sk.className = 'wp-skip'; sk.textContent = 'Passer le générique'; el.appendChild(sk);
@@ -2248,7 +2250,7 @@ var WebPlayer = (function(){
       sk.classList.add('on');
     } else if (sk) sk.classList.remove('on');
     if (isFilm() && D() > 1200) {
-      var w = credWin(D());
+      var w = (curE && curE.outro && curE.outro < D()) ? D() - curE.outro : credWin(D());
       if (left <= w && !v.paused && !endOn && !endNo) showEnd();
       else if (left > w + 15 && endOn) { hideEnd(); endNo = false; }
     }

@@ -2699,12 +2699,58 @@ class IntroFinder:
 
     def intro_of(self, path):
         k = self.key(path)
-        v = self.load().get(k) if k else None
+        if not k:
+            return None
+        m = self.manual(path)
+        if m and "i" in m:                              # ce que TU as réglé passe avant tout
+            return m["i"] if isinstance(m["i"], list) and len(m["i"]) == 2 else None
+        v = self.load().get(k)
         return v if isinstance(v, list) and len(v) == 2 else None
+
+    def outro_of(self, path):
+        """début du générique de fin (en secondes), ou None"""
+        k = self.key(path)
+        if not k:
+            return None
+        m = self.manual(path)
+        if m and "o" in m:
+            return m["o"] if isinstance(m["o"], (int, float)) and m["o"] > 0 else None
+        v = self.load().get("o|" + k)
+        return v[0] if isinstance(v, list) and v else None
+
+    def manual(self, path):
+        """réglages faits à la main dans FLIXORA Server (clé : le chemin du fichier, pour survivre aux copies)"""
+        try:
+            return (self.load().get("_m") or {}).get(os.path.abspath(path).lower())
+        except Exception:
+            return None
+
+    def set_manual(self, path, intro="keep", outro="keep"):
+        """intro : [début, fin] ou None (pas de générique) ; outro : secondes ou None ; « keep » = ne change pas ;
+        « auto » = revient à la détection automatique"""
+        with self.lock:
+            db = self.load()
+            mm = db.setdefault("_m", {})
+            k = os.path.abspath(path).lower()
+            cur = dict(mm.get(k) or {})
+            for name, val in (("i", intro), ("o", outro)):
+                if val == "keep":
+                    continue
+                if val == "auto":
+                    cur.pop(name, None)
+                else:
+                    cur[name] = val
+            if cur:
+                mm[k] = cur
+            else:
+                mm.pop(k, None)
+            self.save()
 
     SUB = 5                         # chaque « note » est découpée en 5 petits bouts (0,05 s)
 
-    def signature(self, path):
+    LOOKE = 420                     # pour le générique de fin : les 7 dernières minutes
+
+    def signature(self, path, tail=0):
         """énergie des graves et des aigus toutes les 0,05 s. Tout le calcul est fait par ffmpeg (rapide, priorité basse,
         un seul cœur) : avant, Python faisait ce calcul lui-même et ça faisait ramer tout le PC"""
         ff = find_tool("ffmpeg")
@@ -2719,7 +2765,8 @@ class IntroFinder:
                  "[l1][h1][l2][h2]amerge=inputs=4[o]")
         idle = 0x00000040 if IS_WIN else 0
         try:
-            out = subprocess.run([ff, "-v", "error", "-threads", "1", "-t", str(self.LOOK), "-i", path, "-vn", "-sn",
+            pre = ["-ss", "%.2f" % tail] if tail else []
+            out = subprocess.run([ff, "-v", "error", "-threads", "1"] + pre + ["-t", str(self.LOOKE if tail else self.LOOK), "-i", path, "-vn", "-sn",
                                   "-filter_complex", graph, "-map", "[o]", "-f", "f32le", "-"],
                                  capture_output=True, timeout=600, creationflags=NO_WINDOW | idle).stdout
         except Exception:
@@ -2829,6 +2876,8 @@ class IntroFinder:
                     continue
                 todo = [(v, p) for v, p in eps if self.key(p) not in db]
                 if not todo:
+                    if self._outros(it, se, eps, db):
+                        return True
                     continue
                 sigs = {}
                 for v, p in eps[:8]:
@@ -2858,6 +2907,48 @@ class IntroFinder:
                     self._dirty = True              # le catalogue est remis à jour une seule fois à la fin (pas après chaque saison)
                 return True                                 # une saison à la fois, pour ne pas charger le PC
         return False
+
+    def _dur(self, path):
+        try:
+            fp = find_tool("ffprobe")
+            up = self.server.upscaler
+            return float(((probe_cached(up, fp, path) if fp and up else {}) or {}).get("dur") or 0)
+        except Exception:
+            return 0
+
+    def _outros(self, it, se, eps, db):
+        """générique de fin : le passage de fin qui revient d'un épisode à l'autre (séries et animés)"""
+        todo = [(v, p) for v, p in eps if ("o|" + (self.key(p) or "")) not in db]
+        if not todo or len(eps) < 2:
+            return False
+        tails, durs = {}, {}
+        for v, p in eps[:8]:
+            d = self._dur(p)
+            durs[v] = d
+            tails[v] = self.signature(p, tail=max(0.0, d - self.LOOKE)) if d > self.LOOKE + 60 else None
+        found = 0
+        for v, p in eps:
+            k = self.key(p)
+            if not k or ("o|" + k) in db:
+                continue
+            d = durs.get(v) or self._dur(p)
+            mine = tails.get(v) if v in tails else (self.signature(p, tail=max(0.0, d - self.LOOKE)) if d > self.LOOKE + 60 else None)
+            res = None
+            for ov, op in [x for x in eps[:8] if x[0] != v][:3]:
+                other = tails.get(ov)
+                if mine and other:
+                    m = self.match_sub(mine, other)
+                    if m and (res is None or m[0] < res):
+                        res = m[0]
+            # début absolu ; un générique de fin doit commencer dans les 6 dernières minutes
+            start = round(d - self.LOOKE + res, 1) if res is not None and d else None
+            db["o|" + k] = [start] if start and d - start < 360 else "aucune"
+            found += 1 if start else 0
+        self.save()
+        if found:
+            self.server.event("Générique de fin repéré pour %s (%s)" % (it.get("title"), se.get("name") or "saison"))
+            self._dirty = True
+        return True
 
     def _pc_busy(self):
         """quelqu'un regarde, un jeu est lancé, ou la copie 4G tourne : on attend"""
@@ -3359,13 +3450,25 @@ class Library:
                 self._wake = wake_info()
             try:
                 intro = self.server.intros
+
+                def marks(e):
+                    p_ = self.media.get(e.get("id"))
+                    if not p_ or p_.startswith(("http://", "https://")):
+                        return
+                    iv = intro.intro_of(p_)
+                    if iv:
+                        e["intro"] = iv
+                    ov = intro.outro_of(p_)
+                    if ov:
+                        e["outro"] = ov
                 for it in items:
                     for se in it.get("seasons") or []:
                         for e in se.get("episodes") or []:
-                            p_ = self.media.get(e["id"])
-                            iv = intro.intro_of(p_) if p_ and not p_.startswith(("http://", "https://")) else None
-                            if iv:
-                                e["intro"] = iv
+                            marks(e)
+                    if it.get("type") == "film":
+                        marks(it)
+                        for v_ in it.get("videos") or []:
+                            marks(v_)
             except Exception:
                 pass
             self._apply_perso(items)
@@ -11391,6 +11494,199 @@ def run_gui():
         root.after(2700, select)
     hide_btn = button(prow, "Retirer de FLIXORA", hide_toggle, "danger", side=None)
     hide_btn.pack(anchor="w", pady=(6, 0))
+
+    # ---- générique : régler à la main le début, la fin du générique de début et le début du générique de fin
+    def fmt_t(x):
+        x = int(max(0, x or 0))
+        return "%d:%02d:%02d" % (x // 3600, x // 60 % 60, x % 60) if x >= 3600 else "%d:%02d" % (x // 60, x % 60)
+
+    def open_credits():
+        it = shown["it"]
+        if not it or it.get("peer"):
+            messagebox.showinfo("FLIXORA Server", "Choisis d'abord un titre de ce PC dans la liste.")
+            return
+        lib_ = server.library
+        vids = []                                           # (nom affiché, id, chemin)
+        if it.get("type") == "serie":
+            for se in it.get("seasons") or []:
+                for k_, e in enumerate(se.get("episodes") or []):
+                    pth = lib_.media.get(e.get("id"))
+                    if pth and os.path.isfile(pth):
+                        vids.append(("%s · %s" % (se.get("name") or "Saison", e.get("title") or "Épisode %d" % (k_ + 1)), e["id"], pth, se.get("name")))
+        else:
+            for v_ in it.get("videos") or [{"id": it.get("id")}]:
+                pth = lib_.media.get(v_.get("id"))
+                if pth and os.path.isfile(pth):
+                    vids.append((it.get("title", "Film"), v_.get("id"), pth, None))
+        if not vids:
+            messagebox.showinfo("FLIXORA Server", "Aucune vidéo de ce titre n'est sur ce PC.")
+            return
+        ff_ = lib_.ffmpeg
+        fi = server.intros
+        w = tk.Toplevel(root)
+        w.title("Générique — " + it.get("title", ""))
+        w.configure(bg=PANEL)
+        w.geometry("780x800")
+        st = {"i": 0, "dur": 0.0, "t": 0.0, "a": None, "b": None, "o": None, "noi": False, "img": None, "job": None, "seq": 0}
+        top = tk.Frame(w, bg=PANEL)
+        top.pack(fill="x", padx=18, pady=(14, 6))
+        ep_var = tk.StringVar()
+        if len(vids) > 1:
+            tk.Label(top, text="Épisode", fg=DIM, bg=PANEL, font=(F, 10)).pack(side="left", padx=(0, 8))
+            om = tk.OptionMenu(top, ep_var, *[v[0] for v in vids], command=lambda *_: load_vid([v[0] for v in vids].index(ep_var.get())))
+            om.configure(bg=BG, fg=TXT, activebackground=PANEL2, activeforeground=TXT, highlightthickness=0, bd=0, font=(F, 10))
+            om["menu"].configure(bg=BG, fg=TXT, font=(F, 10))
+            om.pack(side="left", fill="x", expand=True)
+        else:
+            tk.Label(top, text=vids[0][0], fg=TXT, bg=PANEL, font=(FS, 12)).pack(side="left")
+        pic = tk.Label(w, bg="black", width=640, height=360)
+        pic.pack(padx=18, pady=(6, 4))
+        t_lab = tk.Label(w, text="0:00", fg=TXT, bg=PANEL, font=(FS, 14))
+        t_lab.pack()
+        sc = tk.Scale(w, from_=0, to=100, orient="horizontal", resolution=0.5, showvalue=False, length=700,
+                      bg=PANEL, fg=TXT, troughcolor=BG, highlightthickness=0, bd=0, sliderlength=18,
+                      command=lambda v_: seek(float(v_), from_scale=True))
+        sc.pack(padx=18)
+        nav = tk.Frame(w, bg=PANEL)
+        nav.pack(pady=(4, 8))
+        for lab_, d_ in (("−30 s", -30), ("−5 s", -5), ("−1 s", -1), ("+1 s", 1), ("+5 s", 5), ("+30 s", 30)):
+            button(nav, lab_, lambda d_=d_: seek(st["t"] + d_), "ghost")
+        marks = tk.Label(w, text="", fg=TXT, bg=PANEL, font=(F, 10), justify="left", anchor="w", wraplength=730)
+        marks.pack(fill="x", padx=18, pady=(4, 6))
+        r1 = tk.Frame(w, bg=PANEL)
+        r1.pack(fill="x", padx=18)
+        r2 = tk.Frame(w, bg=PANEL)
+        r2.pack(fill="x", padx=18, pady=(6, 0))
+        all_var = tk.BooleanVar(value=False)
+        r3 = tk.Frame(w, bg=PANEL)
+        r3.pack(fill="x", padx=18, pady=(10, 0))
+
+        def frame_at(t, seq):
+            out = os.path.join(lib_.cache_dir, "apercu_generique.png")
+            try:
+                subprocess.run([ff_, "-y", "-v", "error", "-ss", "%.2f" % t, "-i", vids[st["i"]][2], "-frames:v", "1",
+                                "-vf", "scale=640:360:force_original_aspect_ratio=decrease,pad=640:360:(ow-iw)/2:(oh-ih)/2", out],
+                               timeout=20, creationflags=NO_WINDOW)
+            except Exception:
+                return
+
+            def show():
+                if seq != st["seq"]:
+                    return
+                try:
+                    st["img"] = tk.PhotoImage(file=out)
+                    pic.configure(image=st["img"], width=640, height=360)
+                except Exception:
+                    pass
+            w.after(0, show)
+
+        def seek(t, from_scale=False):
+            t = max(0.0, min(st["dur"] or 0, t))
+            st["t"] = t
+            t_lab.configure(text=fmt_t(t) + "  /  " + fmt_t(st["dur"]))
+            if not from_scale:
+                sc.set(t)
+            if st["job"]:
+                w.after_cancel(st["job"])
+            st["seq"] += 1
+            sq = st["seq"]
+            st["job"] = w.after(220, lambda: threading.Thread(target=frame_at, args=(t, sq), daemon=True).start())
+
+        def refresh():
+            a, b_, o_ = st["a"], st["b"], st["o"]
+            txt = "Générique de début :  " + ("aucun" if st["noi"] else ("%s → %s" % (fmt_t(a), fmt_t(b_)) if a is not None and b_ is not None
+                                                                        else ("début %s, choisis la fin" % fmt_t(a) if a is not None else "pas réglé")))
+            txt += "\nGénérique de fin :  " + ("commence à %s" % fmt_t(o_) if o_ else "pas réglé")
+            txt += "\n(Sur les téléphones, le site, le .exe et la télé : « Passer le générique » au début, « Épisode suivant » dès le générique de fin.)"
+            marks.configure(text=txt)
+
+        def load_vid(i):
+            st["i"] = i
+            ep_var.set(vids[i][0])
+            pth = vids[i][2]
+            st["dur"] = fi._dur(pth) or 0
+            sc.configure(to=max(1, st["dur"]))
+            iv, ov = fi.intro_of(pth), fi.outro_of(pth)
+            m_ = fi.manual(pth) or {}
+            st["noi"] = "i" in m_ and not m_["i"]
+            st["a"], st["b"] = (iv[0], iv[1]) if iv else (None, None)
+            st["o"] = ov
+            refresh()
+            seek(iv[0] if iv else 0)
+
+        def set_a():
+            st["a"], st["noi"] = st["t"], False
+            if st["b"] is not None and st["b"] <= st["a"]:
+                st["b"] = None
+            refresh()
+
+        def set_b():
+            if st["a"] is None:
+                st["a"] = 0.0
+            if st["t"] <= st["a"]:
+                messagebox.showinfo("FLIXORA Server", "La fin du générique doit être après son début.", parent=w)
+                return
+            st["b"], st["noi"] = st["t"], False
+            refresh()
+
+        def set_o():
+            st["o"], st["oc"] = st["t"], False
+            refresh()
+
+        def no_intro():
+            st["a"] = st["b"] = None
+            st["noi"] = True
+            refresh()
+
+        def targets():
+            if not all_var.get():
+                return [vids[st["i"]]]
+            sname = vids[st["i"]][3]
+            return [v for v in vids if v[3] == sname]
+
+        def save_marks():
+            if not st["noi"] and st["a"] is not None and st["b"] is None:
+                messagebox.showinfo("FLIXORA Server", "Choisis aussi la fin du générique de début.", parent=w)
+                return
+            intro_v = None if st["noi"] else ([round(st["a"], 1), round(st["b"], 1)] if st["a"] is not None else "keep")
+            outro_v = round(st["o"], 1) if st["o"] else (None if st.get("oc") else "keep")
+            n_ = 0
+            for v in targets():
+                fi.set_manual(v[2], intro=intro_v, outro=outro_v)
+                n_ += 1
+            rescan_bg("Générique réglé à la main : %s (%d vidéo%s)" % (it.get("title", ""), n_, "s" if n_ > 1 else ""))
+            messagebox.showinfo("FLIXORA Server", "C'est enregistré (%d vidéo%s).\nÇa arrive chez tout le monde dans quelques secondes."
+                                % (n_, "s" if n_ > 1 else ""), parent=w)
+
+        def auto_marks():
+            for v in targets():
+                fi.set_manual(v[2], intro="auto", outro="auto")
+            rescan_bg("Générique automatique remis : %s" % it.get("title", ""))
+            load_vid(st["i"])
+
+        button(r1, "Le générique commence ici", set_a, "primary")
+        button(r1, "Le générique finit ici", set_b, "primary")
+        button(r1, "Pas de générique au début", no_intro, "ghost")
+        button(r2, "Le générique de fin commence ici", set_o, "primary")
+        button(r2, "Enlever le générique de fin", lambda: (st.update(o=None, oc=True), refresh()), "ghost")
+        tk.Checkbutton(r3, text="Pareil pour tous les épisodes de cette saison", variable=all_var, bg=PANEL, fg=TXT,
+                       selectcolor=BG, activebackground=PANEL, activeforeground=TXT, font=(F, 10), bd=0,
+                       highlightthickness=0).pack(side="left")
+        r4 = tk.Frame(w, bg=PANEL)
+        r4.pack(fill="x", padx=18, pady=(12, 14))
+        button(r4, "Enregistrer", save_marks, "primary")
+        button(r4, "Remettre l'automatique", auto_marks, "ghost")
+        if len(vids) < 2 or it.get("type") != "serie":
+            r3.pack_forget()
+        load_vid(0)
+    button(prow, "Générique (début et fin)…", open_credits, "secondary", side=None).pack(anchor="w", pady=(6, 0))
+    if os.environ.get("FLX_TEST_CREDITS"):                 # test automatique uniquement
+        def _t():
+            fill_list()
+            for k_, i_ in enumerate(shown["items"]):
+                if os.environ["FLX_TEST_CREDITS"] in i_.get("title", ""):
+                    lb.selection_set(k_); select(); open_credits(); break
+        root.after(6000, _t)
     root.after(1500, fill_list)
     button(left, "Actualiser la liste", fill_list, "ghost", side=None).pack(fill="x", pady=(8, 0))
 

@@ -899,8 +899,11 @@ public class PlayerActivity extends Activity {
                 if (dur > 0) {
                     seek.setProgress((int) ((long) pos * 1000 / dur));
                     remainView.setText(fmt(dur - pos));
-                    if (dur - pos <= 31000 && dur > 60000 && video.isPlaying()) showNextCard();
-                    else if (dur - pos > 33000 && nextShown) hideNextCard();
+                    // générique de fin repéré (ou réglé dans FLIXORA Server) : « Épisode suivant » dès qu'il commence
+                    double oT = entry == null || trailerMode ? 0 : entry.optDouble("outro", 0);
+                    boolean atEnd = oT > 0 ? pos >= oT * 1000 : dur - pos <= 31000;
+                    if (atEnd && dur > 60000 && video.isPlaying()) showNextCard();
+                    else if ((oT > 0 ? pos < oT * 1000 - 2000 : dur - pos > 33000) && nextShown) hideNextCard();
                     // série : « Passer l'intro » pendant le générique de début
                     JSONArray intro = entry == null || trailerMode ? null : entry.optJSONArray("intro");
                     if (intro != null && intro.length() == 2 && pos >= intro.optDouble(0) * 1000
@@ -908,7 +911,8 @@ public class PlayerActivity extends Activity {
                     else hideSkip();
                     // film : au générique de fin, « À regarder ensuite » comme Netflix
                     if (isFilmNow() && dur > 20 * 60000) {
-                        int win = creditsWindow(dur);
+                        double oF = entry == null ? 0 : entry.optDouble("outro", 0);
+                        int win = oF > 0 && oF * 1000 < dur ? (int) (dur - oF * 1000) : creditsWindow(dur);
                         if (dur - pos <= win && video.isPlaying() && !endShown && !endDismissed) showEndPanel();
                         else if (dur - pos > win + 15000 && endShown) { hideEndPanel(); endDismissed = false; }
                     }

@@ -307,10 +307,17 @@ function save(end){
   var o = {}; o[vidNow] = prog[vidNow];
   req('POST', '/api/store/progress', o);
 }
+var outroAt = 0;
+function hasNext(){ var it = itemNow; if (!it || it.type !== 'serie') return false; for (var k = 0; k < it.videos.length - 1; k++) if (it.videos[k].id === vidNow) return true; return false; }
 function skipBtn(){
   var e = vidEntry(), t = pos(), ok = e && e.intro && t >= e.intro[0] && t < e.intro[1] - 1;
-  $('skip').style.display = ok ? 'block' : 'none';
-  return ok ? e.intro[1] : 0;
+  // générique de fin : « Épisode suivant » (et il passe tout seul au bout de 10 s)
+  var out = !ok && e && e.outro && t >= e.outro && hasNext();
+  $('skip').innerHTML = out ? 'OK : Épisode suivant ▶' : 'OK : Passer le générique';
+  $('skip').style.display = ok || out ? 'block' : 'none';
+  if (out) { if (!outroAt) outroAt = Date.now(); else if (Date.now() - outroAt > 10000) { outroAt = 0; save(true); next(); return 0; } }
+  else outroAt = 0;
+  return ok ? e.intro[1] : out ? -1 : 0;
 }
 function goTo(t){
   t = Math.max(0, t); var d = dur(); if (d) t = Math.min(t, d - 3);
@@ -373,7 +380,7 @@ function key(k){
     if (back || k === 413) { stop(); return; }
     if (failed && k === 13) { play(vidNow, itemNow, startAt, 0); return; }
     if (k === 38 && src) { var nn = src.more ? tryN + 1 : 0; save(false); play(vidNow, itemNow, played ? pos() : startAt, nn); return; }
-    if (k === 13) { var sk = skipBtn(); if (sk) { goTo(sk); return; } if (v.paused) v.play(); else v.pause(); osd(); return; }
+    if (k === 13) { var sk = skipBtn(); if (sk === -1) { outroAt = 0; save(true); next(); return; } if (sk) { goTo(sk); return; } if (v.paused) v.play(); else v.pause(); osd(); return; }
     if (k === 415) { v.play(); osd(); return; } if (k === 19) { v.pause(); osd(); return; }
     if (k === 37 || k === 412) { goTo(pos() - 10); return; } if (k === 39 || k === 417) { goTo(pos() + 30); return; }
     if (k === 40) { osd(); return; }
