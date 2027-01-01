@@ -9113,6 +9113,70 @@ class DiscordBot:
                 self.log("annonce impossible (%s)" % str(e)[:80])
             await asyncio.sleep(120)
 
+    def _protect(self):
+        """🔒 protection du serveur Discord (toutes les heures, sans attendre /installer) :
+        @everyone garde le strict minimum, les rôles inconnus perdent les pouvoirs dangereux,
+        et les coulisses (staff, logs, flixora-demandes, flixora-donnees) sont invisibles pour les membres.
+        flixora-donnees (l'adresse du PC) : seulement math_0235 et le bot."""
+        b = self.cfg.setdefault("discord_bot", {})
+        if time.time() - b.get("protect_t", 0) < 3600:
+            return
+        g = self.guild()
+        gid = g.get("guild")
+        if not gid:
+            return
+        me = str((self.rest("GET", "/users/@me") or {}).get("id") or "")
+        owner = "1538670851900309545"
+        V, SEND, THREADS, INVITE = 1 << 10, 1 << 11, 1 << 35, 1 << 0
+        base = (1 << 10) | (1 << 16) | (1 << 6) | (1 << 11) | (1 << 14) | (1 << 15) | (1 << 31) | (1 << 38) | (1 << 20) | (1 << 21) | (1 << 9) | (1 << 25) | (1 << 26)
+        danger = (1 << 3) | (1 << 4) | (1 << 5) | (1 << 28) | (1 << 29) | (1 << 2) | (1 << 1) | (1 << 17) | (1 << 13)
+        roles = self.rest("GET", "/guilds/%s/roles" % gid) or []
+        staff_names = ("fondateur", "administrateur", "projectionniste")
+        staff = [r["id"] for r in roles if any(n in r.get("name", "").lower() for n in staff_names)]
+        proj = [r["id"] for r in roles if "projectionniste" in r.get("name", "").lower()]
+        fixed = 0
+        for r in roles:
+            pm = int(r.get("permissions") or 0)
+            try:
+                if r["id"] == gid:
+                    if pm != base:
+                        self.rest("PATCH", "/guilds/%s/roles/%s" % (gid, gid), {"permissions": str(base)})
+                        fixed += 1
+                elif not r.get("managed") and r["id"] not in staff and pm & danger:
+                    self.rest("PATCH", "/guilds/%s/roles/%s" % (gid, r["id"]), {"permissions": str(pm & ~danger)})
+                    fixed += 1
+            except Exception as e:
+                self.log("rôle « %s » pas réglé (%s) : mets le rôle du bot tout en haut" % (r.get("name"), str(e)[:50]))
+        chans = self.rest("GET", "/guilds/%s/channels" % gid) or []
+        cat = next((c for c in chans if c.get("type") == 4 and "COULISSES" in c.get("name", "").upper()), None)
+        for c in chans:
+            n = c.get("name", "")
+            secret = n == "flixora-donnees"
+            if not (secret or n == "flixora-demandes" or (cat and c.get("parent_id") == cat["id"]) or c is cat):
+                continue
+            ow = [{"id": gid, "type": 0, "allow": "0", "deny": str(V | SEND | THREADS | INVITE)}]
+            for r in roles:
+                if r["id"] != gid and r["id"] not in staff and not r.get("managed"):
+                    ow.append({"id": r["id"], "type": 0, "allow": "0", "deny": str(V)})
+            if not secret:
+                for rid in proj:
+                    ow.append({"id": rid, "type": 0, "allow": str(V | (1 << 16) | SEND), "deny": "0"})
+            else:
+                for rid in proj:
+                    ow.append({"id": rid, "type": 0, "allow": "0", "deny": str(V)})
+            if me:
+                ow.append({"id": me, "type": 1, "allow": str(V | SEND | (1 << 16) | (1 << 14) | (1 << 15) | (1 << 13)), "deny": "0"})
+            ow.append({"id": owner, "type": 1, "allow": str(V | SEND | (1 << 16)), "deny": "0"})
+            try:
+                self.rest("PATCH", "/channels/%s" % c["id"], {"permission_overwrites": ow})
+                fixed += 1
+            except Exception:
+                pass
+        b["protect_t"] = time.time()
+        save_config(self.cfg)
+        if fixed:
+            self.log("🔒 protection du serveur Discord appliquée (%d réglage(s))" % fixed)
+
     def _boosts(self):
         """🚀 boosts du serveur Discord : les messages de boost vont dans 🚀・boosts (et nulle part ailleurs),
         le bot y remercie la personne, et elle reçoit un objet surprise de la Boutique FLIXORA"""
@@ -9179,6 +9243,10 @@ class DiscordBot:
             save_config(self.cfg)
             return
         loop = asyncio.get_event_loop()
+        try:
+            await loop.run_in_executor(None, self._protect)
+        except Exception as e:
+            self.log("protection Discord pas appliquée (%s)" % str(e)[:80])
         try:
             await loop.run_in_executor(None, self._boosts)
         except Exception as e:
