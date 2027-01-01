@@ -1794,7 +1794,7 @@ body{background:#000}
 #hdr{background:linear-gradient(#000e,#0000)!important;border:0!important;box-shadow:none!important;-webkit-backdrop-filter:none!important;backdrop-filter:none!important}
 #hdr .f2b.hb{display:none}
 html.desktop #hdr .f2b.hb{display:inline-block}
-.btn.red,button.red{color:#000!important}
+.btn.red,button.red{background:#fff!important;color:#000!important;border:0!important}.btn.red svg,button.red svg{fill:#000!important}
 /* ---------- téléphone ---------- */
 html:not(.desktop) #nav{left:50%!important;right:auto!important;transform:translateX(-50%);bottom:calc(12px + env(safe-area-inset-bottom))!important;width:auto!important;max-width:calc(100% - 24px);padding:6px!important;border-radius:999px!important;background:rgba(14,14,14,.82)!important;-webkit-backdrop-filter:blur(24px) saturate(1.4);backdrop-filter:blur(24px) saturate(1.4);border:1px solid #ffffff24!important;box-shadow:0 14px 44px #000e!important;gap:2px!important;display:flex;justify-content:center;height:auto!important}
 html:not(.desktop) #nav button{flex:0 0 auto!important;flex-direction:row!important;gap:0!important;height:48px!important;min-width:48px;padding:0 14px!important;border-radius:999px!important;font-size:0!important;color:#9a9a9a!important;background:none!important;transition:background .25s,padding .25s,color .25s;justify-content:center;align-items:center}
@@ -4619,7 +4619,7 @@ function settingsWideHtml(){
   return h;
 }
 function settingsHtml(){
-  if (wideUi() || window.DESKTOP) { if (!App.storage || wideUi()) return settingsWideHtml(); }
+  if (wideUi() || window.DESKTOP) return settingsWideHtml();   // site et .exe : les paramètres façon HeiwaStream (même au téléphone)
   var st = {}; try { st = JSON.parse(App.storage()); } catch(e) {}
   var total = (st.used || 0) + (st.free || 0), usedPct = total ? (st.used * 100 / total) : 0;
   var last = S.lastSync ? new Date(S.lastSync).toLocaleString('fr-FR', {day:'numeric', month:'short', hour:'2-digit', minute:'2-digit'}) : 'jamais';
