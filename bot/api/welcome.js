@@ -41,16 +41,22 @@ async function run(g, chans, roles) {
         allowed_mentions: { users: [u.id] },
         embeds: [{
           color: D.RED,
-          author: { name: name, icon_url: av },
-          title: 'Bienvenue ' + name + ' !',
-          description: 'Installe-toi, les lumières s\'éteignent… 🍿\n\nTon rôle sera : **' + (spect ? spect.name : '🍿 Spectateur') + '**, dès que tu auras répondu à **3 petites questions**.\n' +
-            'Clique sur **Débloquer le serveur** ci-dessous (ou dans 📜・règles).',
+          author: { name: 'FLIXORA · le cinéma privé de math_0235', icon_url: 'https://flixora-bot-discord.vercel.app/icone.png' },
+          title: '🎬 ' + name + ' entre dans le cinéma !',
+          description: 'Installe-toi, les lumières s\'éteignent… 🍿\nTu es le **membre n°' + count + '** de FLIXORA.',
+          fields: [
+            { name: '① Débloque le serveur', value: 'Réponds à **3 petites questions** avec le bouton ci-dessous. Tu deviens **' + (spect ? spect.name : '🍿 Spectateur') + '**.' },
+            { name: '② Demande ton accès', value: 'Dans 📁・catalogue, clique **🔑 Demander l\'accès**.' },
+            { name: '③ Regarde', value: 'Sur ton téléphone, ton PC ou ta télé, avec « Se connecter avec Discord ».' }
+          ],
           thumbnail: { url: av },
-          image: { url: 'https://flixora-bot-discord.vercel.app/banner.png' },
-          footer: { text: 'FLIXORA · Tu es le membre n°' + count, icon_url: 'https://flixora-bot-discord.vercel.app/icone.png' },
+          image: { url: 'https://flixora-bot-discord.vercel.app/banner.png?v=3' },
+          footer: { text: 'Accès privé, sur invitation · fait par math_0235' },
           timestamp: m.joined_at
         }],
-        components: [{ type: 1, components: [{ type: 2, style: 3, label: 'Débloquer le serveur', custom_id: 'flx:quiz', emoji: { name: '🔑' } }] }]
+        components: [{ type: 1, components: [
+          { type: 2, style: 3, label: 'Débloquer le serveur', custom_id: 'flx:quiz', emoji: { name: '🔑' } },
+          { type: 2, style: 5, label: 'FLIXORA Web', url: 'https://flixora-bot-discord.vercel.app/', emoji: { name: '🌐' } } ] }]
       });
       done.push(name);
     }
