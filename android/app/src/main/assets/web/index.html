@@ -2207,6 +2207,13 @@ html.manga .dd-m{border:2.5px solid #f4f4f4;border-radius:8px;box-shadow:6px 6px
 .cat-sort{border:0!important;padding:0!important;background:none!important}
 .season-sel .dd-b{height:38px}.ss-one{font-weight:800;font-size:15px}
 html.manga .cat-types{border:2px solid #f4f4f4;border-radius:999px;box-shadow:3px 3px 0 rgba(255,255,255,.2)}
+/* bouton de téléchargement d'un épisode dans les grandes cartes : petit rond en haut à droite de l'image (plus de grande forme blanche) */
+.ep .st{min-height:0!important;padding:0!important}
+.ep-grid .ep{position:relative!important}
+.ep-grid .ep .st{position:absolute!important;top:8px;left:8px;z-index:3;width:36px!important;height:36px!important;flex:none!important;border-radius:50%!important;background:rgba(0,0,0,.72)!important;border:2px solid #fff!important;box-shadow:none!important;display:flex;align-items:center;justify-content:center}
+.ep-grid .ep .st svg{width:20px!important;height:20px!important;fill:#fff!important}
+.ep-grid .ep .st.ok{background:#fff!important}.ep-grid .ep .st.ok svg{fill:#000!important}
+.ep-grid .ep .st .ring{width:20px;height:20px;border-radius:50%;display:block}
 /* page Aléatoire */
 .rnd-hero{position:relative;min-height:min(78vh,720px);display:flex;align-items:flex-end;padding:0 4% 50px;overflow:hidden}
 .rnd-bg{position:absolute;inset:0}.rnd-bg img,.rnd-bg .ph{width:100%;height:100%;object-fit:cover;object-position:center 25%}

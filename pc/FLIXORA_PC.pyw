@@ -2337,7 +2337,7 @@ class Credits:
     # ---------- la fiche d'un titre
     def get(self, kind, title, year, anime=False):
         """renvoie les infos si on les a, sinon None (et on les cherche en arrière-plan)"""
-        key = "t|%s|%s|%s" % (kind, norm(title), year or "")
+        key = "t2|%s|%s|%s" % (kind, norm(title), year or "")
         e = self._cached(key)
         if e is not None:
             return e.get("v") or {}
@@ -2353,7 +2353,7 @@ class Credits:
                 out = None
         if not out and kind == "serie":
             try:
-                out = self._tvmaze_title(title, year)
+                out = self._tvmaze_title(title, year, anime)
             except Exception:
                 out = None
         if not out:
@@ -2371,6 +2371,7 @@ class Credits:
         res = self._tmdb("/search/tv" if tv else "/search/movie", **p).get("results") or []
         if not res and year:
             res = self._tmdb("/search/tv" if tv else "/search/movie", query=title).get("results") or []
+        res = [r for r in res if max(self._close(title, r.get("title") or r.get("name") or ""), self._close(title, r.get("original_title") or r.get("original_name") or "")) >= 0.8]
         if not res:
             return None
         tid = res[0]["id"]
@@ -2390,16 +2391,43 @@ class Credits:
                 "orig": d.get("original_title") or d.get("original_name") or "", "lang": (d.get("original_language") or "").upper(),
                 "status": d.get("status") or "", "tag": d.get("tagline") or ""}
 
-    def _tvmaze_title(self, title, year):
-        res = self._json("https://api.tvmaze.com/search/shows?" + urllib.parse.urlencode({"q": title}))[:8]
-        if not res:
+    @staticmethod
+    def _close(a, b):
+        """le bon titre ? (« Zoom 100 » ne doit pas tomber sur une autre série au nom proche)"""
+        a, b = norm(a), norm(b)
+        if not a or not b:
+            return 0
+        if a == b:
+            return 1
+        short, long_ = a, b                                       # a = notre titre (souvent plus court que le vrai)
+        if len(short) > len(long_):
+            return difflib.SequenceMatcher(None, a, b).ratio()
+        if long_.startswith(short + " ") and len(short) >= 4:     # « Zom 100 » → « Zom 100 Bucket List of the Dead »
+            return 0.9
+        r = difflib.SequenceMatcher(None, a, b).ratio()
+        # petite faute dans le nom du dossier (« Zoom 100 ») : on compare avec le début du vrai titre
+        ws = len(short.split())
+        if len(short) >= 5 and ws >= 1:
+            head = " ".join(long_.split()[:ws])
+            if difflib.SequenceMatcher(None, short, head).ratio() >= 0.9:
+                r = max(r, 0.82)
+        return r
+
+    def _tvmaze_title(self, title, year, anime=False):
+        res = self._json("https://api.tvmaze.com/search/shows?" + urllib.parse.urlencode({"q": title}))[:10]
+        best, best_sc = None, 0
+        for r in res:
+            sh = r.get("show") or {}
+            sc = max(self._close(title, sh.get("name", "")), max([self._close(title, a.get("name", "")) for a in (sh.get("_embedded") or {}).get("akas") or []] or [0]))
+            if year and (sh.get("premiered") or "")[:4] == str(year):
+                sc += 0.15
+            if anime:
+                sc += 0.1 if (sh.get("type") == "Animation" and sh.get("language") == "Japanese") else -0.2
+            if sc > best_sc:
+                best, best_sc = sh, sc
+        if not best or best_sc < 0.8:
             return None
-        pick = res[0]["show"]
-        if year:
-            for r in res:
-                if (r["show"].get("premiered") or "")[:4] == str(year):
-                    pick = r["show"]
-                    break
+        pick = best
         sh = self._json("https://api.tvmaze.com/shows/%d?embed[]=cast&embed[]=crew" % pick["id"])
         emb = sh.get("_embedded") or {}
         cast = []
@@ -2418,13 +2446,14 @@ class Credits:
 
     def _wd_title(self, kind, title, year):
         types = self.SERIE_TYPES if kind == "serie" else self.FILM_TYPES
-        q = """SELECT ?f ?y WHERE {
+        q = """SELECT ?f ?fLabel ?y WHERE {
           SERVICE wikibase:mwapi { bd:serviceParam wikibase:api "EntitySearch"; wikibase:endpoint "www.wikidata.org";
             mwapi:search "%s"; mwapi:language "fr". ?f wikibase:apiOutputItem mwapi:item. ?num wikibase:apiOrdinal true. }
           ?f wdt:P31 ?t. VALUES ?t { %s }
           OPTIONAL { ?f wdt:P577 ?d. BIND(YEAR(?d) AS ?y) }
+          SERVICE wikibase:label { bd:serviceParam wikibase:language "fr,en". }
         } ORDER BY ?num LIMIT 30""" % (self._q(title), types)
-        rows = self._sparql(q)
+        rows = [r for r in self._sparql(q) if self._close(title, self._v(r, "fLabel")) >= 0.8]
         if not rows:
             return None
         pick = None
