@@ -2085,6 +2085,9 @@ html:not(.desktop) #hdr .hsq input::placeholder{color:#888}
 html:not(.desktop) body:not(.on-sub) #hdr #hdrName,html:not(.desktop) body:not(.on-sub) #hdr .sp,html:not(.desktop) #hdr #syncBtn,html:not(.desktop) #hdr .hsrch{display:none!important}
 html:not(.desktop) body.on-sub #hdr .hsq{display:none}
 html:not(.desktop) .searchbar{display:none!important}
+.fx-sc{position:absolute;top:7px;right:7px;z-index:2;background:#000b;color:#fff;font-size:11.5px;font-weight:800;padding:3px 7px;border-radius:6px}
+.rt-sub{font-size:12.5px;font-weight:600;color:#888;margin-left:8px}
+.hov{display:none!important}
 /* page Aléatoire */
 .rnd-hero{position:relative;min-height:min(78vh,720px);display:flex;align-items:flex-end;padding:0 4% 50px;overflow:hidden}
 .rnd-bg{position:absolute;inset:0}.rnd-bg img,.rnd-bg .ph{width:100%;height:100%;object-fit:cover;object-position:center 25%}
@@ -2954,10 +2957,8 @@ function tile(it, extra){
   var cls = 'tile' + (extra && extra.wide ? ' wide' : '');
   var h = '<button class="' + cls + '" data-id="' + esc(it.id) + '" onclick="' + (r ? "playV('" + r.vid + "')" : "openDetail('" + it.id + "')") + '">';
   h += art(it.id, it.title);
-  h += '<span class="fx-f">F</span>';
-  if (!r && TOPS[it.id] && !(extra && extra.notop)) h += '<span class="fx-top"><small>TOP</small>10</span>';
-  if (isNew(it) && !r && !S.imgs[it.id]) h = h.replace('class="' + cls + '"', 'class="' + cls + ' newph"');
-  if (isNew(it) && !r) h += '<span class="fx-new">' + (it.type === 'serie' ? 'Nouveaux épisodes' : 'Récemment ajouté') + '</span>';
+  // affiche propre comme HeiwaStream : juste la note en haut à droite
+  if (!r && REV[it.id] && REV[it.id].n) h += '<span class="fx-sc">★ ' + (Math.round(REV[it.id].s / 20 * 10) / 10) + '/5</span>';
   h += badge(it);
   if (!r && it.auto && S.imgs[it.id]) h += '<span class="cap">' + esc(it.title) + '</span>';
   if (r) {
@@ -3287,7 +3288,6 @@ function seasonBlock(){
 }
 /* « Pour toi » façon HeiwaStream (ordinateur) : grandes cartes larges, choisies selon les genres que tu regardes */
 function forYouRow(items){
-  if (!document.documentElement.classList.contains('desktop')) return '';
   var likes = {};
   items.forEach(function(it){ it.videos.forEach(function(v){ if (prog(v.id)) genresOf(it).forEach(function(g){ likes[g] = (likes[g] || 0) + 1; }); }); });
   var day = Math.floor(Date.now() / 864e5);
@@ -3295,7 +3295,7 @@ function forYouRow(items){
   var l = items.filter(function(it){ return !it.videos.every(function(v){ var p = prog(v.id); return p && p.w; }); })
     .sort(function(a, b){ return sc(b) - sc(a); }).slice(0, 12);
   if (l.length < 3) return '';
-  return '<div class="row-title">Pour toi</div><div class="slider fy-row">' + l.map(function(it){
+  return '<div class="row-title">Pour vous <small class="rt-sub">d\'après ce que tu regardes ici</small></div><div class="slider fy-row">' + l.map(function(it){
     var g = genresOf(it).slice(0, 2).join(' · ');
     return '<button class="fy" onclick="openDetail(\'' + it.id + '\')"><span class="fy-bg">' + art(it.id, it.title) + '</span>' +
       '<span class="fy-p">' + art(it.id, it.title) + '</span><span class="fy-t"><small>' + (it.type === 'serie' ? 'Série' : 'Film') + (g ? ' · ' + esc(g) : '') + '</small><b>' + esc(it.title) + '</b>' +
@@ -6424,7 +6424,7 @@ function toggleFull(){
 
 /* ---------- PC : aperçu au survol façon Netflix ---------- */
 (function(){
-  if (!window.DESKTOP) return;
+  return;   // plus d'aperçu qui grossit au survol : on appuie, ça ouvre directement la fiche (comme HeiwaStream)
   var card = null, timer = null, curTile = null;
   function kill(){ clearTimeout(timer); if (card) { card.remove(); card = null; } curTile = null; }
   function idOf(t){ var m = (t.getAttribute('onclick') || '').match(/'([^']+)'/); return m ? m[1] : null; }
