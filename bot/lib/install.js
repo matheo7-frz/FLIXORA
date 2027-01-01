@@ -216,15 +216,38 @@ async function install(gid, extras, log) {
   // ---- messages (chaque salon une seule fois : s'il y a déjà un message du bot, on n'en remet pas)
   try { await call('PATCH', '/guilds/' + gid, { system_channel_id: out['🚀・boosts'] || out['👋・bienvenue'], system_channel_flags: 1 | 4 | 8 }); } catch (e) {}
   const fix = m => extras && extras.skin ? extras.skin(m) : m;
-  const once = async (name, m) => {
+  // un message du bot dans un salon : s'il existe déjà, on le MET À JOUR (nouveau texte, nouvelle bannière) ; sinon on le poste
+  const once = async (name, m, old) => {
     const id = out[name]; if (!id) return;
-    const t = (m.embeds && m.embeds[0] && m.embeds[0].title) || '';
-    try { const last = await call('GET', '/channels/' + id + '/messages?limit=30'); if ((last || []).some(x => x.author && x.author.id === app && (!t || (x.embeds || []).some(e => e.title === t) || (!x.embeds || !x.embeds.length)))) return; } catch (e) {}
-    await call('POST', '/channels/' + id + '/messages', fix(m)).then(() => log('Message posté dans ' + name)).catch(e => log('⚠️ ' + name + ' : ' + e.message));
+    const e0 = (m.embeds && m.embeds[0]) || {}, t0 = e0.title, a0 = e0.author && e0.author.name;
+    const body = fix(m), e1 = (body.embeds && body.embeds[0]) || {};
+    const keys = [t0, a0, e1.title, e1.author && e1.author.name].concat(old || []).filter(Boolean);
+    const same = x => x.author && x.author.id === app && (x.embeds || []).some(e => keys.some(k => k === e.title || (e.author && e.author.name === k)));
+    let found = null;
+    try { const last = await call('GET', '/channels/' + id + '/messages?limit=30'); found = (last || []).find(same) || null; } catch (e) {}
+    const clean = Object.assign({}, body); delete clean.flags;
+    if (found) return call('PATCH', '/channels/' + id + '/messages/' + found.id, clean).then(() => log('Message mis à jour dans ' + name)).catch(e => log('⚠️ ' + name + ' : ' + e.message));
+    await call('POST', '/channels/' + id + '/messages', body).then(() => log('Message posté dans ' + name)).catch(e => log('⚠️ ' + name + ' : ' + e.message));
   };
   const E = (title, description, more) => ({ embeds: [Object.assign({ color: D.RED, title, description, footer: { text: 'Propulsé par FLIXORA · fait par math_0235' } }, more || {})] });
-  const BANNER = { image: { url: 'https://flixora-bot-discord.vercel.app/banner.png' } };
-  await once('👋・bienvenue', E('Bienvenue sur FLIXORA 🍿', 'Installe-toi, les lumières s\'éteignent…\n\n📜 Lis les <#' + out['📜・règles'] + '>\n🎭 Choisis tes notifications dans <#' + out['🎭・rôles'] + '>\n📁 Demande ton accès dans <#' + out['📁・catalogue'] + '>\n💬 Viens discuter dans <#' + out['💬・discussion'] + '>', BANNER));
+  const BANNER = { image: { url: 'https://flixora-bot-discord.vercel.app/banner.png?v=3' } };
+  const LOGO = 'https://flixora-bot-discord.vercel.app/icone.png';
+  // le message de bienvenue : façon page de manga, en 4 étapes claires, avec les liens directs
+  await once('👋・bienvenue', {
+    embeds: [{ color: D.RED, title: '🍿 Bienvenue sur FLIXORA !', author: { name: 'FLIXORA · le cinéma privé de math_0235', icon_url: LOGO }, thumbnail: { url: LOGO },
+      description: 'Installe-toi, les lumières s\'éteignent… 🎬\nIci, tu regardes des **films**, des **séries** et des **animés** sur ton téléphone, ton PC et ta télé.',
+      fields: [
+        { name: '① Lis les règles', value: 'Dans <#' + out['📜・règles'] + '>, puis réponds aux 3 petites questions pour débloquer le serveur.' },
+        { name: '② Demande ton accès', value: 'Dans <#' + out['📁・catalogue'] + '>, clique **🔑 Demander l\'accès**. math_0235 accepte, et tu reçois un message privé.' },
+        { name: '③ Installe FLIXORA', value: '📱 Android : l\'appli · 💻 PC : FLIXORA.exe · 🌐 iPhone, Mac, tablette : FLIXORA Web. Connecte-toi avec Discord, c\'est tout.' },
+        { name: '④ Profite', value: '🎭 Choisis tes notifications dans <#' + out['🎭・rôles'] + '> · 💬 Viens parler films dans <#' + out['💬・discussion'] + '>.' }
+      ],
+      image: BANNER.image, footer: { text: 'Accès privé, sur invitation · fait par math_0235' } }],
+    components: [{ type: 1, components: [
+      { type: 2, style: 5, label: 'FLIXORA Web', url: 'https://flixora-bot-discord.vercel.app/', emoji: { name: '🌐' } },
+      { type: 2, style: 5, label: 'Appli Android', url: 'https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.apk', emoji: { name: '📱' } },
+      { type: 2, style: 5, label: 'Pour PC', url: 'https://github.com/' + D.REPO + '/releases/latest/download/FLIXORA.exe', emoji: { name: '💻' } } ] }]
+  }, ['Bienvenue sur FLIXORA 🍿', 'Bienvenue sur FLIXORA']);
   await once('📜・règles', E('Règles du serveur', RULES.join('\n\n')));
   await once('📜・règles', { ...E('Débloquer le serveur', 'Pour voir tous les salons, réponds à **3 petites questions**.\nClique sur le bouton ci-dessous 👇'),
     components: [{ type: 1, components: [{ type: 2, style: 3, label: 'Débloquer le serveur', custom_id: 'flx:quiz', emoji: { name: '🔑' } }] }] });
@@ -244,7 +267,7 @@ async function install(gid, extras, log) {
       .map(function(c){ return '`' + c[0] + '` · ' + c[1]; }).join('\n') + '\n\nGarde-les pour toi 🤫'));
   await once('🚀・boosts', E('Merci pour les boosts 🚀', 'Chaque boost rend le serveur plus beau. Les remerciements s\'affichent ici.'));
   await once('🤖・commandes', E('Les commandes', '`/film` chercher un titre\n`/nouveautes` les derniers ajouts\n`/continuer` reprendre où tu t\'étais arrêté\n`/flixora` le panneau en privé'));
-  if (extras && extras.panel) await once('📁・catalogue', extras.panel);
+  if (extras && extras.panel) await once('📁・catalogue', extras.panel, ['FLIXORA']);
   const T = tops((extras && extras.items) || []);
   for (const k of Object.keys(T)) await once(k, E(T[k].title, T[k].l.join('\n') || 'Rien pour l\'instant.'));
   const its = ((extras && extras.items) || []).filter(i => i.type !== 'serie');
