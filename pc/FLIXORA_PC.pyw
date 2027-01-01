@@ -8045,6 +8045,10 @@ class Shield:
 
 
 SHIELD = Shield()
+# logiciels qui « aspirent » un site entier ou téléchargent en masse : refusés sur la porte Internet
+SCRAPER_UA = re.compile(r"httrack|wget|python-requests|scrapy|go-http-client|libwww|webcopier|webzip|"
+                        r"offline ?explorer|sitesucker|teleport ?pro|webripper|website ?extractor|wfetch|larbin|"
+                        r"aria2|internet download manager|\bidm\b|flashget|getright|jdownloader|yt-dlp|youtube-dl|curl/", re.I)
 
 
 class PublicHandler(Handler):
@@ -8064,6 +8068,8 @@ class PublicHandler(Handler):
             return False
         ip = self._ip()
         code = SHIELD.check(ip)
+        if not code and SCRAPER_UA.search(self.headers.get("User-Agent") or ""):
+            code = 403
         if not code and self.command in ("POST", "PUT"):
             try:
                 if int(self.headers.get("Content-Length") or 0) > SHIELD.MAX_BODY:
