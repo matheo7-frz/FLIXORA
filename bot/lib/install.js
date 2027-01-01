@@ -267,12 +267,12 @@ async function install(gid, extras, log) {
   } catch (e) { log('⚠️ Membres déjà présents : active « Server Members Intent » dans le portail Discord, puis relance /installer'); }
   await once('🎭・rôles', { ...E('Choisis tes rôles', '🔔 **Nouveautés** : être prévenu quand un film ou une série arrive.\n🎉 **Giveaways** : être prévenu des concours.\n\nClique encore pour enlever le rôle.'),
     components: [{ type: 1, components: [{ type: 2, style: 2, label: 'Nouveautés', custom_id: 'flx:role:🔔 Nouveautés', emoji: { name: '🔔' } }, { type: 2, style: 2, label: 'Giveaways', custom_id: 'flx:role:🎉 Giveaways', emoji: { name: '🎉' } }] }] });
+  await once('🚀・boosts', E('Merci pour les boosts 🚀', 'Chaque boost rend le serveur plus beau.\n\n🎁 **Tu boostes le serveur ?** Tu reçois un **objet surprise** de la Boutique FLIXORA (cadre, pseudo, effet ou bannière), directement dans ton inventaire.\nLes remerciements s\'affichent ici.'), ['Merci pour les boosts 🚀', 'Merci pour les boosts']);
   await once('🔐・codes', E('Codes secrets FLIXORA', 'Tape un de ces numéros dans la **recherche** de l\'appli (ou de FLIXORA Web) : tu tombes direct sur le genre caché.\n\n' +
     [['6548', 'Comédie'], ['8711', 'Horreur'], ['1365', 'Action'], ['5763', 'Drame'], ['1492', 'Science-fiction'], ['7424', 'Animés'], ['4698', 'Animation'],
      ['783', 'Familial'], ['8883', 'Romance'], ['8933', 'Thriller'], ['6839', 'Documentaires'], ['9744', 'Fantastique'], ['5824', 'Policier'], ['7442', 'Aventure'],
      ['11714', 'Guerre'], ['1701', 'Musique'], ['9994', 'Mystère'], ['7700', 'Western'], ['5349', 'Histoire'], ['107985', 'Films de Noël']]
       .map(function(c){ return '`' + c[0] + '` · ' + c[1]; }).join('\n') + '\n\nGarde-les pour toi 🤫'));
-  await once('🚀・boosts', E('Merci pour les boosts 🚀', 'Chaque boost rend le serveur plus beau. Les remerciements s\'affichent ici.'));
   await once('🤖・commandes', E('Les commandes', '`/film` chercher un titre\n`/nouveautes` les derniers ajouts\n`/continuer` reprendre où tu t\'étais arrêté\n`/flixora` le panneau en privé'));
   if (extras && extras.panel) await once('📁・catalogue', extras.panel, ['FLIXORA']);
   const T = tops((extras && extras.items) || []);

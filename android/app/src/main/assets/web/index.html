@@ -6058,6 +6058,18 @@ window.onShop = function(r){
   try { localStorage.setItem('flx_shop', JSON.stringify(r)); } catch(e) {}
   applyShop(r);
 };
+/* ---------- cadeaux du serveur (ex : merci pour ton boost Discord) : un objet surprise de la Boutique */
+function loadGifts(){ try { if (App.apiAsync) App.apiAsync('/api/gifts', '', 'onGifts'); } catch(e) {} }
+window.onGifts = function(r){
+  var n = r && +r.boost || 0; if (!n) return;
+  var pool = allItems().filter(function(it){ return it && !owns(it.id) && (it.p || 0) > 0; }), got = [];
+  for (var k = 0; k < n && pool.length; k++) { var x = pool.splice(Math.floor(Math.random() * pool.length), 1)[0]; give(x.id); got.push(x); }
+  if (!got.length) { addTickets(1500 * n, 'Merci pour ton boost'); }
+  saveFun();
+  try { App.apiAsync('/api/gifts/ack', '{}', 'onGiftAck'); } catch(e) {}
+  if (got.length) reveal(itemPrev(got[0]), 'Merci pour ton boost ! 🚀', 'Cadeau : ' + got.map(function(x){ return x.n; }).join(', ') + '. C\'est déjà dans ton inventaire.', 'Mon profil → Modifier le profil pour l\'équiper.');
+};
+window.onGiftAck = function(){};
 function loadShop(){
   try { var c = JSON.parse(localStorage.getItem('flx_shop') || 'null'); if (c) applyShop(c); } catch(e) {}
   // sur le téléphone aussi, les images arrivent par lien : une seule grosse réponse échouait de loin (4G, autre Wi-Fi)
@@ -6891,7 +6903,7 @@ function refreshAll(force){
   if (!focused) { render(); refreshSheet(); }
   else if (tab === 'search') doSearch();
 }
-window.onAppResume = function(){ FILM_ON = 0; refreshAll(); earnTickets(); loadReviews(); loadShop(); };
+window.onAppResume = function(){ FILM_ON = 0; refreshAll(); earnTickets(); loadReviews(); loadShop(); setTimeout(loadGifts, 1500); };
 
 /* ---------- synchro */
 function doSync(){
@@ -6942,7 +6954,7 @@ function pollSync(){
 }
 
 document.body.insertAdjacentHTML('beforeend', '<svg width="0" height="0" style="position:absolute"><filter id="wavy"><feTurbulence type="fractalNoise" baseFrequency="0.015 0.09" numOctaves="1" seed="3"><animate attributeName="baseFrequency" dur="5s" values="0.015 0.09;0.02 0.13;0.015 0.09" repeatCount="indefinite"/></feTurbulence><feDisplacementMap in="SourceGraphic" scale="5"/></filter></svg>');
-load(); earnTickets(); applyLook(); setTimeout(loadReviews, 400); setTimeout(loadShop, 600); setTimeout(profBackToMain, 500);
+load(); earnTickets(); applyLook(); setTimeout(loadReviews, 400); setTimeout(loadShop, 600); setTimeout(loadGifts, 2500); setTimeout(profBackToMain, 500);
 if (FUN.fx.intro && owns('e:intro')) { $('splashX').textContent = 'Joyeux Noël'; $('splash').classList.add('xmas'); snow(true); setTimeout(function(){ applyLook(); }, 2300); }
 render(); lastSig = stateSig(); pollSync(); discordGate();
 try { var st0 = App.startTab ? App.startTab() : ''; if (st0) setTab(st0); } catch(e) {}

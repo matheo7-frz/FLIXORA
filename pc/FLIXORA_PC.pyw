@@ -5624,6 +5624,10 @@ class Handler(BaseHTTPRequestHandler):
                 return self._send_json({"items": rows})
             if path == "/api/requests":
                 return self._send_json({"items": self.app.requests_public(self._reviewer(query))})
+            if path == "/api/gifts":                      # cadeaux en attente (ex : merci pour ton boost Discord)
+                acc = self._account()
+                g = (self.app.cfg.get("boost_gifts") or {}).get(acc) if acc else None
+                return self._send_json({"boost": int(g or 0)})
             if path.startswith("/api/credits/") or path.startswith("/api/person/"):
                 cr = getattr(self.app, "credits_", None)
                 if cr is None:
@@ -5860,6 +5864,13 @@ class Handler(BaseHTTPRequestHandler):
                 self.app.cfg["relay"] = host
                 save_config(self.app.cfg)
                 self.app.event("Téléphone relais enregistré (%s) : ton PC pourra être rallumé à distance" % host)
+            return self._send_json({"ok": True})
+        if path == "/api/gifts/ack":
+            acc = self._account()
+            gifts = self.app.cfg.setdefault("boost_gifts", {})
+            if acc and gifts.get(acc):
+                gifts.pop(acc, None)
+                save_config(self.app.cfg)
             return self._send_json({"ok": True})
         if path in ("/api/request", "/api/request/state", "/api/request/vote"):
             q = urllib.parse.parse_qs(url.query)
@@ -9102,6 +9113,60 @@ class DiscordBot:
                 self.log("annonce impossible (%s)" % str(e)[:80])
             await asyncio.sleep(120)
 
+    def _boosts(self):
+        """🚀 boosts du serveur Discord : les messages de boost vont dans 🚀・boosts (et nulle part ailleurs),
+        le bot y remercie la personne, et elle reçoit un objet surprise de la Boutique FLIXORA"""
+        g = self.guild()
+        gid = g.get("guild")
+        if not gid:
+            return
+        b = self.cfg.setdefault("discord_bot", {})
+        chans = self.rest("GET", "/guilds/%s/channels" % gid) or []
+        ch = next((c["id"] for c in chans if c.get("type") == 0 and "boost" in c.get("name", "")), None)
+        if not ch:
+            return
+        if b.get("boost_sys") != ch:        # les messages automatiques de Discord (boosts) arrivent dans 🚀・boosts ; pas ceux des arrivées
+            try:
+                self.rest("PATCH", "/guilds/%s" % gid, {"system_channel_id": ch, "system_channel_flags": 1 | 4 | 8})
+                b["boost_sys"] = ch
+                save_config(self.cfg)
+            except Exception as e:
+                self.log("salon des boosts pas réglé (%s) : donne au bot la permission « Gérer le serveur »" % str(e)[:60])
+        seen = b.setdefault("boosted", {})
+        members, after = [], "0"
+        for _ in range(10):
+            page = self.rest("GET", "/guilds/%s/members?limit=1000&after=%s" % (gid, after)) or []
+            members += page
+            if len(page) < 1000:
+                break
+            after = page[-1]["user"]["id"]
+        changed = False
+        for m in members:
+            u, since = m.get("user") or {}, m.get("premium_since")
+            uid = str(u.get("id") or "")
+            if not since or not uid or u.get("bot") or seen.get(uid) == since:
+                continue
+            seen[uid] = since
+            changed = True
+            gifts = self.cfg.setdefault("boost_gifts", {})
+            gifts[uid] = int(gifts.get(uid) or 0) + 1
+            name = m.get("nick") or u.get("global_name") or u.get("username") or "toi"
+            av = ("https://cdn.discordapp.com/avatars/%s/%s.png?size=256" % (uid, u["avatar"])) if u.get("avatar") else ""
+            e = {"color": self.RED if isinstance(self.RED, int) else 0xFFFFFF, "title": "🚀 Merci pour ton boost, %s !" % name,
+                 "description": "Grâce à toi, le serveur FLIXORA devient encore plus beau. 💜\n\n"
+                                "🎁 **Ton cadeau** : un objet **surprise** de la Boutique FLIXORA (cadre, pseudo, effet ou bannière).\n"
+                                "Ouvre FLIXORA (appli, PC ou site) : il t'attend, déjà dans ton inventaire.",
+                 "footer": {"text": "FLIXORA · fait par math_0235"}}
+            if av:
+                e["thumbnail"] = {"url": av}
+            try:
+                self.rest("POST", "/channels/%s/messages" % ch, {"content": "<@%s>" % uid, "allowed_mentions": {"users": [uid]}, "embeds": [e]})
+                self.log("boost de %s : merci posté, cadeau FLIXORA prêt" % name)
+            except Exception as ex:
+                self.log("merci pour le boost pas posté (%s)" % str(ex)[:60])
+        if changed:
+            save_config(self.cfg)
+
     async def _announce(self):
         items = self._items()
         if not items:
@@ -9114,6 +9179,10 @@ class DiscordBot:
             save_config(self.cfg)
             return
         loop = asyncio.get_event_loop()
+        try:
+            await loop.run_in_executor(None, self._boosts)
+        except Exception as e:
+            self.log("boosts pas vérifiés (%s)" % str(e)[:80])
         try:
             await loop.run_in_executor(None, self._news_fix)     # cartes sans affiche : refaites quand les infos arrivent
         except Exception as e:
