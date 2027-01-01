@@ -2746,6 +2746,7 @@ var WebPlayer = (function(){
     var on_ = sd.querySelector('.ws-e.on'); if (on_) setTimeout(function(){ on_.scrollIntoView({block: 'center'}); }, 50);
   }
   function phoneFull(){       // FLIXORA Web sur téléphone : plein écran en paysage, comme l'APK
+    return;   // plus de plein écran automatique quand on lance une vidéo sur le site
     if (window.App || !matchMedia('(pointer:coarse)').matches || document.fullscreenElement) return;
     try { var fp = el.requestFullscreen && el.requestFullscreen({navigationUI: 'hide'});
       if (fp && fp.then) fp.then(function(){ try { screen.orientation.lock('landscape').catch(function(){}); } catch(e) {} }).catch(function(){}); } catch(e) {}
@@ -6423,8 +6424,7 @@ function toggleFull(){
   // plein écran tout seul au premier clic si tu l'avais laissé en plein écran
   var first = function(){
     document.removeEventListener('pointerdown', first, true);
-    var want = true; try { want = localStorage.flxFull !== '0'; } catch(e) {}
-    if (want && !isFull()) document.documentElement.requestFullscreen().catch(function(){});
+    // plus de plein écran tout seul : le site reste dans la fenêtre, comme un site de streaming normal (bouton ou touche F pour le plein écran)
   };
   document.addEventListener('pointerdown', first, true);
   document.addEventListener('keydown', function(e){
