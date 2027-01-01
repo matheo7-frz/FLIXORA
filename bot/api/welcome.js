@@ -3,6 +3,7 @@
 const D = require('../lib/discord');
 
 module.exports = async (req, res) => {
+  if (require('../lib/guard')(req, res)) return;   // anti-DDoS
   try {
     D.patient = true;
     const g = await D.guildInfo();

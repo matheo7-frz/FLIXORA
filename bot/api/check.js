@@ -1,5 +1,6 @@
 // Page de contrôle : https://…vercel.app/api/check?key=TON_SECRET — n'affiche JAMAIS le jeton lui-même
 module.exports = async (req, res) => {
+  if (require('../lib/guard')(req, res)) return;   // anti-DDoS
   const out = [];
   const ok = (b, t) => out.push((b ? '✅ ' : '❌ ') + t);
   if (!process.env.FLIXORA_SECRET || req.query.key !== process.env.FLIXORA_SECRET) { out.push('❌ Mauvaise clé : ajoute ?key=TON_SECRET'); }

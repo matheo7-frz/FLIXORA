@@ -13,6 +13,7 @@ async function alive(u) {
 }
 
 module.exports = async (req, res) => {
+  if (require('../lib/guard')(req, res)) return;   // anti-DDoS
   res.setHeader('Cache-Control', 'no-store');
   res.setHeader('Access-Control-Allow-Origin', '*');
   try {

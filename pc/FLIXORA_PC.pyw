@@ -7962,9 +7962,141 @@ class Peers:
                          "(même Wi-Fi, Tailscale ou accès par Internet).")
 
 
+class Shield:
+    """protection anti-DDoS de la porte Internet : chaque adresse a une réserve de demandes qui se remplit
+    toute seule (assez pour charger toutes les affiches d'un coup), un nombre limité de connexions en même temps,
+    et celles qui insistent trop sont bloquées 15 minutes. Cloudflare arrête déjà les grosses attaques avant ton PC."""
+    CAP, RATE = 240.0, 40.0          # 240 demandes d'un coup, puis 40 par seconde
+    MAX_CONN = 48                    # connexions en même temps pour une seule adresse
+    MAX_ALL = 400                    # connexions en même temps pour tout Internet
+    BAN = 900                        # 15 minutes
+    MAX_BODY = 8 * 1024 * 1024       # envoi maximum (8 Mo)
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.tok = {}                # ip -> [jetons, dernière fois]
+        self.act = {}                # ip -> connexions en cours
+        self.strk = {}               # ip -> [refus, depuis]
+        self.ban = {}                # ip -> jusqu'à quand
+        self.all = 0
+        self.blocked = 0
+        self.on_ban = None
+
+    def check(self, ip):
+        """None = ok, sinon le code à renvoyer"""
+        now = time.time()
+        with self.lock:
+            until = self.ban.get(ip)
+            if until:
+                if until > now:
+                    self.blocked += 1
+                    return 403
+                self.ban.pop(ip, None)
+            if self.all >= self.MAX_ALL or self.act.get(ip, 0) >= self.MAX_CONN:
+                return self._strike(ip, now)
+            t = self.tok.get(ip)
+            if not t:
+                t = self.tok[ip] = [self.CAP, now]
+            t[0] = min(self.CAP, t[0] + (now - t[1]) * self.RATE)
+            t[1] = now
+            if t[0] < 1:
+                return self._strike(ip, now)
+            t[0] -= 1
+            if len(self.tok) > 20000:                       # ménage : on oublie les adresses calmes
+                for k in [k for k, v in self.tok.items() if now - v[1] > 120][:10000]:
+                    self.tok.pop(k, None)
+            return None
+
+    def _strike(self, ip, now):
+        self.blocked += 1
+        s_ = self.strk.get(ip)
+        if not s_ or now - s_[1] > 60:
+            s_ = self.strk[ip] = [0, now]
+        s_[0] += 1
+        if s_[0] >= 30:                                     # 30 refus en une minute : bloquée 15 min
+            self.ban[ip] = now + self.BAN
+            self.strk.pop(ip, None)
+            if self.on_ban:
+                try:
+                    self.on_ban(ip)
+                except Exception:
+                    pass
+            return 403
+        return 429
+
+    def enter(self, ip):
+        with self.lock:
+            self.act[ip] = self.act.get(ip, 0) + 1
+            self.all += 1
+
+    def leave(self, ip):
+        with self.lock:
+            n = self.act.get(ip, 1) - 1
+            if n > 0:
+                self.act[ip] = n
+            else:
+                self.act.pop(ip, None)
+            self.all = max(0, self.all - 1)
+
+    def stats(self):
+        now = time.time()
+        with self.lock:
+            return {"bans": sum(1 for v in self.ban.values() if v > now), "blocked": self.blocked, "active": self.all}
+
+
+SHIELD = Shield()
+
+
 class PublicHandler(Handler):
-    """porte Internet (Tailscale Funnel) : mêmes films, règles strictes"""
+    """porte Internet (Tailscale Funnel / Cloudflare) : mêmes films, règles strictes + protection anti-DDoS"""
     public = True
+    timeout = 120                    # connexion muette ou volontairement lente : libérée plus vite
+
+    def _ip(self):
+        ip = (self.headers.get("CF-Connecting-IP") or "").strip()     # Cloudflare donne la vraie adresse
+        if ip:
+            return ip
+        return Handler._ip(self)
+
+    def parse_request(self):
+        self._sh = None
+        if not BaseHTTPRequestHandler.parse_request(self):
+            return False
+        ip = self._ip()
+        code = SHIELD.check(ip)
+        if not code and self.command in ("POST", "PUT"):
+            try:
+                if int(self.headers.get("Content-Length") or 0) > SHIELD.MAX_BODY:
+                    code = 413
+            except ValueError:
+                code = 400
+        if code:
+            self.close_connection = True
+            try:
+                body = b"Trop de demandes. Reessaie dans un moment." if code == 429 else b"Acces bloque."
+                self.send_response(code)
+                if code == 429:
+                    self.send_header("Retry-After", "5")
+                self.send_header("Content-Type", "text/plain; charset=utf-8")
+                self.send_header("Content-Length", str(len(body)))
+                self.send_header("Connection", "close")
+                self.end_headers()
+                self.wfile.write(body)
+            except Exception:
+                pass
+            return False
+        self._sh = ip
+        SHIELD.enter(ip)
+        return True
+
+    def handle_one_request(self):
+        self._sh = None
+        try:
+            BaseHTTPRequestHandler.handle_one_request(self)
+        finally:
+            if self._sh:
+                SHIELD.leave(self._sh)
+                self._sh = None
 
 
 def pip_module(module, package, on_log=None):
@@ -9328,6 +9460,7 @@ class FlixoraServer:
         try:
             # porte Internet : seulement sur l'ordinateur lui-même (127.0.0.1), Tailscale Funnel la publie en https
             self.httpd_public = FastServer(("127.0.0.1", PUBLIC_PORT), PublicHandler)
+            SHIELD.on_ban = lambda ip: self.event("Protection : une adresse qui envoyait trop de demandes est bloquée 15 minutes (%s)" % ip)
             self.httpd_public.daemon_threads = True
             threading.Thread(target=self.httpd_public.serve_forever, daemon=True).start()
         except OSError as e:
