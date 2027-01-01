@@ -132,10 +132,36 @@ def make_app_shortcuts():
         "$s.IconLocation='%s';$s.Description='FLIXORA';$s.Save()}"
         % (q(pyw), q(os.path.abspath(__file__)), q(BASE), q(ico if os.path.isfile(ico) else pyw))
     )
+    up = os.environ.get("USERPROFILE", "")
+    have = any(os.path.isfile(os.path.join(up, *d_, "FLIXORA PC.lnk"))
+               for d_ in (("Desktop",), ("OneDrive", "Desktop"), ("OneDrive", "Bureau")))
+    if have and _once_per("raccourcis_appli", ps):
+        return                              # déjà faits avec les mêmes réglages : on ne relance pas PowerShell à chaque ouverture
     try:
         subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps], creationflags=NO_WINDOW)
     except Exception:
         pass
+
+
+def _once_per(name, sig):
+    """True si cette petite tâche a déjà été faite avec exactement ces réglages (sinon on la note comme faite)"""
+    f = os.path.join(BASE, "flixora_fait.json")
+    try:
+        with open(f, encoding="utf-8") as fh:
+            d = json.load(fh)
+    except Exception:
+        d = {}
+    h = hashlib.sha1(sig.encode("utf-8", "ignore")).hexdigest()
+    if d.get(name) == h:
+        return True
+    d[name] = h
+    try:
+        with open(f + ".tmp", "w", encoding="utf-8") as fh:
+            json.dump(d, fh)
+        os.replace(f + ".tmp", f)
+    except Exception:
+        pass
+    return False
 
 
 def web_files():
@@ -340,6 +366,8 @@ def make_desktop_shortcut(folder):
         "if(-not (Test-Path $l)){$s=(New-Object -ComObject WScript.Shell).CreateShortcut($l);"
         "$s.TargetPath=$t;$s.Save()}}" % (q(folder), q(FOLDER_NAME), q(BASE))
     )
+    if os.path.isfile(os.path.join(BASE, FOLDER_NAME + ".lnk")) and _once_per("raccourci_dossier", ps):
+        return                              # raccourcis déjà là : pas de PowerShell au démarrage
     try:
         subprocess.Popen(["powershell", "-NoProfile", "-WindowStyle", "Hidden", "-Command", ps],
                          creationflags=NO_WINDOW)
@@ -3447,6 +3475,26 @@ class IntroFinder:
             self.wake.wait((45 if watching else 10) if busy else 600)
 
 
+class _Keep(dict):
+    """pendant une relecture des dossiers : ce qui n'est pas encore relu garde son ancienne valeur"""
+    def __init__(self, old):
+        super().__init__()
+        if isinstance(old, _Keep):
+            old = {**old.old, **dict(old)}
+        self.old = old
+
+    def __missing__(self, k):
+        return self.old[k]
+
+    def get(self, k, d=None):
+        if dict.__contains__(self, k):
+            return dict.__getitem__(self, k)
+        return self.old.get(k, d)
+
+    def __contains__(self, k):
+        return dict.__contains__(self, k) or k in self.old
+
+
 class Library:
     def __init__(self, server):
         self.server = server
@@ -3472,12 +3520,18 @@ class Library:
     @property
     def cache_dir(self):
         d = os.path.join(self.folder, ".flixora_cache")
+        # préparé UNE fois par dossier : avant, Windows lançait « attrib » à chaque lecture
+        # (des milliers de fois au démarrage → FLIXORA Server très lent à s'ouvrir)
+        if getattr(self, "_cd_ok", None) == d and os.path.isdir(d):
+            return d
         os.makedirs(d, exist_ok=True)
         if IS_WIN:
             try:
-                subprocess.call(["attrib", "+h", d], creationflags=NO_WINDOW)
+                import ctypes
+                ctypes.windll.kernel32.SetFileAttributesW(d, 0x02 | 0x10)      # caché (sans ouvrir de programme)
             except Exception:
                 pass
+        self._cd_ok = d
         return d
 
     def extra_roots(self):
@@ -3809,7 +3863,8 @@ class Library:
 
     def scan(self):
         with self.lock:
-            self.media, self.images = {}, {}
+            # pendant la relecture, un film pas encore relu reste lisible (avant : « introuvable » quelques secondes)
+            self.media, self.images = _Keep(self.media), _Keep(self.images)
             folder = self.folder
             prepare_folder(folder)
             items = []
@@ -4029,10 +4084,12 @@ class Library:
             items = [it for it in items if it.get("id") not in self.hidden()]
             self.local_items = items
             self._fps_save()
+            self.media, self.images = dict(self.media), dict(self.images)
             self.catalog = {"app": APP_NAME, "name": socket.gethostname(), "hosts": all_hosts(),
                             "wake": self._wake, "relay": self.server.cfg.get("relay", ""),
                             "tickets": self.server.cfg.get("tickets_cmd"),
                             "time": int(time.time()), "items": items + self.peer_items()}
+            threading.Thread(target=self.save_snapshot, daemon=True).start()     # pour le prochain démarrage éclair
             return self.catalog
 
     def hidden(self):
@@ -4250,6 +4307,56 @@ class Library:
             else:
                 big = max(main, key=lambda v: v[1])
                 add_film(big[0], big[1], big[2], name, top)
+
+    # ---- démarrage éclair : la liste de la dernière fois est reprise tout de suite,
+    #      pendant que les dossiers sont relus en arrière-plan
+    SNAP_VER = 1
+
+    def save_snapshot(self):
+        try:
+            with self.lock:
+                blob = json.dumps({"v": self.SNAP_VER, "build": BUILD, "folder": self.folder,
+                                   "catalog": self.catalog, "local": getattr(self, "local_items", None) or [],
+                                   "media": self.media, "images": self.images,
+                                   "url_vids": getattr(self, "url_vids", {}), "url_size": getattr(self, "url_size", {})},
+                                  ensure_ascii=False)
+            path = os.path.join(self.cache_dir, "demarrage.json")
+            with open(path + ".tmp", "w", encoding="utf-8") as f:
+                f.write(blob)
+            os.replace(path + ".tmp", path)
+        except Exception:
+            pass
+
+    def load_snapshot(self):
+        try:
+            with open(os.path.join(self.cache_dir, "demarrage.json"), encoding="utf-8") as f:
+                d = json.load(f)
+            if d.get("v") != self.SNAP_VER or d.get("folder") != self.folder:
+                return False
+            cat = d.get("catalog") or {}
+            if not isinstance(cat.get("items"), list) or not cat["items"]:
+                return False
+            with self.lock:
+                if self.catalog.get("items"):           # la vraie lecture a déjà fini
+                    return False
+                self.media = dict(d.get("media") or {})
+                self.images = dict(d.get("images") or {})
+                self.url_vids = dict(d.get("url_vids") or {})
+                self.url_size = dict(d.get("url_size") or {})
+                self.local_items = list(d.get("local") or [])
+                self.all_items = list(self.local_items)
+                cat["hosts"] = all_hosts()
+                cat["time"] = int(time.time())
+                self.catalog = cat
+            return True
+        except Exception:
+            return False
+
+    def refresh_hosts(self):
+        """nouvelle adresse Internet : on la met dans la liste sans relire les dossiers"""
+        with self.lock:
+            if self.catalog.get("items") is not None:
+                self.catalog = dict(self.catalog, hosts=all_hosts(), time=int(time.time()))
 
     def merge_peers(self):
         """les films des autres serveurs ont changé : on refait le catalogue sans relire le disque"""
@@ -10370,12 +10477,12 @@ class FlixoraServer:
                     if CF.get("url"):
                         PUBLIC_URL = CF["url"]           # Cloudflare passe devant quand il marche
                     self.event("✓ Accès par Internet (Tailscale, en secours) : %s" % url)
-                    self.library.scan()
+                    self.library.refresh_hosts()
             threading.Thread(target=_fun, daemon=True).start()
         if self.cfg.get("cloud_tunnel", True):
             # accès Internet par Cloudflare, sans rien installer
             def _new_url(u):
-                self.library.scan()
+                self.library.refresh_hosts()      # seulement l'adresse change : pas besoin de relire tous les dossiers
                 try:
                     self.bot.push_soon()          # le bot connaît la nouvelle adresse tout de suite
                 except Exception:
@@ -10394,7 +10501,16 @@ class FlixoraServer:
         self.library.online.forget_misses()
         if not self.cfg.get("restaure_originaux"):
             self.restore_originals()
-        self.library.scan()
+        # démarrage éclair : la liste gardée de la dernière fois tout de suite, la vraie lecture des dossiers en fond
+        self.library.load_snapshot()
+
+        def _first_scan():
+            try:
+                self.library.scan()
+            except Exception as e:
+                self.event("Lecture des dossiers : %s" % str(e)[:120])
+            self.refresh_stats()
+        threading.Thread(target=_first_scan, daemon=True).start()
         self.upscaler = Upscaler(self)
         self.enhancer = Enhancer(self)
         NET["cfg"] = self.cfg
@@ -10913,7 +11029,8 @@ def run_gui():
     root.minsize(900, 600)
     try:
         import tkinter.font as tkfont
-        if MANGA_ON and "Bangers" in tkfont.families(root):
+        # vérifie juste Bangers (avant : la liste de TOUTES les polices de Windows, lent)
+        if MANGA_ON and tkfont.Font(root=root, family="Bangers", size=12).actual("family") == "Bangers":
             MANGA = "Bangers"
         elif MANGA_ON and IS_WIN:
             MANGA = "Impact"
@@ -10948,6 +11065,31 @@ def run_gui():
         except NameError:
             pass
     server = FlixoraServer(on_event=log_queue.put, on_stats=lambda *a: root.after(0, on_stats, *a))
+
+    # une erreur dans un bouton ou une page ne casse plus rien en silence : elle est notée dans le Journal
+    # et dans flixora_erreur.txt (pour pouvoir la corriger), et le programme continue
+    def _note_err(where, tb_txt):
+        try:
+            with open(os.path.join(BASE, "flixora_erreur.txt"), "a", encoding="utf-8") as f_:
+                f_.write("\n=== %s — version %d — %s ===\n%s" % (time.strftime("%d/%m/%Y %H:%M"), BUILD, where, tb_txt))
+        except Exception:
+            pass
+        try:
+            log_queue.put(time.strftime("%H:%M:%S  ") + "Petit souci (%s) : %s — FLIXORA continue." % (where, (tb_txt.strip().splitlines() or ["?"])[-1][:120]))
+        except Exception:
+            pass
+
+    def _tk_err(exc, val, tb):
+        import traceback as _tb
+        _note_err("fenêtre", "".join(_tb.format_exception(exc, val, tb)))
+    root.report_callback_exception = _tk_err
+
+    def _th_err(a):
+        if a.exc_type in (SystemExit, KeyboardInterrupt, ConnectionResetError, BrokenPipeError, ConnectionAbortedError):
+            return
+        import traceback as _tb
+        _note_err("tâche de fond", "".join(_tb.format_exception(a.exc_type, a.exc_value, a.exc_traceback)))
+    threading.excepthook = _th_err
     server.on_pair = lambda req, name, ip: pair_queue.put((req, name, ip))
     server.on_pick_folder = lambda: folder_queue.put(1)
 
@@ -11179,9 +11321,14 @@ def run_gui():
             disk_var.set("—")
 
     def refresh_live():
+        streams = server.active_streams()
+        # on ne redessine que si quelque chose a changé (avant : tout clignotait toutes les 2 secondes)
+        sig = [(v["vid"], v["who"], v["ip"], fmt_size(v["bytes"]), fmt_dur(time.time() - v["since"])) for v in streams]
+        if sig == getattr(refresh_live, "sig", None):
+            return
+        refresh_live.sig = sig
         for w in live_box.winfo_children():
             w.destroy()
-        streams = server.active_streams()
         if not streams:
             tk.Label(live_box, text="Rien en lecture pour le moment.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
         for i, v in enumerate(streams):
@@ -11224,15 +11371,25 @@ def run_gui():
             server.cfg["folder"] = os.path.normpath(pth)
             save_config(server.cfg)
             folder_var.set(server.cfg["folder"])
-            server.library.scan()
-            server.refresh_stats()
-            server.event("Nouveau dossier : " + server.cfg["folder"])
+            server.event("Nouveau dossier : " + server.cfg["folder"] + " — lecture en cours…")
+            bg_scan()
+
+    def bg_scan(msg=None):
+        # la lecture des dossiers se fait en fond : la fenêtre ne se fige plus (« ne répond pas »)
+        def run():
+            try:
+                server.library.scan()
+                server.refresh_stats()
+                if msg:
+                    server.event(msg)
+            except Exception as ex:
+                server.event("Lecture des dossiers impossible : %s" % str(ex)[:120])
+        threading.Thread(target=run, daemon=True).start()
 
     def rescan():
         server.library.online.forget_misses()
-        server.library.scan()
-        server.refresh_stats()
-        server.event("Bibliothèque analysée à nouveau")
+        server.event("Lecture de la bibliothèque…")
+        bg_scan("✓ Bibliothèque analysée à nouveau")
     button(row, "Ouvrir le dossier", open_folder, "primary")
     button(row, "Changer de dossier", change_folder)
     button(row, "Analyser à nouveau", rescan)
@@ -11343,10 +11500,14 @@ def run_gui():
     dev_box.pack(fill="x")
 
     def refresh_devices():
-        for w in dev_box.winfo_children():
-            w.destroy()
         ph = sorted(list(server.phones.items()), key=lambda kv_: -kv_[1][0])
         n_dev.set(str(len(ph)))
+        sig = [(n_, ago(v[0]), time.time() - v[0] < 900, len(v) > 2 and bool(v[2])) for n_, v in ph]
+        if sig == getattr(refresh_devices, "sig", None):
+            return
+        refresh_devices.sig = sig
+        for w in dev_box.winfo_children():
+            w.destroy()
         if not ph:
             tk.Label(dev_box, text="Aucun appareil pour l'instant.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
         for name, v in ph:
@@ -11494,7 +11655,7 @@ def run_gui():
                 if url:
                     server.cfg["funnel"] = True
                     save_config(server.cfg)
-                    server.library.scan()
+                    bg_scan()
                     server.event("✓ Accès par Internet actif : " + url)
                 elif link:
                     __import__("webbrowser").open(link)
@@ -11896,11 +12057,18 @@ def run_gui():
     guest_box.pack(fill="x")
 
     def refresh_guests():
-        for w in guest_box.winfo_children():
-            w.destroy()
         keys = server.cfg.get("keys") or {}
         guests = sorted(((k, v) for k, v in list(keys.items()) if isinstance(v, dict) and v.get("kind") == "invite"),
                         key=lambda kv_: -(kv_[1].get("last") or kv_[1].get("t") or 0))
+        try:
+            sig = (repr(guests), [ago(v.get("last")) for _k, v in guests], [time.time() - (v.get("last") or 0) < 900 for _k, v in guests])
+        except Exception:
+            sig = None
+        if sig is not None and sig == getattr(refresh_guests, "sig", None):
+            return
+        refresh_guests.sig = sig
+        for w in guest_box.winfo_children():
+            w.destroy()
         active = sum(1 for _, v in guests if time.time() - (v.get("last") or 0) < 900)
         g_count.config(text="%d invité%s  ·  %d actif%s maintenant" % (len(guests), "s" if len(guests) > 1 else "", active, "s" if active > 1 else ""))
         if not guests:
@@ -12126,9 +12294,24 @@ def run_gui():
         return (a.get("name") or "Compte " + acc[-4:]) + ("  (propriétaire)" if acc == server.cfg.get("owner_acc") else "")
 
     def refresh_accounts():
+        accs = sorted(server.accounts.items(), key=lambda kv_: -(kv_[1].get("last") or 0))
+        counts = {}
+        for acc, _a in accs:
+            try:
+                prog_ = server.store_get("progress", acc)
+                counts[acc] = (sum(1 for v in (prog_ or {}).values() if isinstance(v, dict) and v.get("p", 0) > 0 and not v.get("w")),
+                               sum(1 for v in (prog_ or {}).values() if isinstance(v, dict) and v.get("w")))
+            except Exception:
+                counts[acc] = (0, 0)
+        try:
+            sig = (repr(accs), counts, [ago(a.get("last")) for _c, a in accs], server.cfg.get("owner_acc"))
+        except Exception:
+            sig = None
+        if sig is not None and sig == getattr(refresh_accounts, "sig", None):
+            return                       # rien n'a changé : pas de clignotement, la liste ne remonte pas
+        refresh_accounts.sig = sig
         for w in acc_box.winfo_children():
             w.destroy()
-        accs = sorted(server.accounts.items(), key=lambda kv_: -(kv_[1].get("last") or 0))
         if not accs:
             tk.Label(acc_box, text="Aucun compte pour l'instant.", fg=MUTED, bg=PANEL, font=(F, 10)).pack(anchor="w")
         for i, (acc, a) in enumerate(accs):
@@ -12140,12 +12323,7 @@ def run_gui():
             info = tk.Frame(r, bg=PANEL)
             info.pack(side="left")
             tk.Label(info, text=acc_label(acc), fg=ERR if blocked else TXT, bg=PANEL, font=(FS, 10)).pack(anchor="w")
-            try:
-                prog_ = server.store_get("progress", acc)
-                n_cours = sum(1 for v in (prog_ or {}).values() if isinstance(v, dict) and v.get("p", 0) > 0 and not v.get("w"))
-                n_vus = sum(1 for v in (prog_ or {}).values() if isinstance(v, dict) and v.get("w"))
-            except Exception:
-                n_cours = n_vus = 0
+            n_cours, n_vus = counts.get(acc, (0, 0))
             tk.Label(info, text="%s%s  ·  %s  ·  %d en cours, %d vus  ·  %s tickets%s" % (
                 "E-mail  ·  " if a.get("mail") else "", a.get("phone", "?"), ago(a.get("last")), n_cours, n_vus,
                 a.get("tickets") if a.get("tickets") is not None else "?", "  ·  Bloqué" if blocked else ""),
