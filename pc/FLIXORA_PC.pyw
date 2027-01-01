@@ -12400,6 +12400,8 @@ def run_gui():
         root.after(6000, _t)
     root.after(1500, fill_list)
     button(left, "Actualiser la liste", fill_list, "ghost", side=None).pack(fill="x", pady=(8, 0))
+    if os.environ.get("FLX_TEST_PAGE"):                    # test automatique uniquement
+        root.after(5000, lambda: show(os.environ["FLX_TEST_PAGE"]))
 
     p = page("set", "Paramètres", "Paramètres", "Démarrage et mises à jour.")
     if IS_WIN:
