@@ -7163,11 +7163,13 @@ setInterval(ntfCount, 5000); setTimeout(ntfCount, 1500);
 (function(){
   var NY = new Date(2027, 0, 1, 0, 0, 0).getTime(), END = new Date(2027, 0, 15).getTime();
   function badge(){}
-  function seen(){ try { return localStorage.getItem('flx_ny2027') === '1'; } catch(e) { return false; } }
+  // « déjà vu » est gardé dans ton compte (FUN, enregistré sur le PC) : l'adresse du site peut changer, l'appli et le site se souviennent quand même
+  function seen(){ if (window.FUN && FUN.ny27seen) return true; try { return localStorage.getItem('flx_ny2027') === '1'; } catch(e) { return false; } }
   function show(){
     var gift = window.FUN && !FUN.ny27;
     if ((seen() && !gift) || document.getElementById('nyw')) return;
     try { localStorage.setItem('flx_ny2027', '1'); } catch(e) {}
+    try { if (window.FUN) { FUN.ny27seen = 1; if (typeof saveFun === 'function') saveFun(); } } catch(e) {}
     var w = document.createElement('div'); w.id = 'nyw';
     w.style.cssText = 'position:fixed;inset:0;z-index:200;background:rgba(0,0,0,.78);display:flex;align-items:center;justify-content:center;flex-direction:column;text-align:center;color:#fff;font-family:inherit;opacity:0;transition:opacity .6s';
     w.innerHTML = '<canvas id="nyc" style="position:absolute;inset:0;width:100%;height:100%"></canvas>' +
@@ -7214,7 +7216,7 @@ setInterval(ntfCount, 5000); setTimeout(ntfCount, 1500);
   }
   function go(){ badge(); if (Date.now() < END) show(); }
   var now = Date.now();
-  if (now >= NY) { setTimeout(go, 2500); setInterval(badge, 3000); }
+  if (now >= NY) { setTimeout(go, 4000); setInterval(badge, 3000); }
   else if (NY - now < 48 * 3600 * 1000) setTimeout(function(){ go(); setInterval(badge, 3000); }, NY - now);
 })();
 </script>
