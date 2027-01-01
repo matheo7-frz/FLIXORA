@@ -2003,6 +2003,80 @@ html.desktop .dsheet .ep-grid .ep .th img{width:100%;height:100%;object-fit:cove
 html.desktop .dsheet .ep-grid .ep .th:hover{outline:2px solid #fff}
 html.desktop .dsheet .ep-grid .ep .tx{padding:10px 2px 0}
 html.desktop .dsheet .ep-grid .ep .tx b{font-size:14.5px}
+/* Flashback en plein écran (façon bilan de fin d'année) */
+html.fb-on,html.fb-on body{overflow:hidden!important}
+#fbx{position:fixed;inset:0;z-index:9000;background:#111214;color:#fff;overflow:hidden;font-family:inherit;--g1:#7c3aed;--g2:#3b82f6}
+.fbx-glow{position:absolute;left:-10%;right:-10%;height:160px;border-radius:50%;pointer-events:none;transition:background .8s;filter:blur(6px)}
+.fbx-glow.t{top:-110px;background:radial-gradient(50% 50% at 50% 50%,transparent 62%,var(--g1) 70%,var(--g2) 78%,transparent 86%);box-shadow:0 0 90px var(--g1)}
+.fbx-glow.b{bottom:-110px;background:radial-gradient(50% 50% at 50% 50%,transparent 62%,var(--g2) 70%,var(--g1) 78%,transparent 86%);box-shadow:0 0 90px var(--g2)}
+.fbx-bars{position:absolute;top:10px;left:14px;right:14px;display:flex;gap:4px;z-index:5}.fbx-bars i{flex:1;height:3px;border-radius:2px;background:#ffffff26}.fbx-bars i.on{background:#fff}
+.fbx-home{position:absolute;top:22px;right:18px;z-index:6;background:#ffffff14;border:1px solid #ffffff24;color:#fff;padding:7px 14px;border-radius:999px;font-weight:800;font-size:13px}
+.fbx-nav{position:absolute;right:18px;top:50%;transform:translateY(-50%);display:flex;flex-direction:column;gap:10px;z-index:6}.fbx-nav button{width:36px;height:36px;border-radius:50%;background:#ffffff14;border:1px solid #ffffff30;color:#fff;font-weight:900}
+.fbx-in{position:absolute;inset:0}
+.fbs{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;padding:70px 8%;opacity:0;transform:translateY(60px);transition:opacity .55s,transform .55s;pointer-events:none}
+.fbs.up{transform:translateY(-60px)}.fbs.on{opacity:1;transform:none;pointer-events:auto}
+.fbs-c{text-align:center}.fbs-l{width:100%}.fbs-row{display:flex;align-items:center;justify-content:space-between;gap:6%;width:100%}.fbs-row>*{flex:1;min-width:0}
+.fbs-end{align-items:flex-end}
+.fbs-k{font-size:14px;color:#ccc;font-weight:700;margin:0 0 10px}
+.fbs-yr{font-size:clamp(90px,16vw,230px);font-weight:900;color:#a78bfa;line-height:1;letter-spacing:-4px;min-height:1em}
+.fbs-lead{font-size:clamp(18px,2.2vw,30px);font-weight:900;margin:6px 0 26px}
+#fbx .fx-vi{color:#a78bfa}#fbx .fx-or{color:#f5b841}#fbx .fx-co{color:#f87171}#fbx .fx-bl{color:#8ab4f8}#fbx .fx-gr{color:#6ee7a8}
+.fbs-go{background:#fff;color:#000;border-radius:999px;padding:11px 22px;font-weight:900;font-size:15px}
+.fbs-ys{display:flex;gap:8px;justify-content:center;margin-top:26px}.fbs-ys button{padding:7px 15px;border-radius:999px;border:1px solid #ffffff30;font-weight:800;color:#ccc}.fbs-ys button.on{background:#a78bfa;color:#000;border-color:#a78bfa}
+.fbs-big{font-size:clamp(70px,13vw,200px);font-weight:900;line-height:.95;letter-spacing:-3px}.fbs-big small{font-size:.45em;letter-spacing:0;margin-right:6px;color:#fff}
+.fbs-m{font-size:clamp(60px,11vw,180px)}
+.fbs-unit{font-size:clamp(22px,2.6vw,40px);font-weight:900;margin-top:6px}.fbs-unit b{font-size:1.2em}
+.fbs-sub{color:#ccc;font-size:16px;margin:14px 0 0}.fbs-sub b{color:#fff}
+.fbs-q{font-size:clamp(32px,4.4vw,64px);font-weight:900;line-height:1.05}
+.fbs-po{display:block;width:min(240px,32vw);aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:#222;box-shadow:0 20px 50px #0008}.fbs-po img,.fbs-mini img,.fc-po img,.fc-one img,.fbs-bg img{width:100%;height:100%;object-fit:cover;display:block}
+.fbs-cycle{position:relative;height:min(360px,48vw);flex:0 0 min(240px,32vw)!important}.fbs-cycle .fbs-po{position:absolute;inset:0;opacity:0;transition:opacity .2s}.fbs-cycle .fbs-po.on{opacity:1}
+.fbs-pct{font-size:clamp(70px,10vw,150px);font-weight:900;border-top:6px solid #fff;display:inline-block;margin-top:8px;padding-top:4px}
+.fbs-bar{width:min(420px,80vw);height:10px;border-radius:6px;background:#ffffff22;margin:16px auto 0;overflow:hidden}.fbs-bar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#3b82f6,#8ab4f8);border-radius:6px;transition:width 1.4s .2s}.fbs.on .fbs-bar i{width:var(--w)}
+.fbs-fan{display:flex;margin-top:26px}.fbs-fan .fbs-po{width:min(130px,22vw);margin-right:-34px;transform:rotate(calc(var(--r,0) * 1deg))}.fbs-fan .fbs-po:nth-child(1){--r:-6}.fbs-fan .fbs-po:nth-child(3){--r:6;opacity:.75}
+.fbs-pick{display:flex;gap:18px;justify-content:flex-end}.fbs-pick button{width:min(180px,24vw);text-align:center;color:#fff;transition:transform .2s,opacity .3s}.fbs-pick button:hover{transform:translateY(-6px)}.fbs-pick .fbs-po{width:100%}.fbs-pick b{display:block;font-size:13.5px;margin-top:8px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbs-pick.done .no{opacity:.25}.fbs-pick.done .ok .fbs-po{outline:4px solid #6ee7a8}
+.fbs-top1{position:relative;flex:0 0 auto!important}.fbs-top1>b{position:absolute;left:10px;bottom:46px;font-size:64px;font-weight:900;text-shadow:0 4px 20px #000}.fbs-top1 strong{display:block;color:#f87171;font-size:20px;margin-top:8px}.fbs-top1 small{color:#aaa}
+.fbs-list .fbs-li{display:flex;align-items:center;gap:16px;padding:14px 0;border-bottom:1px solid #ffffff1a;cursor:pointer}.fbs-li em{font-style:normal;font-weight:900;color:#aaa;width:20px}.fbs-li b{flex:1;font-size:18px;color:#f87171}.fbs-li small{color:#aaa}.fbs-li span{flex:1}.fbs-li span small{display:block;margin-top:2px}.fbs-li strong{font-size:30px;font-weight:900}
+.fbs-mini{display:block;width:44px;height:62px;border-radius:6px;overflow:hidden;background:#222;flex:0 0 44px}
+.fbs-full{padding:0}.fbs-bg{position:absolute;inset:0}.fbs-bg:after{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#0000 30%,#111214 68%)}
+.fbs-n1{position:relative;margin-left:auto;width:34%;margin-right:8%}.fbs-kv span{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px solid #ffffff22;padding:12px 0;color:#aaa;font-size:13px}.fbs-kv b{color:#f5b841;font-size:24px;font-weight:900}
+.fbs-heat{position:relative;flex:1.6!important}.fbs-heat>div{display:flex;align-items:center;gap:3px;margin-bottom:4px}.fbs-heat em{font-style:normal;font-size:11px;color:#888;width:16px}.fbs-heat i{flex:1;height:22px;border-radius:3px;background:#fff}
+.fbs-hl{position:absolute;left:calc(19px + (100% - 19px) * var(--hx) / 100);top:-34px;transform:translateX(-50%);background:#a78bfa;color:#000;font-weight:900;font-size:12px;padding:3px 9px;border-radius:999px}
+.fbs-heat:before{content:"";position:absolute;left:calc(19px + (100% - 19px) * var(--hx) / 100);top:-12px;bottom:18px;width:2px;background:#a78bfa}
+.fbs-hx{display:flex;justify-content:space-between;color:#888;font-size:11px;padding-left:19px}.fbs-hx em{display:none}
+.fbs-was{display:inline-flex;align-items:center;gap:12px;margin-top:22px;text-align:left}.fbs-was span{color:#ccc;font-size:13px}.fbs-was b{display:block;color:#fff;font-size:18px}
+.fbs-streak div{display:flex;flex-wrap:wrap;gap:7px;justify-content:flex-end}.fbs-streak i{width:12px;height:12px;border-radius:50%;background:#ffffff26}.fbs-streak i.on{background:#f5b841}.fbs-streak small{display:block;text-align:right;margin-top:12px;color:#f5b841;font-weight:700}
+.fbs-ans{font-size:.35em!important;color:#fff!important}
+.fbs-orb{position:relative;height:min(360px,46vw);flex:0 0 min(420px,44vw)!important}
+.fbs-ring{position:absolute;left:50%;top:50%;width:min(220px,26vw);height:min(220px,26vw);transform:translate(-50%,-50%);border-radius:50%;background:radial-gradient(circle,#f97316 0%,#e11d48 55%,#0000 72%);display:flex;align-items:center;justify-content:center;box-shadow:0 0 80px #f97316aa;animation:fbpulse 2.4s ease-in-out infinite}
+.fbs-ring svg{width:45%;height:45%;fill:#fff}
+.fbs-orb em{position:absolute;font-style:normal;width:78px;height:78px;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#000;animation:fbfloat 4s ease-in-out infinite}.fbs-orb em b{font-size:20px}
+.fbs-orb .t1{left:4%;top:6%;background:#f5b841}.fbs-orb .t2{right:2%;top:40%;background:#fff;animation-delay:-1.3s}.fbs-orb .t3{left:10%;bottom:4%;background:#d4a017;animation-delay:-2.6s}
+@keyframes fbpulse{50%{transform:translate(-50%,-50%) scale(1.06)}}@keyframes fbfloat{50%{transform:translateY(-12px)}}
+.fbs-tag{display:inline-block;background:#f5b841;color:#000;font-weight:900;padding:4px 14px;border-radius:999px;margin:10px 0 4px;font-size:16px}
+.fbs-btns{display:flex;flex-wrap:wrap;gap:10px;margin:24px 0 14px}.fbs-btns button{padding:10px 18px;border-radius:999px;background:#ffffff14;border:1px solid #ffffff30;color:#fff;font-weight:800;font-size:14px}.fbs-btns button.w{background:#fff;color:#000}
+.fbs-back{color:#ccc;text-decoration:underline;cursor:pointer;font-size:14px}
+.fbs-cp{position:absolute;bottom:22px;left:50%;transform:translateX(-50%);display:flex;gap:6px;background:#ffffff10;padding:5px;border-radius:999px}.fbs-cp button{padding:6px 14px;border-radius:999px;font-size:12.5px;font-weight:800;color:#ccc}.fbs-cp button.on{background:#fff;color:#000}
+.fbs-cards{position:relative;height:min(560px,68vh);flex:0 0 min(380px,40vw)!important}
+.fc{position:absolute;inset:0;border-radius:22px;padding:18px;display:flex;flex-direction:column;gap:12px;overflow:hidden;box-shadow:0 30px 60px #000a;transition:transform .5s,opacity .5s;transform:rotate(calc(var(--k,0) * 5deg)) translateX(calc(var(--k,0) * 18px)) scale(calc(1 - var(--k,0) * .05));z-index:calc(10 - var(--k,0));opacity:calc(1 - var(--k,0) * .25)}
+.fc-red{background:linear-gradient(160deg,#ef4444,#991b1b)}.fc-gold{background:linear-gradient(160deg,#f5b841,#b45309)}.fc-green{background:linear-gradient(160deg,#10b981,#065f46)}.fc-blue{background:linear-gradient(160deg,#3b82f6,#1e3a8a)}
+.fc-h{display:flex;justify-content:space-between;font-size:13px}.fc-h small{opacity:.8}
+.fc-pos{display:flex;gap:8px;justify-content:center}.fc-po{display:block;width:28%;aspect-ratio:2/3;border-radius:6px;overflow:hidden;background:#0003}
+.fc-top div{display:flex;gap:8px;font-size:12.5px;padding:3px 0;border-bottom:1px solid #ffffff22}.fc-top em{font-style:normal;opacity:.7}.fc-top b{flex:1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.fc-top small{opacity:.8}
+.fc-st{display:flex;flex-wrap:wrap;gap:10px 18px}.fc-st span{font-size:10.5px;opacity:.9}.fc-st b{display:block;font-size:17px}
+.fc-pill{align-self:center;background:#f5b841;color:#000;font-weight:900;font-size:12px;padding:5px 14px;border-radius:999px}
+.fc-f{margin-top:auto;display:flex;justify-content:space-between;font-size:11px;opacity:.85;font-weight:800}
+.fc-one{display:block;width:62%;margin:0 auto;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:#0003}
+.fc-n1{text-align:center}.fc-n1 small{display:block;opacity:.8;font-size:12px}.fc-n1 b{display:block;font-size:26px;font-weight:900;margin:4px 0}.fc-n1 span{font-size:13px}.fc-n1.c .fc-pill{display:inline-block;margin-top:6px}
+.fc-orb{width:150px;height:150px;margin:20px auto 0;border-radius:50%;border:8px solid #6ee7a8;display:flex;align-items:center;justify-content:center;box-shadow:0 0 40px #6ee7a8}.fc-orb svg{width:60px;fill:#fff}
+.fc-lines span{display:block;font-size:13px;padding:6px 0;border-bottom:1px solid #ffffff2a}
+.fc-min{text-align:center;margin-top:10px}.fc-min b{display:block;font-size:64px;font-weight:900;line-height:1}.fc-min small{display:block;opacity:.85}.fc-min span{display:inline-block;margin-top:10px;background:#ffffff26;padding:5px 12px;border-radius:999px;font-size:12px;font-weight:800}
+@media (max-width:860px){
+  .fbs{padding:60px 6% 70px}.fbs-row{flex-direction:column;align-items:flex-start;gap:26px}.fbs-end{align-items:flex-start}
+  .fbx-nav{right:10px}.fbs-pick{justify-content:flex-start}.fbs-n1{width:auto;margin:auto 6% 60px}.fbs-bg:after{background:linear-gradient(#0000 20%,#111214 70%)}
+  .fbs-full{align-items:flex-end}.fbs-heat{width:100%}.fbs-heat i{height:16px}.fbs-orb{width:100%;flex:0 0 240px!important;height:240px}
+  .fbs-cards{width:76vw;flex:0 0 52vh!important;height:52vh}.fbs-cycle{flex:0 0 auto!important;height:48vw}.fbs-streak div{justify-content:flex-start}.fbs-streak small{text-align:left}
+}
 /* page Flashback */
 .fb-ys{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px;scrollbar-width:none}.fb-ys button{flex:0 0 auto;padding:9px 18px;border-radius:999px;border:1px solid #ffffff30;font-weight:800;font-size:14px;color:#ccc}.fb-ys button.on{background:#fff;color:#000;border-color:#fff}
 .fbp{padding:10px 4% 120px}
@@ -2758,6 +2832,7 @@ function load(){
     (it.trailers || []).forEach(function(t){ t.u = trUrl(t.u); });
   });
   S.items = dedupeItems(S.items);
+  try { fbLog(); } catch(e) {}
   indexSeries();
 }
 /* même titre deux fois (deux dossiers, une copie…) : on n'en montre qu'un, celui qui a le plus d'épisodes et les plus récents */
@@ -3036,7 +3111,7 @@ function render(){
     else if (tab === 'new') m.innerHTML = newPage();
     else if (tab === 'cat') m.innerHTML = catPage();
     else if (tab === 'req') { m.innerHTML = reqPage(); reqLoad(); }
-    else if (tab === 'flash') { m.innerHTML = flashPage(); }
+    else if (tab === 'flash') { m.innerHTML = '<div class="page-top"></div>'; setTimeout(function(){ if (tab === 'flash' && !$('fbx')) fbOpen(FB_Y); }, 0); }
     else if (tab === 'search') { m.innerHTML = searchPage(); doSearch(); }
     else if (tab === 'me') m.innerHTML = mePage();
     else if (tab === 'lib') m.innerHTML = libPage();
@@ -5952,68 +6027,215 @@ function moodCard(next){
     '<button class="nw-btn" onclick="moodPick(MOOD.k)">' + DICE + 'Une autre idée</button></div></div></div>';
 }
 
-/* ---------- Flashback : ton année passée sur FLIXORA (façon bilan de fin d'année) + voyage dans le temps par décennie */
-var FB_Y = 0;   // l'année choisie dans Flashback (0 = automatique)
-function flashYears(){          // toutes les années où tu as regardé quelque chose : 2026, 2027, 2028…
-  var ys = {}; Object.keys(S.progress).forEach(function(id){ var p = S.progress[id] || {}; var t = (p.t || 0) > 1e12 ? p.t : (p.t || 0) * 1000; if (t > 0) ys[new Date(t).getFullYear()] = 1; });
-  return Object.keys(ys).map(Number).filter(function(y){ return y >= 2020 && y <= new Date().getFullYear(); }).sort(function(a, b){ return b - a; });
-}
-function flashYear(y){ FB_Y = y; var m = $('main'); if (m) { m.innerHTML = flashPage(); window.scrollTo(0, 0); } }
-function flashData(){
-  var now = new Date(), y = now.getFullYear();
-  function span(yy){ return [new Date(yy, 0, 1).getTime(), new Date(yy + 1, 0, 1).getTime()]; }
-  function collect(yy){
-    var r = span(yy), ms = 0, films = 0, eps = 0, per = {}, gc = {}, days = {}, nights = 0;
-    Object.keys(S.progress).forEach(function(id){ var p = S.progress[id] || {}; var t = (p.t || 0) > 1e12 ? p.t : (p.t || 0) * 1000;
-      if (t < r[0] || t >= r[1]) return;
-      var it = (p.s && findItem(p.s)) || findItem(id) || epOwner(id); if (!it) return;
-      var m = p.w ? (p.d || 0) : (p.p || 0); ms += m;
-      if (it.type === 'film') films++; else eps++;
-      per[it.id] = per[it.id] || {it: it, ms: 0, n: 0}; per[it.id].ms += m; per[it.id].n++;
-      var d = new Date(t); days[d.toDateString()] = 1; if (d.getHours() < 5) nights++;
+/* ---------- Flashback : ton année sur FLIXORA, racontée en plein écran comme une histoire (une page à la fois).
+   Chaque année (2026, 2027, 2028…) a son propre Flashback, calculé à partir de ce que tu as regardé. */
+var FB_Y = 0, FB = null;
+// petit journal de visionnage (gardé sur l'appareil) : chaque fois qu'un épisode ou un film avance, on note l'heure et le temps regardé
+function fbLog(){
+  try {
+    var prev = JSON.parse(localStorage.getItem('flx_fbprev') || '{}'), log = JSON.parse(localStorage.getItem('flx_fblog') || '[]'), ch = false, first = !localStorage.getItem('flx_fbprev');
+    Object.keys(S.progress).forEach(function(id){
+      var p = S.progress[id] || {}, t = (p.t || 0) > 1e12 ? p.t : (p.t || 0) * 1000, o = prev[id];
+      if (!t || (o && o[0] === t)) return;
+      var pos = p.w ? (p.d || p.p || 0) : (p.p || 0), m = o ? pos - (o[1] || 0) : pos;
+      if (o && m <= 0) m = Math.min(pos, 1800000);
+      prev[id] = [t, pos]; ch = true;
+      if (!first) log.push([t, id, p.s || '', Math.max(0, Math.min(m, 4 * 3600000))]);
     });
-    var top = Object.keys(per).map(function(k){ return per[k]; }).sort(function(a, b){ return b.ms - a.ms || b.n - a.n; });
-    top.forEach(function(x){ genresOf(x.it).slice(0, 2).forEach(function(g){ gc[g] = (gc[g] || 0) + x.n; }); });
-    return {y: yy, ms: ms, films: films, eps: eps, top: top, days: Object.keys(days).length, nights: nights,
-      genres: Object.keys(gc).sort(function(a, b){ return gc[b] - gc[a]; }).slice(0, 3)};
-  }
-  if (FB_Y) return collect(FB_Y);
-  var d = collect(now.getMonth() === 0 ? y - 1 : y);      // en janvier, c'est le flashback de l'année qui vient de finir
-  if (!d.top.length) { var o = collect(d.y === y ? y - 1 : y); if (o.top.length) d = o; }
-  return d;
+    if (ch) { if (log.length > 6000) log = log.slice(-6000); localStorage.setItem('flx_fbprev', JSON.stringify(prev)); localStorage.setItem('flx_fblog', JSON.stringify(log)); }
+  } catch(e) {}
 }
-function flashPage(){
-  var d = flashData(), h = '<div class="page-top"></div><div class="fbp">', ys = flashYears();
-  if (ys.indexOf(d.y) < 0) ys.push(d.y), ys.sort(function(a, b){ return b - a; });
-  if (ys.length > 1) h += '<div class="fb-ys">' + ys.map(function(y){ return '<button class="' + (y === d.y ? 'on' : '') + '" onclick="flashYear(' + y + ')">' + y + (y === new Date().getFullYear() ? ' (en cours)' : '') + '</button>'; }).join('') + '</div>';
-  if (d.top.length) {
-    var hrs = Math.round(d.ms / 3600000), big = d.top[0].it;
-    h += '<div class="fb-hero">' + (big.img ? '<span class="fb-bg">' + art(big.id, big.title) + '</span>' : '') +
-      '<div class="fb-in"><small>FLASHBACK</small><h2>' + d.y + '</h2><p>Ton année sur FLIXORA</p>' +
-      '<div class="fb-n"><div><b>' + (hrs >= 1 ? hrs : Math.max(1, Math.round(d.ms / 60000))) + '</b><span>' + (hrs >= 1 ? 'heure' + (hrs > 1 ? 's' : '') : 'minutes') + ' regardées</span></div>' +
-      '<div><b>' + d.top.length + '</b><span>titres</span></div><div><b>' + d.films + '</b><span>films</span></div><div><b>' + d.eps + '</b><span>épisodes</span></div>' +
-      '<div><b>' + d.days + '</b><span>jours devant l\'écran</span></div></div></div></div>';
-    h += '<div class="fb-cards"><div class="fb-c" onclick="openDetail(\'' + big.id + '\')"><small>Ton titre n°1</small><b>' + esc(big.title) + '</b><span>' + (d.top[0].n > 1 ? d.top[0].n + ' fois lancé' : 'Ton coup de cœur') + '</span></div>' +
-      (d.genres.length ? '<div class="fb-c"><small>Tes genres</small><b>' + d.genres.map(esc).join(' · ') + '</b><span>Ce que tu as le plus regardé</span></div>' : '') +
-      '<div class="fb-c"><small>Couche-tard</small><b>' + d.nights + '</b><span>' + (d.nights ? 'lecture' + (d.nights > 1 ? 's' : '') + ' après minuit' : 'Jamais après minuit, bravo') + '</span></div></div>';
-    h += '<div class="rq-sh"><div class="rq-st2">Ton top ' + Math.min(10, d.top.length) + ' de ' + d.y + '</div></div><div class="fb-top">' + d.top.slice(0, 10).map(function(x, i){
-      return '<div class="fb-t" onclick="openDetail(\'' + x.it.id + '\')"><em>' + (i + 1) + '</em><span>' + art(x.it.id, x.it.title) + '</span></div>';
-    }).join('') + '</div>';
-  } else {
-    h += '<div class="fb-hero fb-empty"><div class="fb-in"><small>FLASHBACK</small><h2>' + d.y + '</h2><p>Regarde des films et des séries : ton flashback se remplira tout seul.</p></div></div>';
-  }
-  // voyage dans le temps : ta bibliothèque rangée par décennie
-  var dec = {};
-  avail(S.items).forEach(function(it){ if (it.kind) return; var yy = parseInt(it.year, 10); if (!yy) return;
-    var k = yy < 1980 ? 1970 : Math.floor(yy / 10) * 10; (dec[k] = dec[k] || []).push(it); });
-  Object.keys(dec).sort(function(a, b){ return b - a; }).forEach(function(k){
-    var l = dec[k].sort(function(a, b){ return (parseInt(b.year, 10) || 0) - (parseInt(a.year, 10) || 0); });
-    var name = +k === 1970 ? 'Les classiques (avant 1980)' : 'Les années ' + (k >= 2000 ? k : String(k).slice(2));
-    h += '<div class="rq-sh"><div class="rq-st2">' + name + '</div><span>' + l.length + ' titre' + (l.length > 1 ? 's' : '') + '</span></div>' +
-      '<div class="fb-row">' + l.slice(0, 30).map(function(it){ return '<div class="fb-p" onclick="openDetail(\'' + it.id + '\')"><span>' + art(it.id, it.title) + '</span><b>' + esc(it.title) + '</b><small>' + esc(it.year) + '</small></div>'; }).join('') + '</div>';
+function fbYears(){
+  var ys = {}, now = new Date().getFullYear();
+  Object.keys(S.progress).forEach(function(id){ var p = S.progress[id] || {}; var t = (p.t || 0) > 1e12 ? p.t : (p.t || 0) * 1000; if (t > 0) ys[new Date(t).getFullYear()] = 1; });
+  try { JSON.parse(localStorage.getItem('flx_fblog') || '[]').forEach(function(e){ ys[new Date(e[0]).getFullYear()] = 1; }); } catch(e) {}
+  return Object.keys(ys).map(Number).filter(function(y){ return y >= 2020 && y <= now; }).sort(function(a, b){ return b - a; });
+}
+function fbCollect(yy){
+  var a = new Date(yy, 0, 1).getTime(), b = new Date(yy + 1, 0, 1).getTime(), ev = [], seen = {};
+  try { JSON.parse(localStorage.getItem('flx_fblog') || '[]').forEach(function(e){ if (e[0] >= a && e[0] < b) { ev.push({t: e[0], id: e[1], s: e[2], m: e[3]}); seen[e[1]] = 1; } }); } catch(e) {}
+  Object.keys(S.progress).forEach(function(id){ if (seen[id]) return; var p = S.progress[id] || {}; var t = (p.t || 0) > 1e12 ? p.t : (p.t || 0) * 1000;
+    if (t >= a && t < b) ev.push({t: t, id: id, s: p.s || '', m: p.w ? (p.d || p.p || 0) : (p.p || 0)}); });
+  var per = {}, ms = 0, days = {}, months = [], heat = [], dayT = {}, filmsMs = 0, seriesMs = 0, gms = {}, gtot = 0, yrs = {};
+  for (var i = 0; i < 12; i++) months.push({n: 0, per: {}});
+  for (i = 0; i < 7; i++) heat.push([0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0]);
+  ev.forEach(function(e){
+    var it = (e.s && findItem(e.s)) || findItem(e.id) || epOwner(e.id); if (!it || it.kind) return;
+    var d = new Date(e.t), dk = d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate();
+    ms += e.m; days[dk] = 1; (dayT[dk] = dayT[dk] || {})[it.id] = 1;
+    months[d.getMonth()].n++; months[d.getMonth()].per[it.id] = (months[d.getMonth()].per[it.id] || 0) + 1;
+    heat[(d.getDay() + 6) % 7][d.getHours()]++;
+    var x = per[it.id] = per[it.id] || {it: it, ms: 0, n: 0, days: {}}; x.ms += e.m; x.n++; x.days[dk] = 1;
+    if (it.type === 'film') filmsMs += e.m; else seriesMs += e.m;
+    genresOf(it).slice(0, 2).forEach(function(g){ gms[g] = (gms[g] || 0) + e.m + 1; }); gtot += e.m + 1;
+    var iy = parseInt(it.year, 10); if (iy > 1900) yrs[iy] = (yrs[iy] || 0) + e.m + 1;
   });
-  return h + '</div>';
+  var top = Object.keys(per).map(function(k){ var x = per[k]; x.nd = Object.keys(x.days).length; return x; }).sort(function(p, q){ return q.ms - p.ms || q.n - p.n; });
+  // jours d'affilée
+  var dl = Object.keys(days).map(function(k){ var s = k.split('-'); return new Date(+s[0], +s[1], +s[2]).getTime(); }).sort(function(p, q){ return p - q; });
+  var best = 0, cur = 0, bestEnd = 0, last = 0;
+  dl.forEach(function(t){ cur = last && Math.round((t - last) / 86400000) === 1 ? cur + 1 : 1; last = t; if (cur > best) { best = cur; bestEnd = t; } });
+  var hr = 0, hrs = [];
+  for (var h = 0; h < 24; h++) { var s = 0; for (var w = 0; w < 7; w++) s += heat[w][h]; hrs.push(s); if (s > hrs[hr]) hr = h; }
+  var mr = 0; months.forEach(function(m, k){ if (m.n > months[mr].n) mr = k; });
+  var mTop = Object.keys(months[mr].per).sort(function(p, q){ return months[mr].per[q] - months[mr].per[p]; })[0];
+  var bigDay = 0; Object.keys(dayT).forEach(function(k){ bigDay = Math.max(bigDay, Object.keys(dayT[k]).length); });
+  var gen = Object.keys(gms).sort(function(p, q){ return gms[q] - gms[p]; });
+  var ymode = Object.keys(yrs).sort(function(p, q){ return yrs[q] - yrs[p]; })[0], wy = 0, wsum = 0;
+  Object.keys(yrs).forEach(function(k){ wy += (yy - k) * yrs[k]; wsum += yrs[k]; });
+  var firstSerie = null; ev.slice().sort(function(p, q){ return p.t - q.t; }).some(function(e){ var it = (e.s && findItem(e.s)) || epOwner(e.id); if (it && it.type === 'serie') { firstSerie = {it: it, t: e.t}; return true; } });
+  var revs = []; try { Object.keys(REV || {}).forEach(function(k){ if ((REV[k] || {}).mine) revs.push(REV[k].mine); }); } catch(e) {}
+  var reqN = 0; try { (REQS || []).forEach(function(r){ if (r.mine) reqN++; }); } catch(e) {}
+  return {y: yy, ev: ev.length, ms: ms, top: top, days: dl.length, streak: best, streakEnd: bestEnd, heat: heat, hour: hr, month: mr, monthN: months[mr].n,
+    monthTop: mTop ? findItem(mTop) : null, bigDay: bigDay, seriesPct: filmsMs + seriesMs ? Math.round(seriesMs * 100 / (filmsMs + seriesMs)) : 0,
+    genre: gen[0] || '', genrePct: gen[0] ? Math.round(gms[gen[0]] * 100 / gtot) : 0, genreTitles: top.filter(function(x){ return genresOf(x.it).indexOf(gen[0]) >= 0; }).slice(0, 3).map(function(x){ return x.it; }),
+    ymode: ymode || '', age: wsum ? Math.max(0, Math.round(wy / wsum)) : 0, firstSerie: firstSerie, revs: revs, reqN: reqN, fav: (myList || []).length,
+    yearTitles: top.slice(0, 3).map(function(x){ return x.it; })};
 }
+var FB_MOIS = ['Janvier', 'Février', 'Mars', 'Avril', 'Mai', 'Juin', 'Juillet', 'Août', 'Septembre', 'Octobre', 'Novembre', 'Décembre'];
+var FB_PAL = {violet: ['#7c3aed', '#3b82f6', '#a78bfa'], feu: ['#f97316', '#e11d48', '#f5b841'], rose: ['#e11d48', '#9333ea', '#f87171'], bleu: ['#2563eb', '#7c3aed', '#8ab4f8'], vert: ['#10b981', '#0ea5e9', '#6ee7a8']};
+function fbPersona(d){
+  var sea = [['l\'hiver', [11, 0, 1]], ['du printemps', [2, 3, 4]], ['de l\'été', [5, 6, 7]], ['de l\'automne', [8, 9, 10]]].filter(function(s){ return s[1].indexOf(d.month) >= 0; })[0][0];
+  var nightPct = 0, tot = 0; d.heat.forEach(function(r){ r.forEach(function(v, h){ tot += v; if (h < 5) nightPct += v; }); }); nightPct = tot ? nightPct / tot : 0;
+  var p = d.bigDay >= 6 ? ['Le Marathonien', 'Ta plus grosse journée : ' + d.bigDay + ' titres différents. Tu ne fais pas les choses à moitié.', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 5v5.4l3.5 2.1-.8 1.3L11 13V7z']
+    : nightPct > .3 ? ['Le Couche-tard', 'Une bonne partie de tes films, tu les lances après minuit. La nuit, c\'est ton heure.', 'M12 3a9 9 0 1 0 9 9c0-.5 0-.9-.1-1.4A5.5 5.5 0 0 1 12.4 3.1 9 9 0 0 0 12 3z']
+    : d.seriesPct >= 70 ? ['Le Sériephile', d.seriesPct + ' % de ton temps sur des séries. Encore un épisode, et au lit.', 'M21 3H3a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5v2h8v-2h5a2 2 0 0 0 2-2V5a2 2 0 0 0-2-2zm0 14H3V5h18z']
+    : d.seriesPct <= 35 ? ['Le Cinéphile', 'Les films avant tout : ' + (100 - d.seriesPct) + ' % de ton temps devant un film.', 'M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V4z']
+    : ['L\'Explorateur', 'Un peu de tout : films, séries, tous les genres. Tu aimes découvrir.', 'M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm3.5 6.5-2 5-5 2 2-5z'];
+  return {n: p[0], s: sea, t: p[1], ic: p[2]};
+}
+function fbFmt(ms){ var m = Math.round(ms / 60000), h = Math.floor(m / 60); return h ? h + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; }
+function fbNum(n){ return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ' '); }
+function fbPoster(it, cls){ return '<span class="' + (cls || 'fbs-po') + '">' + art(it.id, it.title) + '</span>'; }
+function fbSlides(d){
+  var S2 = [], P = fbPersona(d), name = esc(ppName()), min = Math.round(d.ms / 60000), top = d.top;
+  S2.push({pal: 'violet', h: '<div class="fbs-c"><div class="fbs-yr" data-count-yr="' + d.y + '">' + d.y + '</div><p class="fbs-lead fx-vi">Ton année en flashback, ' + name + '.</p>' +
+    '<button class="fbs-go" onclick="fbGo(1)">Commencer ↓</button>' + (FB.years.length > 1 ? '<div class="fbs-ys">' + FB.years.map(function(y){ return '<button class="' + (y === d.y ? 'on' : '') + '" onclick="fbOpen(' + y + ')">' + y + '</button>'; }).join('') + '</div>' : '') + '</div>'});
+  if (!top.length) { S2.push({pal: 'bleu', h: '<div class="fbs-c"><p class="fbs-k">Pas encore de flashback</p><div class="fbs-big fx-bl">Bientôt</div><p class="fbs-sub">Regarde des films et des séries en ' + d.y + ' : ton Flashback se remplira tout seul.</p></div>'}); return S2; }
+  S2.push({pal: 'feu', h: '<div class="fbs-c"><p class="fbs-k">En ' + d.y + ', tu as regardé</p><div class="fbs-big fx-or" data-count="' + min + '">' + fbNum(min) + '</div><div class="fbs-unit">minutes</div><p class="fbs-sub">soit <b>' + Math.floor(min / 60) + ' heures et ' + (min % 60) + ' minutes</b></p></div>'});
+  S2.push({pal: 'rose', h: '<div class="fbs-row"><div class="fbs-cycle">' + top.slice(0, 12).map(function(x, i){ return fbPoster(x.it, 'fbs-po' + (i ? '' : ' on')); }).join('') + '</div><div><p class="fbs-k">Titre après titre</p><div class="fbs-big fx-co"><small>N°</small><span data-count="' + top.length + '">' + top.length + '</span></div><div class="fbs-unit fx-co">titres différents</div></div></div>'});
+  S2.push({pal: 'bleu', h: '<div class="fbs-c"><p class="fbs-k">Film ou série ?</p><div class="fbs-big fx-bl">' + (d.seriesPct >= 50 ? 'Séries' : 'Films') + '</div><div class="fbs-pct"><span data-count="' + Math.max(d.seriesPct, 100 - d.seriesPct) + '">' + Math.max(d.seriesPct, 100 - d.seriesPct) + '</span>%</div><div class="fbs-bar"><i style="--w:' + Math.max(d.seriesPct, 100 - d.seriesPct) + '%"></i></div></div>'});
+  if (d.genre) S2.push({pal: 'vert', h: '<div class="fbs-l"><p class="fbs-k">Ton genre de l\'année</p><div class="fbs-big fx-gr">' + esc(d.genre) + '</div><p class="fbs-sub">' + d.genrePct + ' % de tout ce que tu as regardé.</p><div class="fbs-fan">' + d.genreTitles.map(function(it){ return fbPoster(it); }).join('') + '</div></div>'});
+  if (top.length >= 3) {
+    var pick = top.slice(0, 3).map(function(x){ return x.it; }).sort(function(){ return Math.random() - .5; });
+    S2.push({pal: 'rose', h: '<div class="fbs-row"><div><p class="fbs-k">Pronostic</p><div class="fbs-q fx-co">Ton n°1 de l\'année, c\'est lequel ?</div></div><div class="fbs-pick">' + pick.map(function(it){
+      return '<button data-ok="' + (it.id === top[0].it.id ? 1 : 0) + '" onclick="fbPick(this)">' + fbPoster(it) + '<b>' + esc(it.title) + '</b></button>'; }).join('') + '</div></div>'});
+  }
+  S2.push({pal: 'rose', h: '<div class="fbs-row"><div class="fbs-top1">' + fbPoster(top[0].it) + '<b>1</b><strong>' + esc(top[0].it.title) + '</strong><small>' + fbFmt(top[0].ms) + '</small></div><div class="fbs-list"><p class="fbs-k fx-co">Ton top ' + Math.min(5, top.length) + '</p>' +
+    top.slice(1, 5).map(function(x, i){ return '<div class="fbs-li" onclick="fbClose();openDetail(\'' + x.it.id + '\')"><em>' + (i + 2) + '</em>' + fbPoster(x.it, 'fbs-mini') + '<b>' + esc(x.it.title) + '</b><small>' + fbFmt(x.ms) + '</small></div>'; }).join('') + '</div></div>'});
+  var n1 = top[0];
+  S2.push({pal: 'feu', cls: 'fbs-full', h: '<div class="fbs-bg">' + art(n1.it.id, n1.it.title) + '</div><div class="fbs-n1"><p class="fbs-k">Ton n°1 de l\'année · ' + (n1.it.type === 'film' ? 'film' : 'série') + '</p><div class="fbs-q fx-or">' + esc(n1.it.title) + '</div>' +
+    '<div class="fbs-kv"><span><b>' + fbFmt(n1.ms) + '</b>passées dessus</span><span><b>' + n1.nd + '</b>jour' + (n1.nd > 1 ? 's' : '') + ' avec lui</span><span><b>' + n1.n + '</b>lecture' + (n1.n > 1 ? 's' : '') + '</span></div></div>'});
+  var mx = 1; d.heat.forEach(function(r){ r.forEach(function(v){ mx = Math.max(mx, v); }); });
+  S2.push({pal: 'violet', h: '<div class="fbs-row"><div><p class="fbs-k">Ton heure</p><div class="fbs-q fx-vi">Chaque jour,<br>à ' + d.hour + ' h.</div></div><div class="fbs-heat" style="--hx:' + (d.hour + .5) / 24 * 100 + '%"><span class="fbs-hl">' + String(d.hour).padStart(2, '0') + ' h</span>' +
+    d.heat.map(function(r, w){ return '<div><em>' + 'LMMJVSD'.charAt(w) + '</em>' + r.map(function(v){ return '<i style="opacity:' + (v ? .25 + .75 * v / mx : .07) + '"></i>'; }).join('') + '</div>'; }).join('') +
+    '<div class="fbs-hx"><em></em><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>24 h</span></div></div></div>'});
+  S2.push({pal: 'bleu', h: '<div class="fbs-c"><p class="fbs-k">Ton mois record</p><div class="fbs-big fx-bl fbs-m">' + FB_MOIS[d.month] + '</div><div class="fbs-unit"><b data-count="' + d.monthN + '">' + d.monthN + '</b> lecture' + (d.monthN > 1 ? 's' : '') + '</div>' +
+    (d.monthTop ? '<div class="fbs-was">' + fbPoster(d.monthTop, 'fbs-mini') + '<span>Ce mois-là, tu étais sur<b>' + esc(d.monthTop.title) + '</b></span></div>' : '') + '</div>'});
+  if (d.streak > 1) {
+    var e = new Date(d.streakEnd), s = new Date(d.streakEnd - (d.streak - 1) * 86400000), dots = '';
+    for (var k = 0; k < Math.max(18, Math.min(d.streak, 30)); k++) dots += '<i class="' + (k < d.streak ? 'on' : '') + '"></i>';
+    S2.push({pal: 'feu', h: '<div class="fbs-row fbs-end"><div><p class="fbs-k">Sans t\'arrêter</p><div class="fbs-big fx-or" data-count="' + d.streak + '">' + d.streak + '</div><div class="fbs-unit fx-or">jours d\'affilée</div></div><div class="fbs-streak"><div>' + dots + '</div><small>Du ' + s.getDate() + ' ' + FB_MOIS[s.getMonth()].toLowerCase() + ' au ' + e.getDate() + ' ' + FB_MOIS[e.getMonth()].toLowerCase() + '</small></div></div>'});
+  }
+  if (d.revs.length) {
+    var rc = {1: 0, 2: 0, 3: 0}; d.revs.forEach(function(r){ rc[r] = (rc[r] || 0) + 1; });
+    S2.push({pal: 'rose', h: '<div class="fbs-row fbs-end"><div><p class="fbs-k">Tu as déposé</p><div class="fbs-big fx-co"><span data-count="' + d.revs.length + '">' + d.revs.length + '</span> avis</div></div><div class="fbs-list">' +
+      [[3, 'J\'adore !'], [2, 'J\'aime'], [1, 'Pas pour moi']].map(function(r){ return '<div class="fbs-li"><b class="fx-co">' + r[1] + '</b><small>× ' + rc[r[0]] + '</small></div>'; }).join('') + '</div></div>'});
+  }
+  var also = [];
+  if (d.firstSerie) { var fd = new Date(d.firstSerie.t); also.push(['Ta toute première série', esc(d.firstSerie.it.title) + ', le ' + fd.getDate() + ' ' + FB_MOIS[fd.getMonth()].toLowerCase(), '']); }
+  also.push(['Titres demandés', '', d.reqN]); also.push(['Dans Ma liste', '', d.fav]); also.push(['Tickets', 'dans ta boutique', FUN.tickets || 0]); also.push(['Jours où tu es passé', '', d.days]);
+  S2.push({pal: 'vert', h: '<div class="fbs-row fbs-end"><div class="fbs-q fx-gr">Ton année,<br>c\'est aussi</div><div class="fbs-list">' + also.map(function(a){ return '<div class="fbs-li"><span><b class="fx-gr">' + a[0] + '</b>' + (a[1] ? '<small>' + a[1] + '</small>' : '') + '</span>' + (a[2] !== '' ? '<strong data-count="' + a[2] + '">' + fbNum(a[2]) + '</strong>' : '') + '</div>'; }).join('') + '</div></div>'});
+  if (d.ymode) S2.push({pal: 'violet', h: '<div class="fbs-row"><div><p class="fbs-k">Ton âge de visionnage</p><div class="fbs-big fx-vi"><span data-count="' + d.age + '">' + d.age + '</span><small class="fbs-ans">an' + (d.age > 1 ? 's' : '') + '</small></div></div><div><div class="fbs-fan">' + d.yearTitles.map(function(it){ return fbPoster(it); }).join('') + '</div><p class="fbs-sub">Ce que tu regardes date surtout de <b class="fx-vi">' + d.ymode + '</b></p></div></div>'});
+  S2.push({pal: 'feu', h: '<div class="fbs-row"><div class="fbs-orb"><span class="fbs-ring"><svg viewBox="0 0 24 24"><path d="' + P.ic + '"/></svg></span><em class="t1"><b>' + d.fav + '</b>favoris</em><em class="t2"><b>' + top.length + '</b>titres</em><em class="t3"><b>' + d.days + '</b>jours</em></div><div><p class="fbs-k">Ton profil · cette année, tu étais</p><div class="fbs-q fx-or">' + P.n + '</div><span class="fbs-tag">' + P.s + '</span><p class="fbs-sub">' + P.t + '</p></div></div>'});
+  S2.push({pal: 'feu', h: '<div class="fbs-row"><div class="fbs-cards" id="fbCards">' + fbCardsHtml(d, P) + '</div><div><p class="fbs-k">Tes cartes de l\'année</p><div class="fbs-q fx-or">Elles sont<br>à toi.</div><div class="fbs-btns"><button class="w" onclick="fbShare()">Partager cette carte</button><button onclick="fbLink()">Envoyer le lien</button><button onclick="fbDownload()">Télécharger</button></div><a class="fbs-back" onclick="fbClose()">Revenir au site</a></div></div>' +
+    '<div class="fbs-cp">' + ['Année', 'N°1', 'Profil', 'Minutes'].map(function(n, i){ return '<button class="' + (i ? '' : 'on') + '" onclick="fbCard(' + i + ')">' + n + '</button>'; }).join('') + '</div>'});
+  return S2;
+}
+function fbCardsHtml(d, P){
+  var top = d.top, min = Math.round(d.ms / 60000), head = '<div class="fc-h"><b>⏪ Flashback ' + d.y + '</b><small>' + esc(ppName()) + '</small></div>', foot = '<div class="fc-f"><span>FLIXORA</span><span>#Flashback' + d.y + '</span></div>';
+  var posters = '<div class="fc-pos">' + top.slice(0, 3).map(function(x){ return fbPoster(x.it, 'fc-po'); }).join('') + '</div>';
+  return ['<div class="fc fc-red on">' + head + posters + '<div class="fc-top">' + top.slice(0, 5).map(function(x, i){ return '<div><em>' + (i + 1) + '</em><b>' + esc(x.it.title) + '</b><small>' + fbFmt(x.ms) + '</small></div>'; }).join('') + '</div>' +
+      '<div class="fc-st"><span><b>' + fbNum(min) + '</b>minutes</span><span><b>' + top.length + '</b>titres</span><span><b>' + esc(d.genre || '—') + '</b>genre</span><span><b>' + d.streak + ' j</b>d\'affilée</span><span><b>' + d.days + '</b>jours actifs</span></div><div class="fc-pill">' + P.n + ' ' + P.s + '</div>' + foot + '</div>',
+    '<div class="fc fc-gold">' + head + fbPoster(top[0].it, 'fc-one') + '<div class="fc-n1"><small>Ton n°1</small><b>' + esc(top[0].it.title) + '</b><span>' + fbFmt(top[0].ms) + ' · ' + top[0].n + ' lecture' + (top[0].n > 1 ? 's' : '') + '</span></div>' + foot + '</div>',
+    '<div class="fc fc-green">' + head + '<div class="fc-orb"><svg viewBox="0 0 24 24"><path d="' + P.ic + '"/></svg></div><div class="fc-n1 c"><small>Cette année, j\'étais</small><b>' + P.n + '</b><span class="fc-pill">' + P.s + '</span></div><div class="fc-lines"><span>' + d.fav + ' dans Ma liste</span><span>' + d.revs.length + ' avis</span><span>' + d.days + ' jours actifs</span></div>' + foot + '</div>',
+    '<div class="fc fc-blue">' + head + posters + '<div class="fc-min"><b>' + fbNum(min) + '</b><small>minutes regardées en ' + d.y + '</small><span>soit ' + Math.round(min / 60) + ' heures d\'affilée</span></div><div class="fc-st"><span><b>' + top.length + '</b>titres</span><span><b>' + esc(d.genre || '—') + '</b>genre</span><span><b>' + d.streak + ' j</b>d\'affilée</span></div>' + foot + '</div>'].join('');
+}
+function fbCard(i){
+  FB.card = i; var cs = document.querySelectorAll('#fbCards .fc');
+  [].forEach.call(cs, function(c, k){ c.classList.toggle('on', k === i); c.style.setProperty('--k', (k - i + cs.length) % cs.length); });
+  [].forEach.call(document.querySelectorAll('.fbs-cp button'), function(b, k){ b.classList.toggle('on', k === i); });
+}
+function fbPick(b){
+  if (b.parentNode.classList.contains('done')) return;
+  b.parentNode.classList.add('done');
+  [].forEach.call(b.parentNode.children, function(x){ x.classList.add(x.dataset.ok === '1' ? 'ok' : 'no'); });
+  toast(b.dataset.ok === '1' ? 'Bien vu !' : 'Raté ! C\'était un autre');
+  setTimeout(function(){ fbGo(1); }, 1400);
+}
+function fbOpen(y){
+  FB = {years: fbYears(), i: 0, card: 0, lock: 0};
+  var now = new Date();
+  if (!y) { y = now.getMonth() === 0 ? now.getFullYear() - 1 : now.getFullYear(); if (FB.years.length && FB.years.indexOf(y) < 0) y = FB.years[0]; }
+  FB_Y = y; FB.d = fbCollect(y); FB.slides = fbSlides(FB.d);
+  var o = $('fbx'); if (!o) { o = document.createElement('div'); o.id = 'fbx'; document.body.appendChild(o); }
+  o.innerHTML = '<div class="fbx-glow t"></div><div class="fbx-glow b"></div><div class="fbx-bars">' + FB.slides.map(function(){ return '<i></i>'; }).join('') + '</div>' +
+    '<button class="fbx-home" onclick="fbClose()">⌂ Accueil</button><div class="fbx-nav"><button onclick="fbGo(-1)">↑</button><button onclick="fbGo(1)">↓</button></div>' +
+    '<div class="fbx-in">' + FB.slides.map(function(s, i){ return '<section class="fbs ' + (s.cls || '') + '" data-pal="' + s.pal + '">' + s.h + '</section>'; }).join('') + '</div>';
+  document.documentElement.classList.add('fb-on');
+  fbShow(0);
+}
+function fbClose(){ var o = $('fbx'); if (o) o.remove(); document.documentElement.classList.remove('fb-on'); clearInterval(FB && FB.cyc); if (tab === 'flash') setTab('home'); }
+function fbGo(dir){ if (!FB) return; var n = Math.max(0, Math.min(FB.slides.length - 1, FB.i + dir)); if (n !== FB.i) fbShow(n); }
+function fbShow(n){
+  var o = $('fbx'); if (!o) return; FB.i = n;
+  var ss = o.querySelectorAll('.fbs'), s = ss[n], pal = FB_PAL[s.dataset.pal] || FB_PAL.violet;
+  [].forEach.call(ss, function(x, k){ x.classList.toggle('on', k === n); x.classList.toggle('up', k < n); });
+  [].forEach.call(o.querySelectorAll('.fbx-bars i'), function(x, k){ x.classList.toggle('on', k <= n); });
+  o.style.setProperty('--g1', pal[0]); o.style.setProperty('--g2', pal[1]);
+  // les chiffres qui défilent
+  [].forEach.call(s.querySelectorAll('[data-count]'), function(el){
+    var to = +el.dataset.count || 0, t0 = performance.now(), dur = to > 50 ? 1600 : 900;
+    (function step(t){ var p = Math.min(1, (t - t0) / dur), e = 1 - Math.pow(1 - p, 3); el.textContent = fbNum(Math.round(to * e)); if (p < 1 && FB && FB.i === n) requestAnimationFrame(step); else el.textContent = fbNum(to); })(t0);
+  });
+  var yr = s.querySelector('[data-count-yr]');
+  if (yr) { var Y = +yr.dataset.countYr, k = 0; yr.textContent = ''; clearInterval(FB.yt); FB.yt = setInterval(function(){ k++; yr.textContent = k < 14 ? Y - 14 + k + Math.floor(Math.random() * 3) - 1 : Y; if (k >= 14) clearInterval(FB.yt); }, 70); }
+  clearInterval(FB.cyc);
+  var cy = s.querySelectorAll('.fbs-cycle .fbs-po');
+  if (cy.length > 1) { var c = 0; FB.cyc = setInterval(function(){ cy[c].classList.remove('on'); c = (c + 1) % cy.length; cy[c].classList.add('on'); }, 450); }
+  if (s.querySelector('#fbCards')) fbCard(FB.card || 0);
+}
+(function(){
+  var y0 = 0;
+  document.addEventListener('wheel', function(e){ if (!document.documentElement.classList.contains('fb-on') || !FB) return; e.preventDefault(); var t = Date.now(); if (t - FB.lock < 700 || Math.abs(e.deltaY) < 12) return; FB.lock = t; fbGo(e.deltaY > 0 ? 1 : -1); }, {passive: false});
+  document.addEventListener('keydown', function(e){ if (!document.documentElement.classList.contains('fb-on')) return;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight' || e.key === ' ' || e.key === 'PageDown') { e.preventDefault(); fbGo(1); }
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft' || e.key === 'PageUp') { e.preventDefault(); fbGo(-1); } else if (e.key === 'Escape') fbClose(); });
+  document.addEventListener('touchstart', function(e){ if (document.documentElement.classList.contains('fb-on')) y0 = e.touches[0].clientY; }, {passive: true});
+  document.addEventListener('touchend', function(e){ if (!document.documentElement.classList.contains('fb-on') || !y0) return; var dy = y0 - e.changedTouches[0].clientY; y0 = 0; if (Math.abs(dy) > 50) fbGo(dy > 0 ? 1 : -1); }, {passive: true});
+})();
+// cartes : image à télécharger ou partager (dessinée sur un canvas)
+function fbCanvas(cb){
+  var d = FB.d, P = fbPersona(d), i = FB.card || 0, c = document.createElement('canvas'); c.width = 1080; c.height = 1500;
+  var x = c.getContext('2d'), col = [['#ef4444', '#991b1b'], ['#f5b841', '#b45309'], ['#10b981', '#065f46'], ['#3b82f6', '#1e3a8a']][i];
+  var g = x.createLinearGradient(0, 0, 1080, 1500); g.addColorStop(0, col[0]); g.addColorStop(1, col[1]); x.fillStyle = g; x.beginPath(); x.roundRect ? x.roundRect(0, 0, 1080, 1500, 60) : x.rect(0, 0, 1080, 1500); x.fill();
+  x.fillStyle = '#fff'; x.font = '900 46px Inter,Arial'; x.fillText('⏪ Flashback ' + d.y, 70, 110); x.font = '700 34px Inter,Arial'; x.textAlign = 'right'; x.fillText(ppName(), 1010, 110); x.textAlign = 'left';
+  var min = Math.round(d.ms / 60000), top = d.top;
+  function big(t, y, s){ x.font = '900 ' + s + 'px Inter,Arial'; x.fillText(t, 70, y); }
+  function small(t, y){ x.font = '700 36px Inter,Arial'; x.fillStyle = '#ffffffcc'; x.fillText(t, 70, y); x.fillStyle = '#fff'; }
+  if (i === 0) { small('Top 5', 300); top.slice(0, 5).forEach(function(t, k){ x.font = '800 44px Inter,Arial'; x.fillText((k + 1) + '   ' + String(t.it.title).slice(0, 26), 70, 380 + k * 80); });
+    big(fbNum(min), 900, 110); small('minutes', 950); big(String(top.length), 1100, 90); small('titres · ' + (d.genre || ''), 1150); small(P.n + ' ' + P.s, 1290); }
+  else if (i === 1) { small('Ton n°1', 360); big(String(top[0].it.title).slice(0, 18), 470, 96); small(fbFmt(top[0].ms) + ' · ' + top[0].n + ' lectures', 540); }
+  else if (i === 2) { small('Cette année, j\'étais', 420); big(P.n, 540, 96); small(P.s, 610); small(d.fav + ' dans Ma liste · ' + d.days + ' jours actifs', 760); }
+  else { big(fbNum(min), 640, 200); small('minutes regardées en ' + d.y, 710); small(top.length + ' titres · ' + (d.genre || '') + ' · ' + d.streak + ' jours d\'affilée', 820); }
+  x.font = '900 40px Inter,Arial'; x.fillText('FLIXORA', 70, 1420); x.textAlign = 'right'; x.font = '700 34px Inter,Arial'; x.fillText('#Flashback' + d.y, 1010, 1420);
+  try { c.toBlob(function(b){ cb(b); }, 'image/png'); } catch(e) { cb(null); }
+}
+function fbDownload(){ fbCanvas(function(b){ if (!b) return toast('Image impossible'); var a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'Flashback-' + FB.d.y + '.png'; document.body.appendChild(a); a.click(); a.remove(); toast('Carte téléchargée'); }); }
+function fbShare(){ fbCanvas(function(b){
+  try { var f = new File([b], 'Flashback-' + FB.d.y + '.png', {type: 'image/png'}); if (navigator.canShare && navigator.canShare({files: [f]})) { navigator.share({files: [f], title: 'Mon Flashback ' + FB.d.y}); return; } } catch(e) {}
+  fbDownload(); }); }
+function fbLink(){ var u = 'https://flixora-bot-discord.vercel.app/'; try { navigator.clipboard.writeText(u); toast('Lien copié'); } catch(e) { toast(u); } }
 
 /* ---------- Ton année sur FLIXORA (bilan, dans Mon profil) ---------- */
 function yearBlock(){
