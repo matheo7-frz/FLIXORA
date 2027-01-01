@@ -2219,6 +2219,32 @@ html.desktop .dsheet .d-btns{flex-wrap:nowrap!important}
 html.desktop .dsheet .d-btns>*{flex:0 0 auto}
 html.desktop .dsheet .sim-grid{grid-template-columns:repeat(auto-fill,minmax(170px,1fr))!important;gap:16px 12px!important}
 html.desktop .dsheet .ba-grid{grid-template-columns:repeat(auto-fill,minmax(300px,1fr))}
+/* Nouveautés : cartes en ligne bien rangées */
+.nw2-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(480px,1fr));gap:16px;padding:0 4%;margin-bottom:26px}
+.nw2{display:flex;gap:16px;background:#111;border:1px solid #ffffff14;border-radius:16px;padding:12px;min-width:0;transition:background .2s}
+.nw2:hover{background:#161616}
+.nw2-po{position:relative;flex:0 0 118px;aspect-ratio:2/3;border-radius:10px;overflow:hidden;background:#1c1c1c;align-self:flex-start}
+.nw2-po img,.nw2-po .ph{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.nw2-new{position:absolute;left:6px;right:6px;bottom:6px;background:#fff;color:#000;font-size:9.5px;font-weight:900;text-align:center;padding:3px 4px;border-radius:5px;letter-spacing:.3px}
+.nw2-b{flex:1;min-width:0;display:flex;flex-direction:column;padding:4px 4px 2px 0}
+.nw2-top{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.nw2-date{font-size:12px;font-weight:800;color:#000;background:#fff;padding:3px 9px;border-radius:999px}
+.nw2-k{font-size:12px;font-weight:700;color:#aaa;text-transform:uppercase;letter-spacing:1px}
+.nw2 h4{margin:0;font-size:19px;font-weight:900;line-height:1.15;cursor:pointer;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nw2-meta{color:#999;font-size:13px;margin-top:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.nw2 p{color:#bbb;font-size:13.5px;line-height:1.45;margin:8px 0 0;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.nw2-acts{display:flex;gap:8px;margin-top:auto;padding-top:12px;align-items:center}
+.nw2-play{display:flex;align-items:center;gap:7px;height:38px;padding:0 18px;border-radius:999px;background:#fff;color:#000;font-weight:900;font-size:14px}
+.nw2-play svg{width:16px;height:16px;fill:#000}
+.nw2-r{width:38px;height:38px;border-radius:50%;border:1.5px solid #ffffff38;display:flex;align-items:center;justify-content:center;color:#fff}
+.nw2-r svg{width:18px;height:18px;fill:currentColor}.nw2-r:hover{background:#ffffff18}
+html.manga .nw2{border:2.5px solid #f4f4f4;border-radius:8px;box-shadow:6px 6px 0 rgba(255,255,255,.14)}
+html.manga .nw2 h4{font-family:"FlxManga",Impact,sans-serif;font-weight:400;letter-spacing:1px;font-size:22px;text-transform:uppercase}
+html.manga .nw2-po{border:2px solid #f4f4f4;border-radius:4px}
+html.manga .nw2-play{border:2.5px solid #000;box-shadow:0 0 0 2px #fff,3px 3px 0 2px #fff}
+html.manga .nw2-r{border:2px solid #f4f4f4;box-shadow:2px 2px 0 rgba(255,255,255,.25)}
+html.manga .nw-grp{font-family:"FlxManga",Impact,sans-serif;font-weight:400;letter-spacing:1.5px;font-size:22px;color:#fff}
+@media (max-width:860px){.nw2-grid{grid-template-columns:1fr;padding:0 16px;gap:12px}.nw2-po{flex-basis:96px}.nw2 h4{font-size:17px}.nw2 p{-webkit-line-clamp:2}.nw2-play{height:36px;padding:0 14px}.nw2-r{width:36px;height:36px}}
 /* page Aléatoire */
 .rnd-hero{position:relative;min-height:min(78vh,720px);display:flex;align-items:flex-end;padding:0 4% 50px;overflow:hidden}
 .rnd-bg{position:absolute;inset:0}.rnd-bg img,.rnd-bg .ph{width:100%;height:100%;object-fit:cover;object-position:center 25%}
@@ -4019,25 +4045,24 @@ function newPage(){
     '<button class="nw-btn" onclick="event.stopPropagation();toggleList(\'' + top.id + '\')">' + (inList(top.id) ? IC.ok : IC.plus) + 'Ma liste</button></div></div></div>';
   items = items.slice(1);
   var now = Date.now() / 1000, grp = '', cards = '';
-  function flush(){ if (cards) h += '<div class="nw-grid">' + cards + '</div>'; cards = ''; }
+  function flush(){ if (cards) h += '<div class="nw2-grid">' + cards + '</div>'; cards = ''; }
   items.forEach(function(it){
     var age = now - (it.added || 0), gname = age < 7 * 86400 ? 'Cette semaine' : age < 31 * 86400 ? 'Ce mois-ci' : 'Plus tôt';
     if (gname !== grp) { flush(); grp = gname; h += '<div class="nw-grp">' + gname + '</div>'; }
     var d = new Date((it.added || 0) * 1000), r = resumeOf(it), g = genresOf(it).slice(0, 3), im = S.imgs[it.id];
     var open = it.trailer ? "App.playTrailer('" + esc(it.trailer) + "','" + esc(it.title).replace(/'/g, "\\'") + "')" : "openDetail('" + it.id + "')";
-    cards += '<article class="nw-c">' +
-      '<div class="nw-v" onclick="' + open + '">' +
-        (im ? '<i class="nw-bg" style="background-image:url(\'' + esc(im).replace(/'/g, '%27') + '\')"></i><img class="nw-po" src="' + esc(im) + '" alt="">' : '<div class="ph" style="' + phColor(it.id) + '">' + esc(it.title) + '</div>') +
-        '<span class="nw-date"><small>' + MOIS[d.getMonth()] + '</small>' + d.getDate() + '</span>' +
-        (isNew(it) ? '<span class="nw-badge">' + (it.type === 'serie' ? 'NOUVEAUX ÉPISODES' : 'NOUVEAU') + '</span>' : '') +
-        (it.trailer ? '<span class="nw-play">' + IC.play + '<em>Bande-annonce</em></span>' : '') +
-      '</div><div class="nw-b">' +
+    // carte en ligne, bien rangée : affiche à gauche, date, titre, genres, résumé, boutons
+    var kind = isAnime(it) ? 'Animé' : it.type === 'serie' ? 'Série' : 'Film', ep = it.type === 'serie' ? videosOf(it).length : 0;
+    cards += '<article class="nw2">' +
+      '<button class="nw2-po" onclick="openDetail(\'' + it.id + '\')">' + art(it.id, it.title) + (isNew(it) ? '<span class="nw2-new">' + (it.type === 'serie' ? 'NOUVEAUX ÉPISODES' : 'NOUVEAU') + '</span>' : '') + '</button>' +
+      '<div class="nw2-b"><div class="nw2-top"><span class="nw2-date">' + d.getDate() + ' ' + MOIS[d.getMonth()].toLowerCase() + '</span><span class="nw2-k">' + kind + '</span></div>' +
         '<h4 onclick="openDetail(\'' + it.id + '\')">' + esc(it.title) + '</h4>' +
-        '<div class="nw-meta">' + [it.type === 'serie' ? 'Série' : 'Film'].concat(it.year ? [it.year] : []).concat(g).map(esc).join('<span>•</span>') + '</div>' +
-        (it.desc ? '<p onclick="openDetail(\'' + it.id + '\')">' + esc(it.desc) + '</p>' : '') +
-        '<div class="nw-acts"><button class="nw-btn main" onclick="playV(\'' + r.vid + '\')">' + IC.play + 'Lecture</button>' +
-        '<button class="nw-btn" onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + 'Ma liste</button>' +
-        '<button class="nw-btn ic" onclick="openDetail(\'' + it.id + '\')" aria-label="Infos"><svg viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z"/></svg></button></div>' +
+        '<div class="nw2-meta">' + [it.year, ep ? ep + ' épisodes' : ''].concat(g).filter(Boolean).map(esc).join(' · ') + '</div>' +
+        (it.desc ? '<p>' + esc(it.desc) + '</p>' : '') +
+        '<div class="nw2-acts"><button class="nw2-play" onclick="playV(\'' + r.vid + '\')">' + IC.play + (r.started ? 'Reprendre' : 'Lecture') + '</button>' +
+        '<button class="nw2-r" title="Ma liste" onclick="toggleList(\'' + it.id + '\')">' + (inList(it.id) ? IC.ok : IC.plus) + '</button>' +
+        (it.trailer ? '<button class="nw2-r" title="Bande-annonce" onclick="' + open + '"><svg viewBox="0 0 24 24"><path d="M18 4l2 4h-3l-2-4h-2l2 4h-3l-2-4H8l2 4H7L5 4H4a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V4z"/></svg></button>' : '') +
+        '<button class="nw2-r" title="Infos" onclick="openDetail(\'' + it.id + '\')"><svg viewBox="0 0 24 24"><path d="M11 7h2v2h-2zm0 4h2v6h-2zm1-9a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm0 18a8 8 0 1 1 0-16 8 8 0 0 1 0 16z"/></svg></button></div>' +
       '</div></article>';
   });
   flush();
