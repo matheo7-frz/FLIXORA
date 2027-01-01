@@ -40,7 +40,7 @@ function panel(items, loading) {
   const best = items.filter(i => (i.votes || 0) >= 2).sort((a, b) => (b.score || 0) - (a.score || 0) || (b.votes || 0) - (a.votes || 0))[0];
   const e = {
     author: { name: 'FLIXORA · le cinéma privé de math_0235', icon_url: LOGO },
-    color: D.RED, image: { url: BANNER }, thumbnail: { url: LOGO },
+    color: D.RED, image: { url: BANNER },
     description: loading ? 'Le catalogue se charge… Clique 🔎 **Rechercher** ou 🎬 **Catalogue** dans 2 secondes.' :
       'Films, séries et animés sur ton **téléphone**, ton **PC** et ta **télé**.\n' +
       'Tu reprends partout là où tu t\'es arrêté. ' + fmt(items.length) + ' titres à regarder.',
