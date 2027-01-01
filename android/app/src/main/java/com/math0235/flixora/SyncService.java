@@ -374,8 +374,8 @@ public class SyncService extends Service {
             }
             phase = "fini";
             currentId = "";
-            if (stopAsked) message = "Copie arrêtée";
             retryLater = !stopAsked && failed > 0;
+            if (stopAsked) message = "Copie arrêtée";
             else if (failed > 0) message = failed + " copie" + (failed > 1 ? "s" : "") + " pas finie" + (failed > 1 ? "s" : "") + " (réseau coupé) : nouvel essai dans 1 minute";
             else if (count == 0) message = Store.metered(c) && Store.auto(c) ? "À jour (les épisodes réparés se copient partout, les nouveautés attendent le Wi-Fi)" : "Tout est à jour";
             else message = "Copie terminée";
