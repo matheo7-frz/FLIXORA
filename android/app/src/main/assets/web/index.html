@@ -2188,6 +2188,7 @@ html.desktop .psheet .pe{padding-top:90px}
 .ct2-t button{width:30px;height:30px;border-radius:50%;display:flex;align-items:center;justify-content:center;color:#aaa}.ct2-t button svg{width:18px;height:18px;fill:currentColor}
 html.desktop .ct2{flex-basis:320px}
 html.desktop .ct2-img:hover{filter:brightness(1.1)}
+.mw-rail{padding:0!important;margin:0 0 8px!important;gap:12px}
 /* page Aléatoire */
 .rnd-hero{position:relative;min-height:min(78vh,720px);display:flex;align-items:flex-end;padding:0 4% 50px;overflow:hidden}
 .rnd-bg{position:absolute;inset:0}.rnd-bg img,.rnd-bg .ph{width:100%;height:100%;object-fit:cover;object-position:center 25%}
@@ -5664,8 +5665,7 @@ function meWideBody(){
   var cont = [];
   S.items.forEach(function(it){ var r = resumeOf(it); if (r.started && !r.watched) cont.push({it: it, r: r}); });
   cont.sort(function(a, b){ return (b.r.t || 0) - (a.r.t || 0); });
-  if (cont.length) h += '<div class="mw-h"><b>Reprendre</b></div><div class="mw-cards c4">' + cont.slice(0, 8).map(function(x){
-    return '<div class="mw-c" onclick="playV(\'' + x.r.vid + '\')"><span class="mw-po">' + art(x.it.id, x.it.title) + '</span><span class="mw-ct"><b>' + esc(x.it.title) + '</b><small>' + (x.it.type === 'serie' ? esc(x.r.label || 'Série') : 'Film') + '</small><i class="mw-pg"><em style="width:' + (x.r.pct || 2) + '%"></em></i></span></div>'; }).join('') + '</div>';
+  if (cont.length) h += '<div class="mw-h"><b>Reprendre</b></div><div class="slider mw-rail">' + cont.slice(0, 10).map(contTile).join('') + '</div>';
   var ml = myList.map(findItem).filter(Boolean);
   if (ml.length) h += '<div class="mw-h"><b>Ma liste</b><small>' + ml.length + '</small></div><div class="mw-cards c2">' + ml.slice(0, 6).map(function(it){
     return '<div class="mw-c big" onclick="openDetail(\'' + it.id + '\')"><span class="mw-po">' + art(it.id, it.title) + '</span><span class="mw-ct"><b>' + esc(it.title) + '</b><small>' + (it.type === 'serie' ? 'Série' : 'Film') + (it.year ? ' · ' + esc(it.year) : '') + '</small></span></div>'; }).join('') + '</div>';
