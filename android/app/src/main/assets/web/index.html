@@ -2004,6 +2004,7 @@ html.desktop .dsheet .ep-grid .ep .th:hover{outline:2px solid #fff}
 html.desktop .dsheet .ep-grid .ep .tx{padding:10px 2px 0}
 html.desktop .dsheet .ep-grid .ep .tx b{font-size:14.5px}
 /* page Flashback */
+.fb-ys{display:flex;gap:8px;overflow-x:auto;margin-bottom:14px;scrollbar-width:none}.fb-ys button{flex:0 0 auto;padding:9px 18px;border-radius:999px;border:1px solid #ffffff30;font-weight:800;font-size:14px;color:#ccc}.fb-ys button.on{background:#fff;color:#000;border-color:#fff}
 .fbp{padding:10px 4% 120px}
 .fb-hero{position:relative;min-height:330px;border-radius:22px;overflow:hidden;background:#0d0d0d;border:1px solid #ffffff14;display:flex;align-items:flex-end;margin-bottom:16px}
 .fb-bg{position:absolute;inset:-40px}.fb-bg img{width:100%;height:100%;object-fit:cover;filter:grayscale(1) blur(16px) brightness(.35)}
@@ -5952,6 +5953,12 @@ function moodCard(next){
 }
 
 /* ---------- Flashback : ton année passée sur FLIXORA (façon bilan de fin d'année) + voyage dans le temps par décennie */
+var FB_Y = 0;   // l'année choisie dans Flashback (0 = automatique)
+function flashYears(){          // toutes les années où tu as regardé quelque chose : 2026, 2027, 2028…
+  var ys = {}; Object.keys(S.progress).forEach(function(id){ var p = S.progress[id] || {}; var t = (p.t || 0) > 1e12 ? p.t : (p.t || 0) * 1000; if (t > 0) ys[new Date(t).getFullYear()] = 1; });
+  return Object.keys(ys).map(Number).filter(function(y){ return y >= 2020 && y <= new Date().getFullYear(); }).sort(function(a, b){ return b - a; });
+}
+function flashYear(y){ FB_Y = y; var m = $('main'); if (m) { m.innerHTML = flashPage(); window.scrollTo(0, 0); } }
 function flashData(){
   var now = new Date(), y = now.getFullYear();
   function span(yy){ return [new Date(yy, 0, 1).getTime(), new Date(yy + 1, 0, 1).getTime()]; }
@@ -5970,12 +5977,15 @@ function flashData(){
     return {y: yy, ms: ms, films: films, eps: eps, top: top, days: Object.keys(days).length, nights: nights,
       genres: Object.keys(gc).sort(function(a, b){ return gc[b] - gc[a]; }).slice(0, 3)};
   }
+  if (FB_Y) return collect(FB_Y);
   var d = collect(now.getMonth() === 0 ? y - 1 : y);      // en janvier, c'est le flashback de l'année qui vient de finir
   if (!d.top.length) { var o = collect(d.y === y ? y - 1 : y); if (o.top.length) d = o; }
   return d;
 }
 function flashPage(){
-  var d = flashData(), h = '<div class="page-top"></div><div class="fbp">';
+  var d = flashData(), h = '<div class="page-top"></div><div class="fbp">', ys = flashYears();
+  if (ys.indexOf(d.y) < 0) ys.push(d.y), ys.sort(function(a, b){ return b - a; });
+  if (ys.length > 1) h += '<div class="fb-ys">' + ys.map(function(y){ return '<button class="' + (y === d.y ? 'on' : '') + '" onclick="flashYear(' + y + ')">' + y + (y === new Date().getFullYear() ? ' (en cours)' : '') + '</button>'; }).join('') + '</div>';
   if (d.top.length) {
     var hrs = Math.round(d.ms / 3600000), big = d.top[0].it;
     h += '<div class="fb-hero">' + (big.img ? '<span class="fb-bg">' + art(big.id, big.title) + '</span>' : '') +
