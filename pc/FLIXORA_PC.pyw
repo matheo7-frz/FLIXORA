@@ -8645,7 +8645,18 @@ class Peers:
                         except Exception:
                             pass
                     if cat is None:
+                        url = self._lan_find(p)         # même maison : on retrouve le petit PC même si son adresse a changé
+                        if url:
+                            cat = self.fetch(dict(p, url=url), timeout=10)
+                            p["url"] = url
+                            save_config(self.server.cfg)
+                    if cat is None:
                         raise
+                # il nous donne ses adresses du moment (Wi-Fi, Cloudflare…) : gardées pour la prochaine fois
+                hs = [h for h in (cat.get("hosts") or []) if isinstance(h, str)]
+                if hs and hs != p.get("hosts"):
+                    p["hosts"] = hs
+                    save_config(self.server.cfg)
                 items = []
                 for it in cat.get("items") or []:
                     it = json.loads(json.dumps(it))
@@ -8687,6 +8698,44 @@ class Peers:
             except Exception:
                 pass
             time.sleep(90)
+
+    def _lan_find(self, p):
+        """cherche l'autre FLIXORA Server sur le Wi-Fi/câble de la maison (adresses x.x.x.1 à 254)"""
+        last = getattr(self, "_lan_t", None)
+        if last is None:
+            last = self._lan_t = {}
+        if time.time() - last.get(p["key"], 0) < 600:        # au plus une recherche toutes les 10 minutes
+            return None
+        last[p["key"]] = time.time()
+        ip = local_ip()
+        if not ip or ip.startswith("127.") or ip.count(".") != 3:
+            return None
+        base = ip.rsplit(".", 1)[0] + "."
+        found = []
+
+        def probe(n):
+            if found:
+                return
+            url = "http://%s%d:%d" % (base, n, PORT)
+            try:
+                req = urllib.request.Request(url + "/api/ping", headers={"X-Code": p["key"], "User-Agent": "FLIXORA"})
+                with urllib.request.urlopen(req, timeout=1.2) as r:
+                    if json.loads(r.read().decode("utf-8")).get("ok"):
+                        found.append(url)
+            except Exception:
+                pass
+        ths = []
+        for n in range(1, 255):
+            if base + str(n) == ip:
+                continue
+            t = threading.Thread(target=probe, args=(n,), daemon=True)
+            t.start()
+            ths.append(t)
+            if len(ths) % 40 == 0:
+                time.sleep(0.05)
+        for t in ths:
+            t.join(2)
+        return found[0] if found else None
 
     def items(self):
         with self.lock:
