@@ -5427,6 +5427,106 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             return False
 
+    # ================= recevoir des films envoyés par ton autre PC (2e serveur) =================
+    RECV_DIRS = {"films": "Films", "series": "Séries", "animes": "Animés"}
+    RECV_EXT = {".mkv", ".mp4", ".avi", ".m4v", ".mov", ".webm", ".ts", ".wmv", ".flv", ".mpg", ".mpeg",
+                ".srt", ".ass", ".vtt", ".sub", ".idx", ".jpg", ".jpeg", ".png", ".webp", ".nfo"}
+
+    def _recv_ok(self, query):
+        """seulement ton PC principal (clé « serveur » créée ici) et seulement depuis la maison"""
+        code = self.headers.get("X-Code") or (query.get("c") or [""])[0]
+        k = (self.app.cfg.get("keys") or {}).get(code) if code else None
+        if not isinstance(k, dict) or not k.get("srv"):
+            return "Ce PC n'accepte que les envois de ton PC principal (code « 2e serveur »)."
+        if self.public or net_far(self):
+            return "Les envois se font seulement à la maison (même Wi-Fi ou câble)."
+        return ""
+
+    def _recv_path(self, query):
+        cat = (query.get("cat") or [""])[0]
+        sub = self.RECV_DIRS.get(cat)
+        rel = (query.get("rel") or [""])[0].replace("\\", "/")
+        parts = [re.sub(r'[<>:"|?*\x00-\x1f]', "", x).strip().rstrip(".") for x in rel.split("/")]
+        parts = [x for x in parts if x and x not in (".", "..")]
+        if not sub or not parts or os.path.splitext(parts[-1])[1].lower() not in self.RECV_EXT:
+            return None
+        root = os.path.join(self.app.cfg["folder"], sub)
+        dest = os.path.normpath(os.path.join(root, *parts))
+        if not dest.startswith(os.path.normpath(root) + os.sep):
+            return None
+        return dest
+
+    def _recv_final(self, dest, size):
+        """jamais écraser un film déjà là : même taille → déjà reçu ; sinon « (2) »"""
+        if not os.path.exists(dest) or os.path.getsize(dest) == size:
+            return dest
+        b, e = os.path.splitext(dest)
+        n = 2
+        while os.path.exists("%s (%d)%s" % (b, n, e)) and os.path.getsize("%s (%d)%s" % (b, n, e)) != size:
+            n += 1
+        return "%s (%d)%s" % (b, n, e)
+
+    def _recv_stat(self, query):
+        err = self._recv_ok(query)
+        if err:
+            return self._send_json({"error": err}, 403)
+        dest = self._recv_path(query)
+        if not dest:
+            return self._send_json({"error": "nom de fichier refusé"}, 400)
+        try:
+            size = int((query.get("size") or ["0"])[0])
+        except ValueError:
+            size = 0
+        fin = self._recv_final(dest, size)
+        try:
+            free = shutil.disk_usage(self.app.cfg["folder"]).free
+        except Exception:
+            free = 0
+        if os.path.exists(fin) and os.path.getsize(fin) == size:
+            return self._send_json({"done": True, "have": size, "free": free})
+        part = fin + ".flxpart"
+        have = os.path.getsize(part) if os.path.isfile(part) else 0
+        return self._send_json({"done": False, "have": have, "free": free})
+
+    def _recv(self, query):
+        err = self._recv_ok(query)
+        n = int(self.headers.get("Content-Length") or 0)
+        if err:
+            return self._send_json({"error": err}, 403)
+        dest = self._recv_path(query)
+        try:
+            size, off = int((query.get("size") or ["0"])[0]), int((query.get("off") or ["0"])[0])
+        except ValueError:
+            return self._send_json({"error": "?"}, 400)
+        if not dest or size <= 0 or n <= 0 or off + n > size:
+            return self._send_json({"error": "envoi refusé"}, 400)
+        fin = self._recv_final(dest, size)
+        part = fin + ".flxpart"
+        os.makedirs(os.path.dirname(fin), exist_ok=True)
+        have = os.path.getsize(part) if os.path.isfile(part) else 0
+        if off != have:
+            return self._send_json({"need": have}, 409)       # on reprend là où on s'était arrêté
+        try:
+            if shutil.disk_usage(os.path.dirname(fin)).free < n + 200 * 1024 * 1024:
+                return self._send_json({"error": "Plus assez de place sur le disque de ce PC."}, 507)
+        except Exception:
+            pass
+        got = 0
+        with open(part, "ab") as f:
+            while got < n:
+                b = self.rfile.read(min(1024 * 1024, n - got))
+                if not b:
+                    break
+                f.write(b)
+                got += len(b)
+        have += got
+        if have >= size:
+            os.replace(part, fin)
+            self.app.event("Reçu de ton PC principal : " + os.path.relpath(fin, self.app.cfg["folder"]))
+            self.app.recv_done()
+            return self._send_json({"ok": True, "done": True, "have": have})
+        return self._send_json({"ok": True, "have": have})
+
     def _check_code(self, code):
         if self.public and code == self.app.cfg["code"]:
             return False          # par Internet : jamais le code à 4 chiffres, seulement les clés longues
@@ -5446,8 +5546,10 @@ class Handler(BaseHTTPRequestHandler):
                 keys[code] = {"who": (a_ or {}).get("name") or "E-mail", "t": time.time(), "kind": "invite",
                               "acc_id": code.split(":")[1], "mail": em_ or ""}
                 save_config(self.app.cfg)
-        elif not code.startswith("dc:") and self.app.cfg.get("discord_only", True):
+        elif not code.startswith("dc:") and self.app.cfg.get("discord_only", True) and \
+                not ((self.app.cfg.get("keys") or {}).get(code) or {}).get("srv"):
             return False                  # anciennes clés désactivées : connexion Discord obligatoire
+                                          # (sauf le code « 2e serveur » entre tes deux PC)
         if code.startswith("dc:"):
             # compte Discord accepté par le bot (rôle FLIXORA) : pas de code à coller
             if not self.app.bot.discord_ok(code):
@@ -6003,6 +6105,8 @@ class Handler(BaseHTTPRequestHandler):
                 if not p:
                     return self._send_json({"error": "introuvable"}, 404)
                 return self._send_file(p, "video/mp4", None)
+            if path == "/api/recv/stat":
+                return self._recv_stat(query)
             if path.startswith("/wide/"):                 # image horizontale des cartes « Reprendre »
                 p = wide_image(self.app, urllib.parse.unquote(path[len("/wide/"):]), (query.get("i") or [""])[0])
                 if not p:
@@ -6110,6 +6214,8 @@ class Handler(BaseHTTPRequestHandler):
         self.close_connection = True
         url = urllib.parse.urlparse(self.path)
         path = urllib.parse.unquote(url.path)
+        if path == "/api/recv":
+            return self._recv(urllib.parse.parse_qs(url.query))
         if path in ("/api/mail/register", "/api/mail/login"):
             return self._mail_api(path)
         if path.startswith("/api/manage/"):
@@ -8750,7 +8856,7 @@ class Peers:
             c = self.cache.get(self.prefix(p), {})
             out.append({"name": p.get("name") or c.get("name") or "Autre serveur", "url": p["url"],
                         "ok": c.get("ok", False), "n": len(c.get("items", [])), "err": c.get("err", ""),
-                        "pfx": self.prefix(p)})
+                        "pfx": self.prefix(p), "srv": bool(p.get("srv")), "key": p["key"]})
         return out
 
     @staticmethod
@@ -8774,13 +8880,148 @@ class Peers:
                 with urllib.request.urlopen(req, timeout=6) as r:
                     o = json.loads(r.read().decode("utf-8"))
                 if o.get("ok"):
-                    return {"url": url, "key": key, "hosts": hosts,
+                    return {"url": url, "key": key, "hosts": hosts, "srv": 1 if data.get("srv") else 0,
                             "name": data.get("n") or o.get("name") or "Autre serveur"}
                 tried.append(h + " (code refusé)")
             except Exception:
                 tried.append(h)
         raise ValueError("L'autre serveur ne répond pas. Il doit être allumé avec FLIXORA Server ouvert "
                          "(même Wi-Fi, Tailscale ou accès par Internet).")
+
+
+class _SendRefused(Exception):
+    pass
+
+
+class PeerSender:
+    """envoie tes films / séries / animés vers le disque de ton autre PC (2e serveur), par le réseau de la maison.
+    Par morceaux : si ça coupe, ça reprend là où ça s'était arrêté. Tes fichiers ici ne sont jamais modifiés ni effacés."""
+    CHUNK = 16 * 1024 * 1024
+    EXT = Handler.RECV_EXT
+
+    def __init__(self, server):
+        self.server = server
+        self.queue = []              # [(peer, cat, chemin, rel, taille)]
+        self.lock = threading.Lock()
+        self.running = False
+        self.stop = False
+        self.state = {"cur": "", "pct": 0, "speed": 0, "left": 0, "done": 0, "err": "", "bytes_left": 0}
+
+    @staticmethod
+    def _base(p):
+        """adresse de l'autre PC sur le réseau de la maison (les envois ne passent pas par Internet)"""
+        for h in [p.get("url", "")] + list(p.get("hosts") or []):
+            u = h.rstrip("/") if h.startswith("http") else "http://" + h
+            host = urllib.parse.urlsplit(u).hostname or ""
+            if re.match(r"^(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)", host):
+                return u
+        return p.get("url", "").rstrip("/")
+
+    def add(self, peer, cat, paths):
+        """paths : fichiers et/ou dossiers. Un dossier garde son nom (ex : « Naruto/Saison 1/… »)."""
+        ext = set(self.EXT) or {".mkv", ".mp4", ".avi", ".srt", ".jpg", ".png"}
+        todo = []
+        for pth in paths:
+            if os.path.isdir(pth):
+                top = os.path.dirname(os.path.abspath(pth))
+                for dp, dn, fn in os.walk(pth):
+                    dn[:] = [d for d in dn if not d.startswith(".")]
+                    for f in sorted(fn):
+                        if os.path.splitext(f)[1].lower() in ext:
+                            fp = os.path.join(dp, f)
+                            todo.append((peer, cat, fp, os.path.relpath(fp, top).replace("\\", "/"), os.path.getsize(fp)))
+            elif os.path.isfile(pth) and os.path.splitext(pth)[1].lower() in ext:
+                todo.append((peer, cat, pth, os.path.basename(pth), os.path.getsize(pth)))
+        with self.lock:
+            self.queue += todo
+            self.state["err"] = ""
+            if not self.running:
+                self.running, self.stop = True, False
+                threading.Thread(target=self._loop, daemon=True).start()
+        return len(todo)
+
+    def cancel(self):
+        self.stop = True
+        with self.lock:
+            self.queue = []
+
+    def _req(self, base, key, path, q, data=None, timeout=30):
+        url = base + path + "?" + urllib.parse.urlencode(q)
+        req = urllib.request.Request(url, data=data, method="POST" if data is not None else "GET",
+                                     headers={"X-Code": key, "User-Agent": "FLIXORA", "Content-Type": "application/octet-stream"})
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read().decode("utf-8") or "{}")
+        except urllib.error.HTTPError as e:
+            try:
+                return json.loads(e.read().decode("utf-8") or "{}")
+            except Exception:
+                return {"error": "erreur %d" % e.code}
+
+    def _loop(self):
+        st = self.state
+        try:
+            while not self.stop:
+                with self.lock:
+                    if not self.queue:
+                        break
+                    peer, cat, fp, rel, size = self.queue[0]
+                    st["left"] = len(self.queue)
+                    st["bytes_left"] = sum(x[4] for x in self.queue)
+                base, key = self._base(peer), peer["key"]
+                st["cur"], st["pct"] = rel, 0
+                q = {"cat": cat, "rel": rel, "size": size}
+                tries = 0
+                while not self.stop:
+                    try:
+                        o = self._req(base, key, "/api/recv/stat", q, timeout=15)
+                        if o.get("error"):
+                            raise _SendRefused("L'autre PC refuse : " + ("code pas bon — refais le code « 2e serveur »" if o["error"] == "code" else o["error"]))
+                        if o.get("done"):
+                            break
+                        have = int(o.get("have") or 0)
+                        if o.get("free") and o["free"] < size - have + 200 * 1024 * 1024:
+                            raise _SendRefused("Plus assez de place sur le disque de l'autre PC.")
+                        with open(fp, "rb") as f:
+                            f.seek(have)
+                            while have < size and not self.stop:
+                                t0 = time.time()
+                                data = f.read(min(self.CHUNK, size - have))
+                                o = self._req(base, key, "/api/recv", dict(q, off=have), data=data, timeout=120)
+                                if "need" in o:
+                                    have = int(o["need"]); f.seek(have); continue
+                                if o.get("error"):
+                                    raise _SendRefused(o["error"])
+                                have = int(o.get("have") or have + len(data))
+                                st["pct"] = int(have * 100 / max(1, size))
+                                st["speed"] = len(data) / max(0.001, time.time() - t0)
+                                tries = 0
+                        if have >= size:
+                            break
+                    except Exception as e:
+                        msg = str(e)
+                        if isinstance(e, _SendRefused) or tries >= 6:
+                            if not isinstance(e, _SendRefused):
+                                msg = "l'autre PC ne répond plus (allumé, FLIXORA Server ouvert, même Wi-Fi ?)"
+                            st["err"] = msg[:160]
+                            self.server.event("Envoi vers l'autre PC arrêté : " + msg[:160])
+                            self.stop = True
+                            break
+                        tries += 1
+                        time.sleep(min(30, 3 * tries))          # coupure réseau : on réessaie, ça reprend où ça s'était arrêté
+                if self.stop:
+                    break
+                with self.lock:
+                    if self.queue:
+                        self.queue.pop(0)
+                st["done"] += 1
+                self.server.event("Envoyé sur l'autre PC : " + rel)
+        finally:
+            with self.lock:
+                self.running = False
+                if self.stop:
+                    self.queue = []
+            st["cur"], st["left"], st["bytes_left"] = "", 0, 0
 
 
 class Shield:
@@ -9926,6 +10167,7 @@ class FlixoraServer:
         # statistiques en direct (tableau de bord)
         self.started = time.time()
         self.peers = Peers(self)
+        self.sender = PeerSender(self)
         self.dav = DavSites(self)
         self.links = LinkFilms(self)
         self.usb = UsbDrives(self)
@@ -10304,6 +10546,27 @@ class FlixoraServer:
                 p["state"] = "no"
         return [{"req": r, "name": p["name"], "ip": p["ip"], "t": int(p.get("t", 0))}
                 for r, p in list(self.pairs.items()) if p.get("state") == "wait"]
+
+    def recv_done(self):
+        """des films sont arrivés de ton autre PC : on relit les dossiers une fois les envois calmés"""
+        t = getattr(self, "_recv_timer", None)
+        if t:
+            t.cancel()
+        self._recv_timer = threading.Timer(25, lambda: (self.library.scan(), self.refresh_stats()))
+        self._recv_timer.daemon = True
+        self._recv_timer.start()
+
+    def server_link_code(self):
+        """code pour relier CE PC comme 2e serveur de ton PC principal (il pourra aussi y envoyer des films)"""
+        import base64
+        keys = self.cfg.setdefault("keys", {})
+        k = next((k for k, v in keys.items() if isinstance(v, dict) and v.get("srv")), None)
+        if not k:
+            k = self.new_key("PC principal (2e serveur)", "invite")
+            keys[k]["srv"] = 1
+            save_config(self.cfg)
+        data = json.dumps({"h": all_hosts(), "c": k, "n": socket.gethostname(), "srv": 1}, separators=(",", ":"))
+        return "FLIXORA-" + base64.urlsafe_b64encode(data.encode("utf-8")).decode().rstrip("=")
 
     def invite_code(self, who="Invité"):
         """code « FLIXORA-… » avec une clé rien que pour cette personne (retirable à tout moment)"""
@@ -12595,7 +12858,7 @@ def run_gui():
     b = section(p, "Autres serveurs FLIXORA",
                 "Un autre PC (chez toi ou ailleurs) avec FLIXORA Server garde ses films sur son disque. "
                 "Ici, ils s'ajoutent à ta bibliothèque : téléphones et FLIXORA Web voient tout au même endroit.\n"
-                "Sur l'autre PC : Invités → Inviter → copie le code FLIXORA-…, puis colle-le ici.")
+                "Sur l'autre PC : Stockage → « Ce PC comme 2e serveur » → Créer et copier le code, puis colle-le ici.")
     peers_box = tk.Frame(b, bg=PANEL)
     peers_box.pack(fill="x")
     prow = tk.Frame(b, bg=PANEL)
@@ -12619,6 +12882,69 @@ def run_gui():
             tk.Label(r, text=("  %d titres" % it["n"]) if it["ok"] else "  hors ligne (ses films reviendront quand il sera allumé)",
                      fg=DIM, bg=PANEL2, font=(F, 9)).pack(side="left")
             button(r, "Retirer", lambda u=it["url"]: remove_peer(u), "danger", side="right", padx=(0, 6))
+            if it.get("srv"):
+                button(r, "Envoyer des films ici", lambda k=it["key"], n=it["name"]: send_dialog(k, n), "primary", side="right", padx=(0, 6))
+
+    # ---- envoyer des films sur le disque de l'autre PC
+    def send_dialog(key, name):
+        peer = next((x for x in server.peers.list() if x.get("key") == key), None)
+        if not peer:
+            return
+        w = tk.Toplevel(root)
+        w.title("Envoyer sur " + name)
+        w.configure(bg=PANEL)
+        w.transient(root)
+        w.resizable(False, False)
+        tk.Label(w, text=T("Envoyer sur « %s »" % name), fg=TXT, bg=PANEL, font=(FS, 13)).pack(anchor="w", padx=18, pady=(16, 4))
+        tk.Label(w, text="1. Choisis où ranger : Films, Séries ou Animés.\n2. Choisis des fichiers, ou un dossier entier (une série avec ses saisons).\n"
+                         "Tes fichiers ici ne bougent pas : une copie part sur le disque de l'autre PC.",
+                 fg=DIM, bg=PANEL, font=(F, 9), justify="left").pack(anchor="w", padx=18)
+        cat = tk.StringVar(value="films")
+        cr = tk.Frame(w, bg=PANEL)
+        cr.pack(anchor="w", padx=18, pady=10)
+        for v_, l_ in (("films", "Films"), ("series", "Séries"), ("animes", "Animés")):
+            tk.Radiobutton(cr, text=l_, variable=cat, value=v_, bg=PANEL, fg=TXT, selectcolor=PANEL2, activebackground=PANEL,
+                           activeforeground=TXT, font=(FS, 10)).pack(side="left", padx=(0, 14))
+        msg = tk.Label(w, text="", fg=DIM, bg=PANEL, font=(F, 9), justify="left", wraplength=420)
+        br = tk.Frame(w, bg=PANEL)
+        br.pack(anchor="w", padx=18, pady=(0, 6))
+
+        def go(paths):
+            if not paths:
+                return
+            msg.config(text="Préparation…", fg=DIM)
+
+            def run():
+                n_ = server.sender.add(peer, cat.get(), list(paths))
+                root.after(0, lambda: (msg.config(text=("✓ %d fichier(s) en route. Tu peux fermer cette fenêtre, l'envoi continue." % n_)
+                                                  if n_ else "Aucune vidéo trouvée là-dedans.", fg=OK if n_ else ERR)))
+            threading.Thread(target=run, daemon=True).start()
+        button(br, "Choisir des fichiers", lambda: go(filedialog.askopenfilenames(parent=w, title="Films, épisodes…",
+               filetypes=[("Vidéos", "*.mkv *.mp4 *.avi *.m4v *.mov *.webm *.ts *.wmv"), ("Tous", "*.*")])), "primary")
+        button(br, "Choisir un dossier", lambda: go([d_ for d_ in [filedialog.askdirectory(parent=w, title="Dossier à envoyer")] if d_]))
+        msg.pack(anchor="w", padx=18, pady=(4, 16))
+
+    send_box = tk.Frame(b, bg=PANEL)
+    send_box.pack(fill="x", pady=(8, 0))
+    send_lbl = tk.Label(send_box, text="", fg=TXT, bg=PANEL, font=(F, 9), anchor="w", justify="left", wraplength=620)
+    send_lbl.pack(side="left", fill="x", expand=True)
+    send_stop = button(send_box, "Arrêter l'envoi", lambda: server.sender.cancel(), "danger", side="right", padx=0)
+    send_stop.pack_forget()
+
+    def tick_send():
+        st = server.sender.state
+        if server.sender.running and st["cur"]:
+            send_lbl.config(text="↑ Envoi vers l'autre PC : %s — %d %%  ·  %.0f Mo/s  ·  %d fichier(s) restant(s) (%s)" % (
+                st["cur"], st["pct"], st["speed"] / 1e6, st["left"], fmt_size(st["bytes_left"])), fg=TXT)
+            if not send_stop.winfo_ismapped():
+                send_stop.pack(side="right")
+        else:
+            send_lbl.config(text=("⚠ " + st["err"]) if st["err"] else (("✓ %d fichier(s) envoyé(s). Ils apparaissent dans FLIXORA dans quelques secondes." % st["done"]) if st["done"] else ""),
+                            fg=ERR if st["err"] else OK)
+            if send_stop.winfo_ismapped():
+                send_stop.pack_forget()
+        root.after(1000, tick_send)
+    root.after(1500, tick_send)
 
     def add_peer():
         code = peer_entry.get().strip()
@@ -12644,6 +12970,23 @@ def run_gui():
         threading.Thread(target=server.peers.refresh, daemon=True).start()
         root.after(600, refresh_peers)
     button(prow, "Ajouter un autre serveur", add_peer, "primary", padx=0)
+
+    b = section(p, "Ce PC comme 2e serveur",
+                "Sur le PC qui a le gros disque (ex : le PC d'en bas) : clique ici, puis colle ce code sur ton PC principal, "
+                "dans Stockage → « Ajouter un autre serveur ». Ton PC principal verra ses films et pourra y envoyer "
+                "des films, séries et animés (seulement à la maison, et seulement lui).")
+    lk_row = tk.Frame(b, bg=PANEL)
+    lk_row.pack(fill="x")
+    lk_ent = tk.Entry(lk_row, bg=PANEL2, fg=TXT, insertbackground=TXT, relief="flat", font=(MONO, 9), readonlybackground=PANEL2)
+    lk_ent.pack(side="left", fill="x", expand=True, ipady=7, padx=(0, 8))
+    lk_ent.config(state="readonly")
+
+    def make_link():
+        c_ = server.server_link_code()
+        lk_ent.config(state="normal"); lk_ent.delete(0, "end"); lk_ent.insert(0, c_); lk_ent.config(state="readonly")
+        root.clipboard_clear(); root.clipboard_append(c_)
+        server.event("Code « 2e serveur » copié : colle-le sur ton PC principal (Stockage)")
+    button(lk_row, "Créer et copier le code", make_link, "primary", padx=0)
 
     # ------------------------------------------------ films par lien (Google Drive ou lien direct)
     b = section(p, "Films par lien",
