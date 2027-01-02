@@ -3190,11 +3190,31 @@ function contTile(c){
   var p = prog(r.vid), left = '';
   if (p && p.d && p.p && !p.w) { var m = Math.max(1, Math.round((p.d - p.p) / 60000)); left = 'Plus que ' + (m >= 60 ? Math.floor(m / 60) + ' h ' + (m % 60 ? String(m % 60).padStart(2, '0') : '') : m + ' min'); }
   var sub = r.label || (it.kind === 'music' ? 'Musique' : it.kind === 'video' ? 'Vidéo' : it.type === 'film' ? 'Film' : '');
-  return '<div class="ct2"><button class="ct2-img" onclick="playV(\'' + r.vid + '\')">' + art(r.vid, it.title, it.id) +
+  return '<div class="ct2"><button class="ct2-img" onclick="playV(\'' + r.vid + '\')">' + wideArt(r.vid, it) +
     (left ? '<span class="ct2-left">' + left + '</span>' : '') + '<span class="ct2-play">' + IC.play + '</span>' +
     '<span class="ct2-bar"><i style="width:' + Math.max(3, r.pct) + '%"></i></span></button>' +
     '<div class="ct2-t"><span onclick="openDetail(\'' + it.id + '\')"><b>' + esc(it.title) + '</b><small>' + esc(sub) + '</small></span>' +
     '<button onclick="contMenu(\'' + it.id + '\')">' + IC.dots + '</button></div></div>';
+}
+/* image HORIZONTALE (comme Netflix) : image officielle sans texte, ou belle image tirée de la vidéo ;
+   si le PC n'en a pas, on garde l'affiche */
+var WIDEBAD = {};
+function wideSrc(vid, iid){
+  var t = S.imgs[iid] || S.imgs[vid];
+  if (!t) { for (var k in S.imgs) { if (/\/img\/[^?]+\?/.test(S.imgs[k])) { t = S.imgs[k]; break; } } }
+  if (!t || !/\/img\/[^?]+\?/.test(t) || t.indexOf('flixora.local') >= 0) return '';
+  return t.replace(/\/img\/[^?]+\?/, '/wide/' + encodeURIComponent(vid) + '?i=' + encodeURIComponent(iid) + '&w=' + (document.documentElement.classList.contains('desktop') ? 720 : 560) + '&');
+}
+function wideArt(vid, it){
+  var src = WIDEBAD[vid] ? '' : wideSrc(vid, it.id);
+  if (!src) return art(vid, it.title, it.id);
+  return '<img class="wide" decoding="async" src="' + esc(src) + '" data-v="' + esc(vid) + '" data-i="' + esc(it.id) + '" onerror="wideFail(this)" alt="">';
+}
+function wideFail(im){
+  var v = im.getAttribute('data-v'), it = findItem(im.getAttribute('data-i'));
+  WIDEBAD[v] = 1;
+  var d = document.createElement('div'); d.innerHTML = art(v, it ? it.title : '', it ? it.id : v);
+  if (d.firstChild) im.replaceWith(d.firstChild);
 }
 function leftTxt(vid){
   var p = prog(vid); if (!p || !p.d || p.w || !p.p) return '';

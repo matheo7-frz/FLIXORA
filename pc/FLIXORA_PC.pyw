@@ -2393,6 +2393,39 @@ class Credits:
                 out = None
         return out
 
+    def backdrop(self, kind, title, year):
+        """image horizontale officielle (TMDB, comme Netflix) : adresse ou '' ; gardée 60 jours"""
+        if not self._tmdb_key():
+            return ""
+        key = "bd1|%s|%s|%s" % (kind, norm(title), year or "")
+        e = self._cached(key)
+        if e is not None:
+            return e.get("v") or ""
+        tv = kind == "serie"
+        url = ""
+        try:
+            p = {"query": title}
+            if year:
+                p["first_air_date_year" if tv else "year"] = year
+            res = self._tmdb("/search/tv" if tv else "/search/movie", **p).get("results") or []
+            if not res and year:
+                res = self._tmdb("/search/tv" if tv else "/search/movie", query=title).get("results") or []
+            res = [r for r in res if max(self._close(title, r.get("title") or r.get("name") or ""),
+                                         self._close(title, r.get("original_title") or r.get("original_name") or "")) >= 0.8]
+            if res:
+                tid = res[0]["id"]
+                # de préférence une image SANS texte (comme les cartes « Reprendre » de Netflix)
+                im = self._tmdb(("/tv/%d/images" if tv else "/movie/%d/images") % tid, include_image_language="null,fr,en")
+                bds = im.get("backdrops") or []
+                bds.sort(key=lambda b: (b.get("iso_639_1") is not None, -(b.get("vote_average") or 0)))
+                bp = (bds[0].get("file_path") if bds else None) or res[0].get("backdrop_path")
+                if bp:
+                    url = "https://image.tmdb.org/t/p/w1280" + bp
+        except Exception:
+            return ""                                     # réseau : on réessaiera plus tard
+        self._put(key, url or None)
+        return url
+
     def _tmdb_title(self, kind, title, year):
         tv = kind == "serie"
         p = {"query": title}
@@ -5970,6 +6003,28 @@ class Handler(BaseHTTPRequestHandler):
                 if not p:
                     return self._send_json({"error": "introuvable"}, 404)
                 return self._send_file(p, "video/mp4", None)
+            if path.startswith("/wide/"):                 # image horizontale des cartes « Reprendre »
+                p = wide_image(self.app, urllib.parse.unquote(path[len("/wide/"):]), (query.get("i") or [""])[0])
+                if not p:
+                    return self._send_json({"error": "introuvable"}, 404)
+                try:
+                    w = int((query.get("w") or ["0"])[0])
+                except Exception:
+                    w = 0
+                if w:
+                    p = _thumb(p, max(320, min(1280, w))) or p
+                try:
+                    with open(p, "rb") as f:
+                        data = f.read()
+                    self.send_response(200)
+                    self.send_header("Content-Type", "image/jpeg")
+                    self.send_header("Content-Length", str(len(data)))
+                    self.send_header("Cache-Control", "public, max-age=604800")
+                    self.end_headers()
+                    self.wfile.write(data)
+                except (ConnectionError, BrokenPipeError, socket.timeout):
+                    pass
+                return
             if path.startswith("/img/"):
                 iid = path[len("/img/"):]
                 p = self.app.library.images.get(iid)
@@ -10777,6 +10832,84 @@ def audio_fixed(path, cache_dir, on_log=None):
             _AUD_BUSY.discard(out)
     threading.Thread(target=run, daemon=True).start()
     return None
+
+
+_WIDE_LOCKS = {}
+_WIDE_SEM = threading.Semaphore(2)
+
+
+def wide_image(app, vid, iid):
+    """image HORIZONTALE pour les cartes « Reprendre » (comme Netflix, au lieu de l'affiche verticale coupée) :
+    film/série → l'image officielle TMDB sans texte ; sinon une belle image tirée de la vidéo.
+    Faite une fois, gardée sur la clé (dossier caché)."""
+    lib = app.library
+    vid = re.sub(r"[^A-Za-z0-9_-]", "", vid or "")[:64]
+    if not vid:
+        return None
+    d = os.path.join(lib.cache_dir, "larges")
+    os.makedirs(d, exist_ok=True)
+    out = os.path.join(d, vid + ".jpg")
+    miss = out + ".rien"
+    if os.path.isfile(out) and os.path.getsize(out) > 0:
+        return out
+    try:
+        if time.time() - os.path.getmtime(miss) < 86400:
+            return None
+    except OSError:
+        pass
+    lk = _WIDE_LOCKS.setdefault(vid, threading.Lock())
+    with lk, _WIDE_SEM:
+        if os.path.isfile(out) and os.path.getsize(out) > 0:
+            return out
+        items = lib.catalog.get("items") or []
+        it = next((x for x in items if x.get("id") == iid), None)
+        if it is None:
+            it = next((x for x in items if any(e.get("id") == vid for ss in (x.get("seasons") or []) for e in (ss.get("episodes") or []))), None)
+        is_ep = bool(it and it.get("type") == "serie" and any(e.get("id") == vid for ss in (it.get("seasons") or []) for e in (ss.get("episodes") or [])))
+        tmp = out + ".tmp"
+        # 1) film : l'image officielle (TMDB)
+        if it and not is_ep and it.get("type") in ("film", "serie"):
+            try:
+                cr = getattr(app, "credits_", None) or Credits(app)
+                app.credits_ = cr
+                url = cr.backdrop(it.get("type"), it.get("title") or "", it.get("year"))
+                if url:
+                    req = urllib.request.Request(url, headers={"User-Agent": "FLIXORA"})
+                    with urllib.request.urlopen(req, timeout=15) as r_, open(tmp, "wb") as f_:
+                        shutil.copyfileobj(r_, f_)
+                    if os.path.getsize(tmp) > 2000:
+                        os.replace(tmp, out)
+                        return out
+            except Exception:
+                pass
+        # 2) une image tirée de la vidéo (épisode, ou film sans image officielle)
+        path = lib.media.get(vid)
+        ff = lib.ffmpeg
+        if path and ff and not is_audio(path):
+            dur = 0
+            try:
+                fp = find_tool("ffprobe")
+                up = app.upscaler
+                dur = float(((probe_cached(up, fp, path) if fp and up else {}) or {}).get("dur") or 0)
+            except Exception:
+                dur = 0
+            ts = [max(60, dur * 0.12)] if dur > 240 else []
+            ts += [180, 20, 2]
+            for t in ts:
+                try:
+                    subprocess.call([ff, "-y", "-loglevel", "error", "-ss", "%.1f" % t, "-i", ff_source(path),
+                                     "-vf", "thumbnail=48,scale=1280:-2", "-frames:v", "1", "-q:v", "3", "-f", "image2", tmp],
+                                    stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, creationflags=NO_WINDOW, timeout=60)
+                except Exception:
+                    pass
+                if os.path.isfile(tmp) and os.path.getsize(tmp) > 2000:
+                    os.replace(tmp, out)
+                    return out
+        try:
+            open(miss, "w").close()                       # rien trouvé : on réessaie demain
+        except Exception:
+            pass
+        return None
 
 
 _THUMB_LOCK = threading.Lock()
